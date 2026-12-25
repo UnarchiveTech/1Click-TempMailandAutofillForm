@@ -253,6 +253,8 @@ if (REVERT_TESTS) {
   for (const p of plan) {
     if (p.kind !== 'test') continue;
     if (!existsSync(p.to) || existsSync(p.from)) continue;
+    reverted += 1;
+    if (!WRITE) continue; // dry run by default, like every other phase
     mkdirSync(dirname(p.from), { recursive: true });
     try {
       execFileSync('git', ['mv', relative(ROOT, p.to), relative(ROOT, p.from)], {
@@ -262,7 +264,10 @@ if (REVERT_TESTS) {
     } catch {
       renameSync(p.to, p.from);
     }
-    reverted += 1;
+  }
+  if (!WRITE) {
+    console.log(`DRY-RUN - would revert ${reverted} test move(s). Re-run with --write.`);
+    process.exit(0);
   }
 
   // git mv leaves the emptied bucket directories behind on disk.

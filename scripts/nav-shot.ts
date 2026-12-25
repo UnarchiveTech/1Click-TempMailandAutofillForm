@@ -22,32 +22,10 @@
  * Output: .nav-shot/nav-<w>.png (the navbar box) and .nav-shot/popup-<w>.png
  * (the whole popup), plus the metrics JSON on stdout.
  */
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-
-/**
- * The Playwright build actually on disk. `chromium.launch()` looks for the
- * revision this package pins, which is not necessarily what was downloaded - the
- * responsive fitting checks resolve the newest cached build the same way.
- */
-function chromiumExecutable(): string | undefined {
-  const root =
-    process.platform === 'win32'
-      ? join(process.env.LOCALAPPDATA ?? '', 'ms-playwright')
-      : join(homedir(), '.cache', 'ms-playwright');
-  if (!existsSync(root)) return undefined;
-  const dirs = readdirSync(root, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && d.name.startsWith('chromium-'))
-    .map((d) => d.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  if (dirs.length === 0) return undefined;
-  const win = process.platform === 'win32';
-  const sub = win ? 'chrome-win64' : process.platform === 'darwin' ? 'chrome-mac' : 'chrome-linux';
-  const exe = join(root, dirs[dirs.length - 1], sub, win ? 'chrome.exe' : 'chrome');
-  return existsSync(exe) ? exe : undefined;
-}
+import { chromiumExecutable, SANDBOX_ARGS } from './playwright-chromium';
 
 const OUT_DIR = join(import.meta.dir, '..', '.nav-shot');
 const EXTENSION_PATH = join(import.meta.dir, '..', '.output', 'chrome-mv3');
@@ -128,8 +106,7 @@ async function main() {
     args: [
       `--disable-extensions-except=${EXTENSION_PATH}`,
       `--load-extension=${EXTENSION_PATH}`,
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
+      ...SANDBOX_ARGS,
       `--lang=${lang}`,
     ],
   });

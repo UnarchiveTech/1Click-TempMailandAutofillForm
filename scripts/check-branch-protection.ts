@@ -27,6 +27,9 @@
  *            • the token cannot read classic protection (HTTP 403 - the CI
  *              GITHUB_TOKEN case) and no ruleset gate exists. Adopt --ruleset
  *              enforcement to make the gate CI-verifiable.
+ *   With REQUIRE_BRANCH_PROTECTION=1 every "could not verify" skip is a
+ *   failure instead (set it once a ruleset gate exists, so CI cannot pass
+ *   without having verified anything).
  *   Note: rulesets in `evaluate`/`disabled` enforcement are not reported by
  *   the rules endpoint, so only `active` rulesets count as enforcement.
  *
@@ -365,6 +368,14 @@ function ghToken(): string | null {
   }
 }
 
+/** An unverifiable gate: a warning, or a failure when protection is required. */
+function skip(message: string): void {
+  if (process.env.REQUIRE_BRANCH_PROTECTION === '1') {
+    fail(`${message} (REQUIRE_BRANCH_PROTECTION=1)`);
+  }
+  console.warn(`⚠ ${message}`);
+}
+
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
@@ -374,8 +385,8 @@ async function main(): Promise<void> {
 
   const repo = opts.repo ?? detectRepo(process.env, gitRemoteUrl());
   if (!repo) {
-    console.warn(
-      '⚠ no repository configured (no GITHUB_REPOSITORY, no parseable git origin remote, no --repo) - skipping remote check'
+    skip(
+      'no repository configured (no GITHUB_REPOSITORY, no parseable git origin remote, no --repo) - skipping remote check'
     );
     return;
   }
@@ -386,8 +397,8 @@ async function main(): Promise<void> {
 
   const token = opts.token ?? pickToken(process.env) ?? ghToken();
   if (!token) {
-    console.warn(
-      '⚠ no GitHub token found (GH_TOKEN / GITHUB_TOKEN / `gh auth login`) - skipping remote check'
+    skip(
+      'no GitHub token found (GH_TOKEN / GITHUB_TOKEN / `gh auth login`) - skipping remote check'
     );
     return;
   }
@@ -407,13 +418,11 @@ async function main(): Promise<void> {
     if (rulesRes.status === 200) {
       rules = Array.isArray(rulesRes.data) ? rulesRes.data : [];
     } else if (rulesRes.status !== 404) {
-      console.warn(
-        `⚠ could not read rules for ${repo}:${branch} (HTTP ${rulesRes.status}) - skipping`
-      );
+      skip(`could not read rules for ${repo}:${branch} (HTTP ${rulesRes.status}) - skipping`);
       return;
     }
   } catch {
-    console.warn(`⚠ network error reading rules for ${repo}:${branch} - skipping`);
+    skip(`network error reading rules for ${repo}:${branch} - skipping`);
     return;
   }
 
@@ -458,7 +467,7 @@ async function main(): Promise<void> {
   }
 
   if (verdict.skip) {
-    console.warn(`⚠ ${verdict.messages.join(' ')}`);
+    skip(verdict.messages.join(' '));
     return;
   }
 

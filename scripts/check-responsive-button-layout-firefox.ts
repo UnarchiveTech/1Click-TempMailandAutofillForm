@@ -38,7 +38,12 @@ const PANELS = 'ABCDEFGHIJKLMNOPQRSTUVWX';
 function findCachedFirefoxBinary() {
   const cacheRoot = path.join(homedir(), '.cache', 'selenium', 'firefox');
   if (!existsSync(cacheRoot)) return undefined;
-  const binary = 'firefox.exe';
+  const binary =
+    process.platform === 'win32'
+      ? 'firefox.exe'
+      : process.platform === 'darwin'
+        ? path.join('Firefox.app', 'Contents', 'MacOS', 'firefox')
+        : 'firefox';
   const versions = [];
   for (const platformDir of readdirSync(cacheRoot, { withFileTypes: true })) {
     if (!platformDir.isDirectory()) continue;
@@ -57,7 +62,7 @@ function findCachedFirefoxBinary() {
 const firefoxBinary = process.env.RESPONSIVE_BUTTON_LAYOUT_FIREFOX_BIN ?? findCachedFirefoxBinary();
 if (!firefoxBinary) {
   console.error(
-    'No Firefox found. Set RESPONSIVE_BUTTON_LAYOUT_FIREFOX_BIN to a firefox.exe path or run the\n' +
+    'No Firefox found. Set RESPONSIVE_BUTTON_LAYOUT_FIREFOX_BIN to a Firefox binary or run the\n' +
       'Selenium-based suite once (`bun run test:e2e:firefox`) to populate\n' +
       '~/.cache/selenium/firefox.'
   );

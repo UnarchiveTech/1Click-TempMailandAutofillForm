@@ -441,6 +441,12 @@ function matchesAny(
 }
 
 async function main(): Promise<void> {
+  // `audit/` is gitignored, so a clean checkout (CI) has no report to compare
+  // against. Say so rather than failing on a file the checkout cannot contain.
+  if (!(await Bun.file(REPORT_PATH).exists())) {
+    console.error(`audit: SKIPPED - ${REPORT_PATH} is not present in this checkout`);
+    return;
+  }
   const claims = await parseReportClaims();
   if (!claims) process.exit(1);
 

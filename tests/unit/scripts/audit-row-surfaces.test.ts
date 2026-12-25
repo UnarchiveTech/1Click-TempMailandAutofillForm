@@ -170,8 +170,8 @@ describe('analyse - what the measurement says', () => {
     expect(ring.flags).toContain('RING-ONLY');
   });
 
-  test('a static sibling emitted later deletes the conditional fill', () => {
-    if (!hasBuiltCss()) return; // the emitted order needs the built stylesheet
+  // The emitted order needs the built stylesheet, so this shows as skipped without one.
+  test.skipIf(!hasBuiltCss())('a static sibling emitted later deletes the conditional fill', () => {
     const report = analyse(
       site(
         `density-row bg-md-tertiary-container {isOpen ? 'border-md-primary/40 bg-md-primary/5' : 'border-transparent'}`,

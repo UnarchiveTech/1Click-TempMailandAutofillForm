@@ -149,7 +149,7 @@ export const AUDIT_GATES: readonly AuditGate[] = [
   // Reads providers.jsonc and the provider-validation module, which pulls in
   // shared src modules - left on the whole-tree fallback rather than risk a gap.
   { name: 'check-providers' },
-  { name: 'check-hardcoded-english', inputs: ['src/', 'public/', 'demo/'] },
+  { name: 'check-hardcoded-english', inputs: ['src/', 'public/', 'tests/fixtures/demo-pages/'] },
   { name: 'check-layer-tokens', inputs: ['src/'] },
   { name: 'check-state-layers', inputs: ['src/'] },
   { name: 'check-ui-typography', inputs: ['src/ui/'] },
@@ -173,13 +173,17 @@ export const AUDIT_GATES: readonly AuditGate[] = [
   { name: 'check-message-types', inputs: ['src/', 'public/'] },
   { name: 'check-mock-restore', inputs: ['tests/'] },
   { name: 'check-branch-protection' },
-  { name: 'check-suppressions', inputs: ['src/', 'tests/'] },
+  { name: 'check-suppressions', inputs: ['src/', 'tests/', 'demo/', 'docs-site/'] },
   { name: 'check-stale-caches', inputs: ['src/'] },
   { name: 'check-undo-guards', inputs: ['src/'] },
   { name: 'check-i18n-fit', args: ['--strict'], inputs: ['src/locales/'] },
   // Compares a generated preview module against its sources through the browser
   // fitting harness; the root set lives there, not here.
   { name: 'check-responsive-button-layout-module' },
+  { name: 'check-mirror-locales', inputs: ['src/locales/'] },
+  { name: 'check-version-parity', inputs: ['src/utils/', '.github/workflows/release.yml'] },
+  // Resolves tsconfig against the whole tree, so it keeps the fallback key.
+  { name: 'check-tsconfig-coverage' },
   { name: 'check' },
 ];
 

@@ -141,7 +141,11 @@ export function analyzeSource(src: string): SourceAnalysis {
     if (src[i - 1] === '<') return false;
     let k = i - 1;
     while (k >= 0 && /\s/.test(src[k])) k -= 1;
-    return k < 0 || '([{,;:=!&|?+-*%~^<>'.includes(src[k]);
+    if (k < 0 || '([{,;:=!&|?+-*%~^<>'.includes(src[k])) return true;
+    // `return /re/` - an expression also starts after these keywords.
+    return /(?:^|[^\w$.])(?:return|typeof|case|throw|yield|await|delete|void)$/.test(
+      src.slice(Math.max(0, k - 7), k + 1)
+    );
   };
 
   /**

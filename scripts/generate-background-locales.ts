@@ -130,8 +130,10 @@ function extractSpecifiers(source: string): string[] {
  * Translation calls with a literal first argument:
  *   t('key') / tSync('key') / t(`key`) / t("key")
  * `$t` (svelte-i18n store form) is excluded - UI-only, backed by the full
- * dictionaries. Calls with non-literal keys are returned separately so the
+ * dictionaries. Template literals with `${}` are returned separately so the
  * script can reject them instead of silently shipping a raw-key fallback.
+ * NOT detected: a variable key (`t(key)`). Its possible values must reach the
+ * dictionary through a literal elsewhere (see the two patterns below).
  */
 const CALL_RE = /(?<!\$)\b(t|tSync)\s*\(\s*(['"`])((?:\\.|(?!\2)[^\\])*)\2/g;
 

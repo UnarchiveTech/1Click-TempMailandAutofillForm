@@ -112,15 +112,25 @@ const BYPASS_MODES = ['always', 'pull_request', 'exempt'] as const;
 
 /** Body shape accepted by PUT /repos/{owner}/{repo}/branches/{branch}/protection. */
 export interface ProtectionBody {
-  required_status_checks: { strict: boolean; contexts: string[] } | null;
+  /** `checks` (app-pinned) replaces `contexts` when the branch already has them. */
+  required_status_checks: {
+    strict: boolean;
+    contexts?: string[];
+    checks?: { context: string; app_id: number }[];
+  } | null;
   enforce_admins: boolean | null;
   required_pull_request_reviews: {
     required_approving_review_count: number;
     dismiss_stale_reviews: boolean;
     require_code_owner_reviews: boolean;
     require_last_push_approval: boolean;
+    dismissal_restrictions?: ActorList;
+    bypass_pull_request_allowances?: ActorList;
   } | null;
-  restrictions: { users: string[]; teams: string[]; apps: string[] } | null;
+  restrictions: ActorList | null;
+  block_creations?: boolean;
+  lock_branch?: boolean;
+  allow_fork_syncing?: boolean;
   required_linear_history: boolean;
   allow_force_pushes: boolean;
   allow_deletions: boolean;
@@ -169,6 +179,35 @@ function dedupe(items: string[]): string[] {
   return [...new Set(items)];
 }
 
+export interface ActorList {
+  users: string[];
+  teams: string[];
+  apps: string[];
+}
+
+/** The GET shape (objects) of a user/team/app list, as the PUT shape (ids). */
+function actorList(v: unknown): ActorList | null {
+  const rec = asRecord(v);
+  return rec
+    ? {
+        users: asIdList(rec.users, 'login'),
+        teams: asIdList(rec.teams, 'slug'),
+        apps: asIdList(rec.apps, 'slug'),
+      }
+    : null;
+}
+
+/** `checks[]` from the current protection; -1 is the API's "any app". */
+function existingAppChecks(v: unknown): { context: string; app_id: number }[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((entry) => {
+    const rec = asRecord(entry);
+    return typeof rec?.context === 'string'
+      ? [{ context: rec.context, app_id: typeof rec.app_id === 'number' ? rec.app_id : -1 }]
+      : [];
+  });
+}
+
 /**
  * Merge the enforcement policy on top of the branch's CURRENT protection
  * (the raw GET /protection response, or null when unprotected). Non-destructive:
@@ -186,10 +225,26 @@ export function buildProtectionBody(current: unknown, opts: EnforceOptions): Pro
     ...opts.extraChecks,
   ]);
   const strict = opts.strict || existingChecks?.strict === true;
+  // Round-trip the app pinning: a bare context list would let ANY app satisfy it.
+  const appChecks = existingAppChecks(existingChecks?.checks);
+  const pinned = new Set(appChecks.map((check) => check.context));
+  const statusChecks = appChecks.length
+    ? {
+        strict,
+        checks: [
+          ...appChecks,
+          ...contexts.filter((c) => !pinned.has(c)).map((context) => ({ context, app_id: -1 })),
+        ],
+      }
+    : { strict, contexts };
 
   const existingReviews = asRecord(cur?.required_pull_request_reviews);
+  const dismissal = actorList(existingReviews?.dismissal_restrictions);
+  const bypass = actorList(existingReviews?.bypass_pull_request_allowances);
   const reviews = existingReviews
     ? {
+        ...(dismissal ? { dismissal_restrictions: dismissal } : {}),
+        ...(bypass ? { bypass_pull_request_allowances: bypass } : {}),
         required_approving_review_count:
           typeof existingReviews.required_approving_review_count === 'number'
             ? (existingReviews.required_approving_review_count as number)
@@ -207,17 +262,14 @@ export function buildProtectionBody(current: unknown, opts: EnforceOptions): Pro
         }
       : null;
 
-  const existingRestrictions = asRecord(cur?.restrictions);
-  const restrictions = existingRestrictions
-    ? {
-        users: asIdList(existingRestrictions.users, 'login'),
-        teams: asIdList(existingRestrictions.teams, 'slug'),
-        apps: asIdList(existingRestrictions.apps, 'slug'),
-      }
-    : null;
+  const restrictions = actorList(cur?.restrictions);
+  const carried = (['block_creations', 'lock_branch', 'allow_fork_syncing'] as const).flatMap(
+    (key) => (asRecord(cur?.[key]) ? [[key, asBooleanRecord(cur?.[key])]] : [])
+  );
 
   return {
-    required_status_checks: { strict, contexts },
+    ...Object.fromEntries(carried),
+    required_status_checks: statusChecks,
     enforce_admins: opts.enforceAdmins,
     required_pull_request_reviews: reviews,
     restrictions,
@@ -764,7 +816,10 @@ function ghToken(): string | null {
 }
 
 function printSummary(repo: string, branch: string, body: ProtectionBody): void {
-  const checks = body.required_status_checks?.contexts ?? [];
+  const checks =
+    body.required_status_checks?.contexts ??
+    body.required_status_checks?.checks?.map((check) => check.context) ??
+    [];
   console.log(`✓ Branch protection applied to ${repo}:${branch}`);
   console.log(`  Required checks: ${checks.map((c) => `"${c}"`).join(', ') || '(none)'}`);
   console.log(`  Strict (up-to-date): ${body.required_status_checks?.strict ?? false}`);
@@ -985,6 +1040,8 @@ async function findRuleset(
     headers,
     'GET'
   );
+  // A failed read must not look like "no such ruleset".
+  if (list.status !== 200) fail(`could not list rulesets (HTTP ${list.status})`);
   const items = Array.isArray(list.data) ? list.data : [];
   const match = items.find(
     (r) => r.name === name && (r.source_type === 'Repository' || r.source_type === undefined)
@@ -999,7 +1056,9 @@ async function getRuleset(
   id: number
 ): Promise<unknown | null> {
   const res = await jsonApi<unknown>(apiBase, `${rulesetsPath}/${id}`, headers, 'GET');
-  return res.status === 200 ? res.data : null;
+  // Building from null would reset enforcement and the bypass actors.
+  if (res.status !== 200) fail(`could not read ruleset ${id} (HTTP ${res.status})`);
+  return res.data;
 }
 
 function printRulesetSummary(repo: string, branch: string, body: RulesetBody): void {

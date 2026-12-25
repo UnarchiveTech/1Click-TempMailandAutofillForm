@@ -118,6 +118,39 @@ describe('buildProtectionBody', () => {
     expect(body.required_signatures).toBe(false);
   });
 
+  test('round-trips app-pinned checks and the settings it does not manage', () => {
+    const body = buildProtectionBody(
+      {
+        required_status_checks: {
+          strict: false,
+          contexts: ['ci/app'],
+          checks: [{ context: 'ci/app', app_id: 7 }],
+        },
+        lock_branch: { enabled: true },
+        block_creations: { enabled: false },
+        required_pull_request_reviews: {
+          required_approving_review_count: 2,
+          bypass_pull_request_allowances: { users: [{ login: 'a' }], teams: [], apps: [] },
+        },
+      },
+      baseOptions
+    );
+    expect(body.required_status_checks).toEqual({
+      strict: false,
+      checks: [
+        { context: 'ci/app', app_id: 7 },
+        { context: 'PR Validation / validate', app_id: -1 },
+      ],
+    });
+    expect(body.lock_branch).toBe(true);
+    expect(body.block_creations).toBe(false);
+    expect(body.required_pull_request_reviews?.bypass_pull_request_allowances).toEqual({
+      users: ['a'],
+      teams: [],
+      apps: [],
+    });
+  });
+
   test('the required check is pinned so a rename breaks CI', () => {
     expect(DEFAULT_REQUIRED_CONTEXTS).toEqual(['PR Validation / validate']);
   });

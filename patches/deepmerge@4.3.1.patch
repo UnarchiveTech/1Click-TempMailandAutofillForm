@@ -1,0 +1,28 @@
+diff --git a/dist/cjs.js b/dist/cjs.js
+index 7c36cbdd06cc22c92d590be3f87a08a91ca06b40..108d40e4b4bfbdbbc53e6c28aa88b52ece596253 100644
+--- a/dist/cjs.js
++++ b/dist/cjs.js
+@@ -58,7 +58,8 @@ function getEnumerableOwnPropertySymbols(target) {
+ }
+ 
+ function getKeys(target) {
+-	return Object.keys(target).concat(getEnumerableOwnPropertySymbols(target))
++	// Assigning to `__proto__` would replace the destination's prototype.
++	return Object.keys(target).filter(function(key) { return key !== '__proto__' }).concat(getEnumerableOwnPropertySymbols(target))
+ }
+ 
+ function propertyIsOnObject(object, property) {
+diff --git a/dist/umd.js b/dist/umd.js
+index 4071e7c56ec8e5273fe166f6e723ac460fab8b72..00a2840ad774ea85f0dd83f2d396c244891d837e 100644
+--- a/dist/umd.js
++++ b/dist/umd.js
+@@ -62,7 +62,8 @@
+ 	}
+ 
+ 	function getKeys(target) {
+-		return Object.keys(target).concat(getEnumerableOwnPropertySymbols(target))
++		// Assigning to `__proto__` would replace the destination's prototype.
++		return Object.keys(target).filter(function(key) { return key !== '__proto__' }).concat(getEnumerableOwnPropertySymbols(target))
+ 	}
+ 
+ 	function propertyIsOnObject(object, property) {

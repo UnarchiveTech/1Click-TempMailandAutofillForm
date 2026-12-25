@@ -141,6 +141,8 @@ describe('cache policy', () => {
     expect(isCacheableGate('check-providers')).toBe(true);
     expect(isCacheableGate('check-change-notes')).toBe(false);
     expect(isCacheableGate('check-branch-protection')).toBe(false);
+    // Reads a gitignored report, so the tree fingerprint cannot see it change.
+    expect(isCacheableGate('check-storage-namespace-drift')).toBe(false);
   });
 
   it('can be disabled by environment', () => {

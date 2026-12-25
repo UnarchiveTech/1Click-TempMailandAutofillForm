@@ -2,12 +2,12 @@
  * check-mock-restore.ts - fail when a test file registers a module mock but
  * never restores it.
  *
- * Bun runs the entire unit suite in a single process, and `mock.module()`
- * replaces a module in the process-wide registry with no automatic undo. A file
- * that mocks without restoring therefore rewrites the world for whichever test
- * file runs next, which makes the suite's verdict depend on file ORDER rather
- * than on the code: renaming or relocating a test file could (and did) break
- * tests it never touched. 67 files were leaking this way before the gate.
+ * `mock.module()` replaces a module in the registry of the process that runs the
+ * test file. NOTE: `mock.restore()` does NOT undo it (verified on Bun 1.5.1); it
+ * only restores spies and function mocks. What keeps module mocks from leaking
+ * into later files is running the suite with `bun test --isolate`. This gate
+ * only enforces the cleanup convention below; passing it is not proof that a
+ * file is safe to run without `--isolate`.
  *
  * A file is compliant when it calls `mock.restore()` somewhere (conventionally
  * in an `afterAll`, so the cleanup runs even when an assertion throws):

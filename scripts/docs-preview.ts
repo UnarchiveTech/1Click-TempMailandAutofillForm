@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { serveStatic } from './serve-static';
 
 const procEnv = { ...process.env, DOCS_BASE_PATH: '/' };
 
@@ -20,23 +21,10 @@ build.on('close', (code) => {
     process.exit(1);
   }
 
+  // Served in-process on loopback: no package is downloaded to preview docs.
+  serveStatic(dist, 3000);
+
   console.log('\n✔ Docs built for local preview (DOCS_BASE_PATH=/)');
   console.log('  Serving docs-site/dist at http://localhost:3000/');
   console.log('  (run `bun run docs:build` to restore the configured production base)\n');
-
-  const serve = spawn('bunx', ['serve', 'docs-site/dist', '-l', '3000'], {
-    stdio: 'inherit',
-  });
-
-  const fallback = () => {
-    console.log('\n`serve` not available, trying python http.server…');
-    spawn('python', ['-m', 'http.server', '3000', '--directory', 'docs-site/dist'], {
-      stdio: 'inherit',
-    });
-  };
-
-  serve.on('error', fallback);
-  serve.on('close', (serveCode) => {
-    if (serveCode !== 0 && serveCode !== null) fallback();
-  });
 });

@@ -98,7 +98,9 @@ function git(args: string[], stdin?: string): { ok: boolean; stdout: string } {
   }
   // 0 = answered; 1 = a check-ignore "nothing matched", which is an answer too;
   // 128 = not a repository / git absent - not an answer.
-  if (result.exitCode !== null && result.exitCode >= 128) return { ok: false, stdout: '' };
+  // A null code (killed by a signal) is not an answer either: its output is
+  // partial or empty, and trusting it would scan nothing.
+  if (result.exitCode !== 0 && result.exitCode !== 1) return { ok: false, stdout: '' };
   return { ok: true, stdout: result.stdout?.toString() ?? '' };
 }
 

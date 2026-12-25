@@ -1,6 +1,7 @@
-# Keep the pinned GitHub Actions (checkout@v7, cache@v6, upload-artifact@v7,
-# etc.) on their latest tags. Grouped so all action bumps arrive in one PR per
-# week - review majors carefully (see the Actions-bump conventions in AGENTS.md).
+# Keep the SHA-pinned GitHub Actions and the Bun dependencies current. Actions
+# are pinned to commit hashes with a `# vN` comment; Dependabot bumps both.
+# Each ecosystem is grouped into one PR per week - review majors carefully (see
+# the Actions-bump conventions in AGENTS.md).
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -14,3 +15,14 @@ updates:
           - "*"
     labels:
       - "ci"
+  - package-ecosystem: "bun"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+    groups:
+      bun-dependencies:
+        patterns:
+          - "*"
+    labels:
+      - "dependencies"

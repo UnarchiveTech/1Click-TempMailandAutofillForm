@@ -166,14 +166,34 @@ function tagPositions(source: string): Array<{ idx: number; close: boolean; name
 export function findStateLayerViolations(source: string): Array<{ line: number; classes: string }> {
   const violations: Array<{ line: number; classes: string }> = [];
   const tags = tagPositions(source);
-  for (const m of source.matchAll(CLASS_ATTR_RE)) {
-    const classes = m[1];
+  const attributes = [
+    ...[...source.matchAll(CLASS_ATTR_RE)].map((m) => ({ index: m.index, classes: m[1] })),
+    ...expressionClasses(source),
+  ].sort((a, b) => a.index - b.index);
+  for (const { index, classes } of attributes) {
     if (!isStateLayerViolation(classes)) continue;
-    if (enclosingTag(tags, m.index as number) !== 'button') continue;
-    const line = source.slice(0, m.index).split('\n').length;
+    if (enclosingTag(tags, index) !== 'button') continue;
+    const line = source.slice(0, index).split('\n').length;
     violations.push({ line, classes: classes.replace(/\s+/g, ' ').trim() });
   }
   return violations;
+}
+
+/**
+ * `class={...}` payloads: the braced expression with its quotes blanked, so the
+ * class tokens inside its string literals read like any other payload.
+ */
+function expressionClasses(source: string): Array<{ index: number; classes: string }> {
+  return [...source.matchAll(/(?<![\w-])class=\{/g)].map((m) => {
+    const start = m.index + m[0].length;
+    let depth = 1;
+    let end = start;
+    for (; end < source.length; end++) {
+      if (source[end] === '{') depth++;
+      else if (source[end] === '}' && --depth === 0) break;
+    }
+    return { index: m.index, classes: source.slice(start, end).replace(/['"`]/g, ' ') };
+  });
 }
 
 /**
@@ -184,8 +204,10 @@ export function findStateLayerViolations(source: string): Array<{ line: number; 
  */
 export function applyPressedTreatments(source: string): { source: string; insertions: number } {
   let insertions = 0;
-  const rewritten = source.replace(CLASS_ATTR_RE, (attr, classes: string) => {
-    if (!isStateLayerViolation(classes)) return attr;
+  const tags = tagPositions(source);
+  const rewritten = source.replace(CLASS_ATTR_RE, (attr, classes: string, offset: number) => {
+    // Only buttons are in scope: the codemod must not restyle anything else.
+    if (!isStateLayerViolation(classes) || enclosingTag(tags, offset) !== 'button') return attr;
     const fixed = classes.replace(HOVER_RE, (_full, sep: string, token: string) => {
       const hoverValue = token.replace(/^hover:/, '');
       const treatment = pressedTreatmentFor(hoverValue);

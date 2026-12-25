@@ -34,35 +34,18 @@
  * flags a sender the content counters miss or marks outside the window.
  *
  * Usage:
- *   1. NODE_ENV=development bun run build   (keeps perf instrumentation)
+ *   1. bun x --no-install wxt build --browser chrome --mode development
+ *                                             (keeps perf instrumentation)
  *   2. bun run dev:demo                     (background server on :5173)
  *   3. bun scripts/measure-coalescing.ts
  *
  * Output: a JSON report on stdout. Exits 0 even when counts are 0 - a
  * zero-reuse run is a valid measurement, not an error.
  */
-import { existsSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-
-/** The Playwright build actually on disk (same convention as nav-shot.ts). */
-function chromiumExecutable(): string | undefined {
-  const root =
-    process.platform === 'win32'
-      ? join(process.env.LOCALAPPDATA ?? '', 'ms-playwright')
-      : join(homedir(), '.cache', 'ms-playwright');
-  if (!existsSync(root)) return undefined;
-  const dirs = readdirSync(root, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && d.name.startsWith('chromium-'))
-    .map((d) => d.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  if (dirs.length === 0) return undefined;
-  const win = process.platform === 'win32';
-  const sub = win ? 'chrome-win64' : process.platform === 'darwin' ? 'chrome-mac' : 'chrome-linux';
-  const exe = join(root, dirs[dirs.length - 1], sub, win ? 'chrome.exe' : 'chrome');
-  return existsSync(exe) ? exe : undefined;
-}
+import { chromiumExecutable, SANDBOX_ARGS } from './playwright-chromium';
 
 const EXTENSION_PATH =
   process.env.EXTENSION_PATH ?? join(import.meta.dir, '..', '.output', 'chrome-mv3-dev');
@@ -153,8 +136,7 @@ async function main(): Promise<void> {
     args: [
       `--disable-extensions-except=${EXTENSION_PATH}`,
       `--load-extension=${EXTENSION_PATH}`,
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
+      ...SANDBOX_ARGS,
       '--lang=en',
     ],
   });

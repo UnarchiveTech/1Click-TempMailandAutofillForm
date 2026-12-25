@@ -60,13 +60,18 @@ export function buildInputPaths(rootDir: string): string[] {
   return candidates.filter((p) => existsSync(p));
 }
 
-/** Newest mtime (ms epoch) across all files under the given paths, or null. */
-export function newestMtime(paths: readonly string[]): number | null {
+/**
+ * Newest mtime (ms epoch) across all files under the given paths, or null.
+ * `directories` also counts directory mtimes, which is the only trace a deleted
+ * or renamed file leaves behind.
+ */
+export function newestMtime(paths: readonly string[], directories = false): number | null {
   let newest: number | null = null;
   const consider = (mtimeMs: number): void => {
     if (newest === null || mtimeMs > newest) newest = mtimeMs;
   };
   const walkDir = (dir: string): void => {
+    if (directories) consider(statSync(dir).mtimeMs);
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walkDir(full);
@@ -106,7 +111,7 @@ export function staleness(rootDir: string, browser: Browser): StaleStatus {
     };
   }
   const newestOutput = newestOutputMtime(rootDir, browser);
-  const newestInput = newestMtime(buildInputPaths(rootDir));
+  const newestInput = newestMtime(buildInputPaths(rootDir), true);
   if (newestInput === null || newestOutput === null) {
     return { browser, fresh: false, detail: 'could not compare build times', inputAgeMs: null };
   }

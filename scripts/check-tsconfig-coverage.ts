@@ -65,8 +65,10 @@ export function collectExpectedFiles(rootDir: string, scriptsDir: string): strin
   for (const file of collectSourceFiles({ dirs: [rootDir], extensions: ['.ts'], flat: true })) {
     if (/\.config\.ts$/.test(file)) expected.push(canonicalPath(repoAbsolute(file)));
   }
-  if (dirExists(scriptsDir)) {
-    for (const file of collectSourceFiles({ dirs: [scriptsDir], extensions: [...TS_EXTENSIONS] })) {
+  // src/ and tests/ too, so an `exclude` cannot quietly drop part of them.
+  const areas = [scriptsDir, join(rootDir, 'src'), join(rootDir, 'tests')];
+  for (const area of areas.filter(dirExists)) {
+    for (const file of collectSourceFiles({ dirs: [area], extensions: [...TS_EXTENSIONS] })) {
       expected.push(canonicalPath(repoAbsolute(file)));
     }
   }

@@ -77,6 +77,25 @@ async function deliveredMessages(
   );
 }
 
+/**
+ * The address a per-visitor quota is keyed on. One IPv6 subscriber holds a whole
+ * /64, so keying on the full address would let it rotate past every limit.
+ */
+export function quotaAddress(ip: string): string {
+  // IPv4, including the IPv4-mapped spelling.
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head, tail] = ip.toLowerCase().split('::');
+  const groups = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const rest = tail ? tail.split(':') : [];
+    groups.push(...Array(Math.max(0, 8 - groups.length - rest.length)).fill('0'), ...rest);
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => Number.parseInt(group || '0', 16).toString(16))
+    .join(':')}::/64`;
+}
+
 async function readCredential(request: Request, size: number) {
   const length = request.headers.get('content-length');
   if (length !== null && length !== String(size)) return '';
@@ -126,7 +145,7 @@ export function createDemoWorker(inbox = createInboxClient(), send = sendVerific
         const visitor = new Uint8Array(
           await crypto.subtle.digest(
             'SHA-256',
-            new TextEncoder().encode(JSON.stringify([secret, ip]))
+            new TextEncoder().encode(JSON.stringify([secret, quotaAddress(ip)]))
           )
         ).toBase64();
         const result = await run(

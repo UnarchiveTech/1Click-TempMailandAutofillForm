@@ -39,6 +39,8 @@ function newFixtureRoot(): string {
   writeFileSync(join(root, 'wxt.config.ts'), '// config');
   setMtime(join(root, 'src', 'index.ts'), 100);
   setMtime(join(root, 'wxt.config.ts'), 100);
+  // Directory mtimes count too (they are how a deleted source shows up).
+  setMtime(join(root, 'src'), 100);
   return root;
 }
 
@@ -93,6 +95,13 @@ describe('staleness', () => {
     expect(status.fresh).toBe(false);
     expect(status.detail).toContain('source changed');
     expect(status.inputAgeMs).not.toBeNull();
+  });
+
+  test('reports STALE when a source is deleted after the build', () => {
+    const root = newFixtureRoot();
+    buildOutput(root, 'firefox', 200);
+    rmSync(join(root, 'src', 'index.ts'));
+    expect(staleness(root, 'firefox').fresh).toBe(false);
   });
 
   test('a wxt.config.ts change alone marks every browser output stale', () => {

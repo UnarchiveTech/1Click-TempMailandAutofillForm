@@ -21,6 +21,18 @@ describe('workflow supply chain', () => {
     }
   });
 
+  test('every other workflow pins its actions too', () => {
+    // No verified commit hash is recorded in the repository for these two yet.
+    const unpinned = ['rossjrw/pr-preview-action@v1', 'JamesIves/github-pages-deploy-action@v4'];
+    for (const file of readdirSync(workflows).filter((name) => name.endsWith('.yml'))) {
+      const workflow = readFileSync(join(workflows, file), 'utf8');
+      for (const [, reference] of workflow.matchAll(/^\s*(?:-\s*)?uses:\s*([^\s#]+)/gm)) {
+        if (reference.startsWith('./') || unpinned.includes(reference)) continue;
+        expect(reference, `${file}: ${reference}`).toMatch(/@[0-9a-f]{40}$/);
+      }
+    }
+  });
+
   test('every workflow installs the locked dependency graph', () => {
     let installs = 0;
     for (const file of readdirSync(workflows).filter((name) => name.endsWith('.yml'))) {

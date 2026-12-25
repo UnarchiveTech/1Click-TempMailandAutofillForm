@@ -17,9 +17,9 @@
  */
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { chromiumExecutable } from './playwright-chromium';
 
 const ROOT = process.cwd();
 const PORT = Number(process.env.MCP_DEBUG_PORT || 9222);
@@ -31,27 +31,9 @@ if (!existsSync(join(EXT_DIR, 'manifest.json'))) {
   process.exit(1);
 }
 
-function newestPlaywrightChromium(baseDir: string): string | null {
-  try {
-    const dirs = readdirSync(baseDir)
-      .filter((d) => d.startsWith('chromium-'))
-      .sort();
-    for (let i = dirs.length - 1; i >= 0; i--) {
-      const exe = join(baseDir, dirs[i], 'chrome-win64', 'chrome.exe');
-      if (existsSync(exe)) return exe;
-    }
-  } catch {
-    /* dir missing */
-  }
-  return null;
-}
-
-const pwBase = join(homedir(), 'AppData', 'Local', 'ms-playwright');
-// Producers return null (newestPlaywrightChromium, env lookup) or undefined
-// (platform ternaries); the find() below only needs truthiness.
-const candidates: (string | null | undefined)[] = [
+const candidates: (string | undefined)[] = [
   process.env.MCP_CHROME_PATH,
-  newestPlaywrightChromium(pwBase),
+  chromiumExecutable(),
   process.platform === 'darwin'
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : undefined,

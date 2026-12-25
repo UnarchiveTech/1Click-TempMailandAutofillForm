@@ -18,9 +18,8 @@
  *
  *  1. the fill is the theme's `secondary-container`, opaque, and the untouched
  *     row is NOT painted with it;
- *  2. every shadow layer is INSET (so nothing paints outside the row and gets
- *     clipped by the wrapper the ring died in), and there is a bar at the inline
- *     START plus the 1px rim - both in `on-secondary-container`;
+ *  2. the row paints no shape of its own (no bar, rim or shadow): the fill is
+ *     the state;
  *  3. hovering a selected row does NOT change its background;
  *  4. every readable line inside the selected row clears 4:1 on that fill, and
  *     is that same container ink (never a muted `on-surface` grey).
@@ -70,30 +69,12 @@
  * Screenshots land in `.nav-shot/`, a JSON report goes to stdout, and the exit
  * code is non-zero on any failure. Usage: bun scripts/row-selection-shot.ts
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { avatarPx } from '../src/utils/ui/avatar-size';
 import { PORTAL_Z } from '../src/utils/ui/portal-layers.js';
-
-/** The Playwright build actually on disk (see nav-shot.ts for the why). */
-function chromiumExecutable(): string | undefined {
-  const root =
-    process.platform === 'win32'
-      ? join(process.env.LOCALAPPDATA ?? '', 'ms-playwright')
-      : join(homedir(), '.cache', 'ms-playwright');
-  if (!existsSync(root)) return undefined;
-  const dirs = readdirSync(root, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && d.name.startsWith('chromium-'))
-    .map((d) => d.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  if (dirs.length === 0) return undefined;
-  const win = process.platform === 'win32';
-  const sub = win ? 'chrome-win64' : process.platform === 'darwin' ? 'chrome-mac' : 'chrome-linux';
-  const exe = join(root, dirs[dirs.length - 1], sub, win ? 'chrome.exe' : 'chrome');
-  return existsSync(exe) ? exe : undefined;
-}
+import { chromiumExecutable, SANDBOX_ARGS } from './playwright-chromium';
 
 const OUT_DIR = join(import.meta.dir, '..', '.nav-shot');
 const EXTENSION_PATH = join(import.meta.dir, '..', '.output', 'chrome-mv3');
@@ -2257,8 +2238,7 @@ async function main(): Promise<void> {
     args: [
       `--disable-extensions-except=${EXTENSION_PATH}`,
       `--load-extension=${EXTENSION_PATH}`,
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
+      ...SANDBOX_ARGS,
     ],
   });
 

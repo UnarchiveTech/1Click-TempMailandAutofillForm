@@ -373,7 +373,8 @@ function collectContentHandledTypes(): Set<string> {
       if (closeIdx < 0) continue;
       let body = src.slice(openIdx + 1, closeIdx);
       let base = openIdx + 1;
-      const named = callables.get(body.trim());
+      const definitions = callables.get(body.trim()) ?? [];
+      const named = definitions[definitions.length - 1];
       if (
         named &&
         (ts.isArrowFunction(named) ||
@@ -496,7 +497,8 @@ if (validKeys.size === 0) {
 }
 
 const SEND_RE = /\bsendMessage\s*\(/g;
-const VIA_BG_RE = /\bsendMessageViaBg(?:<[^>]*>)?\s*\(/g;
+// The type argument may nest (`<Result<Email[]>>`) or hold an arrow type.
+const VIA_BG_RE = /\bsendMessageViaBg(?:<(?:=>|[^<>]|<(?:=>|[^<>]|<(?:=>|[^<>])*>)*>)*>)?\s*\(/g;
 
 // Both lists come from the shared lister, so this gate reads exactly the files
 // `bun run check` sees - no more (a gitignored probe can't fail it) and no fewer.

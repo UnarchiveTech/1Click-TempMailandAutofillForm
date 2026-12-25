@@ -53,7 +53,7 @@ import ts from 'typescript';
 import { segmentsOfText } from './check-storage-namespace-drift';
 import { collectAbsoluteFiles, REPO_ROOT } from './source-files';
 
-const ROOT = process.cwd();
+const ROOT = REPO_ROOT;
 const SRC_DIR = join(ROOT, 'src');
 const BASELINE_PATH = join(ROOT, 'scripts', 'baselines', 'undo-guards.txt');
 
@@ -95,7 +95,10 @@ function callsGuard(body: ts.Node): boolean {
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      node.expression.text === GUARD_NAME
+      node.expression.text === GUARD_NAME &&
+      // A bare statement (or `void ...`) throws the verdict away: no guard.
+      !ts.isExpressionStatement(node.parent) &&
+      !ts.isVoidExpression(node.parent)
     ) {
       found = true;
       return;
@@ -119,18 +122,22 @@ function isAbsentArg(arg: ts.Expression): boolean {
  * `function NAME(...)`, at any nesting depth. Callbacks merely passed through
  * parameters (plumbing) do NOT resolve, so they read as unguarded - a
  * documented baseline row rather than a special case.
+ *
+ * Every definition of a name is kept: names are not scope-resolved here, so a
+ * later guarded `undo` must not stand in for an earlier unguarded one.
  */
-export function collectCallables(sf: ts.SourceFile): Map<string, ts.Node> {
-  const out = new Map<string, ts.Node>();
+export function collectCallables(sf: ts.SourceFile): Map<string, ts.Node[]> {
+  const out = new Map<string, ts.Node[]>();
+  const add = (name: string, node: ts.Node) => out.set(name, [...(out.get(name) ?? []), node]);
   const scan = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const init = node.initializer;
       if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
-        out.set(node.name.text, init);
+        add(node.name.text, init);
       }
     }
     if (ts.isFunctionDeclaration(node) && node.name) {
-      out.set(node.name.text, node);
+      add(node.name.text, node);
     }
     ts.forEachChild(node, scan);
   };
@@ -161,20 +168,20 @@ export function findUndoRegistrations(text: string, lineOffset: number): UndoReg
       if (undoIdx !== undefined) {
         const arg = node.arguments[undoIdx] as ts.Expression | undefined;
         if (arg && !isAbsentArg(arg)) {
-          let body: ts.Node | undefined;
+          let bodies: (ts.Node | undefined)[] = [];
           if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
-            body = arg.body;
+            bodies = [arg.body];
           } else if (ts.isIdentifier(arg)) {
-            const resolved = callables.get(arg.text);
-            if (resolved) {
-              body = ts.isFunctionDeclaration(resolved)
+            bodies = (callables.get(arg.text) ?? []).map((resolved) =>
+              ts.isFunctionDeclaration(resolved)
                 ? resolved.body
-                : (resolved as ts.ArrowFunction).body;
-            }
+                : (resolved as ts.ArrowFunction).body
+            );
           }
           // Parenthesized / conditional callbacks and unknown identifiers are
           // conservatively UNGUARDED: the gate cannot see through them.
-          const guarded = body ? callsGuard(body) : false;
+          const guarded =
+            bodies.length > 0 && bodies.every((body) => body !== undefined && callsGuard(body));
           const callee = ts.isPropertyAccessExpression(node.expression)
             ? node.expression.getText(sf)
             : (name ?? '(call)');

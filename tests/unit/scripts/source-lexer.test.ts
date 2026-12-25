@@ -261,6 +261,11 @@ describe('scanner wiring - one classifier, no second opinion', () => {
     expect(offenders).toEqual([]);
   });
 
+  test('a regex after a keyword is not read as division', () => {
+    expect(stripComments("return /'/.test(s); // note")).not.toContain('note');
+    expect(stripComments("case /'/.test(s): // note")).not.toContain('note');
+  });
+
   test('every scanner imports the shared classifier', () => {
     const unwired = CONSUMERS.filter(
       (path) => !/from\s+'\.\/source-lexer'/.test(readFileSync(join(PROJECT_ROOT, path), 'utf8'))

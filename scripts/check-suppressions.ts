@@ -45,7 +45,7 @@ import { join, relative } from 'node:path';
 import { collectSourceFiles, repoAbsolute } from './source-files';
 
 const ROOT = process.cwd();
-const SCAN_DIRS = ['src', 'scripts', 'tests'] as const;
+const SCAN_DIRS = ['src', 'scripts', 'tests', 'demo', 'docs-site'] as const;
 const SCAN_EXTS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.svelte', '.css'];
 const BASELINE_PATH = join(ROOT, 'scripts', 'baselines', 'suppressions.txt');
 

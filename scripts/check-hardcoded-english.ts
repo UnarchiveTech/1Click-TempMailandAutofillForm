@@ -215,6 +215,13 @@ function isIntentional(value: string): boolean {
 
 const findings: string[] = [];
 
+/** Run the feature-file scan on one file and return what it reported (tests). */
+export function featureFileFindings(file: string): string[] {
+  const start = findings.length;
+  scanFeatureFile(file);
+  return findings.splice(start);
+}
+
 function report(file: string, lineNo: number, kind: string, value: string): void {
   findings.push(`${relative(process.cwd(), file)}:${lineNo}: ${kind}: ${value}`);
 }
@@ -563,7 +570,6 @@ function scanContentFile(file: string): void {
   const lines = stripComments(readFileSync(file, 'utf8')).split('\n');
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/\bt\(\s*['"]|\btSync\(\s*['"]/.test(line)) continue; // already localized
     for (const m of line.matchAll(DOM_TEXT_ASSIGN_RE)) {
       const value = m[3].trim();
       if (!value) continue;
@@ -624,6 +630,10 @@ const ANY_STRING_RE = /(['"`])([^'"`\n]*?)\1/g;
 /** Catch-body lines that RENDER the error: toasts, dialogs, notifications, error slots. */
 const CATCH_DISPLAY_RE =
   /\b(?:toastStore|showToast|showError|notify|setShowToast|createBrowserNotification|onError|parseError|confirm|alert)\b|\b(?:item|res|result)\.error\s*=/;
+
+/** The caught error handed back to the caller (`{ error: e.message }`), which renders it. */
+const CATCH_PROPAGATE_RE =
+  /\b(?:error|message)\s*:[^,;}]*(?:\b(?:e|err|error)\.message\b|\bString\(\s*(?:e|err|error)\s*\))/;
 
 /** Catch-body lines that only LOG - the English stays in devtools. */
 const CATCH_LOG_ONLY_RE =
@@ -688,13 +698,17 @@ function scanFeatureFile(file: string): void {
   };
 
   for (let i = 0; i < lines.length; i++) {
+    // A `t('…')` call does not clear the whole line: its key is not prose, and
+    // the catch classification below has to see it.
     const line = lines[i];
-    // Lines already using the i18n store are localized.
-    if (/\b(?:t|tSync)\s*\(\s*['"]/.test(line)) continue;
 
     // ── Classify the open catch handler, line by line ────────────────────
     if (pendingCatch && !pendingCatch.closed) {
-      if (CATCH_DISPLAY_RE.test(line)) pendingCatch.display = true;
+      if (
+        CATCH_DISPLAY_RE.test(line) ||
+        (CATCH_PROPAGATE_RE.test(line) && !CATCH_LOG_ONLY_RE.test(line))
+      )
+        pendingCatch.display = true;
       if (/\bthrow\b/.test(line)) pendingCatch.rethrow = true;
       if (CATCH_LOG_ONLY_RE.test(line)) pendingCatch.logOnly = true;
       if (CATCH_LOCALIZED_MSG_RE.test(line)) pendingCatch.localized = true;

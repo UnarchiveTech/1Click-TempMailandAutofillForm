@@ -33,7 +33,11 @@ import { collectSourceFiles, repoAbsolute } from './source-files';
 const ROOT = join(import.meta.dir, '..');
 const LOCALES_DIR = join(ROOT, 'src', 'locales');
 const SOURCE_LOCALE = 'en';
-const LOCALES = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'th', 'zh'];
+const LOCALES = collectSourceFiles({
+  dirs: ['src/locales'],
+  extensions: ['.json'],
+  flat: true,
+}).map((file) => file.slice(file.lastIndexOf('/') + 1, -'.json'.length));
 
 /**
  * File types scanned for key references.
@@ -132,7 +136,7 @@ function isReferenced(key: string): boolean {
     return true;
   }
   for (const { first, last } of templateSegs) {
-    if (first && /\.|_$/.test(first)) {
+    if (first && /[._]$/.test(first)) {
       if (last && key.startsWith(first) && key.endsWith(last)) {
         seen.add(key);
         return true;

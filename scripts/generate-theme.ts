@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DEFAULT_PRIMARY_COLOR } from '../src/utils/theme/color-utils.js';
 import {
   argbFromHex,
@@ -196,7 +197,7 @@ console.log('\n=== GENERATED THEMES ===');
 console.log(allCSS);
 
 // Write to file
-writeFileSync('src/styles/theme.css', allCSS);
+writeFileSync(join(import.meta.dir, '..', 'src', 'styles', 'theme.css'), allCSS);
 console.log('\nThemes saved to src/styles/theme.css');
 console.log(
   'Available themes: light-standard, light-medium, light-high, dark-standard, dark-medium, dark-high'

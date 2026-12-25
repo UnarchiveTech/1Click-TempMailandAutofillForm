@@ -157,11 +157,32 @@ function verifyReleaseState(currentVersion: string): void {
   console.log(`✓ Latest tag ${latestTag} matches package.json version ${currentVersion}`);
 }
 
+/**
+ * --tag/--push commit the bump before tagging, so they need a clean tree (the
+ * commit must hold the version change and nothing else) and an unused tag.
+ * Checked BEFORE package.json is written, so a refusal leaves nothing behind.
+ */
+function assertTaggable(version: string): void {
+  if (runGitCapture(['status', '--porcelain']).trim()) {
+    console.error('✗ --tag/--push need a clean working tree. Commit or stash your changes first.');
+    process.exit(1);
+  }
+  if (runGitCapture(['tag', '--list', `v${version}`]).trim()) {
+    console.error(`✗ Tag v${version} already exists.`);
+    process.exit(1);
+  }
+}
+
 function gitTag(version: string, opts: { tag: boolean; push: boolean }): void {
   if (!opts.tag && !opts.push) return;
   const tagName = `v${version}`;
   try {
     if (opts.tag) {
+      // The tag must point at a commit that carries this version: the release
+      // workflow rejects a tag that disagrees with package.json.
+      runGit(['commit', '-m', `chore: release ${tagName}`, '--', 'package.json'], {
+        okMessage: `Committed package.json for ${tagName}`,
+      });
       runGit(['tag', '-a', tagName, '-m', `Release ${tagName}`], {
         okMessage: `Created tag ${tagName}`,
       });
@@ -236,7 +257,8 @@ Kinds:
 
 Flags:
   --preid=<id>   Prerelease identifier (default: rc)
-  --tag          Create a v<version> git tag after bumping
+  --tag          Commit package.json and create a v<version> git tag (needs
+                 a clean working tree)
   --push         Push branch and tag to origin (implies --tag)
   --check        Verify release state (clean tree + latest tag matches
                  package.json) and fail early on mismatch
@@ -284,6 +306,8 @@ if (args.dryRun) {
   console.log('(dry run - no changes written)');
   process.exit(0);
 }
+
+if (args.tag || args.push) assertTaggable(next);
 
 await writeVersion(next);
 gitTag(next, { tag: args.tag || args.push, push: args.push });

@@ -34,6 +34,21 @@ const scan = (text: string, lineOffset = 0) => findUndoRegistrations(text, lineO
 // ---------------------------------------------------------------------------
 
 describe('findUndoRegistrations', () => {
+  test('a guard whose result is ignored does not count', () => {
+    const regs = scan(
+      `showToast('deleted', 'success', async () => { isUndoCurrent(g); await restore(); });`
+    );
+    expect(regs[0]?.guarded).toBe(false);
+  });
+
+  test('every same-named callback must be guarded, not just the last one', () => {
+    const regs = scan(`
+      function a() { const undo = () => restore(); showToast('x', 'success', undo); }
+      function b() { const undo = () => { if (!isUndoCurrent(g)) return; restore(); }; }
+    `);
+    expect(regs[0]?.guarded).toBe(false);
+  });
+
   test('a bare showToast call with no undo arg is not a registration', () => {
     expect(scan(`showToast('saved', 'success');`)).toHaveLength(0);
     expect(scan(`showToast('saved');`)).toHaveLength(0);

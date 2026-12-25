@@ -18,6 +18,10 @@ test('browser suites wait only for their matching build and validation requires 
   expect(jobs['e2e-chrome'].needs).toEqual(['build-chrome', 'browser-shard-plan']);
   expect(jobs['e2e-firefox'].needs).toBe('build-firefox');
   expect(jobs['e2e-webkit'].needs).toBe('build-safari');
+  // Every E2E job gates the required `validate` check.
+  for (const name of Object.keys(jobs).filter((job) => job.startsWith('e2e-'))) {
+    expect(jobs.validate.needs).toContain(name);
+  }
   expect(jobs['save-browser-timings'].needs).toEqual([
     'e2e-chrome',
     'e2e-mirror-chrome',

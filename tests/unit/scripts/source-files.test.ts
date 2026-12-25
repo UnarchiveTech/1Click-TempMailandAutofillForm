@@ -106,6 +106,8 @@ const DISCOVERY_EXCEPTIONS = new Map<string, string>([
 const NAMED_INPUTS = new Map<string, string>([
   ['check-branch-protection.ts', 'reads the git remote; no working-tree paths at all'],
   ['check-providers.ts', 'reads src/config/providers.jsonc by name'],
+  ['check-version-parity.ts', 'reads release.yml and the sanitizer module by name'],
+  ['mirror-locales.ts', 'reads src/locales/<locale>.json for each locale it declares'],
 ]);
 
 /** Any of the three ways a script can find files. */
@@ -136,20 +138,24 @@ describe('the shared lister answers as git does', () => {
     }
   });
 
-  test('a tracked file an ignore rule matches is STILL ignored (the `--no-index` trade)', () => {
-    // Without `--no-index` git shields tracked paths from its own patterns, so a
-    // tracked file under an ignored directory would read as not-ignored and the
-    // gates would contradict biome (which skips `audit/AUDIT.md`, verified).
-    // This asserts the module takes the pattern-only side, and that the shield is
-    // real - otherwise the choice would be arbitrary rather than deliberate.
-    const trackedIgnored = git(['ls-files', '-i', '-c', '--exclude-standard'])
-      .split('\n')
-      .filter(Boolean);
-    if (trackedIgnored.length === 0) return; // nothing to disagree about today
-    const sample = trackedIgnored[0] as string;
-    expect(git(['check-ignore', sample]).trim()).toBe(''); // git's default shields it
-    expect(isIgnored(sample)).toBe(true); // the module follows the pattern
-  });
+  const trackedIgnored = git(['ls-files', '-i', '-c', '--exclude-standard'])
+    .split('\n')
+    .filter(Boolean);
+
+  // Shows as skipped, not passed, when there is no tracked-ignored file to compare.
+  test.skipIf(trackedIgnored.length === 0)(
+    'a tracked file an ignore rule matches is STILL ignored (the `--no-index` trade)',
+    () => {
+      // Without `--no-index` git shields tracked paths from its own patterns, so a
+      // tracked file under an ignored directory would read as not-ignored and the
+      // gates would contradict biome (which skips `audit/AUDIT.md`, verified).
+      // This asserts the module takes the pattern-only side, and that the shield is
+      // real - otherwise the choice would be arbitrary rather than deliberate.
+      const sample = trackedIgnored[0] as string;
+      expect(git(['check-ignore', sample]).trim()).toBe(''); // git's default shields it
+      expect(isIgnored(sample)).toBe(true); // the module follows the pattern
+    }
+  );
 
   test("biome's own config ignore list is honoured too (a second channel)", () => {
     // `.gitignore` is not the only way a file is already invisible to the tooling:

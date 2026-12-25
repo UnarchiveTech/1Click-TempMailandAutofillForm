@@ -37,7 +37,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # check-change-notes diffs the push's before-SHA against HEAD; full
           # history makes that commit reachable.
@@ -48,12 +48,12 @@ jobs:
         run: echo "CHANGE_NOTES_BASE=${{ github.event.before }}" >> "$GITHUB_ENV"
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
 
       - name: Cache Bun dependencies
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.bun/install/cache
@@ -69,7 +69,7 @@ jobs:
         # Exact-commit key: only a re-run of this commit can hit (new commits
         # miss). Entries are validated against the tree fingerprint inside the
         # runner, so even a restored stale cache is a miss, never a skipped gate.
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .cache/audit
           key: audit-${{ runner.os }}-${{ github.sha }}
@@ -85,6 +85,10 @@ jobs:
 
       - name: "Run lightweight checks (audit: biome + all check-* scripts)"
         run: bun run audit
+        env:
+          # For check-branch-protection (a live read; see that script).
+          GH_TOKEN: ${{ github.token }}
+          REQUIRE_BRANCH_PROTECTION: ${{ vars.REQUIRE_BRANCH_PROTECTION }}
 
       - name: Run TypeScript type check
         run: bun run typecheck

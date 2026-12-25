@@ -87,8 +87,11 @@ describe('check-storage-namespace-drift const resolution', () => {
     // BOTH real keys must be present - per-file shadowing prevents masking.
     expect(inventory.setKeys.get('local')?.has('smartAutofillSettingsInitialized')).toBe(true);
     expect(inventory.setKeys.get('local')?.has('selectedProvider')).toBe(true);
-    // Imported-but-undeclared KEY still resolves via the global pool.
-    expect(inventory.setKeys.get('local')?.has('selectedProvider')).toBe(true);
+    // Imported-but-undeclared KEY still resolves via the global pool. Scanned
+    // alone, because file B's own write would satisfy the line above anyway.
+    const imported = createInventory();
+    scanText(FILE_C, TEXT_C, resolveConstsForFile(FILE_C, constsByFile, globalPool), imported);
+    expect([...(imported.setKeys.get('local')?.keys() ?? [])]).toEqual(['selectedProvider']);
   });
 
   test("the storage layer's retrying wrapper counts as a LOCAL set", () => {

@@ -113,7 +113,13 @@ for (const file of walk(TESTS_DIR)) {
   // Skip a single blank line so the block sits directly under the imports.
   const insertAt = lines[anchor + 1]?.trim() === '' ? anchor + 2 : anchor + 1;
   lines.splice(insertAt, 0, `\n${BLOCK}`);
-  const next = lines.join('\n').replace(/\n{3,}/g, '\n\n');
+  // Collapse blank runs only around the insertion: later in the file they may be
+  // template-literal content.
+  const head = lines
+    .slice(0, insertAt + 2)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n');
+  const next = [head, ...lines.slice(insertAt + 2)].join('\n');
 
   edited.push(rel);
   if (WRITE) writeFileSync(file, next, 'utf8');

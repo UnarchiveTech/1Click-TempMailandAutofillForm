@@ -10,33 +10,38 @@ on:
         type: boolean
         default: true
 
+# The job that runs the pull request's code gets a read-only token; only the
+# small publish job can write.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: docs-preview-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  docs-preview:
+  build:
     runs-on: ubuntu-latest
     # Fork PRs get a read-only token - pr-preview-action cannot comment or
     # publish for them, so only build previews for same-repo PRs / dispatches.
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.action != 'closed' &&
+      (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       DOCS_BASE_PATH: ${{ github.event_name == 'pull_request' && format('/pr-preview/pr-{0}/', github.event.number) || '' }}
+    outputs:
+      preview: ${{ steps.scope.outputs.preview }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # On open PRs the checkout is the merge commit, whose first parent is
-          # the base revision. Keep close events available for preview cleanup.
+          # the base revision.
           fetch-depth: 2
+          persist-credentials: false
 
       - name: Select documentation preview work
         id: scope
-        if: github.event.action != 'closed'
         env:
           REFRESH_SCREENSHOTS: ${{ inputs.refresh_screenshots && 'true' || 'false' }}
         run: |
@@ -67,13 +72,13 @@ jobs:
 
       - name: Setup Bun
         if: steps.scope.outputs.preview == 'true'
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
 
       - name: Cache Bun dependencies
         if: steps.scope.outputs.preview == 'true'
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.bun/install/cache
@@ -108,16 +113,39 @@ jobs:
 
       - name: Upload documentation artifact
         if: steps.scope.outputs.preview == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: 1click-docs-preview
           path: docs-site/dist
+          include-hidden-files: true
           if-no-files-found: error
+
+  publish:
+    needs: build
+    # Runs after a successful build, or on close (build skipped) for cleanup.
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'closed' ||
+      (needs.build.result == 'success' && needs.build.outputs.preview == 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Download documentation artifact
+        if: github.event.action != 'closed'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: 1click-docs-preview
+          path: docs-site/dist
 
       # Requires GitHub Pages to be enabled for the repository. The action
       # publishes a temporary /pr-preview/pr-${{ github.event.number }}/ URL.
       - name: Publish PR preview
-        if: github.event_name == 'pull_request' && (github.event.action == 'closed' || steps.scope.outputs.preview == 'true')
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: docs-site/dist/

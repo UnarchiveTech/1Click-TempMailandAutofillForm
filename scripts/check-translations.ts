@@ -231,10 +231,14 @@ for (const file of otherFiles) {
   const missingVars: Array<{ key: string; expected: string[]; got: string[] }> = [];
   for (const [key, sourceStr] of sourceKeys.entries()) {
     const expectedVars = extractVars(sourceStr);
-    if (expectedVars.size === 0) continue;
-
     const localeStr = localeKeys.get(key);
-    if (!localeStr) continue; // already caught as missing key above
+    if (localeStr === undefined) continue; // already caught as missing key above
+
+    // An empty translation of non-empty source renders as nothing.
+    if (!localeStr.trim() && sourceStr.trim()) {
+      missing.push(key);
+      continue;
+    }
 
     const gotVars = extractVars(localeStr);
     const missingInLocale = [...expectedVars].filter((v) => !gotVars.has(v));

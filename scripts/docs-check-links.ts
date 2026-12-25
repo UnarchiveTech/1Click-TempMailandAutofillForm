@@ -42,6 +42,7 @@ async function main() {
   const files = await filesUnder(DIST_DIR);
   const htmlFiles = files.filter((file) => file.endsWith('.html'));
   const failures: string[] = [];
+  let checked = 0;
 
   for (const file of htmlFiles) {
     const html = await readFile(file, 'utf8');
@@ -54,6 +55,7 @@ async function main() {
     for (const reference of references) {
       const target = targetPath(reference);
       if (!target) continue;
+      checked += 1;
       if (!(await existsAsFileOrDirectory(target))) {
         failures.push(`${relative(ROOT, file)} -> ${reference}`);
       }
@@ -67,7 +69,16 @@ async function main() {
     return;
   }
 
-  console.log(`Documentation links validated (${htmlFiles.length} HTML pages).`);
+  if (checked === 0) {
+    // A base-path mismatch makes every reference look external: that is not a pass.
+    console.error(`No link under base path "${BASE_PATH}" was found - nothing was validated.`);
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(
+    `Documentation links validated (${htmlFiles.length} HTML pages, ${checked} references).`
+  );
 }
 
 await main();

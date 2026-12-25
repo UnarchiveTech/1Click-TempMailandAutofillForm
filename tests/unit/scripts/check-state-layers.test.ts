@@ -208,6 +208,16 @@ describe('applyPressedTreatments - the codemod', () => {
     expect(source).toContain(`hover:bg-md-surface-variant active:brightness-95'`);
   });
 
+  test('class={...} expressions are scanned too', () => {
+    const src = "<button class={on ? 'hover:bg-md-surface-variant' : ''}>a</button>";
+    expect(findStateLayerViolations(src)).toHaveLength(1);
+  });
+
+  test('the codemod leaves non-buttons alone', () => {
+    const src = '<div class="hover:bg-md-surface-variant">a</div>';
+    expect(applyPressedTreatments(src)).toEqual({ source: src, insertions: 0 });
+  });
+
   test('round-trip: after the codemod, no violations remain', () => {
     const src = [
       '<button class="px-2 hover:bg-md-surface-variant/50 rounded-lg">a</button>',

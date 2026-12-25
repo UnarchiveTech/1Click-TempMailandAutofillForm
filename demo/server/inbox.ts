@@ -42,6 +42,26 @@ function bundledTargets(provider?: string, instanceId?: string): ProviderTarget[
     });
 }
 
+/** Above the largest legitimate answer (a raw source is used up to 1M chars). */
+export const MAX_RESPONSE_BYTES = 4_000_000;
+
+async function readJson(response: Response): Promise<unknown> {
+  const reader = response.body?.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  while (reader) {
+    const part = await reader.read();
+    if (part.done) break;
+    size += part.value.byteLength;
+    if (size > MAX_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error('inbox-provider-response-too-large');
+    }
+    chunks.push(new Uint8Array(part.value));
+  }
+  return new Response(new Blob(chunks)).json();
+}
+
 export function createInboxClient(
   send: (url: URL, init?: RequestInit) => Promise<Response> = fetch
 ) {
@@ -75,7 +95,7 @@ export function createInboxClient(
       signal: AbortSignal.timeout(4000),
     });
     if (!response.ok) throw new Error('inbox-provider-unavailable');
-    const data: unknown = await response.json();
+    const data = await readJson(response);
     checkForErrors(data, operation.errorHandling);
     if (operation.response.successPath && !extractPath(data, operation.response.successPath)) {
       throw new Error('inbox-provider-error');
@@ -185,7 +205,7 @@ export function createInboxClient(
         .filter((id) => id && (!sequence || Number(id) > since));
       if (sequence) ids.sort((a, b) => Number(a) - Number(b));
 
-      return Promise.all(
+      const details = await Promise.allSettled(
         ids.slice(0, 10).map(async (id) => {
           const detail = await get(detailOperation, { [detailItemIdParam]: id });
           const mail = message(detail, fetching.detailResponseMapping, id);
@@ -207,6 +227,15 @@ export function createInboxClient(
           return mail;
         })
       );
+      const mails = [];
+      for (const detail of details) {
+        if (detail.status === 'fulfilled') mails.push(detail.value);
+        // With a sequence cursor, returning a later message would skip this one.
+        else if (sequence) break;
+      }
+      const failed = details.find((detail) => detail.status === 'rejected');
+      if (failed && mails.length === 0) throw failed.reason;
+      return mails;
     },
   };
 }

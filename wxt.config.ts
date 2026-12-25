@@ -210,7 +210,7 @@ export default defineConfig({
     },
     content_security_policy: {
       extension_pages:
-        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https:;",
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https:;",
     },
     // The MAIN-world WebMCP page script (webmcp-page.unlisted.ts) is injected
     // into web pages by the webmcp-bridge content script as a `<script src>`
@@ -269,9 +269,9 @@ export default defineConfig({
       'https://alphac.qd.je/*',
       'https://raceco.dpdns.org/*',
       'https://burner.kiwi/*',
-      ...(process.env.NODE_ENV !== 'production'
-        ? ['http://localhost/*', 'http://127.0.0.1/*']
-        : []),
+      // Keyed on the build mode, not NODE_ENV: a stray NODE_ENV in the shell
+      // must not ship these in a release build.
+      ...(env.mode !== 'production' ? ['http://localhost/*', 'http://127.0.0.1/*'] : []),
     ],
     // Firefox 115–127 reads optional hosts from optional_permissions in MV3.
     ...(env.browser === 'firefox'

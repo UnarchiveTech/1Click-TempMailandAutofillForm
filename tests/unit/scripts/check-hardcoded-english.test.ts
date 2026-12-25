@@ -18,11 +18,38 @@
  * themselves - because a rule that flagged those would be a rule people disable.
  */
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { findRenderedComments } from '../../../scripts/check-hardcoded-english';
+import {
+  featureFileFindings,
+  findRenderedComments,
+} from '../../../scripts/check-hardcoded-english';
 
 const ROOT = process.cwd();
+
+test('a catch that returns the raw error message to its caller is reported', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'english-catch-'));
+  const file = join(dir, 'thing.ts');
+  writeFileSync(
+    file,
+    [
+      'export async function run() {',
+      '  try {',
+      "    if (!ready) throw new Error('The mailbox could not be opened');",
+      '  } catch (e) {',
+      '    return { success: false, error: e.message };',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+  );
+  try {
+    expect(featureFileFindings(file).length).toBeGreaterThan(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 /** The reported lines, in order. */
 function lines(source: string): number[] {

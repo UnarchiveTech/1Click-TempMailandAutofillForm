@@ -33,7 +33,9 @@
  *     than repository content (same tree, different base/status => different
  *     verdict);
  *   - `check-branch-protection`, which reads GitHub's live settings, an input no
- *     repository fingerprint can see.
+ *     repository fingerprint can see;
+ *   - `check-storage-namespace-drift`, whose claims come from the gitignored
+ *     `audit/AUDIT_REPORT.md`, which the tree fingerprint does not include.
  *
  * Each gate keeps its last `AUDIT_CACHE_ENTRIES` (3) trees, so A -> B -> A hits.
  * Before the chain runs, `pruneStaleEntries` deletes entries no live gate can
@@ -86,7 +88,11 @@ export const AUDIT_CACHE_ENTRIES = 3;
 const ALWAYS_INPUTS = ['scripts/', 'package.json', 'bun.lock', '.gitignore'] as const;
 
 /** Gates whose verdict is not a pure function of repository content. */
-const NEVER_CACHED = new Set(['check-change-notes', 'check-branch-protection']);
+const NEVER_CACHED = new Set([
+  'check-change-notes',
+  'check-branch-protection',
+  'check-storage-namespace-drift',
+]);
 
 /** True when a gate may be served from the cache. */
 export function isCacheableGate(name: string): boolean {

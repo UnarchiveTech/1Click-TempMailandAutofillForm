@@ -25,12 +25,12 @@ on:
         type: boolean
         default: false
 
-# Same-ref retriggers (e.g. a re-pushed tag or a new dispatch on the same
-# branch) cancel the older run - the newest build is authoritative. Store
-# submissions get their own single-flight group in the `submit` job below.
+# Same-ref tag retriggers cancel the older run - the newest build is
+# authoritative. Manual runs are never cancelled: one may be part-way through a
+# store upload. Store submissions also have their own single-flight group.
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: true
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   # Safe default - every job below overrides with the least privilege it needs.
@@ -301,13 +301,17 @@ jobs:
         id: release_exists
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # This job has no checkout, so gh needs to be told the repository.
+          GH_REPO: ${{ github.repository }}
+          # Via env, never interpolated into the script: a tag may hold `$()`.
+          TAG: ${{ github.ref_name }}
         run: |
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+          if gh release view "$TAG" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Release ${{ github.ref_name }} already exists - will refresh assets only."
+            echo "Release $TAG already exists - will refresh assets only."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "Release ${{ github.ref_name }} does not exist yet - will create it."
+            echo "Release $TAG does not exist yet - will create it."
           fi
 
       - name: Create GitHub Release
@@ -332,11 +336,14 @@ jobs:
         if: steps.release_exists.outputs.exists == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
-          gh release upload "${{ github.ref_name }}" \
-            chrome-extension-${{ needs.version.outputs.version }}.zip \
-            firefox-extension-${{ needs.version.outputs.version }}.zip \
-            safari-extension-${{ needs.version.outputs.version }}.zip \
+          gh release upload "$TAG" \
+            "chrome-extension-${RELEASE_VERSION}.zip" \
+            "firefox-extension-${RELEASE_VERSION}.zip" \
+            "safari-extension-${RELEASE_VERSION}.zip" \
             --clobber
 
   # ─── Optional: auto-submit Chrome + Firefox to the stores ────────────────
@@ -352,12 +359,20 @@ jobs:
   submit:
     name: Submit to stores (Chrome + Firefox)
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    # Store secrets are used only after the build matrix (lint, typecheck,
+    # translations, tests) passed, and only from main or a release tag.
+    needs: [version, build]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # Add required reviewers to this environment in the repository settings.
+    environment: store-submit
     timeout-minutes: 30
-    # Single-flight: never let two dispatches submit the same version at once.
+    # Single-flight: never let two dispatches submit at once, and never cancel
+    # an upload part-way.
     concurrency:
       group: store-submit
-      cancel-in-progress: true
+      cancel-in-progress: false
     # Reads the repo only - store uploads authenticate with the secrets below,
     # never with the GitHub token.
     permissions:

@@ -38,29 +38,11 @@
  * NOTE: `popup/index.html` pins `<meta name="viewport" content="width=360">`, so
  * the document lays out at 360 whatever window size is asked for.
  */
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import type { Address } from '../src/utils/types.js';
-
-/** The Playwright build actually on disk (see nav-shot.ts for the why). */
-function chromiumExecutable(): string | undefined {
-  const root =
-    process.platform === 'win32'
-      ? join(process.env.LOCALAPPDATA ?? '', 'ms-playwright')
-      : join(homedir(), '.cache', 'ms-playwright');
-  if (!existsSync(root)) return undefined;
-  const dirs = readdirSync(root, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && d.name.startsWith('chromium-'))
-    .map((d) => d.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  if (dirs.length === 0) return undefined;
-  const win = process.platform === 'win32';
-  const sub = win ? 'chrome-win64' : process.platform === 'darwin' ? 'chrome-mac' : 'chrome-linux';
-  const exe = join(root, dirs[dirs.length - 1], sub, win ? 'chrome.exe' : 'chrome');
-  return existsSync(exe) ? exe : undefined;
-}
+import { chromiumExecutable, SANDBOX_ARGS } from './playwright-chromium';
 
 const OUT_DIR = join(import.meta.dir, '..', '.nav-shot');
 const EXTENSION_PATH = join(import.meta.dir, '..', '.output', 'chrome-mv3');
@@ -236,8 +218,7 @@ async function main(): Promise<void> {
     args: [
       `--disable-extensions-except=${EXTENSION_PATH}`,
       `--load-extension=${EXTENSION_PATH}`,
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
+      ...SANDBOX_ARGS,
       '--lang=en',
     ],
   });
@@ -706,7 +687,6 @@ async function main(): Promise<void> {
       if (entry.name !== TAG)
         problems.push(`${account.address} still writes the tag as ${entry.name}`);
     }
-    if (entries.length === 0) problems.push(`${account.address} lost the tag from tags[]`);
   }
 
   const carriers = after.filter((account) => tagEntries(account).length > 0);
