@@ -373,3 +373,15 @@ describe('filterEmails sorting', () => {
     expect(filterEmails(same, { sortBy: 'newest' }).map((e) => e.id)).toEqual(['a', 'z']);
   });
 });
+
+test('date-only filter bounds are the local calendar day', () => {
+  const at = (day: number, hour: number) =>
+    makeEmail({ id: `d${day}-${hour}`, received_at: new Date(2026, 11, day, hour).getTime() });
+  const mail = [at(1, 0), at(1, 23), at(2, 0)];
+  const ids = filterEmails(mail, {
+    dateFrom: '2026-12-01',
+    dateTo: '2026-12-01',
+    sortBy: 'oldest',
+  }).map((e) => e.id);
+  expect(ids).toEqual(['d1-0', 'd1-23']);
+});

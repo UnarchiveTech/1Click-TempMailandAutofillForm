@@ -50,7 +50,10 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { deleteIdentities } = await import('@/features/identities/identity-actions.js');
+const { deleteIdentities, saveIdentity, setDefaultIdentity } = await import(
+  '@/features/identities/identity-actions.js'
+);
+const { decrypt } = await import('@/utils/security/crypto.js');
 const extension = fakeBrowser as Parameters<typeof deleteIdentities>[0];
 
 type IdentitySetters = Parameters<typeof deleteIdentities>[2];
@@ -161,5 +164,37 @@ describe('deleteIdentities', () => {
     expect(store.identities).toEqual([identitiesForTest[1]]);
     expect(store.selectedIdentityId).toBe('two');
     expect(selectedSetterCalls).toBe(0);
+  });
+});
+
+describe('saveIdentity and setDefaultIdentity', () => {
+  const identity = (id: string) => ({
+    id,
+    name: id,
+    firstNames: '',
+    lastNames: '',
+    username: null,
+    useRandomPassword: false,
+    isDefault: false,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+  const setters: IdentitySetters = { setIdentities: () => {}, setSelectedIdentityId: () => {} };
+
+  test('encrypts the typed password itself and never stores it in the clear', async () => {
+    await saveIdentity(extension, identity('one') as never, setters, 'Secret-pass-1!');
+    const [saved] = store.identities as Array<{ customPassword: string }>;
+    expect(saved.customPassword).not.toContain('Secret-pass-1!');
+    expect(await decrypt(saved.customPassword)).toBe('Secret-pass-1!');
+  });
+
+  test('sets the default from the stored list, not from a caller snapshot', async () => {
+    store.identities = [{ ...identity('one'), customPassword: 'current' }, identity('two')];
+    await setDefaultIdentity(extension, 'two', setters);
+    expect(store.identities).toMatchObject([
+      { id: 'one', isDefault: false, customPassword: 'current' },
+      { id: 'two', isDefault: true },
+    ]);
+    expect(store.selectedIdentityId).toBe('two');
   });
 });

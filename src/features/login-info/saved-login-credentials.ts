@@ -214,7 +214,12 @@ export async function findSiteReplayForDomain(
     // Filter metadata before decrypting: opening one login page must not
     // decrypt every saved password, nor passwords tied to unavailable inboxes.
     // The original list order is retained for the user's list-order preference.
-    const decrypted = await decryptCredentials(rawDomainMatches.filter(isAddressLive));
+    // A sign-up that never submitted or was rejected has no account to replay.
+    const isReplayable = (item: CredentialsHistoryItem): boolean =>
+      isAddressLive(item) &&
+      item.signupStatus !== 'pending_submit' &&
+      item.signupStatus !== 'failed';
+    const decrypted = await decryptCredentials(rawDomainMatches.filter(isReplayable));
     const domainMatches = decrypted.filter((item) => {
       if (!item.password) return false;
       if (!domainMatchesHost(item.domain || '', want)) return false;

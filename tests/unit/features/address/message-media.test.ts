@@ -8,5 +8,7 @@ test('message media requires explicit permission and uses exact sender domains',
   expect(allowedMessageMedia(false, 'always', false)).toBe(true);
   expect(allowedMessageMedia(true, undefined, false)).toBe(true);
   expect(messageMediaDomain('Sender <news@Updates.Example.com>')).toBe('updates.example.com');
+  expect(messageMediaDomain('a@163.com')).toBe('163.com');
+  expect(messageMediaDomain('a@mail2.shop.com')).toBe('mail2.shop.com');
   expect(messageMediaDomain('Sender')).toBeNull();
 });

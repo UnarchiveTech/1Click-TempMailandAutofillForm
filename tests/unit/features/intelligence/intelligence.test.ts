@@ -89,14 +89,20 @@ describe('Provider health score', () => {
 });
 
 describe('Notification quiet hours', () => {
-  test('quiet hours returns boolean', () => {
+  test('quiet hours wrap midnight', () => {
     const settings: NotificationIntelligenceSettings = {
       ...DEFAULT_NOTIFICATION_INTELLIGENCE,
       quietHoursEnabled: true,
       quietHoursStart: 22,
       quietHoursEnd: 8,
     };
-    expect(typeof isInQuietHours(settings)).toBe('boolean');
+    const at = (hour: number) => new Date(2026, 0, 15, hour).getTime();
+    expect([23, 7, 8, 12].map((hour) => isInQuietHours(settings, at(hour)))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   test('OTP detection', () => {
@@ -132,4 +138,15 @@ describe('Site rule domain patterns', () => {
     expect(hostMatchesPattern('example.com', '*.example.com')).toBe(true);
     expect(hostMatchesPattern('notexample.com', '*.example.com')).toBe(false);
   });
+});
+
+test('the selected provider is kept when no health history argues against it', async () => {
+  const { resolveCreateProvider } = await import('@/features/intelligence/provider-health.js');
+  await expect(
+    resolveCreateProvider({
+      providerIds: ['first', 'selected'],
+      preferProviderId: 'selected',
+      forceHealthPick: true,
+    })
+  ).resolves.toEqual({ providerId: 'selected', reason: 'prefer' });
 });

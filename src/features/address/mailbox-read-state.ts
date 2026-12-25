@@ -15,7 +15,6 @@ import {
   refreshEmailStorageMetadataForAddress,
   refreshEmailStorageMetadataForAddresses,
   resolveBagKey,
-  setEmailReadState,
 } from '@/utils/storage/storage-keys.js';
 import type { Address, Email } from '@/utils/types.js';
 
@@ -29,7 +28,22 @@ export interface MailboxReadStateDeps {
   getUnreadByAddress: () => Record<string, number>;
   setUnreadByAddress: (counts: Record<string, number>) => void;
   persistQueuedReadState: (emailId: string, addresses: string[], read: boolean) => Promise<void>;
+  /** Write every queued op, so metadata is computed from all of them. */
+  flushReadStates: () => Promise<void>;
   archiveOnRead?: (email: Email) => Promise<void>;
+}
+
+/**
+ * Recompute one inbox's metadata after the queue has landed: computing it from
+ * a map read before earlier queued ops were written leaves the count one high.
+ */
+async function refreshReadMetadata(deps: MailboxReadStateDeps, address: string): Promise<void> {
+  await deps.flushReadStates();
+  await refreshEmailStorageMetadataForAddress(
+    findAddressByEmail(deps.getAccounts(), deps.getAllAddresses(), address)?.id || '',
+    address,
+    await getReadEmailsMap()
+  );
 }
 
 /**
@@ -91,14 +105,8 @@ export async function persistEmailRead(deps: MailboxReadStateDeps, email: Email)
     const inboxAddress = email.original_inbox || deps.getSelectedEmail();
     const wasUnread = !isEmailRead(readEmails, email.id, inboxAddress);
     const addresses = [inboxAddress];
-    setEmailReadState(readEmails, email.id, addresses, true);
     await deps.persistQueuedReadState(email.id, addresses, true);
-
-    await refreshEmailStorageMetadataForAddress(
-      findAddressByEmail(deps.getAccounts(), deps.getAllAddresses(), inboxAddress)?.id || '',
-      inboxAddress,
-      readEmails
-    );
+    await refreshReadMetadata(deps, inboxAddress);
 
     if (wasUnread) {
       try {
@@ -137,16 +145,9 @@ export async function persistEmailUnread(
   email: Email
 ): Promise<boolean> {
   try {
-    const readEmails = await getReadEmailsMap();
     const inboxAddress = email.original_inbox || deps.getSelectedEmail();
-    const addresses = [inboxAddress];
-    setEmailReadState(readEmails, email.id, addresses, false);
-    await deps.persistQueuedReadState(email.id, addresses, false);
-    await refreshEmailStorageMetadataForAddress(
-      findAddressByEmail(deps.getAccounts(), deps.getAllAddresses(), inboxAddress)?.id || '',
-      inboxAddress,
-      readEmails
-    );
+    await deps.persistQueuedReadState(email.id, [inboxAddress], false);
+    await refreshReadMetadata(deps, inboxAddress);
   } catch (error) {
     logError('Failed to persist email unread state', error);
     return false;

@@ -122,6 +122,29 @@ describe('primary action button selection', () => {
     stop();
     expect(progress).toHaveLength(0);
   });
+  test('a trusted submit records the attempt', async () => {
+    progress.length = 0;
+    document.body.innerHTML =
+      '<form id="signup"><input type="email"><button>Register</button></form>';
+    const form = document.getElementById('signup');
+    if (!form) throw new Error('Expected signup form');
+    const stop = armSignupOutcomeAfterSubmit(
+      {
+        id: 'trusted',
+        credentialId: 'A',
+        domain: 'example.com',
+        email: 'a@inbox.example',
+        submitted: false,
+        expiresAt: Date.now() + 100_000,
+      },
+      form,
+      { isTrusted: () => true }
+    );
+    form.dispatchEvent(new Event('submit', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    stop();
+    expect(progress).toEqual(['submitted']);
+  });
   test('prefers Continue over a Back button on the same step', () => {
     document.body.innerHTML = `
       <div id="step">
@@ -171,5 +194,17 @@ describe('automatic submit consent', () => {
     await expect(
       hasAutoSubmitConsent(async () => ({ autoClickSubmitButtons: true }))
     ).resolves.toBe(true);
+  });
+});
+
+describe('primary action preference', () => {
+  test('recognises non-Latin action labels', () => {
+    document.body.innerHTML = '<form id="f"><button type="button">下一步</button></form>';
+    expect(pickedLabel(document.getElementById('f') as HTMLElement)).toBe('下一步');
+  });
+  test('a sign-in link or button never beats the form submit', () => {
+    document.body.innerHTML =
+      '<form id="f"><a href="/login">Sign in</a><button type="button">Log in</button><button type="submit">Join now</button></form>';
+    expect(pickedLabel(document.getElementById('f') as HTMLElement)).toBe('Join now');
   });
 });

@@ -18,6 +18,8 @@ const store: Record<string, unknown> = {};
 const sessionStore: Record<string, unknown> = {};
 /** Flip to make the fake background REJECT the next delete. */
 let deleteShouldSucceed = true;
+/** Bulk lifecycle messages the UI sent to the background. */
+const lifecycleMessages: string[] = [];
 
 const fakeBrowser = {
   storage: {
@@ -67,6 +69,18 @@ const fakeBrowser = {
         );
         return { success: true, undoRevision: await markAddressMutation(), undoSnapshot };
       }
+      if (message?.type === 'archiveAddresses' || message?.type === 'unarchiveAddresses') {
+        const ids = message.addressIds || [];
+        const accountStatus = message.type === 'archiveAddresses' ? 'archived' : 'active';
+        store.addresses = ((store.addresses as Address[]) || []).map((record) =>
+          ids.includes(record.id) ? { ...record, accountStatus } : record
+        );
+        lifecycleMessages.push(message.type);
+        return {
+          results: ids.map((addressId) => ({ addressId, success: true })),
+          undoRevision: await markAddressMutation(),
+        };
+      }
       return { success: true };
     },
   },
@@ -75,7 +89,7 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { archiveSelected, deleteSelected } = await import(
+const { archiveSelected, deleteSelected, unarchiveSelected } = await import(
   '@/features/address/address-bulk-actions.js'
 );
 const { removeAddress } = await import('@/features/address/address-management.js');
@@ -156,7 +170,34 @@ beforeEach(async () => {
   for (const key of Object.keys(store)) delete store[key];
   for (const key of Object.keys(sessionStore)) delete sessionStore[key];
   deleteShouldSucceed = true;
+  lifecycleMessages.length = 0;
   await __resetUndoGenerationForTests();
+});
+
+describe('bulk archive / unarchive', () => {
+  test('go through the background handlers that move the mail, including on undo', async () => {
+    store.addresses = [record('a1', 'one@x.com')];
+    const { setters, toasts } = makeSetters(() => {});
+
+    await archiveSelected(
+      fakeBrowser as never,
+      { selectedAddresses: new Set(['a1']) } as never,
+      setters as never
+    );
+    await toasts.find((toast) => toast.undo)?.undo?.();
+    await unarchiveSelected(
+      fakeBrowser as never,
+      { selectedAddresses: new Set(['a1']) } as never,
+      setters as never
+    );
+
+    expect(lifecycleMessages).toEqual([
+      'archiveAddresses',
+      'unarchiveAddresses',
+      'unarchiveAddresses',
+    ]);
+    expect((store.addresses as Address[])[0]?.accountStatus).toBe('active');
+  });
 });
 
 describe('undo generation guard', () => {

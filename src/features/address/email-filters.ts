@@ -1,6 +1,5 @@
 /**
- * Email filtering composable
- * Provides reactive email filtering with memoization for performance
+ * Email filtering and sorting
  */
 
 import { emailBodyPreview } from '@/utils/email/body-preview.js';
@@ -82,23 +81,18 @@ interface IndexedEmailText {
   receivedAtSource: Email['received_at'];
   normalized: Partial<Record<'subject' | 'from' | 'fromName' | 'bodyPlain' | 'body', string>>;
   receivedAtMs: number;
-  codeUnits: number;
 }
 
-// A bounded, admission-only cache keeps repeated keystrokes from lowercasing
-// the same full message bodies. It intentionally does not evict on overflow:
-// evicting while scanning a corpus larger than the cap makes each pass churn
-// through the whole cache and perform worse than having no index.
-const MAX_EMAIL_TEXT_INDEX_ENTRIES = 4096;
-const MAX_EMAIL_TEXT_INDEX_CODE_UNITS = 8 * 1024 * 1024;
-const emailTextIndex = new Map<Email, IndexedEmailText>();
-let emailTextIndexCodeUnits = 0;
+// Keeps repeated keystrokes from lowercasing the same full message bodies. Keys
+// are weak: every sync maps new Email objects, and the old entries (with their
+// bodies and raw sources) must be collectable with the messages they describe.
+const emailTextIndex = new WeakMap<Email, IndexedEmailText>();
 
 function readTextField(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function indexedEmailText(email: Email): IndexedEmailText | undefined {
+function indexedEmailText(email: Email): IndexedEmailText {
   const subjectSource = readTextField(email.subject);
   const fromSource = readTextField(email.from);
   const fromNameSource = readTextField(email.from_name);
@@ -123,11 +117,6 @@ function indexedEmailText(email: Email): IndexedEmailText | undefined {
   ) {
     return existing;
   }
-  if (existing) {
-    emailTextIndex.delete(email);
-    emailTextIndexCodeUnits -= existing.codeUnits;
-  }
-  if (emailTextIndex.size >= MAX_EMAIL_TEXT_INDEX_ENTRIES) return undefined;
 
   const entry: IndexedEmailText = {
     subjectSource,
@@ -141,7 +130,6 @@ function indexedEmailText(email: Email): IndexedEmailText | undefined {
     receivedAtSource,
     normalized: {},
     receivedAtMs: toMs(receivedAtSource),
-    codeUnits: 0,
   };
   emailTextIndex.set(email, entry);
   return entry;
@@ -155,12 +143,19 @@ function normalizedField(
   const cached = entry.normalized[field];
   if (cached !== undefined) return cached;
   const normalized = (typeof source === 'function' ? source() : source).toLowerCase();
-  if (emailTextIndexCodeUnits + normalized.length <= MAX_EMAIL_TEXT_INDEX_CODE_UNITS) {
-    entry.normalized[field] = normalized;
-    entry.codeUnits += normalized.length;
-    emailTextIndexCodeUnits += normalized.length;
-  }
+  entry.normalized[field] = normalized;
   return normalized;
+}
+
+/**
+ * `<input type="date">` yields `YYYY-MM-DD`, which `new Date()` reads as UTC
+ * midnight; the filter means the user's local day.
+ */
+function dateBoundary(value: string, endOfDay: boolean): number {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!day) return new Date(value).getTime() + (endOfDay ? 24 * 60 * 60 * 1000 - 1 : 0);
+  const [, year, month, date] = day.map(Number);
+  return new Date(year, month - 1, date + (endOfDay ? 1 : 0)).getTime() - (endOfDay ? 1 : 0);
 }
 
 /** Cross-mailbox search receives raw storage records rather than display rows.
@@ -216,16 +211,11 @@ export function filterEmails(emails: Email[], options: EmailFilterOptions): Emai
   const normalizedNotRecipient = notRecipient.toLowerCase();
   const normalizedNotSubject = notSubject.toLowerCase();
   const normalizedSelectedSenders = selectedSenders.map((sender) => sender.toLowerCase());
-  const fromDateMs = dateFrom ? new Date(dateFrom).getTime() : undefined;
-  const toDateMs = dateTo ? new Date(dateTo).getTime() + 24 * 60 * 60 * 1000 - 1 : undefined;
+  const fromDateMs = dateFrom ? dateBoundary(dateFrom, false) : undefined;
+  const toDateMs = dateTo ? dateBoundary(dateTo, true) : undefined;
 
   const filtered = emails.filter((email) => {
-    // Avoid paying cache lookup and validation costs when the result set is
-    // larger than the number of entries the bounded cache can cover.
-    const indexedText =
-      normalizedSearchQuery && emails.length <= MAX_EMAIL_TEXT_INDEX_ENTRIES
-        ? indexedEmailText(email)
-        : undefined;
+    const indexedText = normalizedSearchQuery ? indexedEmailText(email) : undefined;
     const normalizedFrom =
       normalizedSelectedSenders.length > 0 ? readTextField(email.from).toLowerCase() : '';
     // Search query filter (after parsing shortcuts)
@@ -415,41 +405,4 @@ export function filterEmails(emails: Email[], options: EmailFilterOptions): Emai
   });
 
   return sorted;
-}
-
-/**
- * Creates a reactive email filter with memoization
- * @param emails - Reactive array of emails
- * @param options - Reactive filter options
- * @returns Reactive filtered emails
- */
-export function useEmailFilter(
-  emails: () => Email[],
-  options: () => EmailFilterOptions
-): () => Email[] {
-  let cacheKey = '';
-  let cachedResult: Email[] = [];
-  let hasCachedResult = false;
-
-  return () => {
-    const currentEmails = emails();
-    const currentOptions = options();
-    const emailSig = currentEmails
-      .map(
-        (e) =>
-          `${e.id}:${e.unread ? 1 : 0}:${e.received_at}:${e.local_archived ? 1 : 0}:${e.local_deleted ? 1 : 0}:${e.subject || ''}:${e.from || ''}:${e.from_name || ''}:${e.isOtp ? 1 : 0}:${e.otp || ''}:${e.hasAttachment ? 1 : 0}:${e.attachments?.length ?? 0}:${e.original_inbox || ''}`
-      )
-      .join('|');
-    const key = `${JSON.stringify(currentOptions)}#${currentEmails.length}#${emailSig}`;
-
-    if (hasCachedResult && key === cacheKey) {
-      return cachedResult;
-    }
-
-    const result = filterEmails(currentEmails, currentOptions);
-    cacheKey = key;
-    cachedResult = result;
-    hasCachedResult = true;
-    return result;
-  };
 }

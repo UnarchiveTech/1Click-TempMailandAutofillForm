@@ -227,8 +227,44 @@ describe('promotional-email-detector', () => {
       expect(purged).toBe(1);
 
       const remaining = await readTestMailbox(store, BAG_KEY);
-      expect(remaining.length).toBe(2);
-      expect(remaining.map((m) => m.id)).toEqual(['promo-new', 'otp-old']);
+      expect(remaining.map((m) => m.id)).toEqual(['promo-old', 'promo-new', 'otp-old']);
+      // Binned, not erased: the user can restore a misclassified message.
+      expect(remaining.filter((m) => m.local_deleted).map((m) => m.id)).toEqual(['promo-old']);
+      expect(remaining[0]).toMatchObject({
+        local_deleted_at: now,
+        local_deleted_reason: 'automation',
+      });
+      expect(await purgePromotionalEmailsOlderThan24Hours(fakeBrowser as never, now)).toBe(0);
+    });
+
+    test('never touches starred, archived, offline-saved or magic-link mail', async () => {
+      const now = 1700000000000;
+      const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
+      const BAG_KEY = storedEmailsByAddressKey('kept');
+      store.addresses = [{ id: 'kept', address: 'test@temp.com' }];
+      store.emailStorageAddressIndex = { kept: 'test@temp.com' };
+      store.automationRules = { autoDeletePromo24h: true };
+      store.starredEmails = ['test@temp.com_starred', 'legacy-star'];
+      const promo = { from: 'deals@shop.com', subject: 'Huge discount', received_at: 1000 };
+      store[BAG_KEY] = [
+        { ...promo, id: 'starred' },
+        { ...promo, id: 'legacy-star' },
+        { ...promo, id: 'archived', local_archived: true },
+        { ...promo, id: 'offline', local_only: true },
+        { ...promo, id: 'magic', hasMagicLink: true },
+      ];
+
+      expect(await purgePromotionalEmailsOlderThan24Hours(fakeBrowser as never, now)).toBe(0);
+      expect((await readTestMailbox(store, BAG_KEY)).some((m) => m.local_deleted)).toBe(false);
+    });
+
+    test('matches subject keywords as whole words only', () => {
+      const subject = (value: string) =>
+        isPromotionalEmail({ id: 'w', from: 'a@b.com', subject: value, received_at: 1 });
+      for (const value of ['Salesforce contract', 'Wholesale order 12', 'Promotion to manager'])
+        expect(subject(value)).toBe(false);
+      for (const value of ['Summer sale!', '50% off today', 'Your coupons', 'SALE: shoes'])
+        expect(subject(value)).toBe(true);
     });
 
     test('does nothing when autoDeletePromo24h is false', async () => {
@@ -273,7 +309,9 @@ test('gallery 56 learns and revokes protection for the exact retained sender', a
   expect(await setSenderNotSpam('test@temp.com', promo.id, true)).toBe(true);
   expect(store[NOT_SPAM_SENDERS_KEY]).toEqual(['offers@shop.com']);
   expect(await purgePromotionalEmailsOlderThan24Hours(fakeBrowser as never, now)).toBe(1);
-  expect((await readTestMailbox(store, bag)).map(({ id }) => id)).toEqual([promo.id]);
+  expect(
+    (await readTestMailbox(store, bag)).filter((m) => !m.local_deleted).map(({ id }) => id)
+  ).toEqual([promo.id]);
   expect(await setSenderNotSpam('test@temp.com', promo.id, false)).toBe(true);
   expect(await purgePromotionalEmailsOlderThan24Hours(fakeBrowser as never, now)).toBe(1);
 });

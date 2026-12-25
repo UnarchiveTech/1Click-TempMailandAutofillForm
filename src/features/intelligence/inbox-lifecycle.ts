@@ -66,7 +66,7 @@ export async function recordAddressAutofill(
   // Serialize the load→mutate→set so concurrent autofill signals don't clobber
   // each other's autofillCount / sitesUsed.
   await withLock(LOCKS.ADDRESS_LIFECYCLE, async () => {
-    const map = await loadAddressLifecycleMap();
+    const map = await loadAddressLifecycleMap(true);
     const cur = map[addressId] || emptyLifecycle(addressId, address);
     const d = normalizeDomain(domain);
     const sites = new Set(cur.sitesUsed);
@@ -95,7 +95,7 @@ export async function recordAddressMailSignals(
 ): Promise<void> {
   if (!emails.length) return;
   await withLock(LOCKS.ADDRESS_LIFECYCLE, async () => {
-    const map = await loadAddressLifecycleMap();
+    const map = await loadAddressLifecycleMap(true);
     const cur = map[addressId] || emptyLifecycle(addressId, address);
     let otp = 0;
     let magic = 0;
@@ -133,7 +133,7 @@ export async function recordAddressMailSignals(
 /** Recompute lifecycle from storage snapshots (loginInfo + stored emails). */
 export async function recomputeLifecycleFromStorage(accounts: Address[]): Promise<void> {
   await withLock(LOCKS.ADDRESS_LIFECYCLE, async () => {
-    const map = await loadAddressLifecycleMap();
+    const map = await loadAddressLifecycleMap(true);
     const { loginInfo: rawLoginInfo } = (await browser.storage.local.get(['loginInfo'])) as {
       loginInfo?: unknown;
     };

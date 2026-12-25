@@ -3,6 +3,7 @@ import { generateSingleEMLContent } from '@/features/address/inbox-export.js';
 import type { MailboxRule } from '@/features/address/mailbox-rules.js';
 import {
   isPromotionalEmail,
+  isProtectedFromPromoPurge,
   NOT_SPAM_SENDERS_KEY,
   readNotSpamSenders,
 } from '@/features/address/promotional-email-detector.js';
@@ -13,6 +14,7 @@ import {
   verificationSiteUrl,
 } from '@/features/intelligence/rule-validation.js';
 import { addActivityEvents } from '@/utils/activity/activity-tracker.js';
+import { isEmailStarred } from '@/utils/email/email-star-key.js';
 import { cleanupEmail, parseMailCleanupSettings } from '@/utils/email/mail-cleanup.js';
 import { senderAddress } from '@/utils/email/sender-address.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
@@ -23,6 +25,7 @@ import {
   normalizeVerificationPreferences,
   verificationExpiresAt,
 } from '@/utils/otp/verification-policy.js';
+import { parseStringList } from '@/utils/storage/rmw.js';
 import {
   getArchivedEmailsForAddress,
   getEmailMaps,
@@ -755,9 +758,14 @@ export function scheduledCleanupMessageIsEligible(
   at: number,
   days: number | undefined,
   promotionalDays: number | undefined,
-  protectedSenders: ReadonlySet<string>
+  protectedSenders: ReadonlySet<string>,
+  stars: ReadonlySet<string>,
+  mailboxAddress: string
 ): boolean {
   if (email.local_deleted) return false;
+  // Starred mail is kept; bare ids are legacy stars.
+  if (stars.has(email.id) || isEmailStarred(stars as Set<string>, email.id, mailboxAddress))
+    return false;
   const archivedAt = toMs(email.local_archived_at || email.archived_at || email.received_at);
   if (
     days !== undefined &&
@@ -769,6 +777,8 @@ export function scheduledCleanupMessageIsEligible(
   const received = toMs(email.received_at || email.stored_at || 0);
   return (
     promotionalDays !== undefined &&
+    !archived &&
+    !isProtectedFromPromoPurge(email, stars, mailboxAddress) &&
     received > 0 &&
     received <= at - promotionalDays * 86_400_000 &&
     !protectedSenders.has(senderAddress(email.from)) &&
@@ -780,7 +790,10 @@ export async function cleanupScheduledInbox(
   effect: RuleEffect,
   days: number | undefined,
   acknowledge: () => Promise<Record<string, unknown>>,
-  promotionalDays?: number
+  promotionalDays?: number,
+  reviewPatch: (
+    targets: { address: string; emails: Email[] }[]
+  ) => Record<string, unknown> = () => ({})
 ): Promise<boolean> {
   const binOnly = effect.kind === 'binCleanup';
   if (days !== undefined && !binOnly && (!Number.isInteger(days) || days < 7 || days > 365))
@@ -808,19 +821,21 @@ export async function cleanupScheduledInbox(
         : undefined;
     if (binOnly && !binSettings) return false;
     const { storedEmails, archivedEmails } = await getEmailMaps();
-    const promotional =
-      !binOnly &&
-      Number.isInteger(promotionalDays) &&
-      (promotionalDays ?? 0) >= 1 &&
-      (promotionalDays ?? Infinity) <= 365
-        ? await browser.storage.local.get(['automationRules', NOT_SPAM_SENDERS_KEY])
-        : undefined;
+    const promotional = binOnly
+      ? undefined
+      : await browser.storage.local.get(['automationRules', 'starredEmails', NOT_SPAM_SENDERS_KEY]);
+    const stars = new Set(parseStringList(promotional?.starredEmails));
     const promoSettings = promotional?.automationRules as
       | { autoDeletePromo24h?: unknown }
       | undefined;
-    const promoEnabled = promoSettings?.autoDeletePromo24h === true;
+    const promoEnabled =
+      promoSettings?.autoDeletePromo24h === true &&
+      Number.isInteger(promotionalDays) &&
+      (promotionalDays ?? 0) >= 1 &&
+      (promotionalDays ?? Infinity) <= 365;
     const protectedSenders = readNotSpamSenders(promotional?.[NOT_SPAM_SENDERS_KEY]);
     let changed = false;
+    const purged: Email[] = [];
     for (const [map, archived] of [
       [storedEmails, false],
       [archivedEmails, true],
@@ -836,21 +851,22 @@ export async function cleanupScheduledInbox(
           effect.time,
           days,
           promoEnabled ? promotionalDays : undefined,
-          protectedSenders
+          protectedSenders,
+          stars,
+          effect.address
         );
       });
       if (bag.length === kept.length) continue;
       changed = true;
+      purged.push(...bag.filter((email) => !kept.includes(email)));
       if (kept.length) map[key] = kept;
       else delete map[key];
     }
     if (changed)
-      await setLogicalEmailMapsUnlockedForLockedCaller(
-        storedEmails,
-        archivedEmails,
-        undefined,
-        await acknowledge()
-      );
+      await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails, undefined, {
+        ...(await acknowledge()),
+        ...reviewPatch([{ address: effect.address, emails: purged }]),
+      });
     return changed;
   });
 }

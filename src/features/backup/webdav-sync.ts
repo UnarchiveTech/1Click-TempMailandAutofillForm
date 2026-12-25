@@ -25,6 +25,7 @@ import {
   toResultError,
 } from '@/utils/errors.js';
 import { logError } from '@/utils/logger.js';
+import { withLock } from '@/utils/mutex.js';
 import { validateFetchUrl } from '@/utils/provider/instance-validation.js';
 import { decryptSecret, encryptSecret } from '@/utils/security/crypto.js';
 import { fetchWithValidatedRedirects } from '@/utils/security/safe-fetch.js';
@@ -141,9 +142,15 @@ async function fetchWebDAVWithValidatedRedirects(
 const WEBDAV_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_WEBDAV_BACKUP_BYTES = 50 * 1024 * 1024;
 
-async function withWebDAVTimeout<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+/** A backup body gets the base budget plus time for a slow (100 KB/s) link. */
+const webDAVTransferTimeout = (bytes: number) => WEBDAV_REQUEST_TIMEOUT_MS + bytes / 100;
+
+async function withWebDAVTimeout<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  timeoutMs = WEBDAV_REQUEST_TIMEOUT_MS
+): Promise<T> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), WEBDAV_REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await operation(controller.signal);
   } finally {
@@ -357,22 +364,30 @@ export async function uploadWebDAVBackup(
   if (!safe.ok) {
     return { success: false, error: localizedMessage(safe.error ?? 'errors.webdavUrlNotAllowed') };
   }
+  // Restore refuses anything larger, so uploading it would replace the last
+  // restorable copy with one that cannot be restored.
+  const bytes = new TextEncoder().encode(backupPayload).byteLength;
+  if (bytes > MAX_WEBDAV_BACKUP_BYTES) {
+    return { success: false, error: localizedMessage('errors.backupTooLarge') };
+  }
   try {
     const targetUrl = buildWebDAVTargetUrl(config.url, filename);
-    const res = await withWebDAVTimeout((signal) =>
-      fetchWebDAVWithValidatedRedirects(
-        targetUrl,
-        {
-          method: 'PUT',
-          headers: {
-            ...getAuthHeaders(config),
-            'Content-Type': 'application/json; charset=utf-8',
+    const res = await withWebDAVTimeout(
+      (signal) =>
+        fetchWebDAVWithValidatedRedirects(
+          targetUrl,
+          {
+            method: 'PUT',
+            headers: {
+              ...getAuthHeaders(config),
+              'Content-Type': 'application/json; charset=utf-8',
+            },
+            body: backupPayload,
+            signal,
           },
-          body: backupPayload,
-          signal,
-        },
-        config.allowInsecureHttp
-      )
+          config.allowInsecureHttp
+        ),
+      webDAVTransferTimeout(bytes)
     );
     if (res.ok || res.status === 201 || res.status === 204) {
       return { success: true };
@@ -422,7 +437,7 @@ export async function downloadWebDAVBackup(
         );
       }
       return readWebDAVTextLimited(res);
-    });
+    }, webDAVTransferTimeout(MAX_WEBDAV_BACKUP_BYTES));
     return { success: true, payload };
   } catch (err: unknown) {
     logError(
@@ -510,6 +525,13 @@ export async function loadWebDAVSettings(): Promise<WebDAVSettings> {
  * (`.passwordEnc` / `.backupPasswordEnc`) pass through unchanged.
  */
 export async function saveWebDAVSettings(
+  settings: WebDAVSettings & { password?: string; backupPassword?: string }
+): Promise<WebDAVSettings> {
+  // Same lock as a vault re-key, so new ciphertext cannot straddle a key change.
+  return withLock('vault_rekey_lock', () => saveWebDAVSettingsLocked(settings));
+}
+
+async function saveWebDAVSettingsLocked(
   settings: WebDAVSettings & { password?: string; backupPassword?: string }
 ): Promise<WebDAVSettings> {
   // A new connection defaults to enabled when a URL is supplied. Persist the
@@ -649,7 +671,7 @@ export async function uploadPayloadToWebDAV(
   filename: string = WEBDAV_BACKUP_FILENAME
 ): Promise<WebDAVActionResult> {
   try {
-    const res = await uploadWebDAVBackup(config, JSON.stringify(payload, null, 2), filename);
+    const res = await uploadWebDAVBackup(config, JSON.stringify(payload), filename);
     return res.success
       ? { success: true, message: localizedMessage(filename) }
       : { success: false, error: res.error };

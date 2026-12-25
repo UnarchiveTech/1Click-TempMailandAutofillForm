@@ -51,6 +51,10 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
+const realFetch = globalThis.fetch;
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
   if (url.startsWith('https://dns.google/resolve?')) {
@@ -58,7 +62,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const isIpv6Query = new URL(url).searchParams.get('type') === 'AAAA';
     const answer = isIpv6Query
       ? { type: 28, data: '2606:4700:4700::1111' }
-      : { type: 1, data: '8.8.8.8' };
+      : { type: 1, data: url.includes('rebind.') ? '192.168.1.10' : '8.8.8.8' };
     return new Response(JSON.stringify({ Answer: [answer] }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -510,4 +514,20 @@ describe('WebDAV network and CORS error formatting', () => {
     expect(res.success).toBe(false);
     expect(res.message?.key).toBe('errors.webdavUnreachable');
   });
+});
+
+test('a hostname resolving to a private address gets no request', async () => {
+  const { uploadWebDAVBackup } = await import('@/features/backup/webdav-sync.js');
+  fetchCalls.length = 0;
+  const res = await uploadWebDAVBackup({ ...CONFIG, url: 'https://rebind.example.net/dav' }, '{}');
+  expect(res.success).toBe(false);
+  expect(fetchCalls).toHaveLength(0);
+});
+
+test('an upload larger than restore accepts is refused before the PUT', async () => {
+  const { uploadWebDAVBackup } = await import('@/features/backup/webdav-sync.js');
+  fetchCalls.length = 0;
+  const res = await uploadWebDAVBackup(CONFIG, 'x'.repeat(50 * 1024 * 1024 + 1));
+  expect(res.error?.key).toBe('errors.backupTooLarge');
+  expect(fetchCalls).toHaveLength(0);
 });

@@ -14,6 +14,16 @@ export type UndoFrame = {
   fields: SnapField[];
 };
 
+/**
+ * Assign through the prototype setter: React tracks the instance property and
+ * would otherwise swallow the change, keeping the filled value in its state.
+ */
+function setNative(el: SnapField['el'], property: 'value' | 'checked', next: string | boolean) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), property)?.set;
+  if (setter) setter.call(el, next);
+  else Reflect.set(el, property, next);
+}
+
 export class FormUndoStack {
   private frames: UndoFrame[] = [];
   constructor(private maxDepth = 5) {}
@@ -66,11 +76,9 @@ export class FormUndoStack {
       try {
         if (!s.el.isConnected) continue;
         if (s.checked !== undefined && 'checked' in s.el) {
-          (s.el as HTMLInputElement).checked = !!s.checked;
-          s.el.value = s.value;
-        } else {
-          s.el.value = s.value;
+          setNative(s.el, 'checked', !!s.checked);
         }
+        setNative(s.el, 'value', s.value);
         s.el.dispatchEvent(new Event('input', { bubbles: true }));
         s.el.dispatchEvent(new Event('change', { bubbles: true }));
       } catch {

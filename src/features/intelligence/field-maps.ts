@@ -32,14 +32,15 @@ const KEY = 'siteFieldMaps_v1';
 const MAX_DOMAINS = 100;
 const MAX_ENTRIES = 40;
 
-export async function loadAllFieldMaps(): Promise<Record<string, SiteFieldMap>> {
+/** `strict` is for writers: saving over the empty fallback would wipe every learned map. */
+export async function loadAllFieldMaps(strict = false): Promise<Record<string, SiteFieldMap>> {
   try {
     const res = (await browser.storage.local.get([KEY])) as {
       [KEY]?: Record<string, SiteFieldMap>;
     };
     return res[KEY] || {};
-  } catch {
-    /* ignore */
+  } catch (error) {
+    if (strict) throw error;
     return {};
   }
 }
@@ -60,7 +61,7 @@ async function recordFieldMapHitInternal(
   if (!d || kind === 'unknown') return;
 
   await withLock(LOCKS.FIELD_MAPS, async () => {
-    const all = await loadAllFieldMaps();
+    const all = await loadAllFieldMaps(true);
     const now = Date.now();
     const map: SiteFieldMap = all[d] || { domain: d, entries: [], updatedAt: now };
     const existing = map.entries.find(
@@ -114,7 +115,7 @@ export async function setFieldMapCorrectionBySelector(
   if (!d || kind === 'unknown' || !selector || selector.length > 512) return;
 
   await withLock(LOCKS.FIELD_MAPS, async () => {
-    const all = await loadAllFieldMaps();
+    const all = await loadAllFieldMaps(true);
     const now = Date.now();
     const map: SiteFieldMap = all[d] || { domain: d, entries: [], updatedAt: now };
     map.entries = map.entries.filter((entry) => entry.kind !== kind);

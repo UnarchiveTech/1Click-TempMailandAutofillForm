@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -33,10 +33,18 @@ mock.module('wxt/browser', () => ({
 const { upsertWizardSession, getWizardSession, advanceWizardStep, clearWizardSession } =
   await import('@/features/intelligence/wizard-session.js');
 
+async function seedTwoTabs(): Promise<void> {
+  await upsertWizardSession({ domain: 'example.com', tabId: 1, step: 'otp', email: 'a@x.com' });
+  await upsertWizardSession({ domain: 'example.com', tabId: 2, step: 'form', email: 'b@x.com' });
+}
+
 describe('tab-scoped wizard sessions', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(store)) delete store[key];
+  });
+
   test('two tabs on the same domain do not overwrite each other', async () => {
-    await upsertWizardSession({ domain: 'example.com', tabId: 1, step: 'otp', email: 'a@x.com' });
-    await upsertWizardSession({ domain: 'example.com', tabId: 2, step: 'form', email: 'b@x.com' });
+    await seedTwoTabs();
 
     const tab1 = await getWizardSession('example.com', 1);
     const tab2 = await getWizardSession('example.com', 2);
@@ -57,6 +65,7 @@ describe('tab-scoped wizard sessions', () => {
   });
 
   test('getWizardSession without a tab returns the most recently updated session', async () => {
+    await seedTwoTabs();
     await new Promise((r) => setTimeout(r, 5));
     await advanceWizardStep('example.com', 'profile', {}, 2);
     const latest = await getWizardSession('example.com');
@@ -65,6 +74,7 @@ describe('tab-scoped wizard sessions', () => {
   });
 
   test('clearing one tab leaves the other tab’s session intact', async () => {
+    await seedTwoTabs();
     await clearWizardSession('example.com', 1);
     expect(await getWizardSession('example.com', 1)).toBeNull();
     expect((await getWizardSession('example.com', 2))?.tabId).toBe(2);

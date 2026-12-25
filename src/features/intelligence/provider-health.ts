@@ -40,7 +40,7 @@ export async function recordProviderCreate(
 ): Promise<void> {
   if (!providerId) return;
   await withLock('provider_health_lock', async () => {
-    const map = await loadProviderHealthMap();
+    const map = await loadProviderHealthMap(true);
     const h = map[providerId] || emptyHealth(providerId);
     h.createAttempts += 1;
     if (success) {
@@ -66,7 +66,7 @@ export async function recordProviderFetch(
 ): Promise<void> {
   if (!providerId) return;
   await withLock('provider_health_lock', async () => {
-    const map = await loadProviderHealthMap();
+    const map = await loadProviderHealthMap(true);
     const h = map[providerId] || emptyHealth(providerId);
     h.fetchAttempts += 1;
     if (success) {
@@ -162,8 +162,8 @@ export async function getBestHealthyProvider(
  * Resolve which provider to use when creating an inbox:
  * 1) Explicit providerId (if given and not forceHealthPick)
  * 2) Site rule provider for domain
- * 3) Best healthy among available ids
- * 4) Fallbacks: preferred → first available
+ * 3) Preferred provider, unless its health score is poor
+ * 4) Best healthy among available ids, then first available
  */
 export async function resolveCreateProvider(opts: {
   providerIds: string[];
@@ -195,12 +195,17 @@ export async function resolveCreateProvider(opts: {
     }
   }
 
+  // The user's selected provider wins while it is healthy enough; ranking only
+  // replaces it when it is not.
+  if (opts.preferProviderId && ids.includes(opts.preferProviderId)) {
+    const [preferred] = await rankProvidersByHealth([opts.preferProviderId]);
+    if (preferred && preferred.score >= 30) {
+      return { providerId: opts.preferProviderId, reason: 'prefer' };
+    }
+  }
+
   const best = await getBestHealthyProvider(ids, 30);
   if (best) return { providerId: best, reason: 'health' };
-
-  if (opts.preferProviderId && ids.includes(opts.preferProviderId)) {
-    return { providerId: opts.preferProviderId, reason: 'prefer' };
-  }
 
   return { providerId: ids[0] || null, reason: ids[0] ? 'prefer' : 'none' };
 }

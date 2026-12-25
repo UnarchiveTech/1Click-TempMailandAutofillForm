@@ -10,29 +10,93 @@ import {
 import { EMAIL_DOMAIN_REJECTION_RE } from '@/utils/provider/site-email-domains.js';
 import { safeId, safeName, safePlaceholder } from '@/utils/security/dom-safe.js';
 
+type ConflictType = 'email' | 'username' | 'otp';
+/** One background round trip per distinct text for the life of a watcher. */
+type Classify = (text: string) => ReturnType<typeof testConflictTextViaBg>;
+
+/** An email conflict must mention what it is about: "Spaces are not allowed" is a hint. */
+const EMAIL_TERM_RE = /e-?mail|address|domain|account|user|disposable/i;
+
+function memoizedClassify(): Classify {
+  const cache = new Map<string, ReturnType<typeof testConflictTextViaBg>>();
+  return (text) => {
+    let result = cache.get(text);
+    if (!result) {
+      result = testConflictTextViaBg(text);
+      cache.set(text, result);
+    }
+    return result;
+  };
+}
+
+const TEXT_NODES =
+  '[role="alert"], .error, .invalid, .field-error, [class*="error" i], [class*="invalid" i], [aria-live], .help-block, .form-error, .text-danger, .validation-message, [data-error], small, span, p, div, li, label';
+
+/** The visible text of a node short enough to be a validation message, else ''. */
+function visibleShortText(el: Element): string {
+  try {
+    const r = (el as HTMLElement).getBoundingClientRect?.();
+    if (r && (r.width < 4 || r.height < 2)) return '';
+  } catch {
+    /* ignore */
+  }
+  const text = (el.textContent || '').trim();
+  return text.length > 3 && text.length < 320 ? text : '';
+}
+
+/**
+ * The text already on the page before a fill. Warnings such as "Disposable
+ * emails are not allowed" that were there all along are not a reaction to it.
+ */
+export function snapshotConflictText(form: ParentNode): Set<string> {
+  const texts = new Set<string>();
+  try {
+    for (const root of form === document ? [document] : [form, document]) {
+      for (const el of Array.from(root.querySelectorAll(TEXT_NODES)).slice(0, 600)) {
+        const text = visibleShortText(el);
+        if (text) texts.add(text);
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return texts;
+}
+
+/** True when the hit is old page text, alone or inside a container that changed. */
+async function isPreexisting(
+  text: string,
+  conflictType: ConflictType,
+  classify: Classify,
+  baseline: ReadonlySet<string> | undefined
+): Promise<boolean> {
+  if (!baseline) return false;
+  if (baseline.has(text)) return true;
+  for (const old of baseline) {
+    if (text.includes(old) && (await classify(old)) === conflictType) return true;
+  }
+  return false;
+}
+
 async function scanVisibleText(
   root: ParentNode,
-  conflictType: 'email' | 'username' | 'otp'
+  conflictType: ConflictType,
+  classify: Classify = testConflictTextViaBg,
+  baseline?: ReadonlySet<string>
 ): Promise<boolean> {
   try {
-    const nodes = root.querySelectorAll(
-      '[role="alert"], .error, .invalid, .field-error, [class*="error" i], [class*="invalid" i], [aria-live], .help-block, .form-error, .text-danger, .validation-message, [data-error], small, span, p, div, li, label'
-    );
-    for (const el of Array.from(nodes).slice(0, 120)) {
-      try {
-        const r = (el as HTMLElement).getBoundingClientRect?.();
-        if (r && (r.width < 4 || r.height < 2)) continue;
-      } catch {
-        /* ignore */
-      }
-      const t = (el.textContent || '').trim();
-      if (t.length > 3 && t.length < 320) {
-        // A different local-part cannot fix a rejected domain. The separate
-        // domain observer remembers the exclusion without creating more mailboxes.
-        if (conflictType === 'email' && EMAIL_DOMAIN_REJECTION_RE.test(t)) continue;
-        const result = await testConflictTextViaBg(t);
-        if (result === conflictType) return true;
-      }
+    for (const el of Array.from(root.querySelectorAll(TEXT_NODES)).slice(0, 120)) {
+      const t = visibleShortText(el);
+      if (!t || baseline?.has(t)) continue;
+      // A different local-part cannot fix a rejected domain. The separate
+      // domain observer remembers the exclusion without creating more mailboxes.
+      if (conflictType === 'email' && EMAIL_DOMAIN_REJECTION_RE.test(t)) continue;
+      if (conflictType === 'email' && !EMAIL_TERM_RE.test(t)) continue;
+      if (
+        (await classify(t)) === conflictType &&
+        !(await isPreexisting(t, conflictType, classify, baseline))
+      )
+        return true;
     }
     // aria-invalid username fields + title/validationMessage + sibling error text
     for (const input of Array.from(
@@ -45,10 +109,14 @@ async function scanVisibleText(
         `${safeName(input)} ${safeId(input)} ${safePlaceholder(input)} ${input.validationMessage || ''} ${input.title || ''} ${input.getAttribute('aria-label') || ''}`.toLowerCase();
       const described = input.getAttribute('aria-describedby');
       let descText = '';
+      const describe = (node: Element) => {
+        const text = node.textContent || '';
+        if (!baseline?.has(text.trim())) descText += ` ${text}`;
+      };
       if (described) {
         for (const id of described.split(/\s+/)) {
           const node = document.getElementById(id);
-          if (node) descText += ` ${node.textContent || ''}`;
+          if (node) describe(node);
         }
       }
       // Sibling / parent error text near the field
@@ -58,24 +126,21 @@ async function scanVisibleText(
           const err = parent.querySelector(
             '[role="alert"], .error, .invalid, [class*="error" i], [class*="invalid" i], small, span'
           );
-          if (err) descText += ` ${err.textContent || ''}`;
+          if (err) describe(err);
         }
       } catch {
         /* ignore */
       }
       const blob = `${meta} ${descText}`.toLowerCase();
       if (conflictType === 'email' && EMAIL_DOMAIN_REJECTION_RE.test(blob)) continue;
+      // A password field's hint is never an email conflict.
+      if (conflictType === 'email' && input.type !== 'email' && !/mail/.test(meta)) continue;
       const looksUser = /user|login|handle|nick|account.?name/.test(meta);
-      if (looksUser) {
-        const r1 = await testConflictTextViaBg(blob);
-        if (r1 === conflictType) return true;
-        const r2 = await testConflictTextViaBg(input.validationMessage || '');
-        if (r2 === conflictType) return true;
-      } else {
-        const r3 = await testConflictTextViaBg(input.validationMessage || '');
-        if (r3 === conflictType) return true;
-        const r4 = await testConflictTextViaBg(descText);
-        if (r4 === conflictType) return true;
+      const texts = looksUser
+        ? [blob, input.validationMessage || '']
+        : [input.validationMessage || '', descText];
+      for (const text of texts) {
+        if (text.trim() && (await classify(text)) === conflictType) return true;
       }
     }
   } catch {
@@ -98,7 +163,7 @@ export async function pageShowsOtpFailure(root: ParentNode = document): Promise<
 
 function watchConflict(
   form: ParentNode,
-  test: (root: ParentNode) => Promise<boolean>,
+  test: (root: ParentNode, classify: Classify) => Promise<boolean>,
   onConflict: () => void,
   opts?: { timeoutMs?: number }
 ): () => void {
@@ -114,16 +179,42 @@ function watchConflict(
     if (hit) onConflict();
   };
 
+  const classify = memoizedClassify();
+  let scanning = false;
+  let rescan = false;
   const check = async () => {
     if (done) return;
-    const formHit = await test(form);
-    if (done) return;
-    const documentHit = form !== document ? await test(document) : false;
-    if (done) return;
-    if (formHit || documentHit) finish(true);
+    // One scan at a time; changes during it get a single follow-up pass.
+    if (scanning) {
+      rescan = true;
+      return;
+    }
+    scanning = true;
+    try {
+      const formHit = await test(form, classify);
+      if (done) return;
+      const documentHit = form !== document ? await test(document, classify) : false;
+      if (done) return;
+      if (formHit || documentHit) finish(true);
+    } finally {
+      scanning = false;
+      if (rescan && !done) {
+        rescan = false;
+        schedule();
+      }
+    }
+  };
+  let debounce: ReturnType<typeof setTimeout> | null = null;
+  const schedule = () => {
+    if (done || debounce) return;
+    debounce = setTimeout(() => {
+      debounce = null;
+      void check();
+    }, 250);
+    delayedChecks.push(debounce);
   };
 
-  const observer = new MutationObserver(() => check());
+  const observer = new MutationObserver(schedule);
   try {
     const observeTarget =
       form instanceof Document
@@ -161,9 +252,14 @@ function watchConflict(
 export function watchEmailConflict(
   form: ParentNode,
   onConflict: () => void,
-  opts?: { timeoutMs?: number }
+  opts?: { timeoutMs?: number; baseline?: ReadonlySet<string> }
 ): () => void {
-  return watchConflict(form, (root) => pageShowsEmailConflict(root), onConflict, opts);
+  return watchConflict(
+    form,
+    (root, classify) => scanVisibleText(root, 'email', classify, opts?.baseline),
+    onConflict,
+    opts
+  );
 }
 
 /** Watch for username already taken - regenerate username. */
@@ -172,7 +268,12 @@ export function watchUsernameConflict(
   onConflict: () => void,
   opts?: { timeoutMs?: number }
 ): () => void {
-  return watchConflict(form, (root) => pageShowsUsernameConflict(root), onConflict, opts);
+  return watchConflict(
+    form,
+    (root, classify) => scanVisibleText(root, 'username', classify),
+    onConflict,
+    opts
+  );
 }
 
 /** Watch for OTP verification failure - prompt manual entry. */
@@ -181,7 +282,7 @@ export function watchOtpFailure(
   onFail: () => void,
   opts?: { timeoutMs?: number }
 ): () => void {
-  return watchConflict(root, (r) => pageShowsOtpFailure(r), onFail, {
+  return watchConflict(root, (r, classify) => scanVisibleText(r, 'otp', classify), onFail, {
     timeoutMs: opts?.timeoutMs ?? 15000,
   });
 }

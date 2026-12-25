@@ -7,8 +7,18 @@ const CONFIRMED =
 const PENDING =
   /\b(?:check your (?:email|inbox)|(?:verify|confirm) your email(?: address)?|(?:verification|confirmation|activation) (?:email|link) (?:has been |was )?sent|click (?:the )?(?:verification|confirmation|activation) link|verification code|one-time password|enter (?:the )?code|confirmation code|passcode|security code|auth code|code sent|two-factor|2fa|mfa)\b|رمز التحقق|كود التأكيد|código de verificación|code de vérification|bestätigungscode|認証コード|验证码|vérifi(?:ez|er).{0,20}(?:mail|courriel)|bestätigen.{0,25}e-mail|verifica.{0,20}correo|メール.{0,12}確認してください|(?:请|請).{0,12}(?:验证|驗證|确认|確認).{0,12}(?:邮箱|郵箱|邮件)|(?:تحقق|تأكيد).{0,20}البريد|ตรวจสอบ.{0,15}อีเมล/i;
 const FAILED =
-  /\b(?:registration (?:failed|unsuccessful)|sign.?up failed|account creation failed|could not create (?:your )?account|unable to create (?:your )?account|email verification failed|confirmation (?:failed|expired)|invalid (?:verification|confirmation) (?:link|code)|email addresses.{0,100}not supported)\b/i;
+  // A mistyped code is retryable, so only a dead link counts as failure here.
+  /\b(?:registration (?:failed|unsuccessful)|sign.?up failed|account creation failed|could not create (?:your )?account|unable to create (?:your )?account|email verification failed|confirmation (?:failed|expired)|invalid (?:verification|confirmation) link|email addresses.{0,100}not supported)\b/i;
 const NEGATIVE = /\b(?:not|never|unsuccessful|failed|cannot|can't|could not|unable)\b/i;
+const CONDITIONAL = /\b(?:once|after|until|when|if|as soon as|before|whether)\b/i;
+
+/** "Once your email is verified you can sign in" announces no success. */
+function statesSuccess(text: string, pattern: RegExp): boolean {
+  return text.split(/(?<=[.!?。！？])\s*/).some((sentence) => {
+    const match = pattern.exec(sentence);
+    return !!match && !CONDITIONAL.test(sentence.slice(0, match.index));
+  });
+}
 
 export function isRenderedSignupElement(element: Element): boolean {
   let current: Element | null = element;
@@ -44,8 +54,8 @@ export function detectSignupPage(root: ParentNode = document): SignupPageEvidenc
     if (!text || text.length > 600) continue;
     if (FAILED.test(text)) evidence.failed = true;
     if (NEGATIVE.test(text)) continue;
-    if (CREATED.test(text)) evidence.accountCreated = true;
-    if (CONFIRMED.test(text)) evidence.emailVerification = 'confirmed';
+    if (statesSuccess(text, CREATED)) evidence.accountCreated = true;
+    if (statesSuccess(text, CONFIRMED)) evidence.emailVerification = 'confirmed';
     if (PENDING.test(text)) pending = true;
   }
   const otpInputs = root.querySelectorAll<HTMLInputElement>(

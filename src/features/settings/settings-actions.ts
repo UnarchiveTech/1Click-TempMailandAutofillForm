@@ -16,6 +16,7 @@ import {
 import { DEFAULT_PRE_EXPIRY_WINDOW_MINUTES } from '@/utils/provider/provider-expiry.js';
 import { defaultDomainKey } from '@/utils/storage/storage-keys.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { isFirefox } from '@/utils/storage/storageMonitor.js';
 import { debounce } from '@/utils/time/time.js';
 import type {
   AutoRenewScope,
@@ -477,6 +478,36 @@ export async function setProviderInstance(
   await setters.loadAddresses();
 }
 
+/** JSON-driven disallowed-suffix policy (src/config/domain-policy.jsonc). */
+function isDisallowedInstanceHost(domain: string): boolean {
+  return (disallowedDomains as string[]).some((pattern) => {
+    const suffix = pattern.trim().toLowerCase().replace(/^\.+/, '');
+    return !!suffix && (domain === suffix || domain.endsWith(`.${suffix}`));
+  });
+}
+
+/**
+ * Firefox only grants a permission asked for straight from the click, so this
+ * runs before any await. Its own prompt names the site.
+ */
+function requestInstanceOriginFromClick(ext: typeof browser, url: string): Promise<boolean> | null {
+  if (!isFirefox()) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' || isDisallowedInstanceHost(parsed.hostname.toLowerCase()))
+    return null;
+  return ext.permissions
+    .request({ origins: [`${parsed.protocol}//${parsed.host}/*`, 'https://dns.google/*'] })
+    .catch((error: unknown) => {
+      logError('Failed to request host permission for custom instance', error);
+      return false;
+    });
+}
+
 export async function addCustomInstance(
   ext: typeof browser,
   name: string,
@@ -484,6 +515,7 @@ export async function addCustomInstance(
   setters: SettingsSetters,
   edit?: { provider: string; instanceId: string }
 ) {
+  const clickGrant = requestInstanceOriginFromClick(ext, url);
   try {
     validateCustomInstanceName(name);
     await validateCustomInstanceUrl(url);
@@ -506,48 +538,48 @@ export async function addCustomInstance(
   const parsedUrl = new URL(url);
   const domain = parsedUrl.hostname.toLowerCase();
 
-  // JSON-driven disallowed-suffix policy (src/config/domain-policy.jsonc).
-  const blacklistedPatterns: string[] = disallowedDomains;
-  const isBlacklisted = blacklistedPatterns.some((pattern) => {
-    const suffix = pattern.trim().toLowerCase().replace(/^\.+/, '');
-    return !!suffix && (domain === suffix || domain.endsWith(`.${suffix}`));
-  });
-
-  if (isBlacklisted) {
+  if (isDisallowedInstanceHost(domain)) {
     setters.setShowToast(await t('toasts.domainNotAllowed'), 'error');
     return;
   }
 
   const originPattern = `${parsedUrl.protocol}//${parsedUrl.host}/*`;
-  try {
-    const [hasOrigin, hasDnsOrigin] = await Promise.all([
-      ext.permissions.contains({ origins: [originPattern] }),
-      ext.permissions.contains({ origins: ['https://dns.google/*'] }),
-    ]);
-    const missingOrigins = [
-      ...(!hasOrigin ? [originPattern] : []),
-      ...(!hasDnsOrigin ? ['https://dns.google/*'] : []),
-    ];
-    if (missingOrigins.length > 0) {
-      const origin = `${parsedUrl.protocol}//${parsedUrl.host}`;
-      if (setters.confirmAsync) {
-        const confirmed = await setters.confirmAsync(
-          await t('toasts.customInstanceHostPermission', { origin })
-        );
-        if (!confirmed) return;
-      }
-      const granted = await ext.permissions.request({
-        origins: missingOrigins,
-      });
-      if (!granted) {
-        setters.setShowToast(await t('errors.permissionDenied'), 'error');
-        return;
-      }
+  if (clickGrant) {
+    if (!(await clickGrant)) {
+      setters.setShowToast(await t('errors.permissionDenied'), 'error');
+      return;
     }
-  } catch (error) {
-    logError('Failed to request host permission for custom instance', error);
-    setters.setShowToast(await t('errors.permissionDenied'), 'error');
-    return;
+  } else {
+    try {
+      const [hasOrigin, hasDnsOrigin] = await Promise.all([
+        ext.permissions.contains({ origins: [originPattern] }),
+        ext.permissions.contains({ origins: ['https://dns.google/*'] }),
+      ]);
+      const missingOrigins = [
+        ...(!hasOrigin ? [originPattern] : []),
+        ...(!hasDnsOrigin ? ['https://dns.google/*'] : []),
+      ];
+      if (missingOrigins.length > 0) {
+        const origin = `${parsedUrl.protocol}//${parsedUrl.host}`;
+        if (setters.confirmAsync) {
+          const confirmed = await setters.confirmAsync(
+            await t('toasts.customInstanceHostPermission', { origin })
+          );
+          if (!confirmed) return;
+        }
+        const granted = await ext.permissions.request({
+          origins: missingOrigins,
+        });
+        if (!granted) {
+          setters.setShowToast(await t('errors.permissionDenied'), 'error');
+          return;
+        }
+      }
+    } catch (error) {
+      logError('Failed to request host permission for custom instance', error);
+      setters.setShowToast(await t('errors.permissionDenied'), 'error');
+      return;
+    }
   }
 
   // Note: We removed the synchronous confirm() here because it is disallowed in background scripts/MV3.

@@ -3,6 +3,7 @@
  */
 
 import { browser } from 'wxt/browser';
+import { logWarn } from '@/utils/logger.js';
 import { LOCKS, withLock } from '@/utils/mutex.js';
 import { createStorageRepository } from '@/utils/storage/storage-repository.js';
 import {
@@ -39,11 +40,13 @@ import { normalizeDomain } from '@/utils/validation.js';
 
 export { normalizeDomain };
 
-export async function loadSiteProfiles(): Promise<Record<string, SiteProfile>> {
+// The `strict` loaders are for read-modify-write callers: saving on top of the
+// empty fallback would replace every stored entry.
+export async function loadSiteProfiles(strict = false): Promise<Record<string, SiteProfile>> {
   try {
     return await siteProfilesRepository().load();
-  } catch {
-    /* ignore */
+  } catch (error) {
+    if (strict) throw error;
     return {};
   }
 }
@@ -51,7 +54,13 @@ export async function loadSiteProfiles(): Promise<Record<string, SiteProfile>> {
 async function saveSiteProfileUnlocked(profile: SiteProfile): Promise<void> {
   const domain = normalizeDomain(profile.domain);
   if (!domain) return;
-  const all = await loadSiteProfiles();
+  let all: Record<string, SiteProfile>;
+  try {
+    all = await loadSiteProfiles(true);
+  } catch (error) {
+    logWarn('Site profile not saved: the stored profiles could not be read', error);
+    return;
+  }
   all[domain] = { ...profile, domain, updatedAt: Date.now() };
   // Cap by recency
   const entries = Object.values(all).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -80,11 +89,13 @@ export async function getSiteProfile(domain: string): Promise<SiteProfile | null
   return all[d] || null;
 }
 
-export async function loadProviderHealthMap(): Promise<Record<string, ProviderHealth>> {
+export async function loadProviderHealthMap(
+  strict = false
+): Promise<Record<string, ProviderHealth>> {
   try {
     return await providerHealthRepository().load();
-  } catch {
-    /* ignore */
+  } catch (error) {
+    if (strict) throw error;
     return {};
   }
 }
@@ -102,11 +113,13 @@ export async function saveProviderHealthMap(map: Record<string, ProviderHealth>)
   await providerHealthRepository().save(trimmed);
 }
 
-export async function loadAddressLifecycleMap(): Promise<Record<string, AddressLifecycleStats>> {
+export async function loadAddressLifecycleMap(
+  strict = false
+): Promise<Record<string, AddressLifecycleStats>> {
   try {
     return await addressLifecycleRepository().load();
-  } catch {
-    /* ignore */
+  } catch (error) {
+    if (strict) throw error;
     return {};
   }
 }
@@ -138,11 +151,11 @@ export async function saveNotificationIntelligence(
   await notificationIntelligenceRepository().save(settings);
 }
 
-export async function loadIdentityStickyMap(): Promise<Record<string, string>> {
+export async function loadIdentityStickyMap(strict = false): Promise<Record<string, string>> {
   try {
     return await identityStickyRepository().load();
-  } catch {
-    /* ignore */
+  } catch (error) {
+    if (strict) throw error;
     return {};
   }
 }
@@ -155,7 +168,7 @@ export async function setStickyIdentityForDomain(
   if (!d || !identityId) return;
   // Serialize the load→mutate→set so concurrent fills can't lose the sticky choice.
   await withLock(LOCKS.IDENTITY_STICKY, async () => {
-    const map = await loadIdentityStickyMap();
+    const map = await loadIdentityStickyMap(true);
     map[d] = identityId;
     // Cap sticky map
     const keys = Object.keys(map);

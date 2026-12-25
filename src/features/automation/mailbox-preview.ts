@@ -336,7 +336,9 @@ export async function previewMailboxDraft(
             eventTime,
             draft.scheduledCleanup,
             promoDays,
-            protectedSenders
+            protectedSenders,
+            stars as Set<string>,
+            address
           )
         ).length +
         archived.filter((email) =>
@@ -346,7 +348,9 @@ export async function previewMailboxDraft(
             eventTime,
             draft.scheduledCleanup,
             promoDays,
-            protectedSenders
+            protectedSenders,
+            stars as Set<string>,
+            address
           )
         ).length;
       const applies = !stopped && Number.isFinite(eligibleAt) && maintenanceCount > 0;

@@ -103,6 +103,19 @@ test('decrypts only matching live credentials even with thousands of saved login
   delete store.autofillLoginPreference;
 });
 
+test('sign-ups that never submitted or failed are not replayed', async () => {
+  store.addresses = [makeAddress()];
+  store.loginInfo = ['pending_submit', 'failed'].map((signupStatus, index) => ({
+    domain: 'example.com',
+    email: `${signupStatus}@x.com`,
+    password: 'password',
+    addressId: 'live',
+    signupStatus,
+    timestamp: NOW + index,
+  }));
+  expect((await findSiteReplayForDomain('example.com')).credential).toBeNull();
+});
+
 function makeAddress(
   overrides: Partial<{
     id: string;

@@ -27,6 +27,7 @@ export function createFormDetectionController(
   let activeTabId: number | undefined;
   let presenceRevision = 0;
   let pollInterval: ReturnType<typeof setInterval> | null = null;
+  let stopCount = 0;
 
   const poll = async (tabId?: number) => {
     const requestGeneration = ++generation;
@@ -100,7 +101,10 @@ export function createFormDetectionController(
 
   return {
     start: async () => {
+      const startGeneration = stopCount;
       await poll();
+      // stop() ran during the first poll: attaching now would leak the listeners.
+      if (startGeneration !== stopCount) return;
       pollInterval = setInterval(() => {
         void poll();
       }, 12000);
@@ -114,6 +118,7 @@ export function createFormDetectionController(
     },
     stop: () => {
       generation += 1;
+      stopCount += 1;
       if (pollInterval) {
         clearInterval(pollInterval);
         pollInterval = null;

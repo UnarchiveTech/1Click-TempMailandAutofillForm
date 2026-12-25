@@ -176,7 +176,7 @@ import {
   INBOX_SYNC_KEYS,
   LOGIN_INFO_SYNC_KEYS,
   READ_EMAILS_SYNC_KEYS,
-  SETTINGS_SYNC_KEYS,
+  SETTINGS_RELOAD_KEYS,
   THEME_SYNC_KEYS,
   TOAST_SYNC_KEYS,
   useExtensionStorageSync,
@@ -1083,6 +1083,7 @@ const mailboxReadStateDeps = {
   setUnreadByAddress: (value: Record<string, number>) => (unreadByAddress = value),
   persistQueuedReadState: (emailId: string, addresses: string[], read: boolean) =>
     queueEmailReadState(emailId, addresses, read),
+  flushReadStates: () => flushQueuedEmailReadState(),
   archiveOnRead: (email: Email) => archiveSelectedEmails([email]),
 };
 const persistEmailRead = (email: Email) => persistEmailReadAction(mailboxReadStateDeps, email);
@@ -2750,7 +2751,7 @@ const { loadSavedSearchFilters, saveFilter, renameFilter, loadFilter, clearFilte
 
 const stopExtensionStorageSync = useExtensionStorageSync([
   {
-    keys: SETTINGS_SYNC_KEYS,
+    keys: SETTINGS_RELOAD_KEYS,
     onChange: async (changes) => {
       // Fast-path the accent-color echo: the picking context already holds
       // canonical state, so apply the event's newValue directly. A full
@@ -3254,7 +3255,8 @@ async function handleContentScriptPrompts(): Promise<(() => void)[]> {
       if (reason)
         await removeWithRetry(['openExtensionReason', 'openExtensionHint', 'openExtensionAt']);
     }
-    if (hint) {
+    // A bare token such as `create-address` routes the handoff; it is not a message.
+    if (hint && !/^[a-z]+(-[a-z]+)+$/.test(hint)) {
       showToast(hint, 'info');
     } else if (reason === 'setup') {
       showToast($t('contentAutofill.setupRequired'), 'info');
@@ -4037,6 +4039,8 @@ onMount(() => {
     passive: true,
   });
   window.addEventListener('mouseout', keyboardTooltipController.handleMouseOut, { passive: true });
+  window.addEventListener('focusin', keyboardTooltipController.handleFocusIn);
+  window.addEventListener('focusout', keyboardTooltipController.handleMouseOut);
   window.addEventListener('mousedown', keyboardTooltipController.clearTooltip, { passive: true });
   window.addEventListener('scroll', keyboardTooltipController.clearTooltip, {
     capture: true,
@@ -4117,6 +4121,8 @@ onDestroy(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('mouseover', keyboardTooltipController.handleMouseOver);
     window.removeEventListener('mouseout', keyboardTooltipController.handleMouseOut);
+    window.removeEventListener('focusin', keyboardTooltipController.handleFocusIn);
+    window.removeEventListener('focusout', keyboardTooltipController.handleMouseOut);
     window.removeEventListener('mousedown', keyboardTooltipController.clearTooltip);
     window.removeEventListener('scroll', keyboardTooltipController.clearTooltip, { capture: true });
   }

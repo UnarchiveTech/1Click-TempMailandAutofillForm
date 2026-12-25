@@ -737,14 +737,20 @@ function tagRules() {
     parse: parseAddressTagRules,
     maxItems: 40,
     overflow: 'reject',
+    preserveUnparsed: true,
   });
+}
+
+/** Throws on a read failure, for callers that would discard work on an empty list. */
+async function loadAddressTagRulesStrict() {
+  const rules = (await isFeatureEnabled('automation')) ? await tagRules().load() : [];
+  await attachInboxMetrics(rules);
+  return rules;
 }
 
 export async function loadAddressTagRules() {
   try {
-    const rules = (await isFeatureEnabled('automation')) ? await tagRules().load() : [];
-    await attachInboxMetrics(rules);
-    return rules;
+    return await loadAddressTagRulesStrict();
   } catch (error) {
     logError('Could not read address automation rules', error);
     return [];
@@ -1573,7 +1579,14 @@ export async function drainDelayedAddressRules(now = Date.now()) {
     const pending = await readDelayedAddressRules(now);
     const due = [...pending.values()].filter((job) => job.due <= now).sort((a, b) => a.due - b.due);
     if (!due.length) return;
-    const rules = await loadAddressTagRules();
+    let rules: AddressTagRule[];
+    try {
+      rules = await loadAddressTagRulesStrict();
+    } catch (error) {
+      // Every job would look orphaned against an empty list; keep them for the next drain.
+      logError('Could not read address automation rules; delayed actions kept', error);
+      return;
+    }
     for (const job of due) {
       pending.delete(job.key);
       const rule = rules.find(

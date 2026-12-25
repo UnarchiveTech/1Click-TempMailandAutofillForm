@@ -4,6 +4,7 @@ import { generateLocalProfileExtras } from '@/utils/i18n/locale-profile.js';
 import { logError } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';
 import { PREFERRED_EMAIL_RANDOM_ACTIVE } from '@/utils/provider/blocked-temp-mail-sites.js';
+import { encrypt, VaultLockedError } from '@/utils/security/crypto.js';
 import { randomIntBetween, randomItem } from '@/utils/security/secure-random.js';
 import { updateStoredObject } from '@/utils/storage/rmw.js';
 import { filterPersistedIdentities, isPersistedIdentity } from '@/utils/storage/storage-keys.js';
@@ -230,7 +231,9 @@ export async function loadIdentities(ext: Browser, setters: IdentitySetters): Pr
 export async function saveIdentity(
   ext: Browser,
   identity: Identity,
-  setters: IdentitySetters
+  setters: IdentitySetters,
+  /** Encrypted under the lock, so a vault re-key cannot land between. */
+  plainCustomPassword?: string
 ): Promise<boolean> {
   try {
     await withLock('identities_lock', async () => {
@@ -239,12 +242,15 @@ export async function saveIdentity(
       if (!isPersistedIdentity(identity)) {
         throw new Error(await t('errors.malformedIdentityRecord'));
       }
+      const record = plainCustomPassword
+        ? { ...identity, customPassword: await encrypt(plainCustomPassword) }
+        : identity;
 
-      const index = identities.findIndex((i) => i.id === identity.id);
+      const index = identities.findIndex((i) => i.id === record.id);
       if (index >= 0) {
-        identities[index] = identity;
+        identities[index] = record;
       } else {
-        identities.push(identity);
+        identities.push(record);
       }
 
       await writeWithRetry({ identities });
@@ -252,6 +258,8 @@ export async function saveIdentity(
     });
     return true;
   } catch (error: unknown) {
+    // The editor offers to unlock, which a plain "save failed" cannot.
+    if (error instanceof VaultLockedError) throw error;
     logError(
       'Failed to save identity:',
       undefined,
@@ -259,6 +267,52 @@ export async function saveIdentity(
     );
     return false;
   }
+}
+
+/** Mark one identity as default, from a fresh read so no stale list is written back. */
+/**
+ * Add imported identities. An id that already exists is left alone, so
+ * importing never overwrites what is stored.
+ * @returns how many were added
+ */
+export async function importIdentities(
+  ext: Browser,
+  incoming: Identity[],
+  setters: IdentitySetters
+): Promise<number> {
+  return withLock('identities_lock', async () => {
+    const stored = await ext.storage.local.get(['identities']);
+    const identities = filterPersistedIdentities(stored.identities);
+    const known = new Set(identities.map((identity) => identity.id));
+    let added = 0;
+    for (const identity of incoming) {
+      if (known.has(identity.id) || !isPersistedIdentity(identity)) continue;
+      known.add(identity.id);
+      identities.push(identity);
+      added += 1;
+    }
+    if (added > 0) {
+      await writeWithRetry({ identities });
+      setters.setIdentities(identities);
+    }
+    return added;
+  });
+}
+
+export async function setDefaultIdentity(
+  ext: Browser,
+  identityId: string,
+  setters: IdentitySetters
+): Promise<void> {
+  await withLock('identities_lock', async () => {
+    const stored = await ext.storage.local.get(['identities']);
+    const next = filterPersistedIdentities(stored.identities).map((identity) => ({
+      ...identity,
+      isDefault: identity.id === identityId,
+    }));
+    await writeWithRetry({ identities: next, selectedIdentityId: identityId });
+    setters.setIdentities(next);
+  });
 }
 
 export async function deleteIdentities(

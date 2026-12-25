@@ -44,43 +44,82 @@ export function toggleSelect(selectedAddresses: Set<string>, id: string): Set<st
   return next;
 }
 
+interface BatchLifecycleResponse {
+  results?: Array<{ addressId?: string; success?: boolean }>;
+  undoRevision?: string;
+}
+
+/**
+ * Bulk archive / unarchive go through the same background handlers as the
+ * single-inbox actions, which also move the mail between the live and archived
+ * bags and run the lifecycle rules. Returns the ids that succeeded.
+ */
+async function runBatchLifecycle(
+  ext: Browser,
+  type: 'archiveAddresses' | 'unarchiveAddresses',
+  addressIds: string[]
+): Promise<{ succeededIds: string[]; undoRevision: string }> {
+  // Spelled out so each send carries a literal type the message gate can check.
+  const response = (await (type === 'archiveAddresses'
+    ? ext.runtime.sendMessage({ type: 'archiveAddresses', addressIds })
+    : ext.runtime.sendMessage({ type: 'unarchiveAddresses', addressIds }))) as
+    | BatchLifecycleResponse
+    | undefined;
+  const succeededIds = (Array.isArray(response?.results) ? response.results : [])
+    .filter((r) => r?.success && typeof r.addressId === 'string')
+    .map((r) => r.addressId as string);
+  return { succeededIds, undoRevision: response?.undoRevision ?? '' };
+}
+
+/** Put the lifecycle fields of bulk-archived records back the way they were. */
+async function restoreLifecycleFields(previous: Map<string, Address>): Promise<void> {
+  await withAddressLock(async () => {
+    const restored = (await getAddresses()).map((current: Address) => {
+      const before = previous.get(current.id);
+      if (!before) return current;
+      const address: Record<string, unknown> = { ...current };
+      for (const field of [
+        'accountStatus',
+        'archiveReason',
+        'archivedAt',
+        'autoExtend',
+        'unarchiveAfterRenewal',
+      ] as const) {
+        if (before[field] === undefined) delete address[field];
+        else address[field] = before[field];
+      }
+      return address as unknown as Address;
+    });
+    await markAddressMutation();
+    await setAddresses(restored);
+  });
+}
+
 export async function archiveSelected(
-  _ext: Browser,
+  ext: Browser,
   state: BulkActionsState,
   setters: BulkActionsSetters
 ) {
   try {
     const selectedIds = new Set(state.selectedAddresses);
-    let archivedAddresses: Address[] = [];
-    let revision = '';
-    await withAddressLock(async () => {
-      const addresses = await getAddresses();
-      archivedAddresses = addresses.filter((i: Address) => selectedIds.has(i.id));
-      if (archivedAddresses.length === 0) return;
-      const updated = addresses.map((i) =>
-        selectedIds.has(i.id)
-          ? {
-              ...i,
-              accountStatus: 'archived' as const,
-              archiveReason: 'manual' as const,
-              archivedAt: Math.max(Date.now(), (i.archivedAt ?? 0) + 1),
-              autoExtend: false,
-              unarchiveAfterRenewal: undefined,
-            }
-          : i
-      );
-      revision = await markAddressMutation();
-      await setAddresses(updated);
-    });
+    const before = (await getAddresses()).filter((i: Address) => selectedIds.has(i.id));
+    const { succeededIds, undoRevision: revision } = await runBatchLifecycle(
+      ext,
+      'archiveAddresses',
+      [...selectedIds]
+    );
 
-    if (archivedAddresses.length === 0) {
+    if (succeededIds.length === 0) {
       setters.setSelectedAddresses(new Set());
       setters.setShowToast(await t('toasts.archiveFailed'), 'error');
       return;
     }
 
     await setters.loadAddresses();
-    const archivedCount = archivedAddresses.length;
+    const archivedCount = succeededIds.length;
+    const previous = new Map(
+      before.filter((a) => succeededIds.includes(a.id)).map((a) => [a.id, a])
+    );
     setters.setSelectedAddresses(new Set());
     setters.setShowToast(
       await t(
@@ -96,65 +135,27 @@ export async function archiveSelected(
       'success',
       async () => {
         // A newer delete / archive / restore landed while this toast was on
-        // screen: this undo re-derives active status from a pre-archive list,
-        // so running it would walk that newer work back.
+        // screen: undoing now would walk that newer work back.
         if (!(await isUndoCurrent(revision))) {
           setters.setShowToast(await t('toasts.undoSuperseded'), 'warning');
           return;
         }
-        // Undo: restore archived addresses
-        const previousStatuses = new Map(
-          archivedAddresses.map((address) => [address.id, address.accountStatus])
-        );
-        const previousArchiveReasons = new Map(
-          archivedAddresses.map((address) => [address.id, address.archiveReason])
-        );
-        const previousArchivedAt = new Map(
-          archivedAddresses.map((address) => [address.id, address.archivedAt])
-        );
-        const previousAutoExtend = new Map(
-          archivedAddresses.map((address) => [address.id, address.autoExtend])
-        );
-        const previousRenewalState = new Map(
-          archivedAddresses.map((address) => [
-            address.id,
-            {
-              renewalFailCount: address.renewalFailCount,
-              lastFailureAt: address.lastFailureAt,
-              nextRetryAt: address.nextRetryAt,
-            },
-          ])
-        );
-        const restoredCurrent = await withAddressLock(async () => {
-          if (!(await isUndoCurrent(revision))) return false;
-          const currentAddresses = await getAddresses();
-          const restored = currentAddresses.map((i: Address) => {
-            if (!previousStatuses.has(i.id)) return i;
-            const previousStatus = previousStatuses.get(i.id);
-            const address = { ...i };
-            if (previousStatus === undefined) delete address.accountStatus;
-            else address.accountStatus = previousStatus;
-            const previousArchiveReason = previousArchiveReasons.get(i.id);
-            if (previousArchiveReason === undefined) delete address.archiveReason;
-            else address.archiveReason = previousArchiveReason;
-            const previousAt = previousArchivedAt.get(i.id);
-            if (previousAt === undefined) delete address.archivedAt;
-            else address.archivedAt = previousAt;
-            const previousRenewal = previousRenewalState.get(i.id);
-            if (previousRenewal) Object.assign(address, previousRenewal);
-            const priorAutoExtend = previousAutoExtend.get(i.id);
-            if (priorAutoExtend === undefined) delete address.autoExtend;
-            else address.autoExtend = priorAutoExtend;
-            return address;
-          });
-          await markAddressMutation();
-          await setAddresses(restored);
-          return true;
-        });
-        if (!restoredCurrent) {
-          setters.setShowToast(await t('toasts.undoSuperseded'), 'warning');
-          return;
+        // Inboxes that were not already archived also need their mail moved back.
+        const reactivate = [...previous.values()]
+          .filter((a) => a.accountStatus !== 'archived')
+          .map((a) => a.id);
+        if (reactivate.length > 0) {
+          const { succeededIds: reactivated } = await runBatchLifecycle(
+            ext,
+            'unarchiveAddresses',
+            reactivate
+          );
+          if (reactivated.length === 0) {
+            setters.setShowToast(await t('toasts.unarchiveFailed'), 'error');
+            return;
+          }
         }
+        await restoreLifecycleFields(previous);
         await setters.loadAddresses();
         setters.setShowToast(await t('toasts.archiveUndone'));
       }
@@ -166,53 +167,26 @@ export async function archiveSelected(
 }
 
 export async function unarchiveSelected(
-  _ext: Browser,
+  ext: Browser,
   state: BulkActionsState,
   setters: BulkActionsSetters
 ) {
   try {
     const count = state.selectedAddresses.size;
-    let actualUnarchivedCount = 0;
-    let showUnarchiveFailed = false;
-    let showWarning = false;
-    let warningCount = 0;
+    const addresses = await getAddresses();
 
-    await withAddressLock(async () => {
-      const addresses = await getAddresses();
-
-      // Filter out expired emails that cannot be unarchived
-      const canUnarchiveIds = new Set<string>();
-      for (const id of state.selectedAddresses) {
-        const record = addresses.find((i) => i.id === id);
-        if (record && canUnarchive(record)) {
-          canUnarchiveIds.add(id);
-        }
-      }
-
-      if (canUnarchiveIds.size === 0) {
-        showUnarchiveFailed = true;
-        return;
-      }
-
-      if (canUnarchiveIds.size < state.selectedAddresses.size) {
-        showWarning = true;
-        warningCount = canUnarchiveIds.size;
-      }
-
-      const updated = addresses.map((i) =>
-        canUnarchiveIds.has(i.id) ? { ...i, accountStatus: 'active' as const } : i
-      );
-      await markAddressMutation();
-      await setAddresses(updated);
-      actualUnarchivedCount = canUnarchiveIds.size;
+    // Filter out expired emails that cannot be unarchived
+    const eligible = [...state.selectedAddresses].filter((id) => {
+      const record = addresses.find((i) => i.id === id);
+      return record && canUnarchive(record);
     });
 
-    if (showUnarchiveFailed) {
+    if (eligible.length === 0) {
       setters.setShowToast(await t('toasts.noEmailsCanBeUnarchived'), 'error');
       return;
     }
 
-    if (showWarning) {
+    if (eligible.length < count) {
       setters.setShowToast(
         await t(
           pluralKey(
@@ -222,29 +196,33 @@ export async function unarchiveSelected(
             },
             count
           ),
-          { n: count, unarchivedCount: warningCount }
+          { n: count, unarchivedCount: eligible.length }
         ),
         'warning'
       );
     }
 
-    if (actualUnarchivedCount > 0) {
-      await setters.loadAddresses();
-      setters.setSelectedAddresses(new Set());
-      setters.setShowToast(
-        await t(
-          pluralKey(
-            {
-              oneKey: 'toasts.emailsUnarchivedCount',
-              otherKey: 'toasts.emailsUnarchivedCountPlural',
-            },
-            actualUnarchivedCount
-          ),
-          { n: actualUnarchivedCount }
-        ),
-        'success'
-      );
+    const { succeededIds } = await runBatchLifecycle(ext, 'unarchiveAddresses', eligible);
+    if (succeededIds.length === 0) {
+      setters.setShowToast(await t('toasts.unarchiveFailed'), 'error');
+      return;
     }
+
+    await setters.loadAddresses();
+    setters.setSelectedAddresses(new Set());
+    setters.setShowToast(
+      await t(
+        pluralKey(
+          {
+            oneKey: 'toasts.emailsUnarchivedCount',
+            otherKey: 'toasts.emailsUnarchivedCountPlural',
+          },
+          succeededIds.length
+        ),
+        { n: succeededIds.length }
+      ),
+      'success'
+    );
   } catch (e) {
     logError('Bulk unarchiving of selected addresses failed', e);
     setters.setShowToast(await t('toasts.unarchiveFailed'), 'error');

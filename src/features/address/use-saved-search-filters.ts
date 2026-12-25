@@ -155,6 +155,7 @@ export function useSavedSearchFilters(
   function clearFilters() {
     setters.setSearchQuery('');
     setters.setOtpOnly(false);
+    setters.setUnreadOnly(false);
     setters.setHasAttachment(false);
     setters.setSenderDomain('');
     setters.setSenderEmail('');

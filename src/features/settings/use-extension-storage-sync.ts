@@ -46,6 +46,21 @@ export const SETTINGS_SYNC_KEYS = [
   // which would cause a full settings reload and blank the settings page.
 ];
 
+/**
+ * Local keys that reload the settings UI. saveSettings writes all of these, so
+ * a window that misses one would save its stale copy back. The extra keys stay
+ * out of SETTINGS_SYNC_KEYS because that list is also mirrored to storage.sync.
+ */
+export const SETTINGS_RELOAD_KEYS = [
+  ...SETTINGS_SYNC_KEYS,
+  'autoRenewScope',
+  'globalZoomEnabled',
+  'notificationSettings',
+  'keybindings',
+  'emailPreviewMode',
+  'autoRefreshInterval',
+];
+
 export const THEME_SYNC_KEYS = ['themeMode', 'contrastLevel'];
 /** Toast master switch - synced via its own handler (no full settings reload). */
 export const TOAST_SYNC_KEYS = ['toastsEnabled'];

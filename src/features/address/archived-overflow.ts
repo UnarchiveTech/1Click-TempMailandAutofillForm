@@ -15,7 +15,6 @@ import {
   getAddresses,
   getArchivedAddressOverflow,
   setAddresses,
-  setArchivedAddressOverflow,
 } from '@/utils/storage/storage-keys.js';
 import { markAddressMutation } from '@/utils/storage/undo-generation.js';
 
@@ -37,15 +36,17 @@ export async function restoreArchivedOverflowAddress(addressId: string): Promise
     // record as active so renew / expiry / archive flows apply from here on.
     await restoreArchivedEmailsToStored(record.address);
     const addresses = await getAddresses();
-    addresses.push({
-      ...record,
-      accountStatus: 'active',
-      // Fresh notification flags - the next expiry cycle can warn again.
-      expiredNotified: false,
-      expiringSoonNotified: false,
-    });
-    await setAddresses(addresses);
-    await setArchivedAddressOverflow(overflow);
+    if (!addresses.some((existing) => existing.id === record.id)) {
+      addresses.push({
+        ...record,
+        accountStatus: 'active',
+        // Fresh notification flags - the next expiry cycle can warn again.
+        expiredNotified: false,
+        expiringSoonNotified: false,
+      });
+    }
+    // One write: a crash between two would leave the record in both lists.
+    await setAddresses(addresses, { archivedAddressOverflow: overflow });
     restored = true;
   });
   return restored;

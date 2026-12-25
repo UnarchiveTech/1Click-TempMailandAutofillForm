@@ -99,3 +99,13 @@ test('unsupported KDF parameters and non-archive files are rejected', async () =
     )
   ).rejects.toThrow('account-invalid-archive');
 });
+
+test('null message fields are omitted instead of failing the whole export', async () => {
+  const messages = [{ id: 'mail', received_at: 1, subject: null, body_html: null }];
+  const archive = await sealAccountArchive(
+    { ...payload(), messages: messages as never },
+    'correct archive password'
+  );
+  const opened = await openAccountArchive(JSON.stringify(archive), 'correct archive password');
+  expect(opened.messages[0]).toEqual({ id: 'mail', received_at: 1, attachments: [] });
+});

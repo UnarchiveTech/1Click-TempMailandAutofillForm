@@ -12,7 +12,7 @@ type MediaPreferences = {
 
 export function messageMediaDomain(from: string | undefined): string | null {
   const domain = senderAddress(from).split('@')[1];
-  return domain && /^[a-zd-]+(?:\.[a-zd-]+)+$/i.test(domain) ? domain.toLowerCase() : null;
+  return domain && /^[a-z\d-]+(?:\.[a-z\d-]+)+$/i.test(domain) ? domain.toLowerCase() : null;
 }
 
 export function allowedMessageMedia(

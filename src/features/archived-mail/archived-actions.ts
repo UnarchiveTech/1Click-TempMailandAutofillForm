@@ -7,6 +7,7 @@ import {
   resolveBagKey,
   setLogicalEmailMapsUnlockedForLockedCaller,
 } from '@/utils/storage/storage-keys.js';
+import { removeWithRetry } from '@/utils/storage/storage-write.js';
 import { timeAgo } from '@/utils/time/time-format.js';
 import type { Address, Email } from '@/utils/types.js';
 
@@ -97,6 +98,7 @@ export async function restoreArchivedAddress(
     }
 
     // Move and enqueue the restore against one locked snapshot.
+    let missing = false;
     await withMailStateJournal((journalPatch) =>
       withLock('emails_storage_lock', async () => {
         const { storedEmails = {}, archivedEmails = {} } = await getEmailMaps();
@@ -105,7 +107,10 @@ export async function restoreArchivedAddress(
         const archivedList = archivedEmails[archivedKey] || [];
         const storedList = storedEmails[storedKey] || [];
         const found = archivedList.find((item) => item.id === rawId);
-        if (!found) return;
+        if (!found) {
+          missing = true;
+          return;
+        }
 
         const remaining = archivedList.filter((item) => item.id !== rawId);
         if (remaining.length) archivedEmails[archivedKey] = remaining;
@@ -140,7 +145,8 @@ export async function restoreArchivedAddress(
     // 3. Update UI state - filter by the compound UI key
     setters.setArchivedEmails(state.archivedEmails.filter((e) => e.id !== email.id));
     await setters.loadAddresses(); // Refresh the sidebar addresses status
-    setters.setShowToast(await t('toasts.emailRestored'));
+    if (missing) setters.setShowToast(await t('toasts.emailRestoreFailed'), 'error');
+    else setters.setShowToast(await t('toasts.emailRestored'));
   } catch (e: unknown) {
     logError(
       'restoreArchivedAddress error:',
@@ -165,8 +171,8 @@ export async function deleteArchivedEmail(
       address && email.id.startsWith(`${address}_`) ? email.id.slice(address.length + 1) : email.id;
 
     if (!address) {
-      setters.setArchivedEmails(state.archivedEmails.filter((e) => e.id !== email.id));
-      setters.setShowToast(await t('toasts.archivedEmailDeleted'));
+      // Nothing can be removed from storage, so do not claim it was deleted.
+      setters.setShowToast(await t('toasts.archivedEmailDeleteFailed'), 'error');
       return;
     }
 
@@ -188,6 +194,8 @@ export async function deleteArchivedEmail(
         );
       })
     );
+    // A replace-import undo would still hold a copy of the deleted message.
+    await removeWithRetry('pendingImportUndo');
     // Filter UI state by the compound key
     setters.setArchivedEmails(state.archivedEmails.filter((e) => e.id !== email.id));
     setters.setShowToast(await t('toasts.archivedEmailDeleted'));

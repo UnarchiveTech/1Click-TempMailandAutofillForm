@@ -67,7 +67,7 @@ export async function recordAutofillFailure(domain: string): Promise<{
         arrayOrEmpty<string>(sug[SUGGEST_KEY]).filter((x) => typeof x === 'string' && x)
       );
       list.add(d);
-      await writeWithRetry({ [SUGGEST_KEY]: [...list].slice(0, 40) });
+      await writeWithRetry({ [SUGGEST_KEY]: [...list].slice(-40) });
     }
     return { count: map[d], shouldSuggestBlock: shouldSuggest };
   });

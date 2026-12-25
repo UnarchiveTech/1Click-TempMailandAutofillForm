@@ -2,9 +2,7 @@ import { browser } from 'wxt/browser';
 import type { MailboxRule } from '@/features/address/mailbox-rules.js';
 import {
   type DeferredMailboxTrigger,
-  hasMessageStateActions,
   hasQueuedDeliveryActions,
-  hasQueuedRecordActions,
   type IncomingMailTrigger,
   isAutomationActivityType,
   isDeferredMailboxTrigger,
@@ -183,6 +181,13 @@ export async function hasUsedOtp(
 }
 const ALARM = 'automationReadRecovery';
 const MAX_PENDING = MAX_EXECUTION_KEYS;
+
+/** A full journal drops the newest events; it must never block the user's own change. */
+function fitPending<T>(events: T[], pendingCount: number): T[] {
+  const room = Math.max(0, MAX_PENDING - pendingCount);
+  if (events.length > room) logWarn('The mailbox automation journal reached its pending limit');
+  return events.slice(0, room);
+}
 const BATCH_SIZE = 32;
 
 type ReadOperation = { emailId: string; casings: Array<string | undefined>; read: boolean };
@@ -441,13 +446,11 @@ export async function commitReadOperations(operations: ReadOperation[]): Promise
             await writeWithRetry({ readEmails: current });
             return;
           }
-          if (pending.length + events.length > MAX_PENDING)
-            throw new Error('automation-journal-full');
           await writeWithRetry({
             readEmails: current,
             [READ_JOURNAL_KEY]: [
               ...pending,
-              ...events.map(({ addressId, emailId, trigger }) => ({
+              ...fitPending(events, pending.length).map(({ addressId, emailId, trigger }) => ({
                 id: crypto.randomUUID(),
                 addressId,
                 emailId,
@@ -513,11 +516,9 @@ export async function commitStarOperations(operations: StarOperation[]): Promise
         const address = canonical.get(event.addressId);
         return address !== undefined && next.has(emailStarKey(event.emailId, address));
       });
-      if (pending.length + newEvents.length > MAX_PENDING)
-        throw new Error('automation-journal-full');
       await writeWithRetry({
         starredEmails: stars,
-        [READ_JOURNAL_KEY]: [...pending, ...newEvents],
+        [READ_JOURNAL_KEY]: [...pending, ...fitPending(newEvents, pending.length)],
       });
       return stars;
     })
@@ -552,8 +553,7 @@ export async function withMailStateJournal<T>(
       });
       if (!events.length) return {};
       const live = pending.filter((event) => time - event.time < TTL_MS);
-      if (live.length + events.length > MAX_PENDING) throw new Error('automation-journal-full');
-      return { [READ_JOURNAL_KEY]: [...live, ...events] };
+      return { [READ_JOURNAL_KEY]: [...live, ...fitPending(events, live.length)] };
     });
   });
 }
@@ -618,8 +618,7 @@ export async function withManualLabelJournal<T>(
           (event.trigger !== 'mail.labelChanged' ||
             !touched.has(JSON.stringify([event.addressId, event.emailId])))
       );
-      if (retained.length + events.length > MAX_PENDING) throw new Error('automation-journal-full');
-      return { [READ_JOURNAL_KEY]: [...retained, ...events] };
+      return { [READ_JOURNAL_KEY]: [...retained, ...fitPending(events, retained.length)] };
     });
   });
 }
@@ -1492,6 +1491,20 @@ export async function withMailPurgeReviews<T>(
   apply: (reviewPatch: (targets: PurgeTarget[]) => Record<string, unknown>) => Promise<T>
 ): Promise<T> {
   if (!(await isFeatureEnabled('automation'))) return apply(() => ({}));
+  const { loadMailboxRules } = await import('@/features/address/mailbox-rules.js');
+  if (!(await loadMailboxRules()).some(isPurgeTriggerRule)) return apply(() => ({}));
+  return withLock(LOCK, () =>
+    withLock('mailbox_rules_lock', () => mailPurgeReviewsWhileLocked(apply))
+  );
+}
+
+const isPurgeTriggerRule = (rule: { enabled: boolean; trigger?: string }) =>
+  rule.enabled && (rule.trigger === 'mail.purged' || rule.trigger === 'address.deleted');
+
+/** Caller holds the automation and mailbox-rules locks. */
+async function mailPurgeReviewsWhileLocked<T>(
+  apply: (reviewPatch: (targets: PurgeTarget[]) => Record<string, unknown>) => Promise<T>
+): Promise<T> {
   const {
     firstContactsForRules,
     loadMailboxRules,
@@ -1502,78 +1515,71 @@ export async function withMailPurgeReviews<T>(
     readMailboxHistory,
     rulePassesRecipientAllowlist,
   } = await import('@/features/address/mailbox-rules.js');
-  const terminal = (rule: Awaited<ReturnType<typeof loadMailboxRules>>[number]) =>
-    rule.enabled && (rule.trigger === 'mail.purged' || rule.trigger === 'address.deleted');
-  if (!(await loadMailboxRules()).some(terminal)) return apply(() => ({}));
-  return withLock(LOCK, () =>
-    withLock('mailbox_rules_lock', async () => {
-      const rules = (await loadMailboxRules()).filter(terminal);
-      if (!rules.length) return apply(() => ({}));
-      const firstContacts = await firstContactsForRules(rules);
-      const history = await readMailboxHistory(rules);
-      const addresses = await getRawAddresses();
-      const facts = needsInboxMetrics(rules)
-        ? await readInboxMetrics(addresses, Date.now(), needsThreadSizes(rules))
-        : undefined;
-      const reviews = await readWorkflowReviews();
-      return apply((targets) => {
-        const added: WorkflowReview[] = [];
-        const append = (
-          rule: (typeof rules)[number] | undefined,
-          addressId: string,
-          emailId: string
-        ) => {
-          if (rule?.workflowId)
-            added.push({
-              id: crypto.randomUUID(),
-              workflowId: rule.workflowId,
-              ruleId: rule.id,
-              ruleUpdatedAt: rule.updatedAt,
-              addressId,
-              emailId,
-              time: Date.now(),
-            });
-        };
-        for (const { address, emails, deletedAddress } of targets) {
-          const inboxes = addresses.filter(
-            (item) => item.address.toLowerCase() === address.toLowerCase()
-          );
-          if (inboxes.length !== 1) continue;
-          const { id } = inboxes[0];
-          if (deletedAddress) {
-            append(
-              rules.find(
-                (rule) =>
-                  rule.trigger === 'address.deleted' && rulePassesRecipientAllowlist(rule, address)
-              ),
-              id,
-              ''
-            );
-          }
-          if (!rules.some((rule) => rule.trigger === 'mail.purged')) continue;
-          for (const email of emails) {
-            append(
-              [
-                ...matchingMailboxRules(
-                  { ...email, ...history?.(email) },
-                  rules,
-                  address,
-                  'mail.purged',
-                  firstContacts?.has(emailLabelKeyForEmail(email, address)),
-                  facts?.get(address.toLowerCase())
-                ),
-              ].find((item) => item.workflowId),
-              id,
-              String(email.id)
-            );
-          }
-        }
-        return added.length
-          ? { [WORKFLOW_REVIEW_KEY]: [...reviews, ...added].slice(-MAX_WORKFLOW_REVIEWS) }
-          : {};
-      });
-    })
-  );
+  const rules = (await loadMailboxRules()).filter(isPurgeTriggerRule);
+  if (!rules.length) return apply(() => ({}));
+  const firstContacts = await firstContactsForRules(rules);
+  const history = await readMailboxHistory(rules);
+  const addresses = await getRawAddresses();
+  const facts = needsInboxMetrics(rules)
+    ? await readInboxMetrics(addresses, Date.now(), needsThreadSizes(rules))
+    : undefined;
+  const reviews = await readWorkflowReviews();
+  return apply((targets) => {
+    const added: WorkflowReview[] = [];
+    const append = (
+      rule: (typeof rules)[number] | undefined,
+      addressId: string,
+      emailId: string
+    ) => {
+      if (rule?.workflowId)
+        added.push({
+          id: crypto.randomUUID(),
+          workflowId: rule.workflowId,
+          ruleId: rule.id,
+          ruleUpdatedAt: rule.updatedAt,
+          addressId,
+          emailId,
+          time: Date.now(),
+        });
+    };
+    for (const { address, emails, deletedAddress } of targets) {
+      const inboxes = addresses.filter(
+        (item) => item.address.toLowerCase() === address.toLowerCase()
+      );
+      if (inboxes.length !== 1) continue;
+      const { id } = inboxes[0];
+      if (deletedAddress) {
+        append(
+          rules.find(
+            (rule) =>
+              rule.trigger === 'address.deleted' && rulePassesRecipientAllowlist(rule, address)
+          ),
+          id,
+          ''
+        );
+      }
+      if (!rules.some((rule) => rule.trigger === 'mail.purged')) continue;
+      for (const email of emails) {
+        append(
+          [
+            ...matchingMailboxRules(
+              { ...email, ...history?.(email) },
+              rules,
+              address,
+              'mail.purged',
+              firstContacts?.has(emailLabelKeyForEmail(email, address)),
+              facts?.get(address.toLowerCase())
+            ),
+          ].find((item) => item.workflowId),
+          id,
+          String(email.id)
+        );
+      }
+    }
+    return added.length
+      ? { [WORKFLOW_REVIEW_KEY]: [...reviews, ...added].slice(-MAX_WORKFLOW_REVIEWS) }
+      : {};
+  });
 }
 
 /** A label mutation and its acknowledgement land in the same storage write. */
@@ -1596,18 +1602,6 @@ export async function drainReadJournal(retryId?: string, recheckPolicy = false):
         const controls = enabled ? await readRuleControls() : new Map<string, RuleControl>();
         const pending = enabled
           ? await queueScheduledEvents(rules, addresses, revision, journal, now, controls)
-          : [];
-        const effects = rules.some(
-          (rule) =>
-            hasMessageStateActions(rule) ||
-            (rule.trigger === 'savedSearch.matched' && rule.forwardTo) ||
-            hasQueuedDeliveryActions(rule) ||
-            (rule.trigger === 'otp.detected' && rule.notificationMode === 'notify') ||
-            (rule.trigger === 'otp.copied' && rule.notificationMode === 'silence') ||
-            (isDeferredMailboxTrigger(rule.trigger) && hasQueuedRecordActions(rule)) ||
-            scheduledEffectKinds(rule).length
-        )
-          ? await readRuleEffects(now)
           : [];
         const closedDigests = rules.some((rule) => rule.digestMinutes || rule.digestWeekly)
           ? await readClosedDigestWindows(now)
@@ -1632,6 +1626,8 @@ export async function drainReadJournal(retryId?: string, recheckPolicy = false):
           )
           .slice(0, BATCH_SIZE);
         const batchIds = new Set(batch.map(({ id }) => id));
+        // Always load the whole queue when rules can add to it: the write replaces it.
+        const effects = batch.length ? await readRuleEffects(now) : [];
         const triggers = [...new Set(batch.map(({ trigger }) => trigger))];
         const remaining = pending.filter(({ id }) => !batchIds.has(id));
         const {
@@ -1680,9 +1676,12 @@ export async function drainReadJournal(retryId?: string, recheckPolicy = false):
               ? await readRuleReports()
               : [];
             let reportsChanged = false;
+            // The control map is shared with immediate, site and address rules, which
+            // are not in `rules`. Only prune entries known to be stale.
             for (const [id, control] of controls) {
+              const rule = rules.find((item) => item.id === id);
               if (
-                !rules.some((rule) => rule.id === id && rule.updatedAt === control.revision) ||
+                (rule && rule.updatedAt !== control.revision) ||
                 (control.until !== null && control.until <= now)
               )
                 controls.delete(id);
@@ -1778,19 +1777,23 @@ export async function drainReadJournal(retryId?: string, recheckPolicy = false):
               ? await loadVerificationAge()
               : 0;
             const seen = new Set<string>();
+            // An event queued under an older rule set still runs the rules left
+            // unchanged since then. A rule added or edited later never acts on
+            // it, and history records that the rule set changed.
+            let droppedForRuleChange = false;
             for (const event of batch) {
               // A lost handoff may have partially performed external effects.
               // Never guess that it completed or replay it after its deadline.
               if (event.awaitingReceipt || seen.has(event.id)) continue;
               seen.add(event.id);
+              const unchanged =
+                event.revision === revision
+                  ? rules
+                  : rules.filter((rule) => rule.updatedAt < event.time);
+              if (unchanged.length < rules.length || !unchanged.length) droppedForRuleChange = true;
               const target = addresses.get(event.addressId);
               const address = target?.address;
-              if (
-                !target ||
-                !address ||
-                event.revision !== revision ||
-                Date.now() - event.time >= TTL_MS
-              )
+              if (!target || !address || !unchanged.length || Date.now() - event.time >= TTL_MS)
                 continue;
               if (
                 isReadStateTrigger(event.trigger) &&
@@ -1899,7 +1902,7 @@ export async function drainReadJournal(retryId?: string, recheckPolicy = false):
               let policyWake = false;
               const receiptByRule =
                 event.receipt && new Map(event.receipt.map((receipt) => [receipt.id, receipt]));
-              const candidates = rules.filter(
+              const candidates = unchanged.filter(
                 (rule) =>
                   (!event.ruleId || rule.id === event.ruleId) && !ruleIsStopped(rule, controls)
               );
@@ -2447,7 +2450,10 @@ export async function drainReadJournal(retryId?: string, recheckPolicy = false):
                       registerAddressTagsPatch([...registeredTags.values()])
                   )
                 : {}),
-              ...(anyEffects || ruleResults.size || (hadFailure && completedBatchIds.length)
+              ...(anyEffects ||
+              ruleResults.size ||
+              droppedForRuleChange ||
+              (hadFailure && completedBatchIds.length)
                 ? automationRunPatch(historyBefore, {
                     id: crypto.randomUUID(),
                     outcome: anyEffects ? 'applied' : 'skipped',
@@ -2599,11 +2605,14 @@ async function applyLocalEffect(
             '@/features/address/mailbox-rules.js'
           );
           if (!rulePassesRecipientAllowlist(rule, job.address)) return false;
-          return cleanupScheduledInbox(
-            job,
-            rule.scheduledCleanup,
-            acknowledgeCleanup,
-            rule.scheduledPromoCleanup
+          return mailPurgeReviewsWhileLocked((reviewPatch) =>
+            cleanupScheduledInbox(
+              job,
+              rule.scheduledCleanup,
+              acknowledgeCleanup,
+              rule.scheduledPromoCleanup,
+              reviewPatch
+            )
           );
         }
         if (job.kind === 'binCleanup' && rule.scheduledBinCleanup) {
@@ -2619,7 +2628,15 @@ async function applyLocalEffect(
             !rulePassesRecipientAllowlist(rule, job.address)
           )
             return false;
-          return cleanupScheduledInbox(job, rule.scheduledBinCleanup, acknowledgeCleanup);
+          return mailPurgeReviewsWhileLocked((reviewPatch) =>
+            cleanupScheduledInbox(
+              job,
+              rule.scheduledBinCleanup,
+              acknowledgeCleanup,
+              undefined,
+              reviewPatch
+            )
+          );
         }
         const emailId = job.emailId;
         if (!emailId) return false;

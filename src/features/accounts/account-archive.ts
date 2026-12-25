@@ -106,8 +106,12 @@ function project<T extends object>(value: T, fields: readonly string[]): Partial
   ) as Partial<T>;
 }
 function safeMessage(message: Email): Email {
+  // Providers store absent fields as null; the archive format omits them.
+  const fields = Object.fromEntries(
+    Object.entries(project(message, MESSAGE_FIELDS)).filter(([, value]) => value !== null)
+  ) as Partial<Email>;
   return {
-    ...project(message, MESSAGE_FIELDS),
+    ...fields,
     id: message.id,
     received_at: message.received_at,
     attachments: Array.isArray(message.attachments)
@@ -201,7 +205,11 @@ function validateArchive(value: unknown): AccountArchive {
     )
       throw new Error('account-invalid-archive');
     for (const key of MESSAGE_FIELDS)
-      if (item[key] !== undefined && !['string', 'number', 'boolean'].includes(typeof item[key]))
+      if (
+        item[key] !== undefined &&
+        item[key] !== null &&
+        !['string', 'number', 'boolean'].includes(typeof item[key])
+      )
         throw new Error('account-invalid-archive');
     return safeMessage(item as unknown as Email);
   });

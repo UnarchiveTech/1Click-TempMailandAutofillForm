@@ -64,7 +64,7 @@ async function scoreKind(
   ) {
     return { kind: 'email', confidence: type === 'email' ? 0.98 : 0.88 };
   }
-  if (type === 'tel' || /\bphone\b|mobile|tel\b/.test(meta)) {
+  if (type === 'tel' || /\bphone\b|mobile|(?<![a-z])tel\b/.test(meta)) {
     return { kind: 'phone', confidence: type === 'tel' ? 0.95 : 0.8 };
   }
   if (type === 'url' || /\bwebsite\b|\burl\b|homepage/.test(meta)) {
@@ -85,7 +85,7 @@ async function scoreKind(
   if (/gender|sex\b/.test(meta) || (tag === 'select' && /gender|sex/.test(meta))) {
     return { kind: 'gender', confidence: 0.8 };
   }
-  if (/\bcountry\b|nation/.test(meta)) {
+  if (/\bcountry\b|(?<![a-z])nation(?:ality)?(?![a-z])/.test(meta)) {
     return { kind: 'country', confidence: 0.8 };
   }
   if (/\bcity\b|town/.test(meta)) {

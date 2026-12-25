@@ -122,13 +122,22 @@ async function _applyLocalAction(
       )
     );
     deps.onEmailsRemoved?.(emails.filter((email) => updatedKeySet.has(emailActionKey(email))));
+    // Undo only what this action changed: rows already in the Bin (or already
+    // archived) stay where they were, and undoing a delete keeps the archive flag.
+    const changed = emails.filter(
+      (email) => !email.local_deleted && !(action === 'archive' && email.local_archived)
+    );
     deps.showToast(
       countedEmailToast(deps, toastKey, updated),
       action === 'archive' ? 'archived' : 'deleted',
       () => {
         void (async () => {
           try {
-            const restored = await applyEmailLocalAction(deps.ext, emails, 'restore');
+            const restored = await applyEmailLocalAction(
+              deps.ext,
+              changed,
+              action === 'delete' ? 'undelete' : 'restore'
+            );
             const restoredKeys = new Set(restored.updatedKeys);
             if (restoredKeys.size > 0) {
               deps.setEmails(
@@ -136,9 +145,11 @@ async function _applyLocalAction(
                   restoredKeys.has(emailActionKey(e))
                     ? {
                         ...e,
-                        local_archived: false,
+                        // A delete undo keeps the archive flag the row already had.
+                        ...(action === 'archive'
+                          ? { local_archived: false, local_archived_at: undefined }
+                          : {}),
                         local_deleted: false,
-                        local_archived_at: undefined,
                         local_deleted_at: undefined,
                         local_bin_retention_started_at: undefined,
                         local_deleted_reason: undefined,

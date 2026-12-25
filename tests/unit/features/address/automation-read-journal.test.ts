@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, mock, setSystemTime, test } from 'bun:test';
 import type { Address, Email } from '@/utils/types.js';
 
 const storage: Record<string, unknown> = {};
@@ -169,6 +169,12 @@ const makeRule = () =>
     field: 'subject',
     label: 'Receipts',
   });
+
+/** Holds the clock mid-minute so a per-minute budget bucket cannot roll over. */
+const pinMinute = () => setSystemTime(new Date('2026-11-24T08:00:30Z'));
+afterEach(() => {
+  setSystemTime();
+});
 
 beforeEach(() => {
   for (const key of Object.keys(storage)) delete storage[key];
@@ -1589,6 +1595,32 @@ test.each([true, false])(
   }
 );
 
+test('scheduled cleanup keeps starred mail', async () => {
+  const { drainRuleEffects } = await import('@/features/automation/read-journal.js');
+  const { getStoredEmailsForAddress } = await import('@/utils/storage/storage-keys.js');
+  const restoreClock = Date.now;
+  let now = Date.UTC(2026, 10, 24, 8);
+  Date.now = () => now;
+  try {
+    const archived = { ...message, local_archived: true, received_at: now - 10 * 86_400_000 };
+    storage[storedEmailsByAddressKey(inbox.id)] = [archived, { ...archived, id: 'starred' }];
+    storage.starredEmails = ['starred'];
+    await upsertMailboxRule({
+      trigger: 'schedule.cron',
+      schedule: { addressId: inbox.id, utcTime: '08:01' },
+      contains: 'invoice',
+      field: 'subject',
+      scheduledCleanup: 7,
+    });
+    now += 60_000;
+    await drainReadJournal();
+    await drainRuleEffects();
+    expect(await getStoredEmailsForAddress(inbox.id)).toMatchObject([{ id: 'starred' }]);
+  } finally {
+    Date.now = restoreClock;
+  }
+});
+
 test('scheduled cleanup does not delete mail until its queue cursor can commit', async () => {
   const { drainRuleEffects } = await import('@/features/automation/read-journal.js');
   const { getStoredEmailsForAddress } = await import('@/utils/storage/storage-keys.js');
@@ -1624,6 +1656,7 @@ test('scheduled cleanup does not delete mail until its queue cursor can commit',
 });
 
 test('the hard mailbox action cap stops the revision without applying its next action', async () => {
+  pinMinute();
   const rule = await makeRule();
   storage.notificationSettings = { enabled: true };
   const bucket = Math.floor(Date.now() / 60_000);
@@ -1646,6 +1679,7 @@ test('the hard mailbox action cap stops the revision without applying its next a
 });
 
 test('deferred address tag mutations share the cap across rules and inboxes', async () => {
+  pinMinute();
   const policy = await upsertMailboxRule({
     contains: 'invoice',
     field: 'subject',
@@ -1670,6 +1704,7 @@ test('deferred address tag mutations share the cap across rules and inboxes', as
 });
 
 test('concurrent address automation shares its address cap with durable mailbox rules', async () => {
+  pinMinute();
   const { runAddressAutomation } = await import('@/features/address/address-automation.js');
   const tagRule = { tag: 'Address event', terms: 'example.test', color: '#123456' };
   await upsertMailboxRule({
@@ -1743,6 +1778,22 @@ test('duplicate delivery and changes produced by the label action do not re-ente
   await drainReadJournal();
   expect(storage.emailLabels).toEqual({});
   expect(storage[READ_JOURNAL_KEY]).toEqual([]);
+});
+
+test('editing another rule keeps a queued action for the unchanged rule', async () => {
+  setSystemTime(new Date('2026-11-24T08:00:00Z'));
+  await makeRule();
+  setSystemTime(new Date('2026-11-24T08:00:01Z'));
+  await commitReadOperations([read]);
+  setSystemTime(new Date('2026-11-24T08:00:02Z'));
+  await upsertMailboxRule({
+    trigger: 'mail.read',
+    contains: 'invoice',
+    field: 'subject',
+    label: 'Added later',
+  });
+  await drainReadJournal();
+  expect(storage.emailLabels).toEqual({ [key]: ['Receipts'] });
 });
 
 test('changing the rule or marking the message unread supersedes a queued action', async () => {
@@ -4811,6 +4862,27 @@ test('gallery 34 queues the site playbook after its delay and still requires rev
     await drainDelayedSiteWorkflows();
     expect(await readWorkflowReviews()).toHaveLength(1);
     expect(await nextDelayedSiteWorkflowAt(now)).toBe(Infinity);
+    // A due job outside its active window is retried, not thrown away.
+    const windowWorkflowId = await saveAccountWorkflow({
+      ...workflow,
+      domain: 'window.aws.amazon.com',
+    });
+    const at = (hours: number) =>
+      `${String((new Date(now).getHours() + hours) % 24).padStart(2, '0')}:00`;
+    await upsertSiteRule({
+      domainPattern: 'window.aws.amazon.com',
+      workflowId: windowWorkflowId,
+      executionTiming: { delayMinutes: 5, activeWindow: { from: at(2), until: at(3) } },
+    });
+    await queueSiteWorkflow('window.aws.amazon.com', 'site.visited');
+    now += 5 * 60_000;
+    await drainDelayedSiteWorkflows();
+    expect(await readWorkflowReviews()).toHaveLength(1);
+    expect(await nextDelayedSiteWorkflowAt(now)).toBe(now + 5 * 60_000);
+    // A stale row for a deleted rule must not recreate it.
+    await expect(upsertSiteRule({ id: 'deleted', domainPattern: 'gone.test' })).rejects.toThrow(
+      'rule-not-found'
+    );
   } finally {
     Date.now = clock;
   }
@@ -5424,4 +5496,43 @@ test('gallery 35 saves a domain-specific field override and previews its matchin
     (await executeStoredSiteRule('linkedin.com', [rule], 'identityOverrides'))?.rule
       .identityOverrides
   ).toEqual({ firstNames: 'Example' });
+});
+
+test('draining deferred events keeps stops that belong to rules outside the deferred set', async () => {
+  await makeRule();
+  const stopped = ['immediate-or-site-rule', { revision: 7, until: null, reason: 'budget' }];
+  storage.automationRuleControls = [stopped];
+  await commitReadOperations([read]);
+  await drainReadJournal();
+  expect(storage.emailLabels).toEqual({ [key]: ['Receipts'] });
+  expect(storage.automationRuleControls).toEqual([stopped]);
+});
+
+test('a drain for a copy-only rule keeps effects that are already queued', async () => {
+  const now = Date.now();
+  const queued = {
+    id: 'earlier-copy',
+    kind: 'copy',
+    ruleId: 'earlier',
+    revision: 1,
+    addressId: inbox.id,
+    address: inbox.address,
+    emailId: 'earlier-message',
+    messageAt: 1000,
+    time: now,
+    attempts: 1,
+    attemptState: 'retry',
+    retryAt: now + 60_000,
+  };
+  storage.automationRuleEffects = [queued];
+  await upsertMailboxRule({
+    trigger: 'otp.detected',
+    contains: 'invoice',
+    field: 'subject',
+    autoCopyOtp: true,
+  });
+  await journalArrivals([{ ...message, received_at: now, otp: '715292' }]);
+  await drainReadJournal();
+  expect(storage.automationRuleEffects).toHaveLength(2);
+  expect((storage.automationRuleEffects as unknown[])[0]).toMatchObject(queued);
 });

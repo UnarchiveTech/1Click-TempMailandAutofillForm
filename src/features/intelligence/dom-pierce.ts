@@ -116,22 +116,24 @@ export function collectInputsDeep(
   const sel =
     'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]), select, textarea';
 
+  const frames: Element[] = [];
   for (const pierced of collectPiercedRoots(root, Math.max(0, MAX_DEPTH - _depth))) {
     pushMatches(pierced as ParentNode, sel, out);
+    try {
+      frames.push(...Array.from((pierced as ParentNode).querySelectorAll('iframe')));
+    } catch {
+      /* intentional: iframe walk teardown */
+    }
   }
 
   if (root instanceof Document) {
-    try {
-      for (const frame of Array.from(root.querySelectorAll('iframe'))) {
-        try {
-          const idoc = frame.contentDocument;
-          if (idoc) out.push(...collectInputsDeep(idoc, _depth + 1, visited));
-        } catch {
-          /* intentional: cross-origin iframe */
-        }
+    for (const frame of new Set(frames)) {
+      try {
+        const idoc = (frame as HTMLIFrameElement).contentDocument;
+        if (idoc) out.push(...collectInputsDeep(idoc, _depth + 1, visited));
+      } catch {
+        /* intentional: cross-origin iframe */
       }
-    } catch {
-      /* intentional: iframe walk teardown */
     }
   }
 

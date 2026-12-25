@@ -965,11 +965,12 @@ export async function createAddress(
 
         if (canUnarchive) {
           try {
-            await ext.runtime.sendMessage({
+            const unarchiveRes = await ext.runtime.sendMessage({
               type: 'unarchiveAddress',
               addressId: ctx.archivedAddressId,
             });
-            recovered = true;
+            // The handler replies `{ success: false }` rather than throwing.
+            if (unarchiveRes?.success) recovered = true;
           } catch {
             /* continue */
           }
@@ -1113,6 +1114,35 @@ export async function toggleNotifications(currentEnabled: boolean, setters: Addr
   );
 }
 
+type StartSignupReply = { success?: boolean; reason?: string; error?: string };
+
+/**
+ * A sign-in form can live in an embedded frame. Child frames are asked one at a
+ * time until one answers; the content script stays silent in cross-site frames.
+ */
+async function startSignupInChildFrame(
+  ext: typeof browser,
+  tabId: number,
+  email: string
+): Promise<StartSignupReply | undefined> {
+  try {
+    const frames = await ext.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => true,
+    });
+    for (const { frameId } of frames) {
+      if (!frameId) continue;
+      const reply = (await ext.tabs
+        .sendMessage(tabId, { type: 'startSignup', email }, { frameId })
+        .catch(() => undefined)) as StartSignupReply | undefined;
+      if (reply) return reply;
+    }
+  } catch (error) {
+    logError('Could not look for a form in embedded frames', error);
+  }
+  return undefined;
+}
+
 export async function autofillForm(
   ext: typeof browser,
   selectedEmail: string,
@@ -1124,11 +1154,24 @@ export async function autofillForm(
       showToast(await t('toasts.noActiveTabFound'), 'error');
       return;
     }
-    let result: { success?: boolean; reason?: string; error?: string } | undefined;
+    let result: StartSignupReply | undefined;
+    let topFrameError: unknown;
     try {
-      result = await ext.tabs.sendMessage(tab.id, { type: 'startSignup', email: selectedEmail });
+      // Top frame first: a broadcast would also write the address, identity and a
+      // password into embedded third-party forms.
+      result = await ext.tabs.sendMessage(
+        tab.id,
+        { type: 'startSignup', email: selectedEmail },
+        { frameId: 0 }
+      );
     } catch (error) {
-      logError('Could not reach the autofill content script', error);
+      topFrameError = error;
+    }
+    if (!result || result.error === 'no_form') {
+      result = (await startSignupInChildFrame(ext, tab.id, selectedEmail)) ?? result;
+    }
+    if (!result && topFrameError) {
+      logError('Could not reach the autofill content script', topFrameError);
       showToast(await t('toasts.autofillFailedNoContentScript'), 'error');
       return;
     }
@@ -1143,7 +1186,12 @@ export async function autofillForm(
       showToast(await t('contentAutofill.siteBlocked'), 'warning');
     } else if (result?.reason === 'address_expired' || result?.error === 'address_expired') {
       showToast(await t('contentAutofill.addressExpired'), 'warning');
-    } else if (result?.error === 'no_form' || result?.reason === 'no_compatible_fields') {
+    } else if (
+      // No reply means the top frame has no sign-up or sign-in surface.
+      !result ||
+      result.error === 'no_form' ||
+      result.reason === 'no_compatible_fields'
+    ) {
       showToast(await t('contentAutofill.noCompatibleFields'), 'warning');
     } else {
       showToast(await t('toasts.autofillFailed'), 'error');

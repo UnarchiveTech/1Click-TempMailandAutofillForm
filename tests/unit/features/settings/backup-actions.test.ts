@@ -37,7 +37,10 @@ const browserMock = {
 };
 Object.assign(globalThis, { browser: browserMock });
 mock.module('wxt/browser', () => ({ browser: browserMock }));
-const { ARGON2ID_KDF, clearCachedMasterKey } = await import('@/utils/security/crypto.js');
+// inspectCiphertextStores is the production store walk, captured before the mock.
+const { ARGON2ID_KDF, clearCachedMasterKey, inspectCiphertextStores } = await import(
+  '@/utils/security/crypto.js'
+);
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -182,75 +185,6 @@ function testSaltHex(): string {
   return bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
 }
 
-// Mirrors the real inspectCiphertextStores walk (loginInfo passwords, identity
-// custom passwords, `_enc_:` inbox tokens, settings custom password) so the
-// import wipe-restore guard can verify decryptability against the local key.
-async function mockInspectCiphertextStores(
-  data: Record<string, unknown>,
-  key: CryptoKey | null
-): Promise<{ migratable: number; undecryptable: number }> {
-  let migratable = 0;
-  let undecryptable = 0;
-  const inspect = async (value: string | null | undefined, prefix: string) => {
-    if (typeof value !== 'string' || value === '') return;
-    const prefixed = prefix !== '' && value.startsWith(prefix);
-    const body = prefixed ? value.slice(prefix.length) : value;
-    if (!looksLikeCiphertext(body)) return;
-    if (!key) {
-      migratable++;
-      return;
-    }
-    try {
-      await decWithKey(body, key);
-      migratable++;
-    } catch {
-      undecryptable++;
-    }
-  };
-  if (Array.isArray(data.loginInfo)) {
-    for (const item of data.loginInfo as Array<Record<string, unknown>>) {
-      if (item && typeof item === 'object' && typeof item.password === 'string') {
-        await inspect(item.password as string, '');
-      }
-    }
-  }
-  if (Array.isArray(data.identities)) {
-    for (const item of data.identities as Array<Record<string, unknown>>) {
-      if (item && typeof item === 'object' && typeof item.customPassword === 'string') {
-        await inspect(item.customPassword as string, '');
-      }
-    }
-  }
-  if (Array.isArray(data.addresses)) {
-    for (const item of data.addresses as Array<Record<string, unknown>>) {
-      if (!item || typeof item !== 'object') continue;
-      for (const k of ['token', 'sidToken'] as const) {
-        if (typeof item[k] === 'string') {
-          await inspect(item[k] as string, '_enc_:');
-        }
-      }
-    }
-  }
-  if (Array.isArray(data.addressTagRules)) {
-    for (const rule of data.addressTagRules) {
-      if (typeof rule?.noteCipher !== 'string') continue;
-      if (!looksLikeCiphertext(rule.noteCipher.slice('_enc_:'.length))) undecryptable++;
-      else await inspect(rule.noteCipher, '_enc_:');
-    }
-  }
-  if (
-    data.passwordSettings &&
-    typeof data.passwordSettings === 'object' &&
-    !Array.isArray(data.passwordSettings)
-  ) {
-    const ps = data.passwordSettings as Record<string, unknown>;
-    if (typeof ps.customPassword === 'string') {
-      await inspect(ps.customPassword as string, '');
-    }
-  }
-  return { migratable, undecryptable };
-}
-
 mock.module('@/utils/security/crypto.js', () => ({
   getOrCreateMasterKey: async () => testMasterKey,
   encrypt: async (s: string) => encWithKey(s, testMasterKey),
@@ -258,7 +192,7 @@ mock.module('@/utils/security/crypto.js', () => ({
   encryptWithKey: encWithKey,
   decryptWithKey: decWithKey,
   looksLikeCiphertext,
-  inspectCiphertextStores: mockInspectCiphertextStores,
+  inspectCiphertextStores,
   encryptMasterKeyWithPassword: wrapKey,
   decryptMasterKeyWithPassword: unwrapKey,
   MASTER_KEY_ID: '1click_master_encryption_key',
@@ -2505,4 +2439,37 @@ describe('settings custom password in backups', () => {
       )
     ).resolves.toBe('ps-pw');
   });
+});
+
+test('self-hosted instances and smart settings survive a backup without granting auto-submit', async () => {
+  const instance = {
+    id: 'custom_guerrilla_1',
+    name: 'mine',
+    displayName: 'Mine',
+    apiUrl: 'https://mail.example.com/api',
+    isCustom: true,
+  };
+  const source = makeExt({
+    customInstances_guerrilla: [instance, { ...instance, id: 'bad', apiUrl: 'http://10.0.0.1' }],
+    autoRenewScope: 'all',
+    smartAutofillSettings: { dryRunPreview: false, autoClickSubmitButtons: true },
+    autofillBlocklist: { not: 'a list' },
+  });
+  const categories = ['settings' as const];
+  const backup = await buildBackupPayload(source.ext, { categories });
+  const target = makeExt();
+  await importBackup(target.ext, backup, { categories }, async () => {}, NOW);
+  expect(target.store.customInstances_guerrilla).toEqual([instance]);
+  expect(target.store.autoRenewScope).toBe('all');
+  expect(target.store.smartAutofillSettings).toEqual({
+    dryRunPreview: false,
+    autoClickSubmitButtons: false,
+  });
+  expect(target.store.autofillBlocklist).toBeUndefined();
+});
+
+test('a backup with an undefined property keeps a valid integrity hash on disk', async () => {
+  const source = makeExt({ savedSearchFilters: [{ id: 'a', note: undefined }] });
+  const backup = await buildBackupPayload(source.ext, { categories: ['filters'] });
+  await expect(parseBackupText(JSON.stringify(backup))).resolves.toMatchObject({ kind: 'plain' });
 });

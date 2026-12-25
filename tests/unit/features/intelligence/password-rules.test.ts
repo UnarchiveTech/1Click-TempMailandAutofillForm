@@ -30,6 +30,7 @@ describe('password strength match', () => {
       requireDigit: true,
     });
     expect(pw.length).toBeGreaterThanOrEqual(10);
+    expect(pw).toMatch(/^[A-Za-z0-9]+$/);
   });
 
   test('does not require excluded classes for lowercase-and-digits-only sites', () => {

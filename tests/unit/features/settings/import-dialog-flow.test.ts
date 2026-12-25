@@ -158,64 +158,8 @@ function looksLikeCiphertext(value: string): boolean {
     return false;
   }
 }
-async function mockInspectCiphertextStores(
-  data: Record<string, unknown>,
-  key: CryptoKey | null
-): Promise<{ migratable: number; undecryptable: number }> {
-  let migratable = 0;
-  let undecryptable = 0;
-  const inspect = async (value: string | null | undefined, prefix: string) => {
-    if (typeof value !== 'string' || value === '') return;
-    const prefixed = prefix !== '' && value.startsWith(prefix);
-    const body = prefixed ? value.slice(prefix.length) : value;
-    if (!looksLikeCiphertext(body)) return;
-    if (!key) {
-      migratable++;
-      return;
-    }
-    try {
-      await decWithKey(body, key);
-      migratable++;
-    } catch {
-      undecryptable++;
-    }
-  };
-  if (Array.isArray(data.loginInfo)) {
-    for (const item of data.loginInfo as Array<Record<string, unknown>>) {
-      if (item && typeof item === 'object' && typeof item.password === 'string') {
-        await inspect(item.password as string, '');
-      }
-    }
-  }
-  if (Array.isArray(data.identities)) {
-    for (const item of data.identities as Array<Record<string, unknown>>) {
-      if (item && typeof item === 'object' && typeof item.customPassword === 'string') {
-        await inspect(item.customPassword as string, '');
-      }
-    }
-  }
-  if (Array.isArray(data.addresses)) {
-    for (const item of data.addresses as Array<Record<string, unknown>>) {
-      if (!item || typeof item !== 'object') continue;
-      for (const k of ['token', 'sidToken'] as const) {
-        if (typeof item[k] === 'string') {
-          await inspect(item[k] as string, '_enc_:');
-        }
-      }
-    }
-  }
-  if (
-    data.passwordSettings &&
-    typeof data.passwordSettings === 'object' &&
-    !Array.isArray(data.passwordSettings)
-  ) {
-    const ps = data.passwordSettings as Record<string, unknown>;
-    if (typeof ps.customPassword === 'string') {
-      await inspect(ps.customPassword as string, '');
-    }
-  }
-  return { migratable, undecryptable };
-}
+// The production store walk, captured before the module is mocked.
+const { inspectCiphertextStores } = await import('@/utils/security/crypto.js');
 
 mock.module('@/utils/security/crypto.js', () => ({
   getOrCreateMasterKey: async () => testMasterKey,
@@ -224,7 +168,7 @@ mock.module('@/utils/security/crypto.js', () => ({
   encryptWithKey: encWithKey,
   decryptWithKey: decWithKey,
   looksLikeCiphertext,
-  inspectCiphertextStores: mockInspectCiphertextStores,
+  inspectCiphertextStores,
   encryptMasterKeyWithPassword: wrapKey,
   decryptMasterKeyWithPassword: unwrapKey,
   deriveKeyFromPassword: deriveArgon2id,

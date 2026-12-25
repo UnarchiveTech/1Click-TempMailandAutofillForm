@@ -7,7 +7,7 @@ import {
 } from '@/utils/storage/storage-keys.js';
 import type { Email } from '@/utils/types.js';
 
-export type EmailLocalAction = 'archive' | 'delete' | 'restore';
+export type EmailLocalAction = 'archive' | 'delete' | 'restore' | 'undelete';
 type SingleMailMutation = {
   expectedState?: string;
   prepare?: (before: Email, after: Email) => Promise<Record<string, unknown>>;
@@ -49,7 +49,10 @@ export async function updateEmailLocalState(
             trigger: 'mail.archived',
             stateAt: target.local_automation_state,
           });
-        } else if (action === 'restore' && (before.local_archived || before.local_deleted)) {
+        } else if (
+          (action === 'restore' && (before.local_archived || before.local_deleted)) ||
+          (action === 'undelete' && before.local_deleted)
+        ) {
           target.local_automation_state = crypto.randomUUID();
           changes.push({
             address,
@@ -58,6 +61,32 @@ export async function updateEmailLocalState(
             stateAt: target.local_automation_state,
           });
         }
+      };
+      const applyFlags = (target: Email) => {
+        if (action === 'archive') {
+          target.local_archived = true;
+          target.local_archived_at = now;
+          return;
+        }
+        if (action === 'delete') {
+          if (!target.local_deleted) {
+            target.local_deleted = true;
+            target.local_deleted_at = now;
+            delete target.local_bin_retention_started_at;
+            target.local_deleted_reason = singleMutation?.deletionReason ?? 'manual';
+          }
+          return;
+        }
+        // 'undelete' leaves the archive flags alone: an archived message that was
+        // deleted goes back to the archive, not to the inbox.
+        if (action === 'restore') {
+          delete target.local_archived;
+          delete target.local_archived_at;
+        }
+        delete target.local_deleted;
+        delete target.local_deleted_at;
+        delete target.local_bin_retention_started_at;
+        delete target.local_deleted_reason;
       };
       let updated = 0;
       let notFound = 0;
@@ -93,24 +122,7 @@ export async function updateEmailLocalState(
               )
                 return null;
               const target = { ...list[idx] } as Email & Record<string, unknown>;
-              if (action === 'archive') {
-                target.local_archived = true;
-                target.local_archived_at = now;
-              } else if (action === 'delete') {
-                if (!target.local_deleted) {
-                  target.local_deleted = true;
-                  target.local_deleted_at = now;
-                  delete target.local_bin_retention_started_at;
-                  target.local_deleted_reason = singleMutation?.deletionReason ?? 'manual';
-                }
-              } else {
-                delete target.local_archived;
-                delete target.local_archived_at;
-                delete target.local_deleted;
-                delete target.local_deleted_at;
-                delete target.local_bin_retention_started_at;
-                delete target.local_deleted_reason;
-              }
+              applyFlags(target);
               recordChange(list[idx], target, key);
               if (singleMutation?.prepare) prepared = { before: list[idx], after: target };
               list[idx] = target as Email;
@@ -127,24 +139,7 @@ export async function updateEmailLocalState(
             if (idx !== -1) {
               const target = { ...list[idx], original_inbox: key } as Email &
                 Record<string, unknown>;
-              if (action === 'archive') {
-                target.local_archived = true;
-                target.local_archived_at = now;
-              } else if (action === 'delete') {
-                if (!target.local_deleted) {
-                  target.local_deleted = true;
-                  target.local_deleted_at = now;
-                  delete target.local_bin_retention_started_at;
-                  target.local_deleted_reason = singleMutation?.deletionReason ?? 'manual';
-                }
-              } else {
-                delete target.local_archived;
-                delete target.local_archived_at;
-                delete target.local_deleted;
-                delete target.local_deleted_at;
-                delete target.local_bin_retention_started_at;
-                delete target.local_deleted_reason;
-              }
+              applyFlags(target);
               recordChange(list[idx], target, key);
               list[idx] = target as Email;
               return `${key.toLowerCase()}\u0000${email.id}`;

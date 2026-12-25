@@ -69,6 +69,9 @@ export function observeDialogVisits(): () => void {
 
   const observer = new MutationObserver((records) => {
     let shouldScan = false;
+    // One lookup per batch: class/style churn is constant during animations, and
+    // only matters when it happens inside or around a dialog.
+    const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
     for (const record of records) {
       if (record.type === 'childList') {
         for (const node of record.removedNodes) {
@@ -82,15 +85,12 @@ export function observeDialogVisits(): () => void {
             shouldScan = true;
           }
         }
-      } else if (record.target instanceof Element) {
+      } else if (!shouldScan && record.target instanceof Element) {
         const target = record.target;
-        if (
-          target.matches('[role="dialog"]') ||
-          target.closest('[role="dialog"]') ||
-          target.querySelector('[role="dialog"]')
-        ) {
-          shouldScan = true;
-        }
+        // `role` changes can remove the dialog from the list above.
+        shouldScan =
+          record.attributeName === 'role' ||
+          dialogs.some((dialog) => dialog.contains(target) || target.contains(dialog));
       }
     }
     if (shouldScan) scheduleScan();

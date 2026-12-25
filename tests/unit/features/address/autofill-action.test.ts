@@ -23,8 +23,9 @@ const ext = {
       if (queryFails) throw new Error('Query failed');
       return noTab ? [] : [{ id: 7 }];
     },
-    sendMessage: async (_id: number, message: unknown) => {
+    sendMessage: async (_id: number, message: unknown, options?: unknown) => {
       sent.push(message);
+      expect(options).toEqual({ frameId: 0 });
       if (sendFails) throw new Error('Receiver missing');
       return response;
     },
@@ -91,4 +92,22 @@ describe('popup autofill outcome feedback', () => {
     await run();
     expect(notifications[0]?.message).toBe('toasts.autofillFailed');
   });
+});
+
+test('falls back to an embedded frame only when the top frame has no form', async () => {
+  const asked: number[] = [];
+  const toasts: string[] = [];
+  const framed = {
+    tabs: {
+      query: async () => [{ id: 7 }],
+      sendMessage: async (_id: number, _message: unknown, options: { frameId: number }) => {
+        asked.push(options.frameId);
+        return options.frameId === 5 ? { success: true } : undefined;
+      },
+    },
+    scripting: { executeScript: async () => [{ frameId: 0 }, { frameId: 3 }, { frameId: 5 }] },
+  } as unknown as typeof browser;
+  await autofillForm(framed, 'test@example.com', (message) => toasts.push(message));
+  expect(asked).toEqual([0, 3, 5]);
+  expect(toasts).toEqual(['toasts.autofillStarted']);
 });

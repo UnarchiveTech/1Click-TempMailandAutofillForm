@@ -79,3 +79,12 @@ describe('visible signup outcome evidence', () => {
     }
   );
 });
+
+test('conditional wording and a mistyped code are not signup outcomes', () => {
+  document.body.innerHTML = '<p>Once your email is verified you can sign in.</p>';
+  expect(detectSignupPage().emailVerification).toBe('unknown');
+  document.body.innerHTML = '<p>Your email has been verified. Sign in when ready.</p>';
+  expect(detectSignupPage().emailVerification).toBe('confirmed');
+  document.body.innerHTML = '<p role="alert">Invalid verification code</p>';
+  expect(detectSignupPage().failed).toBe(false);
+});

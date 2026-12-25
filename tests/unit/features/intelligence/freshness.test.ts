@@ -12,7 +12,7 @@ afterAll(() => {
 const fakeBrowser = {
   storage: {
     local: {
-      get: async () => ({}),
+      get: async () => ({ loginInfo: [{ domain: 'used.example', identityId: 'used' }] }),
       set: async () => {},
       remove: async () => {},
     },
@@ -37,18 +37,15 @@ function id(partial: Partial<Identity> & { id: string; name: string }): Identity
 
 describe('rankIdentitiesForSignup', () => {
   test('prefers identities not used on the domain', async () => {
-    // Mock storage via global is hard; function reads browser.storage - skip if unavailable
-    if (typeof globalThis === 'undefined') return;
     const identities = [
       id({ id: 'used', name: 'Used', isDefault: true }),
       id({ id: 'fresh', name: 'Fresh' }),
     ];
-    const ranked = await rankIdentitiesForSignup('example.com', identities, [
+    const ranked = await rankIdentitiesForSignup('used.example', identities, [
       'a@example.com',
       'b@example.com',
     ]);
-    expect(ranked.length).toBe(2);
-    expect(ranked[0]?.score).toBeGreaterThanOrEqual(ranked[1]?.score ?? 0);
+    expect(ranked.map((candidate) => candidate.identityId)).toEqual(['fresh', 'used']);
   });
 
   test('matches preferred email without case sensitivity and preserves live-email casing', async () => {

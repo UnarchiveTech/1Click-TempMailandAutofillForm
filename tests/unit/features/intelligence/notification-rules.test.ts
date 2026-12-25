@@ -52,7 +52,8 @@ describe('notification rule boundaries', () => {
     settings.mutedSenderDomains = [];
     settings.quietHoursEnabled = true;
     settings.quietHoursStart = new Date().getHours();
-    settings.quietHoursEnd = (settings.quietHoursStart + 1) % 24;
+    // Two hours wide, so the clock rolling over mid-test cannot leave the window.
+    settings.quietHoursEnd = (settings.quietHoursStart + 2) % 24;
     expect(
       (await filterEmailsForNotification([message('chosen')], { notifyIds: new Set(['chosen']) }))
         .reason

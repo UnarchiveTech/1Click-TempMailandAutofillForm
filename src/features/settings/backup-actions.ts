@@ -69,6 +69,7 @@ import { loadProviderConfig } from '@/utils/email/email-service.js';
 import { BaseExtensionError, ErrorCode, ErrorSeverity } from '@/utils/errors.js';
 import { logError } from '@/utils/logger.js';
 import { withAddressLock, withLock } from '@/utils/mutex.js';
+import { isSafeFetchUrl } from '@/utils/provider/instance-validation.js';
 import { MIN_PROTECTION_PASSWORD_LENGTH } from '@/utils/security/password-policy.js';
 import {
   commitMailboxPatch,
@@ -83,7 +84,12 @@ import {
   storedEmailsByAddressKey,
 } from '@/utils/storage/storage-keys.js';
 import { hasLiveExpiry } from '@/utils/storage/storage-shape-guards.js';
-import { captureImportUndoSnapshot, IMPORT_UNDO_KEY } from '@/utils/storage/storage-snapshot.js';
+import {
+  APPENDABLE_STORES,
+  captureImportUndoSnapshot,
+  IMPORT_UNDO_KEY,
+  importRecordKey,
+} from '@/utils/storage/storage-snapshot.js';
 import { areaOf, writeWithRetry } from '@/utils/storage/storage-write.js';
 import { markAddressMutation } from '@/utils/storage/undo-generation.js';
 import { localDateStamp } from '@/utils/time/time-format.js';
@@ -266,6 +272,7 @@ function sanitizeImportedMailboxRules(value: unknown, now: number): Record<strin
         conditionTree: validMailboxConditionTree(rule.conditionTree)
           ? rule.conditionTree
           : undefined,
+        actionGuards: runActions.actionGuards,
       })
     )
       return [];
@@ -702,6 +709,9 @@ export const BACKUP_CATEGORY_KEYS: Record<BackupCategory, readonly string[]> = {
     'autofillFeatureEnabled',
     'autofillBlocklist',
     'customEmailSettings',
+    'smartAutofillSettings',
+    'notificationIntelligence',
+    'pageZoomSettings',
   ],
   identities: ['identities', 'selectedIdentityId'],
   savedLogins: ['loginInfo', 'emailHistory', 'accountWorkspace_v1'],
@@ -740,7 +750,87 @@ const SETTINGS_IMPORT_KEYS = [
   'autofillFeatureEnabled',
   'autofillBlocklist',
   'customEmailSettings',
+  'autoRenewScope',
+  'smartAutofillSettings',
+  'notificationIntelligence',
+  'pageZoomSettings',
 ] as const;
+
+/** Self-hosted instances live in one key per provider. */
+const CUSTOM_INSTANCES_PREFIX = 'customInstances_';
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+/** Readers trust these shapes, so a malformed value is skipped rather than written. */
+function validImportedSetting(key: string, value: unknown): boolean {
+  switch (key) {
+    case 'autofillBlocklist':
+      return Array.isArray(value) && value.every((item) => typeof item === 'string');
+    case 'emailRetentionDays':
+    case 'preExpiryWindowMinutes':
+    case 'autoRefreshInterval':
+      return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+    case 'autoCopy':
+    case 'autoRenew':
+    case 'toastsEnabled':
+    case 'autofillFeatureEnabled':
+      return typeof value === 'boolean';
+    case 'autoRenewScope':
+      return value === 'all' || value === 'new' || value === 'ask';
+    case 'developerSettings':
+    case 'notificationSettings':
+    case 'keybindings':
+    case 'smartAutofillSettings':
+    case 'pageZoomSettings':
+      return isPlainObject(value);
+    case 'notificationIntelligence':
+      return isPlainObject(value) && Array.isArray(value.mutedSenderDomains);
+    default:
+      return true;
+  }
+}
+
+function sanitizeImportedInstances(value: unknown): { id: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (
+      !isPlainObject(item) ||
+      typeof item.id !== 'string' ||
+      typeof item.name !== 'string' ||
+      typeof item.displayName !== 'string' ||
+      typeof item.apiUrl !== 'string' ||
+      !item.apiUrl.startsWith('https://') ||
+      !isSafeFetchUrl(item.apiUrl).ok
+    )
+      return [];
+    return [
+      {
+        id: item.id,
+        name: item.name,
+        displayName: item.displayName,
+        apiUrl: item.apiUrl,
+        isCustom: true,
+      },
+    ];
+  });
+}
+
+/**
+ * Host permission patterns the backup's self-hosted instances need. Asked for
+ * from the import click, because a restore cannot carry browser permissions.
+ */
+export function customInstanceOrigins(data: Record<string, unknown> | undefined): string[] {
+  const origins = new Set<string>();
+  for (const [key, value] of Object.entries(data ?? {})) {
+    if (!key.startsWith(CUSTOM_INSTANCES_PREFIX)) continue;
+    for (const item of sanitizeImportedInstances(value) as unknown as { apiUrl: string }[]) {
+      const { protocol, host } = new URL(item.apiUrl);
+      origins.add(`${protocol}//${host}/*`);
+    }
+  }
+  return [...origins];
+}
 
 export interface BackupSelection {
   categories: BackupCategory[];
@@ -1814,6 +1904,11 @@ export async function buildBackupPayload(
     ? await hydrateEmailMapsForBackup(ext, { ...result })
     : result;
   let data = stripSensitiveFields({ ...hydrated });
+  if (categories.includes('settings')) {
+    for (const [key, value] of Object.entries((await ext.storage.local.get(null)) || {})) {
+      if (key.startsWith(CUSTOM_INSTANCES_PREFIX)) data[key] = value;
+    }
+  }
   if (selection.excludeSecrets) {
     data = stripSecretsFromData(data);
   }
@@ -1847,10 +1942,11 @@ export async function buildBackupPayload(
 export function downloadJson(obj: unknown, filename: string): void {
   const json = JSON.stringify(obj, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-  downloadBlob(blob, filename);
+  void downloadBlob(blob, filename);
 }
 
-export function downloadBlob(blob: Blob, filename: string): void {
+/** Saves a file. Resolves false when the user cancelled "Save as"; nothing is saved then. */
+export function downloadBlob(blob: Blob, filename: string): Promise<boolean> {
   const url = URL.createObjectURL(blob);
 
   const triggerDomDownload = () => {
@@ -1878,25 +1974,33 @@ export function downloadBlob(blob: Blob, filename: string): void {
       }
     ).browser;
     if (b?.downloads?.download) {
-      Promise.resolve(
+      return Promise.resolve(
         b.downloads.download({
           url,
           filename,
           saveAs: true,
         })
-      )
-        .then(() => {
+      ).then(
+        () => {
           setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        })
-        .catch(() => {
+          return true;
+        },
+        (error) => {
+          // Falling back on a cancel would save the file the user just refused.
+          if (/cancel/i.test(String((error as Error)?.message ?? error))) {
+            URL.revokeObjectURL(url);
+            return false;
+          }
           triggerDomDownload();
-        });
-      return;
+          return true;
+        }
+      );
     }
   } catch {
     /* fall through */
   }
   triggerDomDownload();
+  return Promise.resolve(true);
 }
 
 export function downloadBackup(
@@ -1982,17 +2086,18 @@ export async function exportBackup(
   },
   selection: BackupSelection,
   prepared?: Promise<PreparedBackupDownload>
-): Promise<void> {
+): Promise<boolean> {
   if (!selection.categories.length)
     throw backupError(ErrorCode.BACKUP_NO_CATEGORIES, 'No categories selected');
   const file = await (prepared || prepareBackupDownload(ext, selection));
-  downloadBlob(file.blob, file.filename);
+  if (!(await downloadBlob(file.blob, file.filename))) return false;
   // Record last successful export time for Settings chip
   try {
     await ext.storage.local.set?.({ [LAST_BACKUP_AT_KEY]: Date.now() });
   } catch {
     /* optional on mock storage */
   }
+  return true;
 }
 
 // ── Parse ────────────────────────────────────────────────────────────────────
@@ -2736,19 +2841,27 @@ export async function importBackup(
   //     after a full wipe re-keyed the device, or a plain cross-device
   //     restore) drop the secret fields instead of importing known-garbage
   //     ciphertext, and flag the drop for the UI.
+  let checkedFingerprint: string | null = null;
   if (typeof payload.keyFingerprint === 'string') {
     const currentFingerprint = await getMasterKeyFingerprint();
+    checkedFingerprint = currentFingerprint;
+    const importingSecrets = selection.categories.some(
+      (c) =>
+        c === 'savedLogins' ||
+        c === 'identities' ||
+        c === 'addresses' ||
+        (c === 'addressTagRules' && addressRuleNoteCount(importedDict.addressTagRules) > 0) ||
+        (c === 'settings' &&
+          !!(importedDict.passwordSettings as { customPassword?: string } | undefined)
+            ?.customPassword)
+    );
+    // No fingerprint means a locked vault: the key-mixing check cannot run.
+    if (!currentFingerprint && importingSecrets) {
+      throw backupError(ErrorCode.BACKUP_KEY_MISMATCH, 'Vault is locked - unlock it to import', {
+        translationKey: 'contentAutofill.vaultLocked',
+      });
+    }
     if (currentFingerprint && currentFingerprint !== payload.keyFingerprint) {
-      const importingSecrets = selection.categories.some(
-        (c) =>
-          c === 'savedLogins' ||
-          c === 'identities' ||
-          c === 'addresses' ||
-          (c === 'addressTagRules' && addressRuleNoteCount(importedDict.addressTagRules) > 0) ||
-          (c === 'settings' &&
-            !!(importedDict.passwordSettings as { customPassword?: string } | undefined)
-              ?.customPassword)
-      );
       const hasExistingSecrets =
         addressRuleNoteCount(existing.addressTagRules) > 0 ||
         Object.keys(normalizeWorkspace(existing.accountWorkspace_v1).notes).length > 0 ||
@@ -2789,8 +2902,18 @@ export async function importBackup(
 
   if (selection.categories.includes('settings')) {
     let count = 0;
+    for (const key of Object.keys(importedDict)) {
+      if (!key.startsWith(CUSTOM_INSTANCES_PREFIX)) continue;
+      const incoming = sanitizeImportedInstances(importedDict[key]);
+      const current = (await ext.storage.local.get([key]))[key];
+      toSet[key] =
+        policy === 'replace'
+          ? replaceById(incoming)
+          : mergeById(Array.isArray(current) ? (current as { id: string }[]) : [], incoming);
+      count += incoming.length;
+    }
     for (const key of SETTINGS_IMPORT_KEYS) {
-      if (key in importedDict) {
+      if (key in importedDict && validImportedSetting(key, importedDict[key])) {
         toSet[key] =
           key === 'emailLabelCatalog'
             ? normalizeEmailLabelCatalog(importedDict[key])
@@ -2801,6 +2924,15 @@ export async function importBackup(
               : importedDict[key];
         count++;
       }
+    }
+    // Auto-submit needs consent on this device; a backup file cannot grant it.
+    if (isPlainObject(toSet.smartAutofillSettings)) {
+      const current = (await ext.storage.local.get(['smartAutofillSettings']))
+        .smartAutofillSettings;
+      toSet.smartAutofillSettings = {
+        ...toSet.smartAutofillSettings,
+        autoClickSubmitButtons: isPlainObject(current) && current.autoClickSubmitButtons === true,
+      };
     }
     if (
       importedDict.passwordSettings &&
@@ -2986,6 +3118,35 @@ export async function importBackup(
   delete toSet.storedEmails;
   delete toSet.archivedEmails;
 
+  // A replace import keeps what it overwrites, so Undo covers every category.
+  const captureReplaceUndo = async () => {
+    if (policy !== 'replace') return;
+    const keys = Object.keys(toSet).filter(
+      (key) => key !== 'addresses' && key !== 'activeAddressId'
+    );
+    if (!acceptedAddresses && keys.length === 0) return;
+    try {
+      const before = keys.length ? await readAutomationStorage(keys, ext.storage.local) : {};
+      const undo = {
+        ...(acceptedAddresses
+          ? await captureImportUndoSnapshot(ext)
+          : { capturedAt: Date.now(), mailUntouched: true }),
+        storageBefore: Object.fromEntries(keys.map((key) => [key, before[key] ?? null])),
+        importedKeys: Object.fromEntries(
+          APPENDABLE_STORES.filter((key) => Array.isArray(toSet[key])).map((key) => [
+            key,
+            (toSet[key] as unknown[]).map((row) => importRecordKey(key, row)),
+          ])
+        ),
+      };
+      await writeWithRetry({ [IMPORT_UNDO_KEY]: undo }, areaOf(ext));
+      summary.undoAvailable = true;
+    } catch (error) {
+      // Best-effort: undo is a convenience, never a hard requirement.
+      logError('Failed to capture import undo snapshot', error);
+    }
+  };
+
   const commitImport = async () => {
     let restoredTags: AddressTagDefinition[] = [];
     if (importAddressRules) {
@@ -3033,6 +3194,27 @@ export async function importBackup(
         ]
       );
       toSet.mailboxTagCatalog = null;
+    }
+
+    if (policy === 'merge' && APPENDABLE_STORES.some((key) => key in toSet)) {
+      // A signup may have saved one of these since the import started reading.
+      const latest = await ext.storage.local.get([...APPENDABLE_STORES]);
+      if ('identities' in toSet)
+        toSet.identities = mergeById(
+          (latest.identities as { id: string }[]) || [],
+          importedDict.identities as { id: string }[]
+        );
+      if ('emailHistory' in toSet)
+        toSet.emailHistory = mergeByKeyCI(
+          (latest.emailHistory as Record<string, unknown>[]) || [],
+          importedDict.emailHistory as Record<string, unknown>[],
+          'email'
+        );
+      if ('loginInfo' in toSet)
+        toSet.loginInfo = mergeByLoginIdentity(
+          (latest.loginInfo as Record<string, unknown>[]) || [],
+          importedDict.loginInfo as Record<string, unknown>[]
+        );
     }
 
     if ('accountWorkspace_v1' in toSet || 'messageFacts_v1' in toSet) {
@@ -3102,16 +3284,7 @@ export async function importBackup(
         list[0];
       if (active) toSet.activeAddressId = active.id;
 
-      if (policy === 'replace') {
-        try {
-          const undo = await captureImportUndoSnapshot(ext);
-          await writeWithRetry({ [IMPORT_UNDO_KEY]: undo }, areaOf(ext));
-          summary.undoAvailable = true;
-        } catch (error) {
-          // Best-effort: undo is a convenience, never a hard requirement.
-          logError('Failed to capture import undo snapshot', error);
-        }
-      }
+      await captureReplaceUndo();
 
       // Only touch the ID-keyed email surface when email bags were included.
       // Settings/address-only replace imports must not prune or rewrite mail.
@@ -3126,7 +3299,7 @@ export async function importBackup(
         );
         return;
       }
-    }
+    } else await captureReplaceUndo();
     if (Object.keys(toSet).length > 0) {
       await writeAutomationStorage(toSet, ext.storage.local);
     }
@@ -3146,14 +3319,27 @@ export async function importBackup(
           )
         )
       : commitWithLabels(commitAddressRules);
-  const commit = async () => {
-    if ('accountWorkspace_v1' in toSet || 'messageFacts_v1' in toSet) {
-      await withLock('vault_rekey_lock', () =>
-        withLock('account_workspace_lock', () => withLock('message_facts_lock', commitWithRules))
-      );
+  const commitKeyed = async () => {
+    const keyBound = checkedFingerprint !== null && dataContainsSecrets(toSet);
+    if (keyBound || 'accountWorkspace_v1' in toSet || 'messageFacts_v1' in toSet) {
+      await withLock('vault_rekey_lock', async () => {
+        // The ciphertext was prepared before this lock; a re-key in between
+        // would leave it unreadable.
+        if (keyBound && (await getMasterKeyFingerprint()) !== checkedFingerprint) {
+          throw backupError(ErrorCode.BACKUP_KEY_MISMATCH, 'The vault key changed during import');
+        }
+        await withLock('account_workspace_lock', () =>
+          withLock('message_facts_lock', commitWithRules)
+        );
+      });
     } else await commitWithRules();
     summary.undoRevision = await markAddressMutation(areaOf(ext).area);
   };
+  // Same order as a vault re-key: address, logins, identities, then the key.
+  const commit = () =>
+    APPENDABLE_STORES.some((key) => key in toSet)
+      ? withLock('login_info_lock', () => withLock('identities_lock', commitKeyed))
+      : commitKeyed();
   if (acceptedAddresses || importAddressRules) await withAddressLock(commit);
   else await commit();
   await loadAddresses();

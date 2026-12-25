@@ -321,17 +321,12 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
     clearTooltip();
     hoveredElement = target;
 
-    let text = target.getAttribute('data-tooltip') || '';
-    if (!text && target.hasAttribute('title')) {
-      text = target.getAttribute('title') || '';
-      target.setAttribute('data-tooltip', text);
-      target.removeAttribute('title');
-    }
-
-    if (!text) return;
+    adoptTitle(target);
+    if (!target.getAttribute('data-tooltip')) return;
 
     const update = () => {
       if (hoveredElement !== target || !target.isConnected) return;
+      adoptTitle(target);
       const text = target.getAttribute('data-tooltip') || '';
       if (!text) {
         clearTooltip();
@@ -359,11 +354,41 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
       if (hoveredElement !== target) return;
       // Timestamps/countdowns can change while the pointer remains still.
       tooltipObserver = new MutationObserver(update);
-      tooltipObserver.observe(target, { attributes: true, attributeFilter: ['data-tooltip'] });
+      tooltipObserver.observe(target, {
+        attributes: true,
+        attributeFilter: ['data-tooltip', 'title'],
+      });
     }, 400);
   }
 
-  function handleMouseOut(e: MouseEvent) {
+  /**
+   * Move a `title` onto `data-tooltip` so the native bubble does not double ours.
+   * A present `title` is always newer than the stored text (the component set
+   * it again), and it stays the element's name when nothing else provides one.
+   */
+  function adoptTitle(target: HTMLElement) {
+    const title = target.getAttribute('title');
+    if (title === null) return;
+    const ownsLabel = target.hasAttribute('data-tooltip-label');
+    const unnamed =
+      !target.hasAttribute('aria-label') &&
+      !target.hasAttribute('aria-labelledby') &&
+      !target.textContent?.trim();
+    if (ownsLabel || (title && unnamed)) {
+      target.setAttribute('aria-label', title);
+      target.setAttribute('data-tooltip-label', '');
+    }
+    target.setAttribute('data-tooltip', title);
+    target.removeAttribute('title');
+  }
+
+  /** Keyboard focus shows the same tooltip as hover; mouse focus does not. */
+  function handleFocusIn(e: FocusEvent) {
+    const target = e.target as HTMLElement | null;
+    if (target?.matches?.(':focus-visible')) handleMouseOver(e as unknown as MouseEvent);
+  }
+
+  function handleMouseOut(e: MouseEvent | FocusEvent) {
     if (hoveredElement && !hoveredElement.contains(e.relatedTarget as Node)) {
       clearTooltip();
     }
@@ -452,6 +477,7 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
     navigateMessageList,
     handleMouseOver,
     handleMouseOut,
+    handleFocusIn,
     clearTooltip,
     positionTooltip,
   };

@@ -22,7 +22,9 @@ export interface LoginSetters {
  * that remains stable even if items are reordered.
  */
 function stableLoginId(item: CredentialsHistoryItem): string {
-  if (item.id && !item.id.match(/-\d+$/)) {
+  // Legacy index ids are `${domain}-${index}`; a UUID ending in digits is not one.
+  const prefix = `${item.domain}-`;
+  if (item.id && !(item.id.startsWith(prefix) && /^\d+$/.test(item.id.slice(prefix.length)))) {
     return item.id;
   }
   // Fallback for legacy items without an ID before they get saved with a UUID.

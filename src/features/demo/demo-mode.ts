@@ -172,16 +172,55 @@ type UserDataSnapshot = {
   selectedIdentityId: string | null;
 };
 
-async function restoreDemoUserData(ext: Browser): Promise<void> {
-  const { [USER_DATA_SNAPSHOT_KEY]: snapshot } = (await ext.storage.local.get([
-    USER_DATA_SNAPSHOT_KEY,
-  ])) as { [USER_DATA_SNAPSHOT_KEY]?: UserDataSnapshot };
-  if (!snapshot) return;
-  await writeWithRetry({
-    identities: snapshot.identities,
-    loginInfo: snapshot.loginInfo,
-    selectedIdentityId: snapshot.selectedIdentityId,
-  });
+/**
+ * Real identities and logins stay live while demo mode is on, so exit merges
+ * instead of replacing: keep what was saved or edited meanwhile, bring back
+ * snapshot records that went missing, and drop anything tied to a demo inbox.
+ */
+function mergeDemoUserRecords(
+  snapshot: unknown[],
+  live: unknown,
+  demoAddresses: ReadonlySet<string>
+): unknown[] {
+  const keyOf = (record: unknown) => (record as { id?: unknown })?.id ?? JSON.stringify(record);
+  const isDemoTied = (record: unknown) => {
+    const email = (record as { email?: unknown })?.email;
+    return typeof email === 'string' && demoAddresses.has(email.toLowerCase());
+  };
+  const merged = new Map(snapshot.map((record) => [keyOf(record), record]));
+  for (const record of arrayOrEmpty<unknown>(live)) {
+    if (!isDemoTied(record)) merged.set(keyOf(record), record);
+  }
+  return [...merged.values()];
+}
+
+async function restoreDemoUserData(ext: Browser, demoAddresses: Set<string>): Promise<void> {
+  await withLock('login_info_lock', () =>
+    withLock('identities_lock', async () => {
+      const state = (await ext.storage.local.get([
+        USER_DATA_SNAPSHOT_KEY,
+        'identities',
+        'loginInfo',
+        'selectedIdentityId',
+      ])) as {
+        [USER_DATA_SNAPSHOT_KEY]?: UserDataSnapshot;
+        identities?: unknown;
+        loginInfo?: unknown;
+        selectedIdentityId?: string | null;
+      };
+      const snapshot = state[USER_DATA_SNAPSHOT_KEY];
+      if (!snapshot) return;
+      const identities = mergeDemoUserRecords(snapshot.identities, state.identities, demoAddresses);
+      const selected = state.selectedIdentityId;
+      await writeWithRetry({
+        identities,
+        loginInfo: mergeDemoUserRecords(snapshot.loginInfo, state.loginInfo, demoAddresses),
+        selectedIdentityId: identities.some((item) => (item as { id?: string })?.id === selected)
+          ? selected
+          : snapshot.selectedIdentityId,
+      });
+    })
+  );
 }
 
 function buildDemoBag(index: number, username?: string): Address {
@@ -420,6 +459,16 @@ export async function exitDemoMode(ext: Browser): Promise<void> {
   );
 }
 
+/** Lower-cased addresses of the demo inboxes currently in storage. Read-only. */
+async function readDemoAddressSet(ext: Browser): Promise<Set<string>> {
+  const { addresses } = await ext.storage.local.get(['addresses']);
+  return new Set(
+    arrayOrEmpty<Address>(addresses)
+      .filter(isDemoAddress)
+      .map((item) => item.address.toLowerCase())
+  );
+}
+
 async function exitDemoModeUnlocked(ext: Browser): Promise<void> {
   const state = await ext.storage.local.get([
     'demoMode',
@@ -482,6 +531,8 @@ async function exitDemoModeUnlocked(ext: Browser): Promise<void> {
   };
 
   if (snapshot) {
+    // Read before the real list replaces the demo one below.
+    const demoAddresses = await readDemoAddressSet(ext);
     await writeWithRetry({
       addresses: snapshot.addresses || [],
       activeAddressId: snapshot.activeAddressId,
@@ -492,7 +543,7 @@ async function exitDemoModeUnlocked(ext: Browser): Promise<void> {
       snapshot.storedEmails || {},
       snapshot.archivedEmails || {}
     );
-    await restoreDemoUserData(ext);
+    await restoreDemoUserData(ext, demoAddresses);
   } else {
     // No snapshot (edge case): clear demo bag only. Demo bags are keyed by
     // ADDRESS, and createDemoAddress derives the address from the caller's
@@ -521,7 +572,7 @@ async function exitDemoModeUnlocked(ext: Browser): Promise<void> {
         Object.entries(logical.archivedEmails || {}).filter(([k]) => !isDemoBagKey(k))
       )
     );
-    await restoreDemoUserData(ext);
+    await restoreDemoUserData(ext, new Set([...demoAddresses].map((item) => item.toLowerCase())));
   }
   // Retire the snapshots in the same commit as the mode change, so a queued
   // duplicate exit cannot restore them again if later cleanup fails.

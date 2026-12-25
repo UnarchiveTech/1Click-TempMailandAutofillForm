@@ -468,3 +468,23 @@ describe('demo mode transition concurrency', () => {
     expect(new Set(addresses.map((a) => a.id)).size).toBe(addresses.length);
   });
 });
+
+describe('leaving demo mode', () => {
+  test('keeps logins and identities saved while demo was on, without demo-tied ones', async () => {
+    store.addresses = [{ id: 'real', address: 'real@example.net', provider: 'test' }];
+    store.identities = [{ id: 'original' }];
+    store.loginInfo = [{ id: 'old-login', email: 'real@example.net' }];
+    await enterDemoWithoutTimer();
+    store.identities = [{ id: 'original' }, { id: 'created-during-demo' }];
+    store.loginInfo = [
+      { id: 'saved-during-demo', email: 'real@example.net' },
+      { id: 'playground', email: 'demo.user@example.com' },
+    ];
+    await exitDemoMode(ext);
+    expect(store.identities).toEqual([{ id: 'original' }, { id: 'created-during-demo' }]);
+    expect(store.loginInfo).toEqual([
+      { id: 'old-login', email: 'real@example.net' },
+      { id: 'saved-during-demo', email: 'real@example.net' },
+    ]);
+  });
+});

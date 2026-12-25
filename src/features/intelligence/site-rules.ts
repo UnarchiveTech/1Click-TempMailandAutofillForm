@@ -271,7 +271,11 @@ type DelayedSiteWorkflow = {
   revision: number;
   workflowRevision: number;
   due: number;
+  /** Set once a due job is refused, to bound how long it keeps being retried. */
+  firstDue?: number;
 };
+
+const DELAYED_SITE_WORKFLOW_RETRY_MS = 5 * 60_000;
 
 async function readDelayedSiteWorkflows(now: number) {
   const raw = (await browser.storage.local.get(DELAYED_SITE_WORKFLOWS_KEY))[
@@ -324,6 +328,7 @@ const siteRulesRepository = () =>
       await reconcileArchiveSchedulesForRuleSet(previous, next, 'site');
     },
     parse: parseSiteRules,
+    preserveUnparsed: true,
   });
 
 function hostMatchesPattern(domain: string, pattern: string, includeSubdomains = true): boolean {
@@ -400,6 +405,8 @@ export async function upsertSiteRule(
         next[idx] = result;
         return next;
       }
+      // Toggling a stale row must not resurrect a rule deleted in another window.
+      throw new Error('rule-not-found');
     }
     result = {
       id: `rule_${now}_${Math.random().toString(36).slice(2, 8)}`,
@@ -808,10 +815,16 @@ async function commitSiteWorkflowReview(
   const planned = await planSiteWorkflowReviews(domain, [trigger], permit, undefined, resume?.job);
   await commit(
     async (budget) => {
+      // A job refused by a window, cooldown or quota waits instead of being lost.
+      const firstDue = resume?.job.firstDue ?? resume?.job.due ?? 0;
+      const retry =
+        resume && planned.refused && Date.now() - firstDue < 7 * 86_400_000
+          ? [{ ...resume.job, firstDue, due: Date.now() + DELAYED_SITE_WORKFLOW_RETRY_MS }]
+          : [];
       const patch = {
         ...budget,
         ...planned.patch,
-        ...(resume ? { [DELAYED_SITE_WORKFLOWS_KEY]: resume.remaining } : {}),
+        ...(resume ? { [DELAYED_SITE_WORKFLOWS_KEY]: [...resume.remaining, ...retry] } : {}),
       };
       if (Object.keys(patch).length) await writeWithRetry(patch);
     },
@@ -861,6 +874,7 @@ export async function planSiteWorkflowReviews<T extends SiteWorkflowTrigger>(
   patch?: Record<string, unknown>;
   ruleResults?: RuleRunResult[];
   reviewIds?: string[];
+  refused?: boolean;
 }> {
   const host = normalizeRuleDomain(domain);
   const triggers: T[] = [];
@@ -886,6 +900,7 @@ export async function planSiteWorkflowReviews<T extends SiteWorkflowTrigger>(
     const now = Date.now();
     let delayed: Map<string, DelayedSiteWorkflow> | undefined;
     let delayedChanged = false;
+    let refused = false;
     for (const trigger of events) {
       for (const { rule } of matches) {
         if (!rule.workflowId || (rule.workflowTrigger ?? 'site.visited') !== trigger) continue;
@@ -899,7 +914,7 @@ export async function planSiteWorkflowReviews<T extends SiteWorkflowTrigger>(
             rule.updatedAt !== resume.revision ||
             workflow.updatedAt !== resume.workflowRevision)
         )
-          break;
+          continue;
         const review = prepareSiteWorkflowReview(
           host,
           { ...rule, workflowId: rule.workflowId },
@@ -935,8 +950,10 @@ export async function planSiteWorkflowReviews<T extends SiteWorkflowTrigger>(
             'workflowId',
             timingTarget
           )
-        )
+        ) {
+          refused = true;
           continue;
+        }
         reviews.push(review);
         reviewIds.push(review.id);
         ruleResults.push({
@@ -955,6 +972,7 @@ export async function planSiteWorkflowReviews<T extends SiteWorkflowTrigger>(
       triggers,
       ruleResults,
       reviewIds,
+      refused: refused && !triggers.length,
       ...(triggers.length || delayedChanged
         ? {
             patch: {

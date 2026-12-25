@@ -375,6 +375,7 @@ const mailboxRulesRepository = () =>
   createLockedListRepository<MailboxRule>(automationRuleArea(), MAILBOX_RULES_STORAGE_KEY, {
     maxItems: MAX_MAILBOX_RULES,
     overflow: 'reject',
+    preserveUnparsed: true,
     lockName: 'mailbox_rules_lock',
     onSaved: async (previous, next) => {
       await reconcileArchiveSchedulesForRuleSet(previous, next, 'mailbox');
@@ -585,7 +586,8 @@ function messageField(field: MailboxRuleField, msg: RuleMessage, recipient?: str
     case 'subjectPrefixTag':
       return /^\s*\[([^\]\r\n]+)\]/.exec(msg.subject || '')?.[1] ?? '';
     case 'bodyHtml':
-      return (msg.body_html || '').replace(/<[^>]*>/g, ' ');
+      // `[^<>]` keeps this linear on hostile bodies with many unmatched `<`.
+      return (msg.body_html || '').replace(/<[^<>]*>/g, ' ');
     case 'headers':
       return (msg.raw_source || '').split(/\r?\n\r?\n/, 1)[0].slice(0, 16_384);
     case 'recipient':
@@ -1622,7 +1624,8 @@ export interface MailboxRuleApplyResult {
  * periodic alarm sweep), and return the set of silenced message ids so the
  * caller can suppress their OS notifications.
  *
- * Never throws - rule failures must not break the mail pipeline.
+ * Storage failures can reject; callers catch them so rule failures never break
+ * the mail pipeline.
  */
 export async function applyMailboxRulesToNewMessages(
   record: Address | undefined,
