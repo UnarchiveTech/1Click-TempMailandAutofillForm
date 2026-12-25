@@ -26,6 +26,7 @@
  * the rows live in different subtrees - and it is removed on teardown with the
  * effect that installed it.
  */
+import type { Keybindings } from '@/utils/types.js';
 import {
   chooseKeyboardTarget,
   dispatchSelectionKey,
@@ -33,7 +34,7 @@ import {
 } from '@/utils/ui/selection-keyboard.js';
 import { publishedSelections, selectionKeyboardTarget } from '@/utils/ui/selection-registry.js';
 
-export function useSelectionKeyboard(): void {
+export function useSelectionKeyboard(getKeybindings?: () => Keybindings): void {
   $effect(() => {
     function onKeydown(event: KeyboardEvent) {
       // Something else already handled it (a row's own Enter/Space, a select's
@@ -54,7 +55,10 @@ export function useSelectionKeyboard(): void {
       });
       if (!target) return;
 
-      const command = resolveSelectionKey(event, { selectionActive: target.state.active });
+      const command = resolveSelectionKey(event, {
+        selectionActive: target.state.active,
+        keybindings: getKeybindings?.(),
+      });
       if (!command) return;
 
       // Claimed: stop the browser scrolling the list under the cursor, and stop

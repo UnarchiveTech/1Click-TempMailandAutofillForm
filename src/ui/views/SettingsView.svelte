@@ -3,11 +3,21 @@ import { onMount } from 'svelte';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import { hasFeature } from '@/features/settings/feature-mode.js';
+import { featureMode } from '@/features/settings/feature-mode-store.js';
+import {
+  HORIZONTAL_ROW_ACTION_KEYS,
+  horizontalRowActions,
+  normalizeHorizontalRowAction,
+} from '@/utils/ui/horizontal-row-scroll.js';
+import { uiAnimations } from '@/utils/ui/reduced-motion.svelte.js';
+import FeatureModeSettings from './settings/FeatureModeSettings.svelte';
 
 /** Sentinel value for the "Create new" option in the default-identity selector. */
 const CREATE_NEW_IDENTITY = '__create_new_identity__';
 
 import { testAiConnection as runAiConnectionTest } from '@/entrypoints/background/parsing/ai-detection.js';
+import type { InlineSettingsPage } from '@/features/address/workspace-tabs.js';
 import { getLastBackupExportAt } from '@/features/backup/backup-export-status.js';
 import {
   acceptBlockSuggestion,
@@ -24,17 +34,21 @@ import {
   loadNotificationIntelligence,
   saveNotificationIntelligence,
 } from '@/features/intelligence/storage.js';
+import { countCustomizedKeybindings } from '@/features/settings/keybinding-recorder.svelte.js';
 import {
-  countCustomizedKeybindings,
-  formatKeybinding,
-} from '@/features/settings/keybinding-recorder.svelte.js';
+  loadMailboxAutomationPreferences,
+  parseMailboxAutomationPreferences,
+  saveMailboxAutomationPreference,
+} from '@/features/settings/mailbox-automation-preferences.js';
 import type { PageZoomDirection, PageZoomSettings } from '@/features/settings/page-zoom.js';
 import type { View } from '@/features/types/view-types.js';
 import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
 import MasterPasswordModal from '@/ui/blocks/dialogs/MasterPasswordModal.svelte';
 import ToastContainer from '@/ui/blocks/feedback/ToastContainer.svelte';
 import ErrorBoundary from '@/ui/blocks/layout/ErrorBoundary.svelte';
+import MailTimeSettings from '@/ui/blocks/mail/MailTimeSettings.svelte';
 import VerificationSettings from '@/ui/blocks/mail/VerificationSettings.svelte';
+import VirusTotalSettings from '@/ui/blocks/mail/VirusTotalSettings.svelte';
 import LanguageSwitcher from '@/ui/blocks/widgets/LanguageSwitcher.svelte';
 import ColorPicker from '@/ui/components/composites/ColorPicker.svelte';
 import FloatingAction from '@/ui/components/composites/FloatingAction.svelte';
@@ -61,6 +75,7 @@ import {
 import { isBlockedByList } from '@/utils/content/autofill-blocklist.js';
 import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
 import { setLanguage } from '@/utils/i18n/i18n.js';
+import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
 import { logError } from '@/utils/logger.js';
 import {
   getNotificationPermissionStatus,
@@ -69,7 +84,6 @@ import {
 import { DEFAULT_PRE_EXPIRY_WINDOW_MINUTES } from '@/utils/provider/provider-expiry.js';
 import { getSearchHistoryLimit, setSearchHistoryLimit } from '@/utils/search/search-history.js';
 import { decryptSecret, encryptSecret } from '@/utils/security/crypto.js';
-import { mergePrefUpdate, updateStoredObject } from '@/utils/storage/rmw.js';
 import {
   DEFAULT_SIDEBAR_POSITION,
   getEmailMaps,
@@ -101,7 +115,6 @@ import type {
   AutoRenewScope,
   EmailPreviewMode,
   Identity,
-  Keybinding,
   Keybindings,
   ProviderInstance,
 } from '@/utils/types.js';
@@ -143,45 +156,27 @@ let smartSettings = $state<SmartAutofillSettings>({
 });
 let blockSuggestions = $state<string[]>([]);
 let activeSettingsSubpage = $state<string | null>(null);
-
-interface AutomationRules {
-  autoArchiveOnCopyOtp: boolean;
-  autoArchiveOnRead: boolean;
-  autoDeletePromo24h: boolean;
+function openSettingsSubpage(page: InlineSettingsPage) {
+  if (onOpenSubpage) onOpenSubpage(page);
+  else activeSettingsSubpage = page;
 }
 
-const DEFAULT_AUTOMATION_RULES: AutomationRules = {
-  autoArchiveOnCopyOtp: true,
-  autoArchiveOnRead: false,
-  autoDeletePromo24h: false,
-};
-
-let automationRules = $state<AutomationRules>({ ...DEFAULT_AUTOMATION_RULES });
+let automationRules = $state(parseMailboxAutomationPreferences(undefined));
 
 async function loadAutomationRules() {
   try {
-    const res = (await browser.storage.local.get(['automationRules'])) as {
-      automationRules?: Partial<AutomationRules>;
-    };
-    if (res.automationRules) {
-      automationRules = { ...DEFAULT_AUTOMATION_RULES, ...res.automationRules };
-    }
+    automationRules = await loadMailboxAutomationPreferences();
   } catch (error) {
     logError('Failed to load automation rules in settings', error);
   }
 }
 
-async function saveAutomationRule(key: keyof AutomationRules, val: boolean) {
+async function saveAutomationRule(
+  key: Parameters<typeof saveMailboxAutomationPreference>[0],
+  val: boolean
+) {
   try {
-    // Serialized RMW (defaults-merge): the write patches ONLY this rule on top
-    // of what storage last held, so a toggle made in another surface between
-    // our mount-time load and now survives instead of being reverted by a
-    // stale whole-object write.
-    automationRules = await updateStoredObject(
-      'automationRules',
-      mergePrefUpdate(DEFAULT_AUTOMATION_RULES, { [key]: val }),
-      (raw) => ({ ...DEFAULT_AUTOMATION_RULES, ...(raw as Partial<AutomationRules>) })
-    );
+    automationRules = await saveMailboxAutomationPreference(key, val);
   } catch (error) {
     logError('Failed to save automation rule in settings', error);
   }
@@ -243,12 +238,13 @@ async function saveSidebarPosition(position: SidebarPosition) {
 let lastBackupAt = $state<number | null>(null);
 let autofillLoginPreference = $state<'recent' | 'listOrder'>('recent');
 let demoMode = $state(false);
+let demoModeChanging = $state(false);
 let voiceSearchEnabled = $state(true);
 /** After address expires (and not auto-renewed): archive (default) or permanent delete */
 let expiryAction = $state<'archive' | 'delete'>('archive');
 /** Auto-archive point for failed renewals; retry timing remains adaptive in either mode. */
 let renewalFailurePolicy = $state<'retry' | 'archive'>('retry');
-let densityLocal = $state<UiDensity>('expanded');
+let densityLocal = $state<UiDensity>('minimised');
 let sidebarPositionLocal = $state<SidebarPosition>(DEFAULT_SIDEBAR_POSITION);
 let dialogPresentationBottomSheet = $state(false);
 let otpDetectionMode = $state<'numeric' | 'alphanumeric' | 'balanced'>('balanced');
@@ -274,7 +270,7 @@ let autofillFeatureEnabled = $state(true);
 /** Show “/” operators button on search bars (default ON); /commands always work */
 let showSearchSlashIcon = $state(true);
 /** Show images in email body (default ON) */
-let showImages = $state(true);
+let showImages = $state(false);
 /** Notification intelligence (quiet hours, OTP-only, digest) */
 let notifIntel = $state({
   otpAndMagicOnly: false,
@@ -306,8 +302,11 @@ let toastsEnabled = $state(true);
 /** Scrollspy section tabs (mirrors Activity view navigation) */
 type SettingsSpySection =
   | 'general'
+  | 'privacy'
   | 'identity'
   | 'mail'
+  | 'verification'
+  | 'reading'
   | 'notifications'
   | 'autofill'
   | 'inputNav'
@@ -323,8 +322,11 @@ const SETTINGS_SPY_SECTIONS: {
   icon: KnownIconName;
 }[] = [
   { id: 'general', labelKey: 'preferences.sectionGeneral', icon: 'settings' },
+  { id: 'privacy', labelKey: 'preferences.sectionPrivacy', icon: 'lock' },
   { id: 'appearance', labelKey: 'preferences.sectionAppearance', icon: 'lightMode' },
   { id: 'mail', labelKey: 'preferences.sectionMail', icon: 'mail' },
+  { id: 'verification', labelKey: 'preferences.sectionVerification', icon: 'key' },
+  { id: 'reading', labelKey: 'preferences.sectionReading', icon: 'mail' },
   {
     id: 'notifications',
     labelKey: 'preferences.sectionNotifications',
@@ -569,7 +571,7 @@ onMount(() => {
     if (stored.marqueeSelectionEnabled === false) marqueeSelectionEnabled = false;
     autofillFeatureEnabled = stored.autofillFeatureEnabled !== false;
     showSearchSlashIcon = stored.showSearchSlashIcon !== false;
-    showImages = stored.showImages !== false;
+    showImages = stored.showImages === true;
     toastsEnabled = stored.toastsEnabled !== false;
     toastStore.setEnabled(toastsEnabled);
     voiceSearchEnabled = stored.voiceSearchEnabled !== false;
@@ -642,10 +644,7 @@ onMount(() => {
       });
     }
     if (area === 'local' && changes.automationRules) {
-      const next = changes.automationRules.newValue as Partial<AutomationRules> | undefined;
-      if (next) {
-        automationRules = { ...DEFAULT_AUTOMATION_RULES, ...next };
-      }
+      automationRules = parseMailboxAutomationPreferences(changes.automationRules.newValue);
     }
     if (area === 'local' && changes.lastBackupExportAt) {
       const v = changes.lastBackupExportAt.newValue;
@@ -928,7 +927,7 @@ let {
   onImportData = () => {},
   loadAddresses = async () => {},
   onProviderChange = () => {},
-  onAddCustomInstance = () => {},
+  onAddCustomInstance = () => undefined,
   onLoadProviderInstances = () => {},
   customColor = '',
   globalZoomEnabled = false,
@@ -988,6 +987,7 @@ let {
   onToggleBlocklist = undefined,
   initialSubpage = null as string | null,
   onSubpageBack = undefined as (() => void) | undefined,
+  onOpenSubpage,
 }: {
   context?: 'popup' | 'sidepanel' | 'app';
   onBack?: () => void;
@@ -1019,7 +1019,11 @@ let {
   /** Refresh the inbox list after a WebDAV download-and-restore. */
   loadAddresses?: () => Promise<void>;
   onProviderChange?: (provider: string) => void;
-  onAddCustomInstance?: (name: string, url: string) => void;
+  onAddCustomInstance?: (
+    name: string,
+    url: string,
+    edit?: { provider: string; instanceId: string }
+  ) => undefined | Promise<boolean | undefined>;
   onLoadProviderInstances?: () => void | Promise<void>;
   customColor?: string;
   globalZoomEnabled?: boolean;
@@ -1076,6 +1080,7 @@ let {
   allAddresses?: Address[];
   initialSubpage?: string | null;
   onSubpageBack?: () => void;
+  onOpenSubpage?: (page: InlineSettingsPage) => void;
   autofillBlocklist?: string[];
   onRemoveFromBlocklist?: (domain: string) => void;
   onAddToBlocklist?: (domain: string) => void | Promise<void>;
@@ -1271,6 +1276,7 @@ $effect(() => {
   void loadCurrentTabDomain();
 });
 
+let nextSettingsSearchId = 0;
 const filteredSettings = $derived.by(() => {
   if (!settingsSearchQuery.trim() || !settingsContainer) return [];
   if (typeof document === 'undefined') return [];
@@ -1278,7 +1284,6 @@ const filteredSettings = $derived.by(() => {
   const query = settingsSearchQuery.trim().toLowerCase();
   const results: SearchResultItem[] = [];
   const processedElements = new Set<HTMLElement>();
-  let autoIdCounter = 0;
 
   // Query all sections in settings view
   const sections = settingsContainer.querySelectorAll('section');
@@ -1292,10 +1297,15 @@ const filteredSettings = $derived.by(() => {
     }
 
     // All other children of the section are individual settings items
-    const children = Array.from(section.children);
+    const children = Array.from(section.children)
+      .slice(1)
+      .flatMap((child) => {
+        if (child.hasAttribute('data-settings-card')) return [child];
+        const cards = Array.from(child.querySelectorAll('[data-settings-card]'));
+        return cards.length ? cards : [child];
+      });
 
-    // Skip the first child (which is the header container)
-    for (let i = 1; i < children.length; i++) {
+    for (let i = 0; i < children.length; i++) {
       const el = children[i] as HTMLElement;
       if (processedElements.has(el)) continue;
 
@@ -1338,8 +1348,7 @@ const filteredSettings = $derived.by(() => {
       const searchableText = `${categoryName} ${titleText} ${descText} ${aliasText}`.toLowerCase();
       if (searchableText.includes(query)) {
         if (!el.id) {
-          autoIdCounter++;
-          el.id = `dynamic-setting-item-${autoIdCounter}`;
+          el.id = `dynamic-setting-item-${++nextSettingsSearchId}`;
         }
 
         results.push({
@@ -1372,8 +1381,14 @@ const filteredSettings = $derived.by(() => {
 /** Detect a quick-action control inside a setting card for the search dropdown. */
 function detectSettingControl(el: HTMLElement): SearchResultItem['control'] {
   // Svelte <Toggle> renders as <button role="switch"> - expose its on/off state.
-  const toggle = el.querySelector('button[role="switch"]');
-  if (toggle) {
+  const toggles = el.querySelectorAll<HTMLButtonElement>('button[role="switch"]');
+  // A card with other controls can describe several settings; its switch is not
+  // necessarily the setting the user searched for.
+  const controls = el.querySelectorAll(
+    'button, input:not([type="hidden"]), select, textarea, [role="combobox"]'
+  );
+  const toggle = toggles.length === 1 && controls.length === 1 ? toggles[0] : null;
+  if (toggle && !toggle.disabled && !toggle.closest('[inert]')) {
     const checked =
       toggle.getAttribute('aria-checked') === 'true' || toggle.hasAttribute('data-checked');
     return { kind: 'toggle', checked };
@@ -1462,13 +1477,13 @@ function handleNavigateToElement(item: SearchResultItem) {
     } else if (subpage === 'identities' && onNavigateToIdentities) {
       onNavigateToIdentities();
     } else if (subpage === 'toolbarButtons') {
-      activeSettingsSubpage = 'toolbarButtons';
+      openSettingsSubpage('toolbarButtons');
     } else if (subpage === 'htmlRendering') {
-      activeSettingsSubpage = 'htmlRendering';
+      openSettingsSubpage('htmlRendering');
     } else if (subpage === 'navbarOrder') {
-      activeSettingsSubpage = 'navbarOrder';
+      openSettingsSubpage('navbarOrder');
     } else if (subpage === 'pageZoom') {
-      activeSettingsSubpage = 'pageZoom';
+      openSettingsSubpage('pageZoom');
     }
 
     // Wait for view transition and highlight specific leaf target
@@ -1522,9 +1537,6 @@ function handleNavigateToElement(item: SearchResultItem) {
 }
 
 // Display formatting for keybinding previews (localized via svelte-i18n).
-function formatBinding(binding: Keybinding): string {
-  return formatKeybinding(binding, get(t));
-}
 
 // Count customized keybindings (all actions - mirrors the shortcuts editor).
 let customKeybindingCount = $derived(countCustomizedKeybindings(keybindings));
@@ -1632,6 +1644,7 @@ function focusSettingsSearch() {
       {:else if activeSettingsSubpage === 'pageZoom'}
         <PageZoomSettingsView
           globalZoomEnabled={globalZoomEnabled}
+          {showDeveloperSettings}
           {globalZoomScale}
           {pageZoomSettings}
           {onTogglePageZoom}
@@ -1696,7 +1709,7 @@ function focusSettingsSearch() {
   </div>
 
   <ScrollSpy
-    sections={SETTINGS_SPY_SECTIONS}
+    sections={SETTINGS_SPY_SECTIONS.filter(({ id }) => id === 'autofill' ? hasFeature($featureMode, 'autofill') : id === 'developer' || id === 'diagnostics' ? hasFeature($featureMode, 'advanced') : true)}
     bind:activeId={settingsSpyActive}
     scrollRoot={settingsContainer}
     sectionAttr="data-settings-section"
@@ -1716,6 +1729,7 @@ function focusSettingsSearch() {
       <Icon name="settings" class="w-4 h-4 text-md-primary" />
       <span class="text-sm font-medium text-md-on-surface">{$t('preferences.general')}</span>
     </div>
+    <FeatureModeSettings />
     <!-- Language Switcher -->
     <SettingCard
       variant="row"
@@ -1728,6 +1742,13 @@ function focusSettingsSearch() {
       {/snippet}
     </SettingCard>
 
+  </section>
+
+  <section id="settings-section-privacy" data-settings-section="privacy" class="space-y-2 scroll-mt-2">
+    <div class="flex items-center gap-2 mb-1">
+      <Icon name="lock" class="w-4 h-4 text-md-primary" />
+      <span class="text-sm font-medium text-md-on-surface">{$t('preferences.sectionPrivacy')}</span>
+    </div>
     <!-- Clipboard auto-purge (visible privacy control) -->
     <SettingCard
       variant="row"
@@ -1802,6 +1823,57 @@ function focusSettingsSearch() {
       </div>
     </SettingCard>
 
+    <SettingCard variant="row" id="setting-autocopy" title={$t('settings.autoCopy')} description={$t('settings.autoCopyDescription')}>
+      {#snippet action()}
+        <Toggle checked={autoCopy} ariaLabel={$t('preferences.toggleAutoCopy')} onChange={(next) => { onSetAutoCopy?.(next); onSaveSettings(); }} />
+      {/snippet}
+    </SettingCard>
+
+    <VirusTotalSettings />
+
+    <SettingCard variant="row" id="setting-vault-lock" title={$t('preferences.vaultProtection')} description={$t('preferences.vaultProtectionDescription')} class="space-y-2">
+      <div class="flex items-center gap-1.5 pt-1 flex-wrap">
+        <button class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(vaultMode === 'standard')}" aria-pressed={vaultMode === 'standard'} onclick={() => handleSetVaultMode('standard')}>
+          {$t('preferences.vaultStandard')}
+        </button>
+        <button class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(vaultMode === 'password')}" aria-pressed={vaultMode === 'password'} onclick={() => handleSetVaultMode('password')}>
+          {$t('preferences.vaultMasterPassword')}
+        </button>
+        {#if biometricSupported}
+          <button class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(vaultMode === 'biometrics')}" aria-pressed={vaultMode === 'biometrics'} onclick={() => handleSetVaultMode('biometrics')}>
+            {$t('preferences.vaultBiometrics')}
+          </button>
+        {/if}
+      </div>
+      {#if vaultMode !== 'standard'}
+        <div class="h-px bg-md-outline-variant/20 my-1"></div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <div class="min-w-0">
+            <div class="text-sm font-medium text-md-on-surface">{$t('preferences.vaultAutoLockTimeout')}</div>
+            <div class="text-xs text-md-on-surface/50">{$t('preferences.vaultAutoLockTimeoutDescription')}</div>
+          </div>
+          <Dropdown class="shrink-0" variant="outlined" size="xs" ariaLabel={$t('preferences.vaultAutoLockTimeout')} value={vaultAutoLockTimeout} onchange={async (v) => {
+            vaultAutoLockTimeout = v as VaultAutoLockTimeout;
+            const config = await getVaultConfig();
+            await saveVaultConfig({ ...config, autoLockTimeout: vaultAutoLockTimeout });
+            toastStore.success($t('toasts.settingsSaved'));
+          }} options={[
+            { value: '5m', label: $t('preferences.vaultTimeout5m') },
+            { value: '15m', label: $t('preferences.vaultTimeout15m') },
+            { value: '30m', label: $t('preferences.vaultTimeout30m') },
+            { value: '1h', label: $t('preferences.vaultTimeout1h') },
+            { value: 'session', label: $t('preferences.vaultTimeoutSession') },
+            { value: 'never', label: $t('preferences.vaultTimeoutNever') },
+          ]} />
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button class="md-action px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors" onclick={handleRotateVaultKey}>
+            {$t('preferences.vaultRotateKey')}
+          </button>
+          <span class="text-xs text-md-on-surface/50">{$t('preferences.vaultRotateKeyHint')}</span>
+        </div>
+      {/if}
+    </SettingCard>
   </section>
 
 
@@ -1809,6 +1881,10 @@ function focusSettingsSearch() {
 
   <!-- ── Appearance ── -->
   <section id="settings-section-appearance" data-settings-section="appearance" class="space-y-2 scroll-mt-2">
+    <div class="flex items-center justify-between gap-2 rounded-xl bg-md-surface-container-low p-3">
+      <span class="text-sm font-medium">{$t('preferences.uiAnimations')}</span>
+      <Toggle checked={$uiAnimations} ariaLabel={$t('preferences.uiAnimations')} onChange={(enabled) => void writeWithRetry({ uiAnimations: enabled }).catch((error) => { logError('Could not save animation preference', error); toastStore.error($t('toasts.operationFailed')); })} />
+    </div>
     <div class="flex items-center gap-2 mb-1">
       <Icon name="lightMode" class="w-4 h-4 text-md-primary" />
       <span class="text-sm font-medium text-md-on-surface">{$t('settings.appearance')}</span>
@@ -1835,6 +1911,26 @@ function focusSettingsSearch() {
         ]}
       />
       {#if selectedDesignTheme === 'material'}
+        <div id="setting-contrast" class="grid gap-2 border-t border-md-outline-variant/20 pt-3">
+          <div>
+            <div class="text-sm font-medium">{$t('preferences.contrastLevel')}</div>
+            <div class="text-xs text-md-on-surface-variant">{$t('preferences.contrastLevelDescription')}</div>
+          </div>
+          <Dropdown
+            class="w-full"
+            variant="outlined"
+            ariaLabel={$t('preferences.contrastLevel')}
+            value={contrastLevel}
+            onchange={(value) => {
+              if (value === 'standard' || value === 'medium' || value === 'high') onContrastLevelChange(value);
+            }}
+            options={[
+              { value: 'standard', label: $t('preferences.contrastStandard') },
+              { value: 'medium', label: $t('preferences.contrastMedium') },
+              { value: 'high', label: $t('preferences.contrastHigh') },
+            ]}
+          />
+        </div>
         <div class="flex items-center justify-between gap-2 border-t border-md-outline-variant/20 pt-3">
           <div class="min-w-0">
             <div class="text-sm font-medium text-md-on-surface">{$t('preferences.themeAccent')}</div>
@@ -1850,11 +1946,12 @@ function focusSettingsSearch() {
       {/if}
     </SettingCard>
 
+
+
     <SettingCard
       variant="row"
       id="setting-global-zoom"
       title={$t('preferences.globalZoom')}
-      description={$t('preferences.globalZoomDescription')}
     >
       {#snippet action()}
         <div class="flex items-center gap-1.5">
@@ -1871,13 +1968,14 @@ function focusSettingsSearch() {
             title={$t('preferences.configurePageZoom')}
             onclick={(event) => {
               event.stopPropagation();
-              activeSettingsSubpage = 'pageZoom';
+              openSettingsSubpage('pageZoom');
             }}
           >
             <Icon name="chevronRight" class="w-4 h-4 rtl-flip" />
           </button>
         </div>
       {/snippet}
+      <p class="ui-support text-md-on-surface-variant mt-2">{$t('preferences.globalZoomDescription')}</p>
     </SettingCard>
 
     <!-- Per-Inbox Accent Theme Toggle -->
@@ -1912,41 +2010,7 @@ function focusSettingsSearch() {
       {/snippet}
     </SettingCard>
 
-    <SettingCard
-      variant="row"
-      id="setting-contrast"
-      title={$t('preferences.contrastLevel')}
-      description={$t('preferences.contrastLevelDescription')}
-    >
-      {#snippet action()}
-      <div class="flex items-center gap-1">
-        <button
-          class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(contrastLevel === 'standard')}"
-          aria-pressed={contrastLevel === 'standard'}
-          onclick={() => onContrastLevelChange('standard')}
-          aria-label={$t('preferences.standardContrast')}
-        >
-          {$t('preferences.contrastStandard')}
-        </button>
-        <button
-          class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(contrastLevel === 'medium')}"
-          aria-pressed={contrastLevel === 'medium'}
-          onclick={() => onContrastLevelChange('medium')}
-          aria-label={$t('preferences.mediumContrast')}
-        >
-          {$t('preferences.contrastMedium')}
-        </button>
-        <button
-          class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(contrastLevel === 'high')}"
-          aria-pressed={contrastLevel === 'high'}
-          onclick={() => onContrastLevelChange('high')}
-          aria-label={$t('preferences.highContrast')}
-        >
-          {$t('preferences.contrastHigh')}
-        </button>
-      </div>
-      {/snippet}
-    </SettingCard>
+
 
     <SettingCard
       variant="row"
@@ -2051,7 +2115,7 @@ function focusSettingsSearch() {
   <section id="settings-section-mail" data-settings-section="mail" class="space-y-2 scroll-mt-2">
     <div class="flex items-center gap-2 mb-1">
       <Icon name="mail" class="w-4 h-4 text-md-primary" />
-      <span class="text-sm font-medium text-md-on-surface">{$t('preferences.sectionMailbox')}</span>
+      <span class="text-sm font-medium text-md-on-surface">{$t('preferences.sectionMail')}</span>
     </div>
 
     <!-- Mail Provider nav card -->
@@ -2069,30 +2133,10 @@ function focusSettingsSearch() {
       </div>
     </button>
 
-    <!-- Auto-Copy (moved from General) -->
-    <SettingCard
-      variant="row"
-      id="setting-autocopy"
-      title={$t('settings.autoCopy')}
-      description={$t('settings.autoCopyDescription')}
-    >
-      {#snippet action()}
-        <Toggle
-          checked={autoCopy}
-          ariaLabel={$t('preferences.toggleAutoCopy')}
-          onChange={(next) => {
-            onSetAutoCopy?.(next);
-            onSaveSettings();
-          }}
-        />
-      {/snippet}
-    </SettingCard>
-
     <!-- Inbox behaviour (moved from Mail Provider page) -->
     <SettingCard
       variant="row"
       title={$t('mailProvider.addressBehaviour')}
-      titleClass="text-xs font-medium text-md-on-surface/60"
       class="space-y-3"
     >
       <div class="flex items-center justify-between gap-2">
@@ -2175,11 +2219,16 @@ function focusSettingsSearch() {
         >{$t('mailProvider.autoRenewApplyNow')}</Btn>
       {/if}
       <div class="h-px bg-md-outline-variant/20"></div>
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="text-sm font-medium text-md-on-surface">{$t('mailProvider.autoRenewWindow')}</div>
           <div class="text-xs text-md-on-surface/50">{$t('mailProvider.autoRenewWindowDescription')}</div>
         </div>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={autoRenewWindowMinutes === 0} onchange={(event) => { onSetAutoRenewWindowMinutes?.(event.currentTarget.checked ? 0 : 1); onSaveSettings(); }} />
+          {$t('mailProvider.dynamicRenewalLeadTime')}
+        </label>
+        {#if autoRenewWindowMinutes > 0}
         <div class="flex items-center gap-3 shrink-0">
           <span class="text-xs font-semibold text-md-on-surface-variant tabular-nums w-14 text-right">
             {$t('mailProvider.minutesShort', { values: { n: autoRenewWindowMinutes } })}
@@ -2199,6 +2248,7 @@ function focusSettingsSearch() {
             }}
           />
         </div>
+        {/if}
       </div>
       <div class="h-px bg-md-outline-variant/20"></div>
       <div class="flex items-center justify-between gap-2">
@@ -2228,12 +2278,10 @@ function focusSettingsSearch() {
           ]}
         />
       </div>
-      <div class="h-px bg-md-outline-variant/20"></div>
-      <div class="flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="text-sm font-medium text-md-on-surface">{$t('mailProvider.autoRefreshInterval')}</div>
-          <div class="text-xs text-md-on-surface/50">{$t('mailProvider.autoRefreshDescription')}</div>
-        </div>
+    </SettingCard>
+
+    <SettingCard variant="row" title={$t('mailProvider.autoRefreshInterval')} description={$t('mailProvider.autoRefreshDescription')}>
+      {#snippet action()}
         <Dropdown
           class="shrink-0"
           variant="outlined"
@@ -2254,40 +2302,16 @@ function focusSettingsSearch() {
             { value: 600000, label: $t('mailProvider.tenMinutes') },
           ]}
         />
-      </div>
-      <div class="h-px bg-md-outline-variant/20"></div>
-      <div class="flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="text-sm font-medium text-md-on-surface">{$t('mailProvider.emailPreviewStyle')}</div>
-          <div class="text-xs text-md-on-surface/50">{$t('mailProvider.emailPreviewStyleDescription')}</div>
-        </div>
-        <Dropdown
-          class="shrink-0 max-w-[48%]"
-          variant="outlined"
-          size="xs"
-          ariaLabel={$t('mailProvider.emailPreviewStyle')}
-          value={emailPreviewMode}
-          onchange={(v) => {
-            const next: EmailPreviewMode = v === 'expanded' ? 'expanded' : 'tooltip';
-            emailPreviewMode = next;
-            onSetEmailPreviewMode?.(next);
-            onSaveSettings();
-          }}
-          options={[
-            { value: 'tooltip', label: $t('mailProvider.emailPreviewModeTooltip') },
-            { value: 'expanded', label: $t('mailProvider.emailPreviewModeExpanded') },
-          ]}
-        />
-      </div>
+      {/snippet}
     </SettingCard>
 
+    {#if hasFeature($featureMode, 'automation')}
     <!-- Mailbox Automations (Behaviors) -->
     <SettingCard
       variant="row"
       id="setting-mailbox-automations"
       data-search-alias="automations behaviour auto-archive otp read marketing promo delete 24h rules"
       title={$t('automation.behaviourTitle')}
-      titleClass="text-xs font-medium text-md-on-surface/60"
       class="space-y-3"
     >
       {#snippet action()}
@@ -2345,6 +2369,24 @@ function focusSettingsSearch() {
       </div>
     </SettingCard>
 
+    {/if}
+    {#if hasFeature($featureMode, 'advanced')}
+    <button id="setting-mail-retention" data-search-alias="retention cleanup old mail archive bin permanently delete" type="button" class="md-action w-full bg-md-surface-container-low rounded-xl px-3 py-3 text-start transition-colors border border-md-outline-variant/20" onclick={onNavigateToStoragePerformance}>
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-sm font-medium text-md-on-surface">{$t('settings.emailRetention')}</div>
+          <p class="ui-support text-md-on-surface-variant">{$t('settings.emailRetentionDescription')}</p>
+        </div>
+        <Icon name="chevronRight" class="w-4 h-4 rtl-flip shrink-0" />
+      </div>
+    </button>
+    {/if}
+  </section>
+  <section id="settings-section-verification" data-settings-section="verification" class="space-y-2 scroll-mt-2">
+    <div class="flex items-center gap-2 mb-1">
+      <Icon name="key" class="w-4 h-4 text-md-primary" />
+      <span class="text-sm font-medium text-md-on-surface">{$t('preferences.sectionVerification')}</span>
+    </div>
     <VerificationSettings />
 
     <!-- OTP detection engine (local algorithm vs AI); strictness options live under the local algorithm -->
@@ -2505,6 +2547,24 @@ function focusSettingsSearch() {
       {/if}
     </SettingCard>
 
+  </section>
+  <section id="settings-section-reading" data-settings-section="reading" class="space-y-2 scroll-mt-2">
+    <div class="flex items-center gap-2 mb-1">
+      <Icon name="mail" class="w-4 h-4 text-md-primary" />
+      <span class="text-sm font-medium text-md-on-surface">{$t('preferences.sectionReading')}</span>
+    </div>
+    <MailTimeSettings />
+    <SettingCard variant="row" title={$t('mailProvider.emailPreviewStyle')} description={$t('mailProvider.emailPreviewStyleDescription')}>
+        <Dropdown class="w-full mt-2" variant="outlined" size="xs" ariaLabel={$t('mailProvider.emailPreviewStyle')} value={emailPreviewMode} onchange={(v) => {
+          const next: EmailPreviewMode = v === 'expanded' ? 'expanded' : 'tooltip';
+          emailPreviewMode = next;
+          onSetEmailPreviewMode?.(next);
+          onSaveSettings();
+        }} options={[
+          { value: 'tooltip', label: $t('mailProvider.emailPreviewModeTooltip') },
+          { value: 'expanded', label: $t('mailProvider.emailPreviewModeExpanded') },
+        ]} />
+    </SettingCard>
     <!-- HTML Element Rendering (moved from General) -->
     <SettingCard
       variant="row"
@@ -2514,7 +2574,7 @@ function focusSettingsSearch() {
       <button
         type="button"
         class="w-full flex items-center justify-between text-start"
-        onclick={() => { activeSettingsSubpage = 'htmlRendering'; }}
+        onclick={() => { openSettingsSubpage('htmlRendering'); }}
       >
         <div>
           <div class="text-sm font-medium text-md-on-surface">{$t('settings.htmlRenderingTitle')}</div>
@@ -2550,6 +2610,17 @@ function focusSettingsSearch() {
         />
       {/snippet}
     </SettingCard>
+
+    <button id="setting-subpage-toolbar" data-search-alias="toolbar buttons action star archive delete download forward tag print mark unread show hide" type="button" class="md-action w-full bg-md-surface-container-low rounded-xl px-3 py-3 text-start transition-colors border border-md-outline-variant/20 space-y-1" onclick={() => { openSettingsSubpage('toolbarButtons'); }}>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <Icon name="gridView" class="w-4 h-4 text-md-primary shrink-0" />
+          <span class="text-sm font-medium text-md-on-surface truncate">{$t('settings.toolbarButtonsTitle')}</span>
+        </div>
+        <Icon name="chevronRight" class="w-4 h-4 rtl-flip" />
+      </div>
+      <p class="text-xs text-md-on-surface/50">{$t('settings.toolbarButtonsHint')}</p>
+    </button>
 
     <!-- Tag / Labels / Filters / Mailbox management live under More nav (not Settings) -->
   </section>
@@ -2592,7 +2663,6 @@ function focusSettingsSearch() {
     <SettingCard
       variant="row"
       title={$t('mailProvider.notifications')}
-      titleClass="text-xs font-medium text-md-on-surface/60"
       class="space-y-3"
     >
       <div class="flex items-center justify-between gap-2">
@@ -2780,6 +2850,7 @@ function focusSettingsSearch() {
   </section>
 
   <!-- ── Autofill ── -->
+  {#if hasFeature($featureMode, 'autofill')}
   <section id="settings-section-autofill" data-settings-section="autofill" class="space-y-2 scroll-mt-2">
     <div class="flex items-center gap-2 mb-1">
       <Icon name="lock" class="w-4 h-4 text-md-primary" />
@@ -2898,13 +2969,12 @@ function focusSettingsSearch() {
     </SettingCard>
 
     <!-- Autofill options (disabled when master feature is off) -->
-    <div class="space-y-2 {autofillFeatureEnabled ? '' : 'opacity-50 select-none'}" inert={!autofillFeatureEnabled}>
+    <div class="autofill-options" inert={!autofillFeatureEnabled}>
 
     <!-- Smart autofill: filling behavior -->
     <SettingCard
       variant="row"
       title={$t('settings.smartFillingTitle')}
-      titleClass="text-xs font-medium text-md-on-surface/60"
       class="space-y-3"
     >
       <label class="flex items-center justify-between gap-3">
@@ -2933,7 +3003,6 @@ function focusSettingsSearch() {
     <SettingCard
       variant="row"
       title={$t('settings.smartSubmitTitle')}
-      titleClass="text-xs font-medium text-md-on-surface/60"
       class="space-y-3"
     >
       <label class="flex items-center justify-between gap-3">
@@ -2953,7 +3022,6 @@ function focusSettingsSearch() {
     <SettingCard
       variant="row"
       title={$t('settings.smartPreviewTitle')}
-      titleClass="text-xs font-medium text-md-on-surface/60"
       class="space-y-3"
     >
       <label class="flex items-center justify-between gap-3">
@@ -2970,7 +3038,6 @@ function focusSettingsSearch() {
     <SettingCard
       variant="row"
       title={$t('settings.smartDataTitle')}
-      titleClass="text-xs font-medium text-md-on-surface/60"
       class="space-y-3"
     >
       <label class="flex items-center justify-between gap-3">
@@ -2997,8 +3064,7 @@ function focusSettingsSearch() {
       <SettingCard
         variant="row"
         title={$t('settings.smartBlockSuggestionsTitle')}
-        titleClass="text-xs font-medium text-md-on-surface/60"
-        description={$t('settings.blockSuggestionsTitle')}
+          description={$t('settings.blockSuggestionsTitle')}
         descriptionClass="text-xs text-md-on-surface/50 mb-1"
         class="space-y-1.5"
       >
@@ -3118,83 +3184,11 @@ function focusSettingsSearch() {
       {/if}
     </SettingCard>
 
-    <!-- Vault Protection & Security (autofill-related) -->
-    <SettingCard
-      variant="row"
-      id="setting-vault-lock"
-      title={$t('preferences.vaultProtection')}
-      description={$t('preferences.vaultProtectionDescription')}
-      class="space-y-2"
-    >
-      <div class="flex items-center gap-1.5 pt-1 flex-wrap">
-        <button
-          class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(vaultMode === 'standard')}"
-          aria-pressed={vaultMode === 'standard'}
-          onclick={() => handleSetVaultMode('standard')}
-        >
-          {$t('preferences.vaultStandard')}
-        </button>
-        <button
-          class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(vaultMode === 'password')}"
-          aria-pressed={vaultMode === 'password'}
-          onclick={() => handleSetVaultMode('password')}
-        >
-          {$t('preferences.vaultMasterPassword')}
-        </button>
-        {#if biometricSupported}
-          <button
-            class="px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors {controlSurface(vaultMode === 'biometrics')}"
-            aria-pressed={vaultMode === 'biometrics'}
-            onclick={() => handleSetVaultMode('biometrics')}
-          >
-            {$t('preferences.vaultBiometrics')}
-          </button>
-        {/if}
-      </div>
-      {#if vaultMode !== 'standard'}
-        <div class="h-px bg-md-outline-variant/20 my-1"></div>
-        <div class="flex items-center justify-between gap-2 pt-1">
-          <div class="min-w-0">
-            <div class="text-sm font-medium text-md-on-surface">{$t('preferences.vaultAutoLockTimeout')}</div>
-            <div class="text-xs text-md-on-surface/50">{$t('preferences.vaultAutoLockTimeoutDescription')}</div>
-          </div>
-          <Dropdown
-            class="shrink-0"
-            variant="outlined"
-            size="xs"
-            ariaLabel={$t('preferences.vaultAutoLockTimeout')}
-            value={vaultAutoLockTimeout}
-            onchange={async (v) => {
-              vaultAutoLockTimeout = v as VaultAutoLockTimeout;
-              const config = await getVaultConfig();
-              await saveVaultConfig({ ...config, autoLockTimeout: vaultAutoLockTimeout });
-              toastStore.success($t('toasts.settingsSaved'));
-            }}
-            options={[
-              { value: '5m', label: $t('preferences.vaultTimeout5m') },
-              { value: '15m', label: $t('preferences.vaultTimeout15m') },
-              { value: '30m', label: $t('preferences.vaultTimeout30m') },
-              { value: '1h', label: $t('preferences.vaultTimeout1h') },
-              { value: 'session', label: $t('preferences.vaultTimeoutSession') },
-              { value: 'never', label: $t('preferences.vaultTimeoutNever') },
-            ]}
-          />
-        </div>
-        <div class="flex items-center gap-2 pt-1">
-          <button
-            class="md-action px-3 py-1.5 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors"
-            onclick={handleRotateVaultKey}
-          >
-            {$t('preferences.vaultRotateKey')}
-          </button>
-          <span class="text-xs text-md-on-surface/50">{$t('preferences.vaultRotateKeyHint')}</span>
-        </div>
-      {/if}
-    </SettingCard>
     </div><!-- /autofill options wrapper -->
   </section>
 
   <!-- ── Input & Navigation ── -->
+  {/if}
   <section id="settings-section-inputNav" data-settings-section="inputNav" class="space-y-2 scroll-mt-2">
     <div class="flex items-center gap-2 mb-1">
       <Icon name="forward" class="w-4 h-4 text-md-primary rtl-flip" />
@@ -3225,6 +3219,39 @@ function focusSettingsSearch() {
           }}
         />
       {/snippet}
+    </SettingCard>
+
+    <SettingCard
+      id="setting-horizontal-row-scroll"
+      title={$t('preferences.horizontalRowScroll')}
+      description={$t('preferences.horizontalRowScrollHint')}
+    >
+      <div class="grid gap-2 sm:grid-cols-2">
+        {#each [{ direction: 'left' as const, key: 'preferences.scrollLeft' }, { direction: 'right' as const, key: 'preferences.scrollRight' }] as option (option.direction)}
+          <div class="grid min-w-0 gap-1">
+            <span class="ui-label">{$t(option.key)}</span>
+            <Dropdown
+              class="w-full"
+              variant="outlined"
+              ariaLabel={$t(option.key)}
+              value={$horizontalRowActions[option.direction]}
+              options={[
+                { value: 'archive', label: $t('common.archive') },
+                { value: 'delete', label: $t('common.delete') },
+                { value: 'none', label: $t('preferences.none') },
+              ]}
+              onchange={(value) => {
+                const current = $horizontalRowActions;
+                const action = normalizeHorizontalRowAction(value, current[option.direction]);
+                void writeWithRetry({ [HORIZONTAL_ROW_ACTION_KEYS[option.direction]]: action }).catch((error) => {
+                  logError('Failed to save horizontal row scroll preference', error);
+                  toastStore.error($t('toasts.settingsSaveFailed'));
+                });
+              }}
+            />
+          </div>
+        {/each}
+      </div>
     </SettingCard>
 
     <!-- Marquee (rubber-band) multi-select -->
@@ -3268,14 +3295,7 @@ function focusSettingsSearch() {
           <Icon name="chevronRight" class="w-4 h-4 rtl-flip" />
         </div>
       </div>
-      <div class="space-y-1 mb-1">
-        {#each [{ k: 'refreshMailbox', label: $t('keyboardShortcuts.refreshMailbox') }, { k: 'createAddress', label: $t('keyboardShortcuts.createAddress') }, { k: 'copyEmail', label: $t('keyboardShortcuts.copyEmail') }] as row}
-          <div class="flex items-center justify-between text-xs text-md-on-surface/60">
-            <span>{row.label}</span>
-            <span class="font-mono bg-md-secondary-container px-1.5 py-0.5 rounded text-md-on-secondary-container">{formatBinding(keybindings[row.k as keyof typeof keybindings])}</span>
-          </div>
-        {/each}
-      </div>
+      <p class="ui-support text-md-on-surface-variant">{pluralMessage($t, { oneKey: 'keyboardShortcuts.settingsDescription', otherKey: 'keyboardShortcuts.settingsDescriptionPlural' }, Object.keys(DEFAULT_KEYBINDINGS).length)}</p>
     </button>
 
     <!-- Navigational Reorder Keyboard Shortcuts button -->
@@ -3284,7 +3304,7 @@ function focusSettingsSearch() {
       data-search-alias="navbar order navigation reorder items re-order shortcuts primary navigation"
       type="button"
       class="md-action w-full bg-md-surface-container-low rounded-xl px-3 py-3 text-start transition-colors border border-md-outline-variant/20 space-y-1.5"
-      onclick={() => { activeSettingsSubpage = 'navbarOrder'; }}
+      onclick={() => { openSettingsSubpage('navbarOrder'); }}
     >
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
@@ -3378,25 +3398,10 @@ function focusSettingsSearch() {
       {/snippet}
     </SettingCard>
 
-    <button
-      id="setting-subpage-toolbar"
-      data-search-alias="toolbar buttons action star archive delete download forward tag print mark unread show hide"
-      type="button"
-      class="md-action w-full bg-md-surface-container-low rounded-xl px-3 py-3 text-start transition-colors border border-md-outline-variant/20 space-y-1"
-      onclick={() => { activeSettingsSubpage = 'toolbarButtons'; }}
-    >
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <Icon name="gridView" class="w-4 h-4 text-md-primary shrink-0" />
-          <span class="text-sm font-medium text-md-on-surface truncate">{$t('settings.toolbarButtonsTitle')}</span>
-        </div>
-        <Icon name="chevronRight" class="w-4 h-4 rtl-flip" />
-      </div>
-      <p class="text-xs text-md-on-surface/50">{$t('settings.toolbarButtonsHint')}</p>
-    </button>
   </section>
 
   <!-- ── Developer Settings ── -->
+  {#if hasFeature($featureMode, 'advanced')}
   <section id="settings-section-developer" data-settings-section="developer" class="space-y-2 scroll-mt-2">
     <div class="flex items-center gap-2 mb-1">
       <Icon name="monitor" class="w-4 h-4 text-md-primary" />
@@ -3463,6 +3468,7 @@ function focusSettingsSearch() {
 
     <!-- Demo mode -->
     <SettingCard
+      id="setting-installed-demo-mode"
       variant="row"
       title={$t('preferences.demoMode')}
       description={$t('preferences.demoModeHint')}
@@ -3472,29 +3478,38 @@ function focusSettingsSearch() {
       {#snippet action()}
         <Toggle
           checked={demoMode}
+          disabled={demoModeChanging}
           ariaLabel={$t('preferences.demoMode')}
           onChange={async (on) => {
-            demoMode = on;
-            const { setDemoMode } = await import('@/features/demo/demo-mode.js');
-            await setDemoMode(browser, on);
+            if (demoModeChanging) return;
+            demoModeChanging = true;
             try {
-              await writeWithRetry({ demoMode: on });
-            } catch {
-              /* ignore */
-            }
-            if (on) {
-              toastStore.success($t('preferences.demoModeEnabled'));
-              // Product tour after demo loads (AppLayout listens for pendingProductTour)
               try {
-                await writeWithRetry({
-                  pendingProductTour: true,
-                  pendingProductTourAt: Date.now(),
-                });
+                const { setDemoMode } = await import('@/features/demo/demo-mode.js');
+                await setDemoMode(browser, on);
               } catch {
-                /* ignore */
+                const stored: Record<string, unknown> = await browser.storage.local.get('demoMode').catch(() => ({ demoMode: !on }));
+                demoMode = Boolean(stored['demoMode']);
+                toastStore.error($t('toasts.operationFailed'));
+                return;
               }
-            } else {
-              toastStore.info($t('preferences.demoModeDisabled'));
+              demoMode = on;
+              if (on) {
+                toastStore.success($t('preferences.demoModeEnabled'));
+                // Product tour after demo loads (AppLayout listens for pendingProductTour)
+                try {
+                  await writeWithRetry({
+                    pendingProductTour: true,
+                    pendingProductTourAt: Date.now(),
+                  });
+                } catch {
+                  /* ignore */
+                }
+              } else {
+                toastStore.info($t('preferences.demoModeDisabled'));
+              }
+            } finally {
+              demoModeChanging = false;
             }
           }}
         />
@@ -3554,6 +3569,7 @@ function focusSettingsSearch() {
   </section>
 
   <!-- ── Data, Storage & Performance ── -->
+  {/if}
   <section id="settings-section-data" data-settings-section="data" class="space-y-2 scroll-mt-2">
     <div class="flex items-center gap-2 mb-1">
       <Icon name="database" class="w-4 h-4 text-md-primary" />
@@ -3639,6 +3655,7 @@ function focusSettingsSearch() {
       </div>
     </SettingCard>
 
+    {#if hasFeature($featureMode, 'advanced')}
     <!-- Storage & Performance sub-page nav card -->
     <button
       id="setting-storage"
@@ -3654,6 +3671,7 @@ function focusSettingsSearch() {
       </div>
     </button>
 
+    {/if}
     <!-- Hard reset (moved from the removed Danger Zone section) -->
     <div class="rounded-xl border border-md-error/40 bg-md-error-container/60 px-3 py-3 space-y-2">
       <div class="text-sm font-semibold text-md-on-error-container">{$t('preferences.dangerZone')}</div>
@@ -3818,12 +3836,17 @@ function focusSettingsSearch() {
      otherwise narrow cards overflow horizontally. */
   .settings-scroll {
     container-type: inline-size;
+    scrollbar-width: none;
   }
+  .settings-scroll::-webkit-scrollbar { display: none; }
   .settings-wide-cols :global(section[data-settings-section]) {
     display: grid;
     grid-template-columns: 1fr;
     gap: 0.5rem;
+    align-items: start;
   }
+  .autofill-options { display: contents; }
+  .autofill-options[inert] > :global(*) { opacity: 0.5; user-select: none; }
   .settings-wide-cols :global(section[data-settings-section] > .flex.items-center.gap-2.mb-1),
   .settings-wide-cols :global(section[data-settings-section] > .flex.items-center.gap-2) {
     grid-column: 1 / -1;

@@ -47,22 +47,30 @@ function linkHost(value: string): string {
  * Shared-host tenant boundaries use the existing credential scope helper.
  */
 export function buildRelatedMessages(
-  login: Pick<CredentialsHistoryItem, 'email' | 'domain'>,
+  login: Pick<CredentialsHistoryItem, 'email' | 'domain' | 'previousEmails'>,
   storedEmails: Record<string, Email[]>,
   archivedEmails: Record<string, Email[]>
 ): RelatedMessage[] {
   const email = login.email?.trim().toLowerCase();
+  const emails = new Set(
+    [
+      email,
+      ...(login.previousEmails || [])
+        .filter((value) => typeof value === 'string')
+        .map((value) => value.trim().toLowerCase()),
+    ].filter(Boolean)
+  );
   const domain = normalizeDomain(login.domain);
-  if (!email || !domain) return [];
+  if (!emails.size || !domain) return [];
   const messages = new Map<string, RelatedMessage>();
   for (const [bags, archived] of [
     [archivedEmails, true],
     [storedEmails, false],
   ] as const) {
     for (const [inbox, bag] of Object.entries(bags)) {
-      if (inbox.trim().toLowerCase() !== email) continue;
+      if (!emails.has(inbox.trim().toLowerCase())) continue;
       for (const message of bag) {
-        const key = JSON.stringify([email, message.id]);
+        const key = JSON.stringify([inbox.trim().toLowerCase(), message.id]);
         const previous = messages.get(key);
         const merged = { ...previous?.message, ...message, original_inbox: inbox };
         messages.set(key, {

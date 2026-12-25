@@ -21,6 +21,8 @@ export interface SearchFilterState {
   dateTo: string;
   sortBy: string;
   emailLabelsById: Record<string, string[]>;
+  virtualLabelsByInbox?: FilterCriteria['virtualLabelsByInbox'];
+  defaultRecipient?: string;
 }
 
 /** Extract the free-text portion of a query (shortcut tokens removed). */
@@ -49,6 +51,8 @@ export function commitSearchQuery(rawQuery: string, state: SearchFilterState): S
     dateTo: state.dateTo,
     sortBy: state.sortBy,
     emailLabelsById: state.emailLabelsById,
+    virtualLabelsByInbox: state.virtualLabelsByInbox,
+    defaultRecipient: state.defaultRecipient,
   };
 
   const updated = applySearchShortcuts(rawQuery, currentCriteria);
@@ -71,6 +75,8 @@ export function commitSearchQuery(rawQuery: string, state: SearchFilterState): S
     dateTo: state.dateTo,
     sortBy: state.sortBy,
     emailLabelsById: state.emailLabelsById,
+    virtualLabelsByInbox: state.virtualLabelsByInbox,
+    defaultRecipient: state.defaultRecipient,
   };
 }
 
@@ -97,6 +103,8 @@ export function buildFilterCriteria(
     dateTo: state.dateTo,
     sortBy: state.sortBy,
     emailLabelsById: state.emailLabelsById,
+    virtualLabelsByInbox: state.virtualLabelsByInbox,
+    defaultRecipient: state.defaultRecipient,
   };
 }
 

@@ -1,6 +1,24 @@
 {
+  "mailActions": {
+    "renewNow": "今すぐ更新",
+    "extendNow": "今すぐ延長",
+    "openInbox": "受信箱を開く"
+  },
   "automation": {
+    "fleetStopToast": "アドレス数が上限に達しました。ルールを停止しました。",
+    "quotaProtection": "プロバイダーの割り当て保護",
+    "quotaAlert": "{address} の残りの割り当ては {remaining} です。新着メール通知を一時停止しました。",
+    "inactiveInboxNotice": "設定した期間内に {address} へのメールはありませんでした。",
+    "ruleStoppedBudget": "自動化の操作上限に達したため停止しました",
+    "summaryTitle": "自動化の概要",
+    "summaryMessage": "{name} · 一致 {count} 件",
+    "switchProvider": "既定のプロバイダーを変更",
+    "ruleTriggerOtpDetected": "認証コードを検出したとき",
+    "runActionsFailed": "失敗したアクション",
     "ruleLimit": "各タブに保存できるルールは40件までです。追加する前に既存のルールを削除してください。"
+  },
+  "backup": {
+    "vaultLockedWarning": "保管庫はロックされています。保護されたデータをエクスポートする前に、ロックを解除するか「機密情報を除外」を有効にしてください。"
   },
   "common": {
     "cancel": "キャンセル",
@@ -106,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · 登録フォームを検出 - ポップアップを開くかこのページを自動入力",
-    "tempMailAndAutofill": "1Click: 一時メール & 自動入力",
+    "tempMailAndAutofill": "1Click 一時メールとフォーム自動入力",
     "contentReloadRequired": "このページを再読み込みして1Clickを再接続"
   },
   "omnibox": {
@@ -289,5 +307,8 @@
     "today": "今日",
     "yesterday": "昨日",
     "never": "なし"
+  },
+  "toasts": {
+    "operationFailed": "操作に失敗しました"
   }
 }

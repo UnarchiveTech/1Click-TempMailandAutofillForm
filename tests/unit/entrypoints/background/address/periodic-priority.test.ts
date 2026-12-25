@@ -1,5 +1,27 @@
 import { describe, expect, test } from 'bun:test';
-import { prioritizeAddresses } from '@/entrypoints/background/address/periodic-checks.js';
+import {
+  pollingRetryDeadline,
+  pollingWakeDeadline,
+  prioritizeAddresses,
+} from '@/entrypoints/background/address/periodic-checks.js';
+
+test('automatic polling waits for both the configured rule pause and provider retry', () => {
+  expect(pollingRetryDeadline(5000, { count: 1, nextRetryAt: 3000 })).toBe(5000);
+  expect(pollingRetryDeadline(1000, { count: 2, nextRetryAt: 3000 })).toBe(3000);
+  expect(pollingRetryDeadline(undefined)).toBe(0);
+});
+
+test('a one-shot poll keeps provider retry priority and respects paused automation', () => {
+  expect(pollingWakeDeadline({ providerPollSoonAt: 2000 })).toBe(2000);
+  expect(pollingWakeDeadline({ providerPollSoonAt: 2000, providerPollBackoffUntil: 4000 })).toBe(
+    4000
+  );
+  expect(pollingWakeDeadline({ providerPollSoonAt: 2000 }, { count: 1, nextRetryAt: 5000 })).toBe(
+    5000
+  );
+  expect(pollingWakeDeadline({ providerPollSoonAt: 2000 }, undefined, false)).toBe(0);
+});
+
 import type { Address } from '@/utils/types.js';
 
 function address(id: string): Address {

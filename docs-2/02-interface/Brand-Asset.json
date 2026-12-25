@@ -1,0 +1,8 @@
+{
+  "status": "IMPLEMENTED",
+  "source": "src/ui/components/icons/AppLogo.svelte",
+  "sourceSha256": "e828ae14595c57bd5672c6d00c773ac679578006c2d23b75c424d4d67bbb47e9",
+  "artifact": "02-interface/assets/brand-mark.svg",
+  "artifactSha256": "9ed03060702d8c28787483190b769ef0101b31d17ac7b35dc1864b16543bf31d",
+  "qualification": "Exact static inner SVG geometry/styles extracted; reactive outer size/classes and text lockup are specified in Design-System. Not a fresh rendered/pixel verification."
+}

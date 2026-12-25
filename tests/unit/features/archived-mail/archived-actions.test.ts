@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -96,7 +97,7 @@ describe('deleteArchivedEmail (casing drift)', () => {
     );
 
     // One canonical ID-keyed bag, a1 filtered out.
-    const archived = store[archivedEmailsByAddressKey('inbox-1')] as Email[];
+    const archived = await readTestMailbox(store, archivedEmailsByAddressKey('inbox-1'));
     expect(archived.map((e) => e.id)).toEqual(['a2']);
   });
 
@@ -134,7 +135,7 @@ describe('restoreArchivedAddress (casing drift)', () => {
 
     // One canonical ID-keyed bag, restored email appended, archived emptied
     // (the emptied archived bag is removed - absent = empty on read).
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(stored.map((e) => e.id).sort()).toEqual(['a1', 's1']);
     expect(store[archivedEmailsByAddressKey('inbox-1')]).toBeUndefined();
   });

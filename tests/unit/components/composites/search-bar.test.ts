@@ -159,6 +159,12 @@ describe('SearchBar speech recognition', () => {
       expect(mic).not.toBeNull();
       mic?.click();
       expect(current).toBeDefined();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(dom.querySelector('input')?.placeholder).toBe('Speak…');
+      mic?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(dom.querySelector('input')?.placeholder).toBe('Search');
+      mic?.click();
       current?.onresult?.({
         resultIndex: 0,
         results: [{ isFinal: true, 0: { transcript: 'GitHub' } }],
@@ -171,6 +177,44 @@ describe('SearchBar speech recognition', () => {
       toastStore.clear();
     }
   });
+});
+
+test('the animated phrase restores search wording after listening ends in every locale', async () => {
+  setupDom();
+  let current: FakeRecognition | undefined;
+  class FakeRecognition {
+    onstart: (() => void) | null = null;
+    onend: (() => void) | null = null;
+    start() {
+      current = this;
+      this.onstart?.();
+    }
+    stop() {
+      this.onend?.();
+    }
+  }
+  (window as unknown as Record<string, unknown>).SpeechRecognition = FakeRecognition;
+  for (const { code } of fixtures) {
+    locale.set(code);
+    const messages = dictionaries.get(code);
+    if (!messages) throw new Error('Missing fixture dictionary');
+    const target = messages.searchPlaceholder.emails;
+    const dom = await render('src/ui/components/composites/SearchBar.svelte', {
+      animatedPlaceholders: [target],
+    });
+    const mic = dom.querySelector<HTMLButtonElement>('button[aria-pressed="false"]');
+    if (!mic) throw new Error('Missing microphone');
+    mic.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(renderedPhrase(dom)).toBe(
+      messages.searchPlaceholder.speakTemplate.replace('{target}', target)
+    );
+    current?.onend?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(renderedPhrase(dom)).toBe(
+      messages.searchPlaceholder.template.replace('{target}', target)
+    );
+  }
 });
 
 async function render(path: string, props: Record<string, unknown> = {}) {

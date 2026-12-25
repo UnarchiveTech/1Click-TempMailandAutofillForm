@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { decodeRuleCollections } from '@/features/automation/action-format.js';
 import type { BackupFileV3, EncryptedBackupFile } from '@/features/settings/backup-actions.js';
+import { isLockHeld, LOCKS, withAddressLock, withLock } from '@/utils/mutex.js';
+import { readTestMailbox } from '../../harness/mailbox-store.js';
 
 const browserStorage: Record<string, unknown> = {};
 function readBrowserStorage(keys?: string | string[]) {
@@ -228,6 +231,13 @@ async function mockInspectCiphertextStores(
       }
     }
   }
+  if (Array.isArray(data.addressTagRules)) {
+    for (const rule of data.addressTagRules) {
+      if (typeof rule?.noteCipher !== 'string') continue;
+      if (!looksLikeCiphertext(rule.noteCipher.slice('_enc_:'.length))) undecryptable++;
+      else await inspect(rule.noteCipher, '_enc_:');
+    }
+  }
   if (
     data.passwordSettings &&
     typeof data.passwordSettings === 'object' &&
@@ -335,7 +345,227 @@ function makeExt(initial: Record<string, unknown> = {}) {
   };
 }
 
+test('portable automation rules preserve monthly windows and guarded site autofill policies', async () => {
+  const mailboxRule = {
+    id: 'mail-monthly',
+    name: 'Receipts',
+    trigger: 'schedule.cron',
+    field: 'subject',
+    contains: 'receipt',
+    schedule: { addressId: 'inbox-target', utcTime: '09:00', utcMonthDay: 31 },
+    activeWindow: { from: '08:00', until: '18:00', tz: 'local', days: [1, 3, 5] },
+    oncePer: 'inbox',
+    scheduledSummary: true,
+    scheduledBackup: true,
+    effectOrder: ['backup', 'summary'],
+    stopOnError: true,
+  };
+  const siteRule = {
+    id: 'site-off',
+    domainPattern: 'example.com',
+    autofill: 'off',
+    workflowId: 'example-playbook',
+    workflowTrigger: 'verification.completed',
+    actionGuards: { autofill: { unless: 'payments.example.com' } },
+  };
+  const categories = ['mailboxRules', 'siteRules'] as const;
+  const source = makeExt({
+    automationRules_v1: { mailboxRules: [mailboxRule], siteRules: [siteRule] },
+  });
+  const backup = await buildBackupPayload(source.ext, { categories: [...categories] });
+  const restored = makeExt();
+  await importBackup(restored.ext, backup, { categories: [...categories] }, async () => {}, NOW);
+  expect(decodeRuleCollections(restored.store.automationRules_v1)).toMatchObject({
+    mailboxRules: [{ ...mailboxRule, enabled: false }],
+    siteRules: [{ ...siteRule, enabled: false }],
+  });
+});
+
+describe('address rules in portable backups', () => {
+  const categories = ['addressTagRules' as const];
+  const rule = {
+    tag: 'Receipts',
+    color: '#123456',
+    terms: 'example.com',
+    pinned: true,
+    actionGuards: {
+      pinned: { if: { join: 'any', children: ['one@', 'two@'] } },
+    },
+  };
+
+  test('round-trips the canonical scope, creates an editable tag, and restores disabled', async () => {
+    const source = makeExt({ automationRules_v1: { addressTagRules: [rule] } });
+    const target = makeExt({ automationRules_v1: { mailboxRules: [{ id: 'separate' }] } });
+    const backup = await buildBackupPayload(source.ext, { categories });
+    expect(backup.data.addressTagRules).toEqual([rule]);
+    expect(inspectBackup(backup, NOW).counts.addressTagRules).toBe(1);
+    expect((await previewImport(target.ext, backup, { categories })).newRules).toBe(1);
+    expect(
+      (await importBackup(target.ext, backup, { categories }, async () => {}, NOW)).imported
+        .addressTagRules
+    ).toBe(1);
+    expect(decodeRuleCollections(target.store.automationRules_v1)).toMatchObject({
+      addressTagRules: [{ ...rule, enabled: false }],
+      mailboxRules: [{ id: 'separate' }],
+    });
+    expect(target.store.emailLabelCatalog).toEqual([
+      {
+        name: 'Receipts',
+        color: '#123456',
+        tagOnly: true,
+        addressTag: { tag: 'Receipts', color: '#123456', createdAt: NOW },
+      },
+    ]);
+  });
+
+  test('merges by case-insensitive tag and trigger, and rejects malformed guards', async () => {
+    const target = makeExt({ addressTagRules: [rule] });
+    const backup = {
+      version: '3.0' as const,
+      exportDate: '',
+      data: {
+        addressTagRules: [
+          { ...rule, tag: 'receipts', pinned: false, trigger: 'address.created' },
+          { ...rule, trigger: 'address.archived' },
+          {
+            ...rule,
+            tag: 'malformed',
+            actionGuards: { pinned: { if: { join: 'any', children: [] } } },
+          },
+        ],
+      },
+    };
+    const preview = await previewImport(target.ext, backup, { categories });
+    expect([preview.newRules, preview.skippedExistingRules]).toEqual([1, 1]);
+    await importBackup(target.ext, backup, { categories }, async () => {}, NOW);
+    expect(decodeRuleCollections(target.store.automationRules_v1)).toMatchObject({
+      addressTagRules: [rule, { ...rule, trigger: 'address.archived', enabled: false }],
+    });
+    await importBackup(
+      target.ext,
+      { ...backup, data: { addressTagRules: [] } },
+      { categories, conflictPolicy: 'replace' },
+      async () => {},
+      NOW
+    );
+    expect(decodeRuleCollections(target.store.automationRules_v1)).toMatchObject({
+      addressTagRules: [],
+    });
+  });
+
+  test('includes encrypted notes on normal export, strips them on request, and verifies them on restore', async () => {
+    const localNote = `_enc_:${await encWithKey('local note', testMasterKey)}`;
+    const source = makeExt({ addressTagRules: [{ ...rule, noteCipher: localNote }] });
+    const ordinary = await buildBackupPayload(source.ext, { categories });
+    expect(dataContainsSecrets(ordinary.data)).toBe(true);
+    expect((await encryptBackupPayload(ordinary, 'backup-password')).wrappedMasterKey).toBeString();
+    const shareable = await buildBackupPayload(source.ext, { categories, excludeSecrets: true });
+    expect(shareable.data.addressTagRules).toEqual([rule]);
+    expect(dataContainsSecrets(shareable.data)).toBe(false);
+    const target = makeExt();
+    await importBackup(target.ext, ordinary, { categories }, async () => {}, NOW);
+    expect(decodeRuleCollections(target.store.automationRules_v1)).toMatchObject({
+      addressTagRules: [{ ...rule, noteCipher: localNote, enabled: false }],
+    });
+    const unverifiable = {
+      ...ordinary,
+      keyFingerprint: undefined,
+      data: { addressTagRules: [{ ...rule, noteCipher: '_enc_:unreadable' }] },
+    };
+    const restored = makeExt();
+    expect((await previewImport(restored.ext, unverifiable, { categories })).secretsDroppable).toBe(
+      1
+    );
+    const summary = await importBackup(
+      restored.ext,
+      unverifiable,
+      { categories },
+      async () => {},
+      NOW
+    );
+    expect(summary.secretsDropped).toBe(true);
+    const restoredRules = decodeRuleCollections(restored.store.automationRules_v1).addressTagRules;
+    expect(restoredRules).toMatchObject([{ ...rule, enabled: false }]);
+    expect(restoredRules?.[0]).not.toHaveProperty('noteCipher');
+  });
+});
+
 describe('keysForCategories', () => {
+  test('rejects pre-3.0 and unversioned backup formats', async () => {
+    for (const input of [
+      { version: '2.0', data: { themeMode: 'dark' } },
+      { version: '1.0', encrypted: true, salt: 'salt', ciphertext: 'ciphertext' },
+      { themeMode: 'dark' },
+      { backup: { version: '2.0', data: { themeMode: 'dark' } } },
+    ]) {
+      await expect(parseBackupText(JSON.stringify(input))).rejects.toThrow();
+    }
+  });
+  test('settings import waits for an in-flight catalog writer', async () => {
+    const source = makeExt({ emailLabelCatalog: [{ name: 'Imported', color: '#123456' }] });
+    const payload = await buildBackupPayload(source.ext, { categories: ['settings'] });
+    const target = makeExt();
+    let release!: () => void;
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => (started = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const writer = withLock('email_labels_lock', async () => {
+      started();
+      await gate;
+      await target.ext.storage.local.set({
+        emailLabelCatalog: [{ name: 'Writer', color: '#000000' }],
+      });
+    });
+    await ready;
+    const importing = importBackup(
+      target.ext,
+      payload,
+      { categories: ['settings'] },
+      async () => {}
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(target.writes).toHaveLength(0);
+    release();
+    await Promise.all([writer, importing]);
+    expect(target.store.emailLabelCatalog).toEqual(payload.data.emailLabelCatalog);
+  });
+  test('label icons and colors are settings data and round-trip through backups', async () => {
+    const { ext } = makeExt({
+      emailLabelCatalog: [{ name: 'Bills', color: '#123456', icon: 'description' }],
+    });
+    const payload = await buildBackupPayload(ext, { categories: ['settings'] });
+    expect(payload.data.emailLabelCatalog).toEqual([
+      { name: 'Bills', color: '#123456', icon: 'description' },
+    ]);
+    const restored = makeExt();
+    await importBackup(restored.ext, payload, { categories: ['settings'] }, async () => {});
+    expect(restored.store.emailLabelCatalog).toEqual(payload.data.emailLabelCatalog);
+  });
+  test('importing a rule and a label catalog waits for the rule lock before taking the label lock', async () => {
+    const source = makeExt({
+      emailLabelCatalog: [{ name: 'Review', color: '#123456' }],
+      mailboxRules: [{ id: 'review', name: 'Review', contains: 'receipt', label: 'Review' }],
+    });
+    const categories = ['settings', 'mailboxRules'] as const;
+    const payload = await buildBackupPayload(source.ext, { categories: [...categories] });
+    const target = makeExt();
+    let importing: Promise<unknown> | undefined;
+    await withLock('mailbox_rules_lock', async () => {
+      importing = importBackup(
+        target.ext,
+        payload,
+        { categories: [...categories] },
+        async () => {}
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(target.writes).toHaveLength(0);
+      expect(isLockHeld('email_labels_lock')).toBe(false);
+    });
+    await importing;
+    expect(decodeRuleCollections(target.store.automationRules_v1).mailboxRules).toMatchObject([
+      { id: 'review', enabled: false },
+    ]);
+  });
   test('returns union of keys for selected categories', () => {
     const keys = keysForCategories(['identities', 'filters']);
     expect(keys).toContain('identities');
@@ -378,8 +608,7 @@ describe('isAddressExpired / normalizeImportedAddress', () => {
 });
 
 describe('resolveExpiredMode / filterAddressesForImport', () => {
-  test('legacy includeExpiredAddresses maps correctly', () => {
-    expect(resolveExpiredMode({ categories: [], includeExpiredAddresses: true })).toBe('all');
+  test('uses the selected expiry policy or skips expired addresses by default', () => {
     expect(resolveExpiredMode({ categories: [] })).toBe('skip');
     expect(resolveExpiredMode({ categories: [], expiredMode: 'renewableOnly' })).toBe(
       'renewableOnly'
@@ -523,6 +752,32 @@ describe('buildBackupPayload', () => {
     );
   });
 
+  test('migrated mail exports as complete logical arrays with no physical references', async () => {
+    const address = makeAddress({ id: 'migrated', address: 'mail@example.test' });
+    const { ext, store } = makeExt({
+      addresses: [address],
+      emailStorageAddressIndex: { migrated: address.address },
+    });
+    const { commitMailboxPatch } = await import('@/utils/storage/mailbox-record-storage.js');
+    const active = [
+      { id: 'active', received_at: NOW, subject: '資料 🌍', body_html: '<p>你好</p>' },
+    ];
+    const archived = [{ id: 'archived', received_at: NOW - 1, subject: 'Archived receipt' }];
+    await commitMailboxPatch(ext.storage.local, {
+      [storedEmailsByAddressKey('migrated')]: active,
+      [archivedEmailsByAddressKey('migrated')]: archived,
+    });
+    expect(Array.isArray(store[storedEmailsByAddressKey('migrated')])).toBe(false);
+    const payload = await buildBackupPayload(ext, {
+      categories: ['addresses'],
+      includeEmails: true,
+      excludeSecrets: true,
+    });
+    expect(payload.data.storedEmails).toEqual({ [address.address]: active });
+    expect(payload.data.archivedEmails).toEqual({ [address.address]: archived });
+    expect(Object.keys(payload.data).some((key) => key.startsWith('emailRecord_v2_'))).toBe(false);
+  });
+
   test('excludeSecrets strips inbox tokens', async () => {
     const storage = {
       addresses: [makeAddress({ token: 'abc', sidToken: 'def' })],
@@ -612,6 +867,51 @@ describe('previewImport', () => {
 });
 
 describe('importBackup', () => {
+  test('import discards disposable classifier stamps while preserving active and archived mail content', async () => {
+    const { ext, store } = makeExt({ addresses: [] });
+    const source = {
+      id: 'stamped',
+      received_at: 1,
+      body_html: '<p>Preserve full body 🌍</p>',
+      classificationVersion: 1,
+      classificationFingerprint: 'untrusted',
+      displayEvidence: {
+        version: 1,
+        fingerprint: 'untrusted',
+        body: 'Do not trust imported hints',
+      },
+    };
+    const payload: BackupFileV3 = {
+      version: '3.0',
+      exportDate: '',
+      data: {
+        addresses: [
+          makeAddress({ id: 'stamp-import', expiresAt: NOW + 5000, address: 'stamps@test.com' }),
+        ],
+        storedEmails: { 'stamps@test.com': [source] },
+        archivedEmails: { 'stamps@test.com': [{ ...source, id: 'archived-stamp' }] },
+      },
+    };
+    await importBackup(
+      ext,
+      payload,
+      { categories: ['addresses'], includeEmails: true, expiredMode: 'all' },
+      async () => {},
+      NOW
+    );
+    const expected = {
+      id: source.id,
+      received_at: source.received_at,
+      body_html: source.body_html,
+    };
+    expect(await readTestMailbox(store, storedEmailsByAddressKey('stamp-import'))).toEqual([
+      expected,
+    ]);
+    expect(await readTestMailbox(store, archivedEmailsByAddressKey('stamp-import'))).toEqual([
+      { ...expected, id: 'archived-stamp' },
+    ]);
+    expect(source.classificationFingerprint).toBe('untrusted');
+  });
   test('skips expired addresses when mode is skip', async () => {
     const { ext, store } = makeExt({ addresses: [] });
     const payload: BackupFileV3 = {
@@ -641,7 +941,7 @@ describe('importBackup', () => {
     expect(summary.skippedExpiredAddresses).toBe(1);
     expect((store.addresses as { id: string }[]).map((i) => i.id)).toEqual(['live']);
     // Only the accepted inbox's ID-keyed bag is written; the skipped one's is not.
-    expect(store[storedEmailsByAddressKey('live')]).toEqual([{ id: 'e1' }]);
+    expect(await readTestMailbox(store, storedEmailsByAddressKey('live'))).toEqual([{ id: 'e1' }]);
     expect(store[storedEmailsByAddressKey('dead')]).toBeUndefined();
   });
 
@@ -683,7 +983,7 @@ describe('importBackup', () => {
       NOW
     );
 
-    const bag = store[storedEmailsByAddressKey('live')] as unknown[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey('live'));
     expect(Array.isArray(bag)).toBe(true);
     expect(bag).toHaveLength(1);
     expect((bag[0] as { id: string }).id).toBe('e1');
@@ -978,7 +1278,7 @@ describe('importBackup', () => {
 
     // Both keys canonicalize to a@test.com - the shared id 'e2' must appear
     // once, not inflate unreads / re-trigger notifications.
-    const bag = store[storedEmailsByAddressKey('inbox-1')] as { id: string }[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(bag.map((m) => m.id)).toEqual(['e1', 'e2', 'e3']);
   });
 });
@@ -1166,6 +1466,9 @@ describe('wrapped master key (cross-device restore)', () => {
           },
         ],
         passwordSettings: { customPassword: await encWithKey('ps-pw', backupKey) },
+        addressTagRules: [
+          { tag: 'Receipts', noteCipher: `_enc_:${await encWithKey('rule note', backupKey)}` },
+        ],
       },
       keyFingerprint: 'f'.repeat(64), // differs from the local device
     };
@@ -1205,6 +1508,12 @@ describe('wrapped master key (cross-device restore)', () => {
     expect(record.token.startsWith('_enc_:')).toBe(true);
     const localFingerprint = (await getMasterKeyFingerprint()) as string;
     expect(result.payload.keyFingerprint).toBe(localFingerprint);
+    await expect(
+      decWithKey(
+        (data.addressTagRules as { noteCipher: string }[])[0].noteCipher.slice('_enc_:'.length),
+        testMasterKey
+      )
+    ).resolves.toBe('rule note');
   });
 
   test('re-encrypted payload no longer trips the import key-mixing guard', async () => {
@@ -1364,9 +1673,157 @@ describe('per-address email storage import compatibility', () => {
     expect(store.emailStorageAddressIndex).toEqual({ a1: 'a@test.com' });
     expect(store[storedEmailsByAddressKey('a1')]).toEqual([{ id: 'old-a1' }]);
   });
+
+  test.each(['merge', 'replace'] as const)(
+    'restores only mail matching an accepted full address (%s)',
+    async (conflictPolicy) => {
+      const kept = makeAddress({ id: 'kept', address: 'alex@kept.test' });
+      const skipped = makeAddress({
+        id: 'skipped',
+        address: 'alex@expired.test',
+        expiresAt: NOW - 1,
+      });
+      const { ext, store } = makeExt();
+
+      const summary = await importBackup(
+        ext,
+        {
+          version: '3.0',
+          exportDate: '',
+          data: {
+            addresses: [kept, skipped],
+            storedEmails: {
+              'alex@kept.test': [{ id: 'exact' }],
+              'ALEX@KEPT.TEST': [{ id: 'exact' }, { id: 'case-variant' }],
+              [skipped.address]: [{ id: 'different-inbox' }],
+            },
+            archivedEmails: {
+              'ALEX@KEPT.TEST': [{ id: 'archived-kept' }],
+              [skipped.address]: [{ id: 'archived-different-inbox' }],
+            },
+          },
+        },
+        { categories: ['addresses'], conflictPolicy, includeEmails: true },
+        async () => {},
+        NOW
+      );
+
+      expect(summary.skippedExpiredAddresses).toBe(1);
+      expect(store.emailStorageAddressIndex).toEqual({ [kept.id]: kept.address });
+      expect(await readTestMailbox(store, storedEmailsByAddressKey(kept.id))).toEqual([
+        { id: 'exact' },
+        { id: 'case-variant' },
+      ]);
+      expect(await readTestMailbox(store, archivedEmailsByAddressKey(kept.id))).toEqual([
+        { id: 'archived-kept' },
+      ]);
+    }
+  );
 });
 
 describe('merge-mode email bag import', () => {
+  test.each([true, false])(
+    'rebases concurrent address changes (includeEmails: %s)',
+    async (includeEmails) => {
+      const original = makeAddress({ id: 'edited', address: 'old@test.com' });
+      const removed = makeAddress({ id: 'removed', address: 'removed@test.com' });
+      const edited = { ...original, address: 'edited@test.com' };
+      const added = makeAddress({ id: 'added', address: 'added@test.com' });
+      const imported = makeAddress({ id: 'imported', address: 'imported@test.com' });
+      const { ext, store, writes } = makeExt({
+        addresses: [original, removed],
+        activeAddressId: removed.id,
+      });
+      const { get, set } = ext.storage.local;
+      ext.storage.local.get = async (keys) => {
+        const snapshot = await get(keys);
+        if (keys?.includes('addresses') && keys.includes('loginInfo')) {
+          await withAddressLock(async () => {
+            await set({ addresses: [edited, added], activeAddressId: added.id });
+          });
+        }
+        return snapshot;
+      };
+      const addressWriteLockStates: boolean[] = [];
+      ext.storage.local.set = async (patch) => {
+        if ('addresses' in patch) addressWriteLockStates.push(isLockHeld(LOCKS.ADDRESS_STORAGE));
+        await set(patch);
+      };
+
+      await importBackup(
+        ext,
+        {
+          version: '3.0',
+          exportDate: '',
+          data: {
+            addresses: [imported],
+            storedEmails: { [imported.address]: [{ id: 'imported-message' }] },
+          },
+        },
+        { categories: ['addresses'], conflictPolicy: 'merge', includeEmails },
+        async () => {},
+        NOW
+      );
+
+      expect(store.addresses).toEqual([
+        edited,
+        added,
+        expect.objectContaining({ id: imported.id, address: imported.address }),
+      ]);
+      expect(store.activeAddressId).toBe(added.id);
+      expect(addressWriteLockStates).toEqual([true]);
+      if (includeEmails) {
+        expect(store.emailStorageAddressIndex).toEqual({
+          [edited.id]: edited.address,
+          [added.id]: added.address,
+          [imported.id]: imported.address,
+        });
+        expect(writes.find((patch) => 'emailStorageAddressIndex' in patch)).toHaveProperty(
+          storedEmailsByAddressKey(imported.id)
+        );
+      }
+    }
+  );
+
+  test.each(['a@test.com', 'A@Test.com'])(
+    'merge rebases late arrivals across duplicate address IDs (%s)',
+    async (secondAddress) => {
+      const { ext, store } = makeExt({
+        addresses: [
+          makeAddress({ id: 'a1', address: 'a@test.com' }),
+          makeAddress({ id: 'a2', address: secondAddress }),
+        ],
+        emailStorageAddressIndex: { a1: 'a@test.com', a2: secondAddress },
+        [storedEmailsByAddressKey('a1')]: [{ id: 'first' }],
+        [storedEmailsByAddressKey('a2')]: [{ id: 'second' }],
+      });
+      const get = ext.storage.local.get;
+      ext.storage.local.get = async (keys) => {
+        if (keys?.length === 1 && keys[0] === 'emailStorageAddressIndex') {
+          store[storedEmailsByAddressKey('a1')] = [{ id: 'first' }, { id: 'late-arrival' }];
+        }
+        return get(keys);
+      };
+      await importBackup(
+        ext,
+        {
+          version: '3.0',
+          exportDate: '',
+          data: {
+            addresses: [makeAddress({ id: 'a1', address: 'a@test.com' })],
+            storedEmails: { 'a@test.com': [{ id: 'imported' }] },
+          },
+        },
+        { categories: ['addresses'], conflictPolicy: 'merge', includeEmails: true },
+        async () => {},
+        NOW
+      );
+      expect(
+        (await readTestMailbox(store, storedEmailsByAddressKey('a1'))).map((message) => message.id)
+      ).toEqual(['first', 'late-arrival', 'second', 'imported']);
+    }
+  );
+
   test('merge with emails preserves overflow-only indexed mail and metadata', async () => {
     const overflowMeta = { messageCount: 1, unreadCount: 1, revision: 3 };
     const { ext, store } = makeExt({
@@ -1401,7 +1858,10 @@ describe('merge-mode email bag import', () => {
     expect(store[storedEmailsByAddressKey('overflow')]).toEqual([{ id: 'saved-stored' }]);
     expect(store[archivedEmailsByAddressKey('overflow')]).toEqual([{ id: 'saved-archived' }]);
     expect(store.emailStorageMetadata).toMatchObject({ overflow: overflowMeta });
-    expect(store[storedEmailsByAddressKey('a1')]).toEqual([{ id: 'existing' }, { id: 'imported' }]);
+    expect(await readTestMailbox(store, storedEmailsByAddressKey('a1'))).toEqual([
+      { id: 'existing' },
+      { id: 'imported' },
+    ]);
   });
 
   test('merges imported bags into existing per-address lists, deduped by email id', async () => {
@@ -1444,11 +1904,11 @@ describe('merge-mode email bag import', () => {
     );
 
     expect(summary.importedAddresses).toBe(2);
-    const stored = store[storedEmailsByAddressKey('a1')] as { id: string }[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('a1'));
     expect(stored.map((e) => e.id)).toEqual(['e1', 'e2', 'e3']);
-    const storedB = store[storedEmailsByAddressKey('b1')] as { id: string }[];
+    const storedB = await readTestMailbox(store, storedEmailsByAddressKey('b1'));
     expect(storedB.map((e) => e.id)).toEqual(['e4']);
-    const archived = store[archivedEmailsByAddressKey('a1')] as { id: string }[];
+    const archived = await readTestMailbox(store, archivedEmailsByAddressKey('a1'));
     expect(archived.map((e) => e.id)).toEqual(['e9', 'e10']);
   });
 
@@ -1475,7 +1935,7 @@ describe('merge-mode email bag import', () => {
       NOW
     );
 
-    const stored = store[storedEmailsByAddressKey('a1')] as { id: string }[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('a1'));
     expect(stored.map((e) => e.id)).toEqual(['e5']);
   });
 });
@@ -1725,6 +2185,9 @@ describe('inbox rules in backups', () => {
         forwardTo: 'attacker@example.com',
         autoCopyOtp: true,
         enabled: true,
+        notificationMode: 'notify',
+        notificationSound: 'silent',
+        notificationGrouping: 'separate',
       }),
     ];
     const { ext, store } = makeExt({ mailboxRules: existing });
@@ -1741,7 +2204,7 @@ describe('inbox rules in backups', () => {
       NOW
     );
     expect(summary.imported.mailboxRules).toBe(2);
-    const stored = store.mailboxRules as {
+    const stored = decodeRuleCollections(store.automationRules_v1).mailboxRules as {
       id: string;
       tag?: string;
       enabled?: boolean;
@@ -1756,6 +2219,11 @@ describe('inbox rules in backups', () => {
     expect(r2?.enabled).toBe(false);
     expect(r2?.autoCopyOtp).toBe(false);
     expect(r2?.forwardTo).toBeUndefined();
+    expect(r2).toMatchObject({
+      notificationMode: 'notify',
+      notificationSound: 'silent',
+      notificationGrouping: 'separate',
+    });
   });
 
   test('importBackup replace policy replaces the whole rules list', async () => {
@@ -1774,9 +2242,13 @@ describe('inbox rules in backups', () => {
       async () => {},
       NOW
     );
-    const stored = store.mailboxRules as { id: string }[];
+    const stored = decodeRuleCollections(store.automationRules_v1).mailboxRules as {
+      id: string;
+    }[];
     expect(stored.map((r) => r.id)).toEqual(['r2']);
-    expect(store.mailboxRules).toMatchObject([{ enabled: false, autoCopyOtp: false }]);
+    expect(decodeRuleCollections(store.automationRules_v1).mailboxRules).toMatchObject([
+      { enabled: false, autoCopyOtp: false },
+    ]);
   });
 
   test('rules import cleanly alongside a mismatched fingerprint (no secrets to mix)', async () => {
@@ -1796,7 +2268,7 @@ describe('inbox rules in backups', () => {
       NOW
     );
     expect(summary.imported.mailboxRules).toBe(1);
-    expect(store.mailboxRules).toEqual([
+    expect(decodeRuleCollections(store.automationRules_v1).mailboxRules).toEqual([
       {
         id: 'r1',
         name: 'github',
@@ -1809,6 +2281,9 @@ describe('inbox rules in backups', () => {
         label: undefined,
         autoArchiveDays: null,
         silenceNotifications: false,
+        notificationMode: undefined,
+        notificationSound: 'inherit',
+        notificationGrouping: 'inherit',
         autoCopyOtp: false,
         createdAt: NOW,
         updatedAt: NOW,
@@ -1865,9 +2340,74 @@ describe('site rules in backups', () => {
         NOW
       );
       expect(summary.imported.siteRules).toBe(1);
-      expect(store.siteRules).toContainEqual({ ...siteRule('incoming'), enabled: false });
-      expect((store.siteRules as unknown[]).length).toBe(conflictPolicy === 'merge' ? 2 : 1);
+      expect(decodeRuleCollections(store.automationRules_v1).siteRules).toContainEqual({
+        ...siteRule('incoming'),
+        enabled: false,
+      });
+      expect((decodeRuleCollections(store.automationRules_v1).siteRules as unknown[]).length).toBe(
+        conflictPolicy === 'merge' ? 2 : 1
+      );
     }
+  });
+
+  test('restores advanced mailbox and site conditions disabled', async () => {
+    const { ext, store } = makeExt({});
+    const conditions = [{ field: 'subject', text: 'receipt', exclude: true }];
+    const incoming = {
+      mailboxRules: [
+        {
+          id: 'advanced',
+          name: 'Verification',
+          enabled: true,
+          field: 'senderDomain',
+          contains: 'example.com',
+          label: 'Review',
+          labelOperation: 'remove',
+          conditions,
+          messageType: 'otp',
+          verificationCleanup: 'message',
+          continueMatching: true,
+        },
+      ],
+      siteRules: [
+        {
+          ...siteRule('preferred'),
+          otpAutofill: 'off',
+          notifications: 'silence',
+          addressReuse: 'generate',
+          continueMatching: true,
+        },
+      ],
+    };
+    await importBackup(
+      ext,
+      { version: '3.0', exportDate: '', data: incoming },
+      { categories: ['mailboxRules', 'siteRules'] },
+      async () => {},
+      NOW
+    );
+    expect(decodeRuleCollections(store.automationRules_v1).mailboxRules).toMatchObject([
+      {
+        enabled: false,
+        field: 'senderDomain',
+        contains: 'example.com',
+        label: 'Review',
+        labelOperation: 'remove',
+        conditions,
+        messageType: 'otp',
+        verificationCleanup: 'message',
+        continueMatching: true,
+      },
+    ]);
+    expect(decodeRuleCollections(store.automationRules_v1).siteRules).toMatchObject([
+      {
+        enabled: false,
+        otpAutofill: 'off',
+        notifications: 'silence',
+        addressReuse: 'generate',
+        continueMatching: true,
+      },
+    ]);
   });
 
   test('replacing rules cancels their schedules while keeping the other rule family', async () => {
@@ -1905,7 +2445,7 @@ describe('site rules in backups', () => {
       async () => {},
       NOW
     );
-    expect(store.siteRules).toEqual([]);
+    expect(decodeRuleCollections(store.automationRules_v1).siteRules).toEqual([]);
     expect((store.siteRuleArchiveSchedule as Record<string, { ruleId: string }>).inbox.ruleId).toBe(
       'mail'
     );

@@ -1,13 +1,12 @@
 import { browser } from 'wxt/browser';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 
 /**
  * Named constants for magic numbers and configuration values.
  * Centralizes configuration and supports dynamic developer overrides.
  */
 
-/** Default MD3 primary color (seed green) used as a fallback for badge / injected UI. */
-export const DEFAULT_PRIMARY_COLOR = '#4c662b';
+export { DEFAULT_PRIMARY_COLOR } from '@/utils/theme/color-utils.js';
 
 export const DEFAULT_CONSTANTS = {
   DEBUG: false,
@@ -19,9 +18,9 @@ export const DEFAULT_CONSTANTS = {
   PASSWORD_MAX_LENGTH: 42,
   GITHUB_REPO_URL: 'https://github.com/UnarchiveTech/1Click-TempMailwithAutofill',
   GITHUB_ISSUES_URL: 'https://github.com/UnarchiveTech/1Click-TempMailwithAutofill/issues/new',
-  DOCS_URL: 'https://docs.unarchive.tech/1click',
+  DOCS_URL: 'https://docs.unarchive.tech/',
   WEBSITE_URL: 'https://unarchive.tech',
-  DEMO_URL: 'https://demo.unarchive.tech/1click',
+  DEMO_URL: 'https://demo.unarchive.tech/',
   GOOGLE_FAVICON_API_URL: 'https://t0.gstatic.com/faviconV2',
   USERNAME_MIN_LENGTH: 1,
   USERNAME_MAX_LENGTH: 64,
@@ -31,8 +30,6 @@ export const DEFAULT_CONSTANTS = {
   FORCE_NEW_SESSIONS_AUTO_CLEAR_MS: 5 * 60 * 1000,
   API_RETRY_ATTEMPTS: 3,
   API_RETRY_DELAY_MS: 1000,
-  MAX_STORED_EMAILS_PER_INBOX: 100,
-  MAX_ARCHIVED_EMAILS: 500,
   /** Durable per-inbox seen-ID cap: bounds the seen set so it stays tiny even
    * for heavy mailboxes. 1000 covers every ID a provider is likely to still
    * list long after the 100-message bag evicted the message. */
@@ -135,7 +132,7 @@ export async function resetConstantOverride(key: ConstantKey): Promise<void> {
 }
 
 export async function resetAllConstantOverrides(): Promise<void> {
-  await browser.storage.local.remove([STORAGE_KEY]);
+  await removeWithRetry([STORAGE_KEY]);
   Object.assign(CONSTANTS, DEFAULT_CONSTANTS);
 }
 

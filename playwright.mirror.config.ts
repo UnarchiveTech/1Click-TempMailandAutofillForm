@@ -1,6 +1,8 @@
 /** Same scenarios and assertions; API boundaries simulated, production bundles real. */
 import { defineConfig } from '@playwright/test';
+import { DEMO_FIXTURE_ORIGIN } from './tests/e2e/demo-origin';
 import type { test } from './tests/e2e/fixtures';
+import { ignoredScreenshotSpecs, screenshotsEnabled } from './tests/e2e/screenshot-policy';
 
 // Keep main process and workers on the same path; worker argv omits CLI filters.
 const runName = (process.env.E2E_MIRROR_RUN || 'all').replace(/[^a-z0-9_-]/gi, '_');
@@ -9,6 +11,7 @@ const evidenceDirectory = `.wxt/e2e-mirror/${runName}`;
 export default defineConfig<Parameters<typeof test.use>[0]>({
   testDir: './tests/e2e',
   testMatch: '**/*.e2e.ts',
+  testIgnore: ignoredScreenshotSpecs,
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
@@ -19,16 +22,21 @@ export default defineConfig<Parameters<typeof test.use>[0]>({
   outputDir: `${evidenceDirectory}/results`,
   reporter: [
     ['list'],
+    ['./tests/e2e/timing-reporter.ts'],
     ['./tests/e2e/mirror-reporter.ts'],
     ['html', { outputFolder: `${evidenceDirectory}/report`, open: 'never' }],
   ],
   webServer: {
     command: 'bun scripts/demo-server.ts',
-    url: 'http://localhost:5173/demo/signup-social.html',
+    env: { E2E_SERVE_PREVIEW: '1' },
+    url: `${DEMO_FIXTURE_ORIGIN}/__e2e__/ready`,
     reuseExistingServer: !process.env.CI,
     timeout: 10_000,
   },
-  use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  use: {
+    trace: screenshotsEnabled ? 'retain-on-failure' : 'off',
+    screenshot: screenshotsEnabled ? 'only-on-failure' : 'off',
+  },
   projects: [
     {
       name: 'mirror-chrome',

@@ -6,6 +6,7 @@ import {
   setOtpDetectionProvider,
 } from '@/entrypoints/background/parsing/ai-detection.js';
 import type { Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -176,7 +177,7 @@ describe('rescanStoredEmails lock discipline', () => {
     // The mail moved out of the live ID-keyed bag into the archived bag; the
     // emptied live bag is removed (absent = empty on read), not left as `[]`.
     expect(store[storedEmailsByAddressKey('inbox-1')]).toBeUndefined();
-    const archived = store[archivedEmailsByAddressKey('inbox-1')] as Email[];
+    const archived = await readTestMailbox(store, archivedEmailsByAddressKey('inbox-1'));
     expect(archived?.length).toBe(1);
   });
 
@@ -187,7 +188,7 @@ describe('rescanStoredEmails lock discipline', () => {
     // Poison the cache with a "no OTP" verdict for this exact content hash -
     // without bypassCache the re-scan would replay it forever and never ask
     // the model again.
-    const hash = contentHash(
+    const hash = await contentHash(
       email.subject || '',
       email.body_html || '',
       email.body_plain || '',
@@ -195,7 +196,7 @@ describe('rescanStoredEmails lock discipline', () => {
     );
     store.aiDetectionCache = {
       // Signature is a config fingerprint - the raw key is never stored.
-      sig: contentHash('http://localhost:11434/v1', 'test-key', 'test-model'),
+      sig: await contentHash('http://localhost:11434/v1', 'test-key', 'test-model'),
       entries: { [hash]: { o: undefined, t: Date.now() } },
     };
 
@@ -208,7 +209,7 @@ describe('rescanStoredEmails lock discipline', () => {
     // The poisoned entry was bypassed - the model was actually asked.
     expect(fetchCalls).toBe(1);
     expect(summary).toEqual({ scanned: 1, otpsDetected: 1, magicLinksDetected: 0 });
-    const bag = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(bag[0].otp).toBe('482901');
     expect(bag[0].isOtp).toBe(true);
   });

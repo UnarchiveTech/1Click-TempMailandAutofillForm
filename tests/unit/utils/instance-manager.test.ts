@@ -50,15 +50,23 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { removeCustomProviderInstance, setDisabledInstances, toggleDisabledInstance } = await import(
-  '@/utils/provider/instance-manager.js'
-);
+const {
+  getDisabledInstances,
+  removeCustomProviderInstance,
+  setDisabledInstances,
+  toggleDisabledInstance,
+} = await import('@/utils/provider/instance-manager.js');
 
 beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
 });
 
 describe('toggleDisabledInstance', () => {
+  test('a fresh provider has all instances enabled without migrating old pins', async () => {
+    store.selectedInstance_guerrilla = 'old-pin';
+    expect(await getDisabledInstances('guerrilla')).toEqual([]);
+    expect(store.disabledInstances_guerrilla).toBeUndefined();
+  });
   test('disables an instance without mutating the input set', () => {
     const disabled = new Set<string>();
     const next = toggleDisabledInstance(disabled, 'one', 2);
@@ -112,4 +120,34 @@ describe('removeCustomProviderInstance', () => {
     expect(store.customInstances_guerrilla).toEqual([]);
     expect(store.disabledInstances_guerrilla).toBeUndefined();
   });
+});
+
+test('editing an instance preserves its ID and disabled state', async () => {
+  const { updateCustomProviderInstance } = await import('@/utils/provider/instance-manager.js');
+  const id = 'custom_burner_test';
+  store.customInstances_burner = [
+    { id, isCustom: true, name: 'old', displayName: 'Old', apiUrl: 'https://old.example/v2' },
+  ];
+  await setDisabledInstances('burner', [id]);
+  await updateCustomProviderInstance('burner', id, {
+    name: 'new',
+    displayName: 'New',
+    apiUrl: 'https://new.example/v2/?token=private#test',
+  });
+  expect(store.customInstances_burner).toEqual([
+    { id, isCustom: true, name: 'new', displayName: 'New', apiUrl: 'https://new.example/v2' },
+  ]);
+  expect(await getDisabledInstances('burner')).toEqual([id]);
+});
+
+test('removal protects the last enabled instance in a configured pool', async () => {
+  const { getProviderInstances } = await import('@/utils/provider/instance-manager.js');
+  const id = 'custom_burner_test';
+  store.customInstances_burner = [{ id, isCustom: true, apiUrl: 'https://example.test/v2' }];
+  await setDisabledInstances(
+    'burner',
+    getProviderInstances('burner').map((item) => item.id)
+  );
+  expect(await removeCustomProviderInstance('burner', id)).toBe(false);
+  expect(store.customInstances_burner).toHaveLength(1);
 });

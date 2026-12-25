@@ -1,0 +1,90 @@
+{
+  "en": {
+    "inbox": {
+      "dealPercentage": "Deal: {discount}% off",
+      "multipleDeals": "Multiple Deals",
+      "remoteImagesBlocked": "Some remote images or media were blocked. Guarded loading requires HTTPS, an existing site permission and a supported image type. Review Settings → Mail → HTML rendering."
+    },
+    "settings": {
+      "guardRemoteImages": "Fetch remote images through the extension",
+      "guardRemoteImagesHint": "On: guarded background requests with URL/DNS checks, no cookies or referrer, and size/time limits. SVG and remote audio/video are blocked. Off: load media directly in the reader. Images must still be enabled separately. Both modes use the browser's User-Agent and expose your IP; neither is an anonymous proxy."
+    }
+  },
+  "ar": {
+    "inbox": {
+      "dealPercentage": "عرض: خصم {discount}%",
+      "multipleDeals": "عروض متعددة",
+      "remoteImagesBlocked": "تم حظر بعض الصور أو الوسائط الخارجية. يتطلب التحميل المحمي HTTPS وإذنًا سابقًا للموقع ونوع صورة مدعومًا. راجع الإعدادات ← البريد ← عرض HTML."
+    },
+    "settings": {
+      "guardRemoteImages": "جلب الصور الخارجية عبر الإضافة",
+      "guardRemoteImagesHint": "عند التفعيل: طلبات خلفية مع فحص URL وDNS، بلا ملفات تعريف ارتباط أو مُحيل، وبحدود للحجم والوقت. تُحظر SVG وملفات الصوت والفيديو الخارجية. عند التعطيل: تحميل الوسائط مباشرة في القارئ. يجب تفعيل الصور بشكل منفصل. يستخدم الوضعان User-Agent للمتصفح ويكشفان عنوان IP؛ لا يوفر أي منهما وكيلاً مجهولاً."
+    }
+  },
+  "de": {
+    "inbox": {
+      "dealPercentage": "Angebot: {discount}% Rabatt",
+      "multipleDeals": "Mehrere Angebote",
+      "remoteImagesBlocked": "Einige externe Bilder oder Medien wurden blockiert. Geschütztes Laden erfordert HTTPS, eine vorhandene Website-Berechtigung und ein unterstütztes Bildformat. Prüfe Einstellungen → E-Mail → HTML-Darstellung."
+    },
+    "settings": {
+      "guardRemoteImages": "Externe Bilder über die Erweiterung abrufen",
+      "guardRemoteImagesHint": "Ein: Hintergrundabrufe mit URL-/DNS-Prüfung, ohne Cookies oder Referrer, mit Größen- und Zeitlimits. SVG und externe Audio-/Videodateien werden blockiert. Aus: Medien direkt im Leser laden. Bilder müssen separat aktiviert werden. Beide Modi verwenden den User-Agent des Browsers und übertragen deine IP; keiner ist ein anonymer Proxy."
+    }
+  },
+  "es": {
+    "inbox": {
+      "dealPercentage": "Oferta: {discount}% de descuento",
+      "multipleDeals": "Varias ofertas",
+      "remoteImagesBlocked": "Se bloquearon algunas imágenes o archivos multimedia externos. La carga protegida requiere HTTPS, permiso previo para el sitio y un tipo de imagen compatible. Revisa Ajustes → Correo → Representación HTML."
+    },
+    "settings": {
+      "guardRemoteImages": "Obtener imágenes externas mediante la extensión",
+      "guardRemoteImagesHint": "Activado: solicitudes en segundo plano con controles de URL/DNS, sin cookies ni referencia, y límites de tamaño y tiempo. Se bloquean SVG y audio/vídeo externos. Desactivado: cargar archivos multimedia directamente en el lector. Las imágenes deben habilitarse por separado. Ambos modos usan el User-Agent del navegador y revelan tu IP; ninguno es un proxy anónimo."
+    }
+  },
+  "fr": {
+    "inbox": {
+      "dealPercentage": "Offre : {discount}% de réduction",
+      "multipleDeals": "Plusieurs offres",
+      "remoteImagesBlocked": "Certaines images ou ressources externes ont été bloquées. Le chargement protégé nécessite HTTPS, une autorisation existante pour le site et un format d’image pris en charge. Consultez Paramètres → Courrier → Rendu HTML."
+    },
+    "settings": {
+      "guardRemoteImages": "Charger les images externes via l’extension",
+      "guardRemoteImagesHint": "Activé : requêtes en arrière-plan avec contrôles URL/DNS, sans cookies ni référent, et limites de taille et de durée. SVG et audio/vidéo externes sont bloqués. Désactivé : charger les médias directement dans le lecteur. Les images doivent être activées séparément. Les deux modes utilisent le User-Agent du navigateur et exposent votre IP ; aucun n’est un proxy anonyme."
+    }
+  },
+  "ja": {
+    "inbox": {
+      "dealPercentage": "セール: {discount}%オフ",
+      "multipleDeals": "複数のセール",
+      "remoteImagesBlocked": "一部の外部画像またはメディアをブロックしました。保護付き読み込みにはHTTPS、既存のサイト権限、対応画像形式が必要です。設定 → メール → HTML表示を確認してください。"
+    },
+    "settings": {
+      "guardRemoteImages": "拡張機能経由で外部画像を取得",
+      "guardRemoteImagesHint": "オン: URL・DNS確認、Cookie・リファラーなし、サイズ・時間制限付きのバックグラウンド取得。SVGと外部音声・動画はブロックします。オフ: 閲覧画面でメディアを直接読み込みます。画像は別途有効にする必要があります。どちらもブラウザーのUser-Agentを使い、IPアドレスは相手に伝わります。匿名プロキシではありません。"
+    }
+  },
+  "th": {
+    "inbox": {
+      "dealPercentage": "ข้อเสนอ: ลด {discount}%",
+      "multipleDeals": "หลายข้อเสนอ",
+      "remoteImagesBlocked": "รูปภาพหรือสื่อภายนอกบางรายการถูกบล็อก การโหลดแบบป้องกันต้องใช้ HTTPS สิทธิ์เว็บไซต์ที่มีอยู่ และประเภทรูปภาพที่รองรับ ดูการตั้งค่า → อีเมล → การแสดงผล HTML"
+    },
+    "settings": {
+      "guardRemoteImages": "ดึงรูปภาพภายนอกผ่านส่วนขยาย",
+      "guardRemoteImagesHint": "เปิด: ดึงข้อมูลเบื้องหลังพร้อมตรวจ URL/DNS ไม่ส่งคุกกี้หรือข้อมูลอ้างอิง และจำกัดขนาดกับเวลา บล็อก SVG และเสียง/วิดีโอภายนอก ปิด: โหลดสื่อในหน้าข้อความโดยตรง ต้องเปิดรูปภาพแยกต่างหาก ทั้งสองโหมดใช้ User-Agent ของเบราว์เซอร์และเปิดเผย IP ของคุณ ไม่ใช่พร็อกซีแบบไม่ระบุตัวตน"
+    }
+  },
+  "zh": {
+    "inbox": {
+      "dealPercentage": "优惠：减免 {discount}%",
+      "multipleDeals": "多项优惠",
+      "remoteImagesBlocked": "部分远程图片或媒体已被拦截。受保护的加载需要 HTTPS、已有的网站权限和受支持的图片格式。请查看设置 → 邮件 → HTML 渲染。"
+    },
+    "settings": {
+      "guardRemoteImages": "通过扩展获取远程图片",
+      "guardRemoteImagesHint": "开启：在后台进行 URL/DNS 检查，不发送 Cookie 或来源信息，并限制大小和时间。拦截 SVG 及远程音视频。关闭：在阅读器中直接加载媒体。图片仍需单独启用。两种模式均使用浏览器的 User-Agent，都会暴露您的 IP，均不是匿名代理。"
+    }
+  }
+}

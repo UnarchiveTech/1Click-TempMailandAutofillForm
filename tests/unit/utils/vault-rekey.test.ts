@@ -89,18 +89,95 @@ async function seedProtectedVault(oldPassword: string) {
     backupPasswordEnc: `_enc_:${await encrypt('dav-bk-pw')}`,
   };
 
-  // Enable password protection (raw key moves to session only).
-  const ok = await setupMasterPassword(oldPassword);
-  expect(ok).toBe(true);
+  // Existing short-password vault fixture: creation policy must not break
+  // unlocking, migrating, or rolling back a vault created before that policy.
+  const keyJson = JSON.stringify(
+    await crypto.subtle.exportKey('jwk', await getOrCreateMasterKey())
+  );
+  const salt = 'a'.repeat(32);
+  localStorage[VAULT_CONFIG_KEY] = {
+    mode: 'password',
+    salt,
+    kdf: ARGON2ID_KDF,
+    encryptedMasterKey: await encryptMasterKeyWithPassword(
+      keyJson,
+      oldPassword,
+      salt,
+      ARGON2ID_KDF
+    ),
+  };
+  sessionStorage[MASTER_KEY_ID] = keyJson;
+  delete localStorage[MASTER_KEY_ID];
 }
 
 describe('rekeyVault', () => {
+  test('rekeys real secrets while removing existing demo placeholders', async () => {
+    resetStorage();
+    clearCachedMasterKey();
+    await seedProtectedVault('old-pw');
+    const real = (localStorage.addresses as Array<Record<string, unknown>>)[0];
+    localStorage.realModeSnapshot_v1 = { addresses: [real], activeAddressId: 'i1' };
+    localStorage.realModeUserDataSnapshot_v1 = {
+      identities: localStorage.identities,
+      loginInfo: localStorage.loginInfo,
+      selectedIdentityId: 'id1',
+    };
+    localStorage.addresses = [
+      {
+        id: 'demo-inbox-1',
+        address: 'demo.user@example.com',
+        provider: 'demo',
+        token: 'demo-token-1',
+        sidToken: 'demo-token-1',
+      },
+    ];
+    localStorage.identities = [];
+    localStorage.loginInfo = [];
+    expect(
+      (await rekeyVault({ currentPassword: 'old-pw', newPassword: 'new-password-123' })).success
+    ).toBe(true);
+    const [demo] = localStorage.addresses as Array<Record<string, unknown>>;
+    expect(demo.token).toBeUndefined();
+    expect(demo.sidToken).toBeUndefined();
+    const snapshot = localStorage.realModeSnapshot_v1 as { addresses: Array<{ token: string }> };
+    const savedUsers = localStorage.realModeUserDataSnapshot_v1 as {
+      identities: Array<{ customPassword: string }>;
+      loginInfo: Array<{ password: string }>;
+    };
+    const key = await getOrCreateMasterKey();
+    expect(await decryptWithKey(snapshot.addresses[0].token.slice(6), key)).toBe('tok-1');
+    expect(await decryptWithKey(savedUsers.identities[0].customPassword, key)).toBe('identity-pw');
+    expect(await decryptWithKey(savedUsers.loginInfo[0].password, key)).toBe('login-pw');
+  });
+  test('rekey aborts rather than orphaning an unreadable demo snapshot credential', async () => {
+    resetStorage();
+    clearCachedMasterKey();
+    await seedProtectedVault('old-pw');
+    localStorage.realModeSnapshot_v1 = {
+      addresses: [{ id: 'saved', provider: 'guerrilla', token: '_enc_:invalid' }],
+    };
+    const before = JSON.stringify(localStorage);
+    const result = await rekeyVault({ currentPassword: 'old-pw', newPassword: 'new-password-123' });
+    expect(result.success).toBe(false);
+    expect(result.error).toBe('migration-failed');
+    expect(JSON.stringify(localStorage)).toBe(before);
+  });
+  test('setup rejects a short password without changing either storage area', async () => {
+    resetStorage();
+    clearCachedMasterKey();
+    for (const password of ['', '123456', '12345678901']) {
+      expect(await setupMasterPassword(password)).toBe(false);
+      expect(localStorage).toEqual({});
+      expect(sessionStorage).toEqual({});
+    }
+    expect(await setupMasterPassword('twelve-chars!')).toBe(true);
+  });
   test('migrates every store onto a fresh key wrapped by the NEW password', async () => {
     resetStorage();
     clearCachedMasterKey();
     await seedProtectedVault('old-pw');
 
-    const result = await rekeyVault({ currentPassword: 'old-pw', newPassword: 'new-pw' });
+    const result = await rekeyVault({ currentPassword: 'old-pw', newPassword: 'new-password-123' });
     expect(result.success).toBe(true);
 
     // New password unwraps the (fresh) key; the old password no longer does.
@@ -113,7 +190,7 @@ describe('rekeyVault', () => {
     expect(config.mode).toBe('password');
     const newKeyJson = await decryptMasterKeyWithPassword(
       config.encryptedMasterKey,
-      'new-pw',
+      'new-password-123',
       config.salt,
       config.kdf
     );
@@ -174,7 +251,7 @@ describe('rekeyVault', () => {
     clearCachedMasterKey();
     await seedProtectedVault('old-pw');
 
-    const result = await rekeyVault({ newPassword: 'fresh-pw' });
+    const result = await rekeyVault({ newPassword: 'fresh-password-123' });
     expect(result.success).toBe(false);
     expect(result.error).toBe('locked');
     expect(
@@ -191,7 +268,10 @@ describe('rekeyVault', () => {
     clearCachedMasterKey();
     await seedProtectedVault('old-pw');
 
-    const result = await rekeyVault({ currentPassword: 'wrong-pw', newPassword: 'fresh-pw' });
+    const result = await rekeyVault({
+      currentPassword: 'wrong-pw',
+      newPassword: 'fresh-password-123',
+    });
     expect(result.success).toBe(false);
     expect(result.error).toBe('invalid-current-password');
     const config = localStorage[VAULT_CONFIG_KEY] as {
@@ -225,7 +305,10 @@ describe('rekeyVault', () => {
       });
     const before = snapshot();
 
-    const result = await rekeyVault({ currentPassword: 'wrong-pw', newPassword: 'new-pw' });
+    const result = await rekeyVault({
+      currentPassword: 'wrong-pw',
+      newPassword: 'new-password-123',
+    });
     expect(result.success).toBe(false);
     expect(result.error).toBe('invalid-current-password');
     expect(snapshot()).toBe(before);
@@ -239,7 +322,7 @@ describe('rekeyVault', () => {
     await seedProtectedVault('old-pw');
     await lockVault();
 
-    const result = await rekeyVault({ newPassword: 'new-pw' });
+    const result = await rekeyVault({ newPassword: 'new-password-123' });
     expect(result.success).toBe(false);
     expect(result.error).toBe('locked');
   });
@@ -258,7 +341,7 @@ describe('rekeyVault', () => {
     (localStorage.loginInfo as Array<{ password: string }>)[0].password = foreign;
     const before = JSON.stringify(localStorage);
 
-    const result = await rekeyVault({ currentPassword: 'old-pw', newPassword: 'new-pw' });
+    const result = await rekeyVault({ currentPassword: 'old-pw', newPassword: 'new-password-123' });
     expect(result.success).toBe(false);
     expect(result.error).toBe('migration-failed');
     // Nothing changed: not even the vault config or stores.
@@ -270,7 +353,7 @@ describe('rekeyVault', () => {
     clearCachedMasterKey();
     await getOrCreateMasterKey(); // standard mode only
 
-    const result = await rekeyVault({ newPassword: 'new-pw' });
+    const result = await rekeyVault({ newPassword: 'new-password-123' });
     expect(result.success).toBe(false);
     expect(result.error).toBe('not-protected');
   });
@@ -365,7 +448,7 @@ describe('rekeyVault - biometrics → password switch', () => {
     mockBiometricUnlock(PRF_SECRET);
     await seedBiometricVault();
 
-    const result = await rekeyVault({ newPassword: 'new-pw' });
+    const result = await rekeyVault({ newPassword: 'new-password-123' });
     expect(result.success).toBe(true);
 
     // Mode flipped to password; the new password unwraps the FRESH key.
@@ -378,7 +461,7 @@ describe('rekeyVault - biometrics → password switch', () => {
     expect(config.mode).toBe('password');
     const newKeyJson = await decryptMasterKeyWithPassword(
       config.encryptedMasterKey,
-      'new-pw',
+      'new-password-123',
       config.salt,
       config.kdf
     );
@@ -440,7 +523,7 @@ describe('rekeyVault - biometrics → password switch', () => {
     const key = await getOrCreateMasterKey();
     sessionStorage[MASTER_KEY_ID] = JSON.stringify(await crypto.subtle.exportKey('jwk', key));
 
-    const result = await rekeyVault({ newPassword: 'new-pw' });
+    const result = await rekeyVault({ newPassword: 'new-password-123' });
     expect(result.success).toBe(true);
     expect(promptCount).toBe(1);
     const config = localStorage[VAULT_CONFIG_KEY] as {
@@ -451,7 +534,7 @@ describe('rekeyVault - biometrics → password switch', () => {
     expect(
       await decryptMasterKeyWithPassword(
         config.encryptedMasterKey,
-        'new-pw',
+        'new-password-123',
         config.salt,
         config.kdf
       )
@@ -465,7 +548,7 @@ describe('rekeyVault - biometrics → password switch', () => {
     await seedBiometricVault();
     const before = JSON.stringify({ ...localStorage, vault_unlock_lockout: undefined });
 
-    const result = await rekeyVault({ newPassword: 'new-pw' });
+    const result = await rekeyVault({ newPassword: 'new-password-123' });
     expect(result.success).toBe(false);
     expect(result.error).toBe('biometric-unlock-failed');
     expect(JSON.stringify({ ...localStorage, vault_unlock_lockout: undefined })).toBe(before);
@@ -513,7 +596,7 @@ describe('rekeyVault - fresh-lock verification & rollback', () => {
 
     const result = await rekeyVault({
       currentPassword: 'old-pw',
-      newPassword: 'new-pw',
+      newPassword: 'new-password-123',
       prepareRollback: true,
     });
     expect(result.success).toBe(true);
@@ -531,14 +614,14 @@ describe('rekeyVault - fresh-lock verification & rollback', () => {
     await lockVault(); // start locked, exactly like a browser restart
     const result = await rekeyVault({
       currentPassword: 'old-pw',
-      newPassword: 'new-pw',
+      newPassword: 'new-password-123',
       prepareRollback: true,
     });
     expect(result.success).toBe(true);
     expect(localStorage[BACKUP_KEY]).toBeDefined();
     expect(typeof sessionStorage[OLD_KEY_SESSION]).toBe('string');
 
-    const verify = await verifyVaultRekey('new-pw');
+    const verify = await verifyVaultRekey('new-password-123');
     expect(verify.success).toBe(true);
 
     // Fresh-lock proof passed: stash swept, vault unlocked with the new key,
@@ -547,7 +630,7 @@ describe('rekeyVault - fresh-lock verification & rollback', () => {
     expect(sessionStorage[OLD_KEY_SESSION]).toBeUndefined();
     expect(sessionStorage[NEW_KEY_SESSION]).toBeUndefined();
     expect(typeof sessionStorage[MASTER_KEY_ID]).toBe('string');
-    await expect(decryptStoresWith('new-pw')).resolves.toEqual({ login: 'login-pw' });
+    await expect(decryptStoresWith('new-password-123')).resolves.toEqual({ login: 'login-pw' });
     await expect(decryptStoresWith('old-pw')).resolves.toEqual({ login: null });
   });
 
@@ -557,7 +640,7 @@ describe('rekeyVault - fresh-lock verification & rollback', () => {
     await seedProtectedVault('old-pw');
     const result = await rekeyVault({
       currentPassword: 'old-pw',
-      newPassword: 'new-pw',
+      newPassword: 'new-password-123',
       prepareRollback: true,
     });
     expect(result.success).toBe(true);
@@ -579,7 +662,7 @@ describe('rekeyVault - fresh-lock verification & rollback', () => {
     expect(sessionStorage[NEW_KEY_SESSION]).toBeUndefined();
     expect((localStorage[VAULT_CONFIG_KEY] as { mode: string }).mode).toBe('password');
     await expect(decryptStoresWith('old-pw')).resolves.toEqual({ login: 'login-pw' });
-    await expect(decryptStoresWith('new-pw')).resolves.toEqual({ login: null });
+    await expect(decryptStoresWith('new-password-123')).resolves.toEqual({ login: null });
     // Vault unlocked again with the PREVIOUS password.
     expect(typeof sessionStorage[MASTER_KEY_ID]).toBe('string');
   });
@@ -590,7 +673,7 @@ describe('rekeyVault - fresh-lock verification & rollback', () => {
     await seedProtectedVault('old-pw');
     const result = await rekeyVault({
       currentPassword: 'old-pw',
-      newPassword: 'new-pw',
+      newPassword: 'new-password-123',
       prepareRollback: true,
     });
     expect(result.success).toBe(true);

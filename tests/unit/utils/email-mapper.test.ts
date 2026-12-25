@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { computeUnreadCounts, mapEmailForDisplay } from '@/utils/email/email-mapper';
+import {
+  computeUnreadCounts,
+  extractLatestOtp,
+  mapEmailForDisplay,
+} from '@/utils/email/email-mapper';
 import {
   createEmailReadChecker,
   isEmailRead,
@@ -144,4 +148,30 @@ describe('mapEmailForDisplay - unknown received_at', () => {
     expect(first.messageExpiresAt).toBe(second.messageExpiresAt);
     expect(first.messageExpiresAt).toBeUndefined();
   });
+});
+
+test('latest OTP compares both timestamp units and skips hidden messages', () => {
+  const now = Math.floor(Date.now() / 1000);
+  expect(
+    extractLatestOtp({
+      'inbox@example.com': [
+        { id: 'older', received_at: (now - 3) * 1000, otp: '111111' },
+        { id: 'newer', received_at: now - 2, otp: '482901' },
+        { id: 'archived', received_at: now - 1, otp: '333333', local_archived: true },
+        { id: 'deleted', received_at: now, otp: '444444', local_deleted: true },
+      ],
+    })?.otp
+  ).toBe('482901');
+});
+
+test('latest OTP lookup does not read the message body for logging', () => {
+  const email = {
+    id: 'otp',
+    received_at: Date.now() - 1000,
+    otp: '482901',
+    get body_html(): string {
+      throw new Error('OTP lookup accessed the email body');
+    },
+  };
+  expect(extractLatestOtp({ 'inbox@example.com': [email] })?.otp).toBe('482901');
 });

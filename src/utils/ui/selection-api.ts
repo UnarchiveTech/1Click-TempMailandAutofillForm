@@ -26,6 +26,12 @@
  */
 
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
+import type { Address } from '@/utils/types.js';
+
+export type AddressDropHandler = (
+  action: 'archive' | 'delete',
+  addresses: Address[]
+) => void | Promise<void>;
 
 /** The surface a published selection belongs to (the registry keys by this). */
 export type SelectionSurface = 'mailbox' | 'addresses' | 'identities' | 'logins';
@@ -103,7 +109,7 @@ export const SELECTION_ACTION_META: Record<SelectionActionId, SelectionActionMet
     dropEffect: 'move',
   },
   tag: {
-    icon: 'tag',
+    icon: 'newLabel',
     labelKey: 'inbox.emailActions.label',
     titleKey: 'inbox.emailActions.labelSelected',
     variant: 'primary',
@@ -155,6 +161,36 @@ export const SELECTION_ACTION_CLASS: Record<SelectionActionMeta['variant'], stri
   error: 'btn-error',
 };
 
+/** Address tags and message labels share a command, never their user-facing noun. */
+export function selectionActionMeta(
+  surface: SelectionSurface,
+  action: SelectionActionId
+): SelectionActionMeta {
+  if (action === 'tag' && surface === 'addresses') {
+    return {
+      ...SELECTION_ACTION_META.tag,
+      icon: 'tag',
+      labelKey: 'common.addTag',
+      titleKey: 'common.addTag',
+    };
+  }
+  if (surface === 'mailbox' && action === 'markRead') {
+    return {
+      ...SELECTION_ACTION_META.markRead,
+      icon: 'mark_email_read',
+      labelKey: 'mailActions.markRead',
+    };
+  }
+  if (surface === 'mailbox' && action === 'markUnread') {
+    return {
+      ...SELECTION_ACTION_META.markUnread,
+      icon: 'mark_email_unread',
+      labelKey: 'inbox.emailActions.markUnread',
+    };
+  }
+  return SELECTION_ACTION_META[action];
+}
+
 /**
  * What every list exposes. `cancel`/`selectAll`/`deselectAll` are the three
  * verbs the strip, Escape and the keyboard all share; `run` dispatches the
@@ -178,9 +214,9 @@ export interface SelectionApi {
   selectAll: () => void;
   deselectAll: () => void;
   /** Run one of the actions this list advertises in `state.actions`. */
-  run: (action: SelectionActionId) => void | Promise<void>;
+  run: (action: SelectionActionId, draggedIds?: readonly string[]) => void | Promise<void>;
   /** Apply a named tag to the selection (tag-capable lists only). */
-  applyTag?: (tag: string) => void | Promise<void>;
+  applyTag?: (tag: string, draggedIds?: readonly string[]) => void | Promise<void>;
   /** Move the row cursor by `delta` (`-1` up, `1` down), clamped to the list. */
   moveFocus: (delta: -1 | 1) => void | Promise<void>;
   /**

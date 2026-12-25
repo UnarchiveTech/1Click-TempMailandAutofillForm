@@ -1,0 +1,122 @@
+{
+  "es": {
+    "storagePerformance": {
+      "binRetentionHint": "Predeterminado: 30 días desde que se mueve a la papelera. Usa 0 para conservarlo indefinidamente.",
+      "binRetentionDays": "Conservación en la papelera (días)",
+      "cleanupAgeDays": "Antigüedad del correo en la bandeja (días)",
+      "cleanupHint": "Usa el período de conservación anterior. El correo archivado se conserva salvo que elijas eliminar permanentemente. Se comprueba cada seis horas.",
+      "cleanupAction": "Acción para correos antiguos",
+      "cleanupDeleteWarning": "La eliminación permanente no se puede deshacer. El correo archivado guardado también se elimina tras tres períodos de conservación.",
+      "neverDelete": "Conservar el correo de la bandeja indefinidamente",
+      "cleanupBin": "Mover a la papelera",
+      "customRetention": "Duración personalizada",
+      "cleanupDelete": "Eliminar permanentemente",
+      "cleanupArchive": "Archivar"
+    }
+  },
+  "th": {
+    "storagePerformance": {
+      "binRetentionHint": "ค่าเริ่มต้น: 30 วันหลังย้ายไปถังขยะ ใช้ 0 เพื่อเก็บไว้ไม่มีกำหนด",
+      "binRetentionDays": "ระยะเวลาเก็บในถังขยะ (วัน)",
+      "cleanupAgeDays": "อายุอีเมลในกล่องจดหมาย (วัน)",
+      "cleanupHint": "ใช้ระยะเวลาเก็บรักษาด้านบน อีเมลที่เก็บถาวรจะคงอยู่เว้นแต่เลือกลบถาวร ตรวจสอบทุกหกชั่วโมง",
+      "cleanupAction": "การจัดการอีเมลเก่า",
+      "cleanupDeleteWarning": "การลบถาวรไม่สามารถยกเลิกได้ อีเมลในคลังเก็บจะถูกลบหลังครบสามเท่าของระยะเวลาเก็บรักษา",
+      "neverDelete": "เก็บอีเมลในกล่องจดหมายไม่มีกำหนด",
+      "cleanupBin": "ย้ายไปถังขยะ",
+      "customRetention": "ระยะเวลาที่กำหนดเอง",
+      "cleanupDelete": "ลบถาวร",
+      "cleanupArchive": "ย้ายไปคลังเก็บ"
+    }
+  },
+  "zh": {
+    "storagePerformance": {
+      "binRetentionHint": "默认：移入回收站后保留30天。设为0可无限期保留。",
+      "binRetentionDays": "回收站保留期限（天）",
+      "cleanupAgeDays": "收件箱旧邮件时长（天）",
+      "cleanupHint": "使用上方的保留期限。除非选择永久删除，否则保留已归档邮件。每六小时检查一次。",
+      "cleanupAction": "旧邮件处理方式",
+      "cleanupDeleteWarning": "永久删除无法撤销。已保存的归档邮件也会在三倍保留期限后删除。",
+      "neverDelete": "无限期保留收件箱邮件",
+      "cleanupBin": "移至回收站",
+      "customRetention": "自定义期限",
+      "cleanupDelete": "永久删除",
+      "cleanupArchive": "移至归档"
+    }
+  },
+  "fr": {
+    "storagePerformance": {
+      "binRetentionHint": "Par défaut : 30 jours après le déplacement dans la corbeille. Utilisez 0 pour les conserver indéfiniment.",
+      "binRetentionDays": "Conservation dans la corbeille (jours)",
+      "cleanupAgeDays": "Ancienneté des messages reçus (jours)",
+      "cleanupHint": "Utilise la durée de conservation ci-dessus. Les messages archivés sont conservés sauf en cas de suppression définitive. Vérification toutes les six heures.",
+      "cleanupAction": "Action pour les anciens messages",
+      "cleanupDeleteWarning": "La suppression définitive est irréversible. Les messages archivés enregistrés sont aussi supprimés après trois périodes de conservation.",
+      "neverDelete": "Conserver les messages reçus indéfiniment",
+      "cleanupBin": "Placer dans la corbeille",
+      "customRetention": "Durée personnalisée",
+      "cleanupDelete": "Supprimer définitivement",
+      "cleanupArchive": "Archiver"
+    }
+  },
+  "ar": {
+    "storagePerformance": {
+      "binRetentionHint": "الافتراضي: 30 يومًا من النقل إلى السلة. استخدم 0 للاحتفاظ به دون حد.",
+      "binRetentionDays": "الاحتفاظ بسلة المهملات (أيام)",
+      "cleanupAgeDays": "عمر البريد الوارد القديم (أيام)",
+      "cleanupHint": "يستخدم مدة الاحتفاظ أعلاه. يُحتفظ بالبريد المؤرشف ما لم يُختر الحذف النهائي. يُفحص كل ست ساعات.",
+      "cleanupAction": "إجراء البريد القديم",
+      "cleanupDeleteWarning": "لا يمكن التراجع عن الحذف النهائي. يُحذف البريد المؤرشف المحفوظ أيضًا بعد ثلاث مدد احتفاظ.",
+      "neverDelete": "الاحتفاظ بالبريد الوارد دون حد",
+      "cleanupBin": "نقل إلى سلة المهملات",
+      "customRetention": "مدة مخصصة",
+      "cleanupDelete": "حذف نهائي",
+      "cleanupArchive": "نقل إلى الأرشيف"
+    }
+  },
+  "ja": {
+    "storagePerformance": {
+      "binRetentionHint": "既定：ゴミ箱に移動してから30日。0で無期限に保持します。",
+      "binRetentionDays": "ゴミ箱の保存期間（日）",
+      "cleanupAgeDays": "受信トレイのメールの経過日数（日）",
+      "cleanupHint": "上記の保存期間を使用します。完全削除を選ばない限り、アーカイブ済みメールは保持されます。6時間ごとに確認します。",
+      "cleanupAction": "古いメールの処理",
+      "cleanupDeleteWarning": "完全削除は取り消せません。保存されたアーカイブ済みメールも、保存期間の3倍が経過すると削除されます。",
+      "neverDelete": "受信トレイのメールを無期限に保持",
+      "cleanupBin": "ゴミ箱に移動",
+      "customRetention": "保存期間を指定",
+      "cleanupDelete": "完全に削除",
+      "cleanupArchive": "アーカイブに移動"
+    }
+  },
+  "de": {
+    "storagePerformance": {
+      "binRetentionHint": "Standard: 30 Tage ab dem Verschieben in den Papierkorb. 0 bedeutet unbegrenzt.",
+      "binRetentionDays": "Papierkorb aufbewahren (Tage)",
+      "cleanupAgeDays": "Alter alter Posteingangsmails (Tage)",
+      "cleanupHint": "Verwendet die obige Aufbewahrungsdauer. Archivierte E-Mails bleiben erhalten, außer bei endgültigem Löschen. Prüfung alle sechs Stunden.",
+      "cleanupAction": "Aktion für alte E-Mails",
+      "cleanupDeleteWarning": "Endgültiges Löschen kann nicht rückgängig gemacht werden. Gespeicherte archivierte E-Mails werden nach drei Aufbewahrungszeiträumen entfernt.",
+      "neverDelete": "Posteingangsmails unbegrenzt behalten",
+      "cleanupBin": "In den Papierkorb verschieben",
+      "customRetention": "Eigene Dauer",
+      "cleanupDelete": "Endgültig löschen",
+      "cleanupArchive": "Archivieren"
+    }
+  },
+  "en": {
+    "storagePerformance": {
+      "binRetentionHint": "Default: 30 days from moving to Bin. Use 0 to keep Bin mail indefinitely.",
+      "binRetentionDays": "Bin retention (days)",
+      "cleanupAgeDays": "Old Inbox mail age (days)",
+      "cleanupHint": "Uses the retention period above. Already archived mail is kept unless permanent deletion is chosen. Checked every six hours.",
+      "cleanupAction": "Old mail action",
+      "cleanupDeleteWarning": "Permanent deletion cannot be undone. Saved archived mail is also removed after three retention periods.",
+      "neverDelete": "Keep Inbox mail indefinitely",
+      "cleanupBin": "Move to Bin",
+      "customRetention": "Custom duration",
+      "cleanupDelete": "Permanently delete",
+      "cleanupArchive": "Move to Archive"
+    }
+  }
+}

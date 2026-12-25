@@ -25,7 +25,13 @@ import { getEmailMaps, resolveBagKey } from '../storage/storage-keys.js';
 import { toMs } from '../time/time.js';
 import { formatFullDateTime } from '../time/time-format.js';
 import type { Email } from '../types.js';
-import { escapeHtmlText, initSanitize, sanitizeHtml } from './sanitize-html.js';
+import { prepareRemoteImages } from './remote-images.js';
+import {
+  currentHtmlRenderingSettings,
+  escapeHtmlText,
+  initSanitize,
+  sanitizeHtml,
+} from './sanitize-html.js';
 
 const PRINT_CSS = [
   'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #0f172a; line-height: 1.6; }',
@@ -40,6 +46,9 @@ const PRINT_CSS = [
 
 /** Header (subject / from / date) + sanitized body markup for printing. */
 export function buildEmailPrintHtml(msg: Email, bodyHtml: string): string {
+  if (currentHtmlRenderingSettings().guardRemoteImages) {
+    bodyHtml = prepareRemoteImages(bodyHtml).html;
+  }
   const subject = escapeHtmlText(msg.subject || get(t)('activity.noSubject'));
   const fromLine = escapeHtmlText(msg.from_name || msg.from || '');
   const fromEmail = escapeHtmlText(msg.from || '');

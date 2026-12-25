@@ -31,6 +31,7 @@ export type AddressListPaneProps = {
   onMarkSelectedRead: () => void | Promise<void>;
   onMarkSelectedUnread: () => void | Promise<void>;
   onTagSelected: () => void;
+  onOpenMailbox: (account: Address) => void | Promise<void>;
   onOpenAddressView: (account: Address) => void | Promise<void>;
   onArchiveAddress: (account: Address) => void | Promise<void>;
   onUnarchiveAddress: (account: Address) => void | Promise<void>;

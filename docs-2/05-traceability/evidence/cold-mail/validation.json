@@ -1,0 +1,50 @@
+{
+  "date": "2026-10-27",
+  "packageVersion": "3.0.0",
+  "bunVersion": "1.4.4",
+  "unit": {
+    "passed": 4146,
+    "failed": 0,
+    "assertions": 24388,
+    "files": 378,
+    "isolate": true,
+    "runWithoutConcurrentHeavyTasks": true
+  },
+  "typecheck": {
+    "svelteErrors": 0,
+    "svelteWarnings": 0,
+    "tsOnlyFiles": 949,
+    "errors": 0
+  },
+  "audit": {
+    "passed": 28,
+    "total": 28,
+    "remoteBranchProtection": "existing configured skip"
+  },
+  "builds": {
+    "chrome": "pass",
+    "firefox": "pass",
+    "safari": "pass"
+  },
+  "browser": {
+    "nativeChromium": 18,
+    "firefoxBuildPreview": 18,
+    "webkitBuildPreview": 18,
+    "failed": 0,
+    "immutableBuildRoot": ".wxt/cold-proof-final",
+    "nativeFirefoxSafariValidated": false
+  },
+  "changes": {
+    "preservesFullBodies": true,
+    "animationsRemoved": false,
+    "classificationRulesChanged": false,
+    "dependencyConfigurationChanged": false
+  },
+  "evidence": {
+    "staticGraph": "static-graphs.json",
+    "processing": "cold-profile-reverse.json",
+    "sampledStartup": "ui-profile.json",
+    "unsampledStartup": "ui-no-sampling.json"
+  },
+  "startupLatencyConclusion": "Inconclusive; overlapping samples, no universal speedup claimed"
+}

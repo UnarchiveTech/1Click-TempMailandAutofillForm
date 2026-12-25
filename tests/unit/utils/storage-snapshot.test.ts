@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -46,7 +47,9 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { restoreStorageSnapshot } = await import('@/utils/storage/storage-snapshot.js');
+const { captureStorageSnapshotForLockedCaller, restoreStorageSnapshot } = await import(
+  '@/utils/storage/storage-snapshot.js'
+);
 const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
   '@/utils/storage/storage-keys.js'
 );
@@ -74,6 +77,95 @@ beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
 });
 
+describe('captureStorageSnapshotForLockedCaller (targeted capture)', () => {
+  test('captures only the requested inboxes, empty sides included', async () => {
+    const keep = record({ id: 'keep-1', address: 'keep@x.com' });
+    const gone = record({ id: 'gone-1', address: 'gone@x.com' });
+    Object.assign(store, {
+      addresses: [keep, gone],
+      emailStorageAddressIndex: { 'keep-1': 'keep@x.com', 'gone-1': 'gone@x.com' },
+      ...bag(storedEmailsByAddressKey('keep-1'), ['k1']),
+      ...bag(storedEmailsByAddressKey('gone-1'), ['g1']),
+      ...bag(archivedEmailsByAddressKey('gone-1'), ['g2']),
+      readEmails: { 'gone@x.com_g1': true },
+    });
+
+    const snapshot = await captureStorageSnapshotForLockedCaller(
+      fakeBrowser as unknown as Browser,
+      [gone]
+    );
+
+    // The kept inbox is live but NOT part of this delete, so its bytes are not
+    // copied; the deleted inbox keeps both sides for the undo to restore.
+    expect(Object.keys(snapshot.storedEmails ?? {})).toEqual(['gone@x.com']);
+    expect(Object.keys(snapshot.archivedEmails ?? {})).toEqual(['gone@x.com']);
+    expect(snapshot.storedEmails?.['gone@x.com'].map((email) => email.id)).toEqual(['g1']);
+    expect(snapshot.archivedEmails?.['gone@x.com'].map((email) => email.id)).toEqual(['g2']);
+    expect(snapshot.addresses).toHaveLength(2);
+  });
+
+  test('an absent bag side is captured as empty, not omitted', async () => {
+    const gone = record({ id: 'gone-2', address: 'gone2@x.com' });
+    Object.assign(store, {
+      addresses: [gone],
+      emailStorageAddressIndex: { 'gone-2': 'gone2@x.com' },
+      ...bag(storedEmailsByAddressKey('gone-2'), ['g3']),
+    });
+
+    const snapshot = await captureStorageSnapshotForLockedCaller(
+      fakeBrowser as unknown as Browser,
+      [gone]
+    );
+
+    expect(snapshot.storedEmails?.['gone2@x.com'].map((email) => email.id)).toEqual(['g3']);
+    expect(snapshot.archivedEmails?.['gone2@x.com']).toEqual([]);
+  });
+
+  test('filters read state to the deleted inboxes', async () => {
+    const gone = record({ id: 'gone-3', address: 'gone3@x.com' });
+    const keep = record({ id: 'keep-3', address: 'keep3@x.com' });
+    const readEmails = {
+      'gone3@x.com_g4': true,
+      'GONE3@x.com_legacy': false,
+      'keep3@x.com_k4': true,
+      'other@x.com_o4': false,
+    };
+    Object.assign(store, {
+      addresses: [gone, keep],
+      emailStorageAddressIndex: { 'gone-3': 'gone3@x.com', 'keep-3': 'keep3@x.com' },
+      ...bag(storedEmailsByAddressKey('gone-3'), ['g4']),
+      ...bag(storedEmailsByAddressKey('keep-3'), ['k4']),
+      readEmails,
+    });
+
+    const snapshot = await captureStorageSnapshotForLockedCaller(
+      fakeBrowser as unknown as Browser,
+      [gone],
+      { readEmails }
+    );
+
+    // Only the deleted prefix survives, case-insensitively, with its original
+    // key casing intact (restore writes entries verbatim).
+    expect(snapshot.readEmails).toEqual({
+      'gone3@x.com_g4': true,
+      'GONE3@x.com_legacy': false,
+    });
+  });
+
+  test('a preserve-delete carries no read state', async () => {
+    const gone = record({ id: 'gone-4', address: 'gone4@x.com' });
+    Object.assign(store, { addresses: [gone] });
+
+    const snapshot = await captureStorageSnapshotForLockedCaller(
+      fakeBrowser as unknown as Browser,
+      [gone],
+      { readEmails: null }
+    );
+
+    expect(snapshot.readEmails).toBeUndefined();
+  });
+});
+
 describe('restoreStorageSnapshot (casing drift)', () => {
   test('writes restored bags into the EXISTING drifted casing key instead of duplicating', async () => {
     // Current storage holds the mailbox's bag under a drifted casing (the
@@ -97,9 +189,9 @@ describe('restoreStorageSnapshot (casing drift)', () => {
 
     // No duplicate bags: everything lands in the one stable ID-keyed bag, with
     // the snapshot merged over the drifted-casing contents.
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(stored.map((e) => e.id).sort()).toEqual(['s1', 's2']);
-    const archived = store[archivedEmailsByAddressKey('inbox-1')] as Email[];
+    const archived = await readTestMailbox(store, archivedEmailsByAddressKey('inbox-1'));
     expect(archived.map((e) => e.id)).toEqual(['a2']);
     const seen = store.seenEmailIds as Record<string, string[]>;
     expect(Object.keys(seen)).toEqual(['Foo@X.com']);
@@ -120,9 +212,9 @@ describe('restoreStorageSnapshot (casing drift)', () => {
 
     // No current key to merge into → bags restore under the caller's casing
     // into the restored record's stable ID-keyed bag.
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(stored.map((e) => e.id)).toEqual(['s1']);
-    const archived = store[archivedEmailsByAddressKey('inbox-1')] as Email[];
+    const archived = await readTestMailbox(store, archivedEmailsByAddressKey('inbox-1'));
     expect(archived.map((e) => e.id)).toEqual(['a1']);
   });
 
@@ -185,10 +277,10 @@ describe('restoreStorageSnapshot (casing drift)', () => {
     };
     await restoreStorageSnapshot(fakeBrowser as never, snapshot, [record()]);
     expect(
-      (store[storedEmailsByAddressKey('inbox-2')] as Email[]).map((email) => email.id)
+      (await readTestMailbox(store, storedEmailsByAddressKey('inbox-2'))).map((email) => email.id)
     ).toEqual(['old', 'new']);
     expect(
-      (store[storedEmailsByAddressKey('inbox-1')] as Email[]).map((email) => email.id)
+      (await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'))).map((email) => email.id)
     ).toEqual(['deleted-mail']);
   });
 
@@ -214,7 +306,7 @@ describe('restoreStorageSnapshot (casing drift)', () => {
     // The newer record is left exactly as it was - no resurrection of the old
     // one, and none of its pre-delete mail.
     expect((store.addresses as Address[]).map((a) => a.id)).toEqual(['inbox-2']);
-    const stored = store[storedEmailsByAddressKey('inbox-2')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-2'));
     expect(stored.map((e) => e.id)).toEqual(['new-1']);
     expect((store.seenEmailIds as Record<string, string[]>)['foo@x.com']).toEqual(['new-1']);
   });
@@ -237,9 +329,9 @@ describe('restoreStorageSnapshot (casing drift)', () => {
 
     // foo@x.com belongs to a newer record → skipped; bar@x.com restores.
     expect((store.addresses as Address[]).map((a) => a.id).sort()).toEqual(['inbox-2', 'inbox-3']);
-    const stored = store[storedEmailsByAddressKey('inbox-2')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-2'));
     expect(stored.map((e) => e.id)).toEqual(['new-1']);
-    const barStored = store[storedEmailsByAddressKey('inbox-3')] as Email[];
+    const barStored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-3'));
     expect(barStored.map((e) => e.id)).toEqual(['bar-1']);
   });
 });

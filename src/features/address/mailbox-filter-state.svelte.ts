@@ -13,6 +13,8 @@ export interface MailboxFilterState extends SearchFilterState {
 
 export interface MailboxFilterStateOptions {
   emailLabelsById: () => Record<string, string[]>;
+  virtualLabelsByInbox?: () => SearchFilterState['virtualLabelsByInbox'];
+  defaultRecipient?: () => string;
 }
 
 /**
@@ -58,6 +60,8 @@ export function createMailboxFilterState(options: MailboxFilterStateOptions) {
     dateTo,
     sortBy,
     emailLabelsById: options.emailLabelsById(),
+    virtualLabelsByInbox: options.virtualLabelsByInbox?.(),
+    defaultRecipient: options.defaultRecipient?.(),
   });
 
   const filtered = (emails: Email[]) =>

@@ -204,9 +204,9 @@ export interface FileFinding {
  * baseline files (`scripts/baselines/*.txt`), so every consumer - the CLI
  * and the unit test alike - keys the counts identically.
  */
-export async function scanFile(path: string): Promise<FileFinding[]> {
+export function scanFile(path: string): FileFinding[] {
   const rel = relative(REPO_ROOT, resolve(path)).split(sep).join('/');
-  const text = await Bun.file(path).text();
+  const text = readFileSync(path, 'utf8');
   const isSvelte = path.endsWith('.svelte');
   const findings: FileFinding[] = [];
   for (const seg of segmentsOfText(text, isSvelte)) {
@@ -309,13 +309,13 @@ export function formatBaseline(current: FindingCounts, previous: Map<string, Bas
 // CLI.
 // ---------------------------------------------------------------------------
 
-async function main(): Promise<number> {
+function main(): number {
   const update = process.argv.includes('--update');
   const files = collectAbsoluteFiles(SRC_DIR, ['.ts', '.tsx', '.js', '.jsx', '.svelte']);
 
   const findings: FileFinding[] = [];
   for (const file of files) {
-    findings.push(...(await scanFile(file)));
+    findings.push(...scanFile(file));
   }
   const current = countFindings(findings);
 
@@ -372,5 +372,5 @@ async function main(): Promise<number> {
 }
 
 if (import.meta.main) {
-  process.exit(await main());
+  process.exit(main());
 }

@@ -16,6 +16,7 @@ let {
   showSplitPane,
   splitPaneCollapsed,
   hideDetailWhileSelecting = false,
+  hideDetailForSearch = false,
   splitListWidthPx,
   listMinWidth = 360,
   listMaxWidth = 640,
@@ -38,6 +39,7 @@ let {
   showSplitPane: boolean;
   splitPaneCollapsed: boolean;
   hideDetailWhileSelecting?: boolean;
+  hideDetailForSearch?: boolean;
   splitListWidthPx: number;
   listMinWidth?: number;
   listMaxWidth?: number;
@@ -63,6 +65,7 @@ $effect(() => {
 const renderSplitPane = $derived(
   showSplitPane && !(layoutVerticalSplit && hideDetailWhileSelecting && !selectionDetailExpanded)
 );
+const visibleSplitPane = $derived(renderSplitPane && !hideDetailForSearch);
 
 const layoutClass = $derived(
   layoutSplit
@@ -74,11 +77,11 @@ const layoutClass = $derived(
 
 const listStyle = $derived(
   layoutSplit
-    ? renderSplitPane
+    ? visibleSplitPane
       ? `width: ${splitListWidthPx}px; min-width: ${listMinWidth}px; max-width: min(${listMaxWidth}px, ${listMaxWidthPct}%); flex-shrink: 0;`
       : 'min-width: 0; max-width: none; flex: 1 1 0%;'
     : layoutVerticalSplit
-      ? renderSplitPane
+      ? visibleSplitPane
         ? `min-width: 0; height: ${splitListHeightPx}px; min-height: 220px; max-height: 65%; flex-shrink: 0;`
         : 'min-width: 0; min-height: 0; max-height: none; flex: 1 1 0%;'
       : 'min-width: 0;'
@@ -283,11 +286,11 @@ $effect(() => () => stopDrag());
   <div
     data-mainview
     class="{mainPaneRelative ? 'relative ' : ''}{layoutSplit
-      ? renderSplitPane
+      ? visibleSplitPane
         ? 'shrink-0 flex flex-col h-full min-h-0'
         : 'flex-1 min-w-0 flex flex-col h-full min-h-0'
       : layoutVerticalSplit
-        ? renderSplitPane
+        ? visibleSplitPane
           ? 'shrink-0 flex flex-col'
           : 'flex-1 min-h-0 flex flex-col h-full'
         : 'flex-1 min-h-0 flex flex-col h-full'}"
@@ -297,7 +300,7 @@ $effect(() => () => stopDrag());
   </div>
 
   {#if renderSplitPane}
-    {#if layoutSplit}
+    {#if layoutSplit && !hideDetailForSearch}
       <div class="split-divider-col shrink-0 flex flex-col items-center relative z-10" style="width: 20px;">
         <button
           type="button"
@@ -324,7 +327,7 @@ $effect(() => () => stopDrag());
           aria-valuenow={Math.round(splitListWidthPx)}
         ></div>
       </div>
-    {:else if layoutVerticalSplit}
+    {:else if layoutVerticalSplit && !hideDetailForSearch}
       <div class="split-divider-row relative z-10 flex h-3 shrink-0 items-center justify-center">
         <div
           tabindex="0"
@@ -353,7 +356,8 @@ $effect(() => () => stopDrag());
       id={detailId}
       bind:this={detailRef}
       class={detailClass}
-      style={resolvedDetailStyle}
+      style="{resolvedDetailStyle};{hideDetailForSearch ? 'display:none;' : ''}"
+      inert={hideDetailForSearch}
     >
       {@render detail()}
     </div>
@@ -371,7 +375,7 @@ $effect(() => () => stopDrag());
     </div>
   {/if}
 
-  {#if (layoutSplit || layoutVerticalSplit) && splitPaneCollapsed}
+  {#if (layoutSplit || layoutVerticalSplit) && splitPaneCollapsed && !hideDetailForSearch}
     <button
       type="button"
       class="split-reexpand-strip shrink-0 flex items-center justify-center gap-1

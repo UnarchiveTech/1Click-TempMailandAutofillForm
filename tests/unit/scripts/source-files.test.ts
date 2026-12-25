@@ -170,6 +170,17 @@ describe('the shared lister answers as git does', () => {
       expect(isIgnored(path)).toBe(true);
       expect(listRepoFiles()).not.toContain(path);
     }
+    expect(patterns).toContain('.cloud-attachments');
+    expect(isIgnored('.cloud-attachments/audit-probe.ts')).toBe(true);
+  });
+
+  test('Biome prunes ignored browser profiles before traversing their socket links', () => {
+    const config = JSON.parse(readFileSync(join(REPO_ROOT, 'biome.json'), 'utf8'));
+    expect(config.files.includes).toContain('!!.wxt');
+    expect(git(['check-ignore', '--no-index', '.wxt/pw/profile/SingletonLock']).trim()).not.toBe(
+      ''
+    );
+    expect(isIgnored('.wxt/pw/profile/SingletonLock')).toBe(true);
   });
 
   test('no tracked SOURCE file is ignore-matched (the trade cannot bite)', () => {

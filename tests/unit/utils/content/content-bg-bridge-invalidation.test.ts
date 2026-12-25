@@ -96,6 +96,21 @@ describe('content-bg-bridge: extension-context invalidation', () => {
     );
   });
 
+  test('checkout privacy uses a fresh request and restores the normal policy when the form changes', async () => {
+    sendState.impl = ({ checkout }) => ({
+      success: true,
+      settings: {
+        otpDetection: checkout !== true,
+        formScanning: true,
+      },
+    });
+    expect((await bridge.getSitePrivacySettingsViaBg(false))?.otpDetection).toBe(true);
+    expect((await bridge.getSitePrivacySettingsViaBg(true))?.otpDetection).toBe(false);
+    expect((await bridge.getSitePrivacySettingsViaBg())?.otpDetection).toBe(false);
+    expect((await bridge.getSitePrivacySettingsViaBg(false))?.otpDetection).toBe(true);
+    expect(sendState.calls.map(({ checkout }) => checkout)).toEqual([false, true, false]);
+  });
+
   test('a sync-throwing context does NOT reject fire-and-forget wrappers', async () => {
     rejectSynchronouslyLikeInvalidatedContext();
 

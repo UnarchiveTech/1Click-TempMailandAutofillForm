@@ -1,6 +1,24 @@
 {
+  "mailActions": {
+    "renewNow": "تجديد الآن",
+    "extendNow": "تمديد الآن",
+    "openInbox": "فتح صندوق البريد"
+  },
   "automation": {
+    "fleetStopToast": "تم بلوغ الحد الأقصى للعناوين. توقفت القاعدة.",
+    "quotaProtection": "الحماية وفق حصة مزود البريد",
+    "quotaAlert": "الحصة المتبقية لـ {address} هي {remaining}. تم إيقاف تنبيهات البريد الجديد مؤقتًا.",
+    "inactiveInboxNotice": "لم تصل رسائل خلال مدة الخمول المحددة لـ {address}.",
+    "ruleStoppedBudget": "توقفت القاعدة بعد بلوغ حد إجراءات الأتمتة",
+    "summaryTitle": "ملخص الأتمتة",
+    "summaryMessage": "{name} · المطابقات {count}",
+    "switchProvider": "تغيير المزود الافتراضي",
+    "ruleTriggerOtpDetected": "اكتشاف رمز تحقق",
+    "runActionsFailed": "الإجراءات الفاشلة",
     "ruleLimit": "يمكن حفظ 40 قاعدة لكل تبويب. احذف قاعدة قبل إضافة أخرى."
+  },
+  "backup": {
+    "vaultLockedWarning": "الخزنة مقفلة. افتحها أو فعّل «استبعاد الأسرار» قبل تصدير البيانات المحمية."
   },
   "common": {
     "cancel": "إلغاء",
@@ -106,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · تم اكتشاف نموذج تسجيل - افتح النافذة المنبثقة أو املأ هذه الصفحة",
-    "tempMailAndAutofill": "1Click: بريد مؤقت وتعبئة نماذج",
+    "tempMailAndAutofill": "بريد مؤقت وتعبئة النماذج من 1Click",
     "contentReloadRequired": "أعد تحميل هذه الصفحة لإعادة الاتصال بـ 1Click"
   },
   "omnibox": {
@@ -289,5 +307,8 @@
     "today": "اليوم",
     "yesterday": "أمس",
     "never": "أبداً"
+  },
+  "toasts": {
+    "operationFailed": "فشلت العملية"
   }
 }

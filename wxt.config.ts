@@ -3,11 +3,14 @@ import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import jsoncParser from 'jsonc-parser';
 import { defineConfig, type WxtViteConfig } from 'wxt';
+import { syncIndicatorCapabilities } from './scripts/nav-indicator-capabilities.js';
+import { siteBasePath } from './scripts/site-path.js';
 import { packedLocalesPlugin, sharedUiI18nPlugin } from './scripts/vite/packed-locales.js';
 import { defaultAutofillShortcut } from './src/utils/browser/command-shortcuts.js';
 import { sanitizeVersionForManifest } from './src/utils/version-sanitize.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+syncIndicatorCapabilities(__dirname);
 
 interface PackageJson {
   version: string;
@@ -78,7 +81,7 @@ export default defineConfig({
   analysis: { outputFile: '.wxt/bundle-analysis.html' },
   vite: () => ({
     // Web-only output has its own URL prefix, including Vite's lazy CSS loader.
-    ...(process.env.WEB_DEMO_BUILD === '1' ? { base: '/1click/extension/' } : {}),
+    ...(process.env.WEB_DEMO_BUILD === '1' ? { base: `${siteBasePath()}extension/` } : {}),
     optimizeDeps: {
       rolldownOptions: {},
     },
@@ -129,6 +132,8 @@ export default defineConfig({
   manifestVersion: 3,
   srcDir: 'src',
   outDir: process.env.WEB_DEMO_BUILD === '1' ? '.output/web-demo-extension' : '.output',
+  outDirTemplate:
+    process.env.FIREFOX_LEGACY_BUILD === '1' ? 'firefox-mv3-firefox-legacy' : undefined,
 
   manifest: (env) => ({
     // `name`, `description`, `action.default_title` and `commands.*.description`
@@ -174,8 +179,10 @@ export default defineConfig({
     browser_specific_settings: {
       gecko: {
         id: '1click-temp-mail@unarchive.tech',
-        // Firefox desktop / Android MV3
-        strict_min_version: '115.0',
+        // Firefox 128 started accepting unknown Gecko manifest properties.
+        // Earlier releases reject the AMO data disclosure before installing.
+        strict_min_version:
+          env.browser === 'firefox' && process.env.FIREFOX_LEGACY_BUILD !== '1' ? '128.0' : '115.0',
         // Required for all new AMO submissions since Nov 3, 2025 (existing
         // extensions are exempt for now). Declare the data types the extension
         // transmits OUTSIDE itself - do not suppress the build warning:
@@ -191,10 +198,14 @@ export default defineConfig({
         //     detection mode (redacted; off by default). WebDAV backup of
         //     stored aliases/credentials is covered by the required auth/PII
         //     categories (only when the user configures a server).
-        data_collection_permissions: {
-          required: ['authenticationInfo', 'personallyIdentifyingInfo', 'locationInfo'],
-          optional: ['personalCommunications'],
-        },
+        ...(env.browser === 'firefox' && process.env.FIREFOX_LEGACY_BUILD === '1'
+          ? {}
+          : {
+              data_collection_permissions: {
+                required: ['authenticationInfo', 'personallyIdentifyingInfo', 'locationInfo'],
+                optional: ['personalCommunications'],
+              },
+            }),
       },
     },
     content_security_policy: {
@@ -233,6 +244,7 @@ export default defineConfig({
       'unlimitedStorage',
       'alarms',
       'notifications',
+      'downloads',
       'clipboardWrite',
       'clipboardRead',
       'scripting',
@@ -249,21 +261,24 @@ export default defineConfig({
     host_permissions: [
       // DNS-over-HTTPS used by the request-time SSRF/rebinding guard.
       'https://dns.google/*',
+      // Fallback DNS safety resolver when the primary service is unreachable.
+      'https://cloudflare-dns.com/*',
       // Direct favicon image fallback; avoids an opaque Google s2 redirect.
       'https://t0.gstatic.com/*',
       'https://api.guerrillamail.com/*',
-      'https://alphac.qzz.io/*',
+      'https://alphac.qd.je/*',
       'https://raceco.dpdns.org/*',
       'https://burner.kiwi/*',
       ...(process.env.NODE_ENV !== 'production'
         ? ['http://localhost/*', 'http://127.0.0.1/*']
         : []),
     ],
-    optional_host_permissions: ['<all_urls>'],
-    // optional_host_permissions: <all_urls> is requested only when the user adds a
-    // custom mail-provider instance URL (see instance-manager / MailProviderView).
-    // Content scripts match <all_urls> for autofill/OTP on arbitrary signup pages.
-    // Document this rationale in store listings and ARCHITECTURE.md § Permissions.
+    // Firefox 115–127 reads optional hosts from optional_permissions in MV3.
+    ...(env.browser === 'firefox'
+      ? { optional_permissions: ['<all_urls>'] }
+      : { optional_host_permissions: ['<all_urls>'] }),
+    // Autofill registers website scripts after the user enables website access.
+    // Custom provider instances can also request their individual origins.
     commands: {
       'autofill-form': {
         suggested_key: {

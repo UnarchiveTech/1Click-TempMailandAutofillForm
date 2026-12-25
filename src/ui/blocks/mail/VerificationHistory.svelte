@@ -4,15 +4,17 @@ import {
   groupVerificationItems,
   type VerificationItem,
 } from '@/features/address/verification-items.js';
+import MailTimestamp from '@/ui/blocks/mail/MailTimestamp.svelte';
+import { useOtpCopied } from '@/ui/blocks/mail/otp-copy-context.js';
 import ButtonGroup from '@/ui/components/composites/ButtonGroup.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import { Btn, IconButton } from '@/ui/components/primitives';
 import FaviconImage from '@/ui/components/primitives/FaviconImage.svelte';
 import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';
+import { magicLinkActionLabel } from '@/utils/email/magic-link-label.js';
 import { logError } from '@/utils/logger.js';
 import { formatRemaining } from '@/utils/otp/otp-magic-expiry.js';
 import { avatarInitial } from '@/utils/theme/avatar-initials.js';
-import { formatFullDateTime, timeAgo } from '@/utils/time/time-format.js';
 import type { Email } from '@/utils/types.js';
 import { controlSurface } from '@/utils/ui/row-surface.js';
 
@@ -45,6 +47,7 @@ let {
 } = $props();
 const groups = $derived(groupVerificationItems(items, mode, currentAddress));
 let showHistory = $state(false);
+const onOtpCopied = useOtpCopied();
 function isCurrent(item: VerificationItem): boolean {
   return item.status === 'current' && item.expiresAt > now;
 }
@@ -52,6 +55,11 @@ async function copy(item: VerificationItem) {
   try {
     const ok = await copyToClipboardAndSchedulePurge(item.value);
     onToast($t(ok ? 'common.copied' : 'inbox.copyFailed'), ok ? 'success' : 'error');
+    if (ok && item.kind === 'otp') {
+      void onOtpCopied(item.email, item.address).catch((error) =>
+        logError('Failed verification cleanup', error)
+      );
+    }
   } catch (error) {
     logError('Failed to copy verification history item', error);
     onToast($t('inbox.copyFailed'), 'error');
@@ -105,7 +113,7 @@ async function copy(item: VerificationItem) {
                   <IconButton icon="mail" size="sm" class="shrink-0" ariaLabel={$t('verification.openMessage')} onclick={() => onOpenMessage(item.email)} />
                 </div>
                 <div class="flex flex-wrap items-center gap-x-2 ui-support {status === 'expired' ? 'text-md-error' : 'text-md-on-surface-variant'}">
-                  <span title={formatFullDateTime(item.email.received_at)}>{timeAgo(item.email.received_at, now)}</span>
+                  <MailTimestamp mail={item.email} />
                   <span aria-hidden="true">·</span>
                   <span>
                   {#if status === 'expired'}{$t('verification.timeLimitReached')}
@@ -113,7 +121,7 @@ async function copy(item: VerificationItem) {
                   {:else}{$t('inbox.expiresIn', { values: { t: formatRemaining(item.expiresAt, now) } })}{/if}
                   </span>
                 </div>
-                {#if item.kind === 'link'}<ButtonGroup tier="XS"><Btn size="sm" variant="tonal" onclick={() => onOpenLink(item.value, item.address)}>{$t('inbox.openMagicLink')}</Btn></ButtonGroup>{/if}
+                {#if item.kind === 'link'}<ButtonGroup tier="XS"><Btn size="sm" variant="tonal" icon="link" onclick={() => onOpenLink(item.value, item.address)}>{magicLinkActionLabel({ url: item.value, label: item.label }, $t('inbox.openMagicLink'))}</Btn></ButtonGroup>{/if}
               </div>
             {/each}
           </div>

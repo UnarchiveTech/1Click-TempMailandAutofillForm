@@ -21,26 +21,26 @@ Chrome is the currently published target; Firefox and Safari builds are also mai
 
 Browser-specific APIs and fallbacks currently used include:
 
-| Target or capability | Current use | Compatibility behavior |
-|---|---|---|
-| Chrome MV3 | `offscreen` document for notification audio; the permission is added only to Chrome builds. The optional `sidePanel` API provides the side-panel surface. | Feature-detect optional APIs. Other browsers are not given Chrome-only APIs by WXT. |
-| Firefox | Direct Web Audio in its document-based background context; `storage.session` falls back to local storage on Firefox versions before 115. | Keep these as runtime fallbacks; don't make session storage or an offscreen document a requirement for the handoff or sound feature. |
-| Safari / WebKit | `webkitAudioContext` is a fallback when a DOM context lacks the standard `AudioContext`. | This is a Web Audio compatibility path, not a Safari-only WebExtension API. |
+| Target or capability  | Current use                                                                                                                                                        | Compatibility behavior                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Chrome MV3            | `offscreen` document for notification audio; the permission is added only to Chrome builds. The optional `sidePanel` API provides the side-panel surface.          | Feature-detect optional APIs. Other browsers are not given Chrome-only APIs by WXT.                                                  |
+| Firefox               | Direct Web Audio in its document-based background context; `storage.session` falls back to local storage on Firefox versions before 115.                           | Keep these as runtime fallbacks; don't make session storage or an offscreen document a requirement for the handoff or sound feature. |
+| Safari / WebKit       | `webkitAudioContext` is a fallback when a DOM context lacks the standard `AudioContext`.                                                                           | This is a Web Audio compatibility path, not a Safari-only WebExtension API.                                                          |
 | Pages exposing WebMCP | The extension injects a page-world script because `document.modelContext` / `navigator.modelContext` belongs to the page context, not the extension API namespace. | The script checks for the API and skips registration when it is unavailable. This is an experimental page API, not a WXT limitation. |
 
 Use the shared `browser` namespace for browser-specific extension APIs whenever WXT exposes them; feature-detect them because WXT does not polyfill them into other browsers. Add a browser-specific branch when the feature exists only on that target or the behavior differs. Use a raw vendor global only for a verified runtime-specific limitation-not merely because an API is exclusive to one browser or missing from TypeScript types. For each exception, document the reason, scope permissions to the relevant build, and provide a graceful fallback where possible. A raw `chrome.*` reference in existing code is not by itself evidence that WXT lacks that API.
 
 ## Permissions
 
-This extension declares `host_permissions: ["<all_urls>"]` in its manifest. That sounds broader than it behaves - here's what it actually enables and why each capability requires it.
+The manifest declares specific required network hosts and optional `<all_urls>` access. Fresh installs start in Minimal. To enable automatic page integration, choose Extended with Autofill selected, then grant website access in Settings. Custom provider endpoints request their own origins.
 
-### What the extension does on every page
+### What the extension does on websites with Autofill enabled
 
-1. **Form autofill content script** - `src/entrypoints/content/index.ts:13` registers a content script with `matches: ["<all_urls>"]`. It scans every page for signup/login forms and injects an "Autofill" button. The product is universal form autofill; there is no fixed list of "signup sites" to enumerate, so the match pattern is necessarily open-ended.
-2. **Disposable email detector** - `src/entrypoints/content/disposable/disposable-detector.ts` highlights the active email field when the user starts typing a known disposable domain. Operates on every page.
+1. **Form autofill content script** - The background registers a lightweight script after the user grants website access. It loads the form controls only in frames with a relevant form.
+2. **Disposable email detector** - On eligible pages, it highlights the active email field when the user starts typing a known disposable domain.
 3. **OTP autofill** - `src/entrypoints/content/otp/otp-handler.ts` watches for OTP code inputs on any site and offers one-click fill.
 
-A content script's `matches` array implicitly requires matching `host_permissions`; declaring `<all_urls>` keeps the two in sync.
+Users can restrict or revoke site access in browser settings. Browser-protected pages remain excluded. WebMCP page-world tools are injected only after explicit site consent; their read access is additionally bound to the approved inbox.
 
 ### What the background script does on every page
 
@@ -53,7 +53,8 @@ A content script's `matches` array implicitly requires matching `host_permission
 
 8. **Mail provider APIs** - `src/utils/email/email-service.ts:190` and `src/utils/dsl/email-fetcher.ts:194-197` call provider endpoints with `credentials: 'include'`. Credentialed cross-origin fetches from a service worker require the target host in `host_permissions`. Bundled providers: Guerrilla Mail (`api.guerrillamail.com`) and Burner.kiwi instances (`alphac.qzz.io`, `raceco.dpdns.org`, `burner.kiwi`).
 9. **User-added provider instances** - `src/features/settings/settings-actions.ts:379-431` and `src/utils/provider/instance-manager.ts:94-108` let the user add custom instance URLs. After SSRF-safe validation (`src/utils/validation.ts:67-100` blocks private IPs), any public https URL may be added and then fetched with credentials. The set of target domains is therefore unbounded by design.
-10. **Favicon fetcher** - `src/entrypoints/background/runtime/message-handler.ts` and `src/utils/ui/favicon.ts` fetch favicons for email-sender and website domains through guarded background requests. The Google fallback uses the direct `t0.gstatic.com/faviconV2` image endpoint with a declared host permission. DNS validation must succeed before fetching; redirects are rejected. If that validation service is unavailable, the UI keeps its letter avatar.
+10. **Favicon fetcher** - `src/entrypoints/background/runtime/message-handler.ts` and `src/utils/ui/favicon.ts` fetch favicons for email-sender and website domains through guarded background requests. The Google fallback uses the direct `t0.gstatic.com/faviconV2` image endpoint with a declared host permission. DNS validation uses Google, then Cloudflare on transport failure; a private answer remains blocked and redirects are rejected. If validation cannot establish a public destination, the UI keeps its letter avatar.
+11. **Verification website names** - when a matching HTTPS host permission already exists, the selected verification item can look up that site's root-page title/metadata. The guarded request omits cookies and referrer, bounds time and retained HTML, and never executes the page or loads its resources. The site still receives ordinary request metadata, including the connection's IP address. No new permission is requested while reading mail; unavailable or untrusted metadata falls back to domain-checked email evidence or a formatted domain name.
 
 ### What the extension does NOT do
 
@@ -64,19 +65,9 @@ To be explicit about scope:
 - **No `chrome.webRequest` interception.** The extension does not observe, block, or modify network traffic.
 - **No keystroke logging, no page text exfiltration, no remote-script injection.** The content script's CSP is locked down in `wxt.config.ts:79-81`.
 
-### Minimum-viable alternative considered
-
-`<all_urls>` could in principle be replaced with an enumerated list of bundled provider hosts + a smaller set of "common signup sites," but:
-
-- The product's value proposition is "autofill on *any* site the user signs up on," which has no upper bound.
-- User-added custom provider instances make the fetch target set genuinely unbounded.
-- The context menu and keyboard shortcut must work on whatever tab the user invokes them on.
-
-Narrowing the permission would require either removing the universal-autofill feature, removing custom provider instances, or introducing dynamic `permissions.request` flows (not currently implemented) - all of which are larger product tradeoffs.
-
 ### References
 
-- Chrome: [Declare permissions](https://developer.chrome.com/docs/extensions/reference/api/permissions) and [host permissions](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests#host-permissions)
+- Chrome: [Declare permissions and content-script match warnings](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions) and [host permissions](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests#host-permissions)
 - Firefox: [host_permissions in Manifest V3](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/host_permissions)
 - Source: `wxt.config.ts:82-91` (manifest declaration), `src/entrypoints/content/index.ts:12-14` (content script)
 
@@ -91,34 +82,40 @@ the same change.
 Firefox's `browser_specific_settings.gecko.data_collection_permissions`
 declares what this extension transmits **outside itself**:
 
-| Firefox data type | Required / Optional | What is transmitted | When |
-|---|---|---|---|
-| `authenticationInfo` | Required | Mail-provider API keys/tokens (Guerrilla Mail, Burner.kiwi, user-added custom instances) | On inbox refresh and address operations against the user-configured provider API |
-| `personallyIdentifyingInfo` | Required | Email addresses - generated temp aliases and the user's configured forwarding address | Sent to provider APIs when creating / querying inboxes |
-| `locationInfo` | Required | The client's public IP address | Fetched once from api.ipify.org for the `{clientIp}` DSL variable and passed to providers with requests |
-| `personalCommunications` | Optional | Email subject + body (PII redacted) | Only in opt-in AI OTP-detection mode, sent to the OpenAI-compatible endpoint the user configures; off by default |
+| Firefox data type           | Required / Optional | What is transmitted                                                                      | When                                                                                                             |
+| --------------------------- | ------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `authenticationInfo`        | Required            | Mail-provider API keys/tokens (Guerrilla Mail, Burner.kiwi, user-added custom instances) | On inbox refresh and address operations against the user-configured provider API                                 |
+| `personallyIdentifyingInfo` | Required            | Email addresses - generated temp aliases and the user's configured forwarding address    | Sent to provider APIs when creating / querying inboxes                                                           |
+| `locationInfo`              | Required            | The client's public IP address                                                           | Fetched once from api.ipify.org for the `{clientIp}` DSL variable and passed to providers with requests          |
+| `personalCommunications`    | Optional            | Email subject + body (PII redacted)                                                      | Only in opt-in AI OTP-detection mode, sent to the OpenAI-compatible endpoint the user configures; off by default |
 
 Everything else stays local to the extension:
 
 - **No analytics / telemetry.** Page-visit counters (`src/features/analytics/visit-tracker.ts`) are stored in `browser.storage.local` and never transmitted.
-- **No email storage outside the extension.** Emails, OTPs, credentials, and settings live in local storage; the only outbound flows are the four rows above plus user-initiated WebDAV backup/restore (covered by the required auth/PII categories; happens only when the user configures a server).
+- **Local email storage.** Emails, OTPs, credentials, and settings live in local storage. In addition to the rows above and configured WebDAV backup/restore, optional VirusTotal reputation checks send your API key and an attachment's SHA-256 fingerprint to VirusTotal only when you explicitly click Check hash. They are off by default. Attachment bytes may be fetched locally to calculate the fingerprint; they are never uploaded to VirusTotal. An unknown hash is not submitted for scanning, and a report does not guarantee safety.
 - **Autofill reads are local.** Content scripts inspect form fields to autofill OTPs and logins; page content is never logged, stored, or transmitted.
-- **Connectivity / security checks transmit no user content** (e.g. the `google.com/generate_204` reachability probe; DNS-based SSRF validation sends only the custom instance hostname being validated).
+- **Connectivity / security checks:** reachability probes send no email contents. DNS safety validation sends the requested hostname to Google DNS, with Cloudflare DNS as a fallback when Google is unreachable. Favicon requests also disclose the requested domain to the destination and fallback icon service.
 
 ## Install from stores
 
-| Browser | Status | Where to install |
-|---------|--------|------------------|
-| **Chrome** | ✅ Published | [Chrome Web Store](https://chromewebstore.google.com/detail/1click-temp-mail-with-aut/oilafkncmnboohnekbnokkifjbnjeecn) |
-| **Firefox** | 🔜 Coming soon | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/1click-temp-mail/) |
-| **Safari** | 🔜 Coming soon | [App Store](https://apps.apple.com/app/1click-temp-mail) |
-| **Edge** | 🔜 Coming soon | [Edge Add-ons](https://microsoftedge.microsoft.com/addons/) |
+Backup downloads support the existing JSON format and an explorable ZIP with
+separate settings files and EML messages grouped by address. Password-protected
+ZIP uses AES-256; filenames remain visible and extraction requires an
+AES-compatible archive app. Import either format through the backup dialog.
+
+| Browser     | Status         | Where to install                                                                                                        |
+| ----------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Chrome**  | ✅ Published   | [Chrome Web Store](https://chromewebstore.google.com/detail/1click-temp-mail-with-aut/oilafkncmnboohnekbnokkifjbnjeecn) |
+| **Firefox** | 🔜 Coming soon | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/1click-temp-mail/)                                           |
+| **Safari**  | 🔜 Coming soon | [App Store](https://apps.apple.com/app/1click-temp-mail)                                                                |
+| **Edge**    | 🔜 Coming soon | [Edge Add-ons](https://microsoftedge.microsoft.com/addons/)                                                             |
 
 Firefox, Safari, and Edge links above are **store pages that are not live yet** - they will light up as each listing is submitted and approved (see [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md) for the rollout plan). Until then, install from a GitHub Release zip via the developer/sideload steps below, or load it from a local build.
 
 ## Installation (developer / sideload)
 
 ### Chrome
+
 1. Download the latest release from the [Releases](https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm/releases) page
 2. Extract the downloaded zip file
 3. Open Chrome and navigate to `chrome://extensions/`
@@ -126,6 +123,7 @@ Firefox, Safari, and Edge links above are **store pages that are not live yet** 
 5. Click "Load unpacked" and select the extracted folder
 
 ### Firefox
+
 1. Download the latest Firefox release from the [Releases](https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm/releases) page
 2. Extract the downloaded zip file
 3. Open Firefox and navigate to `about:debugging#/runtime/this-firefox`
@@ -163,6 +161,7 @@ xcrun safari-web-extension-packager .output/safari-mv3 \
 ```
 
 Notes:
+
 - `safari-web-extension-packager` is the renamed `safari-web-extension-converter`; it prints warnings for manifest keys the current Safari does not support - review them rather than ignoring them.
 - `bun run zip:safari` produces a plain WXT archive; for store uploads use the zip layout above (contents at root, `manifest.json` top-level).
 - Enable a locally built wrapper in Safari → Settings → Extensions during development.
@@ -190,6 +189,7 @@ external agents** in Safari's Developer settings.
 ## Development
 
 ### Prerequisites
+
 - Node.js 18+ or Bun
 - Git
 
@@ -232,12 +232,11 @@ bun run zip:safari
 
 ### Linting and Type Checking
 
-```bash
-# Run Biome lint check
-bun run lint
+Use the pinned Bun 1.5.1 toolchain. Type checking combines Svelte diagnostics with Bun's native TypeScript checker. Biome remains responsible for formatting, import order and lint rules.
 
-# Fix linting issues
-bun run lint:fix
+```bash
+# Run Biome lint and formatting checks
+bun run check
 
 # Format code
 bun run format

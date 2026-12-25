@@ -4,18 +4,25 @@
  */
 
 import { browser } from 'wxt/browser';
+import {
+  addressExpiryRuleIsDue,
+  commitAddressRuleChanges,
+  loadAddressTagRules,
+} from '@/features/address/address-automation.js';
 import { addAutoExtendEvent } from '@/utils/activity/activity-tracker.js';
 import { EmailService, loadProviderConfig } from '@/utils/email/email-service.js';
 import { AddressCreationError } from '@/utils/errors.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
 import { logError } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
+import { addressNotificationActions } from '@/utils/notifications/address-notification-actions.js';
 import { createBrowserNotification } from '@/utils/notifications/notification-permission.js';
 import { perfEnd, perfStart } from '@/utils/perf/perf-marks.js';
 import {
   DEFAULT_PRE_EXPIRY_WINDOW_MINUTES,
   deriveAddressTiming,
   effectivePreExpiryWindowMs,
+  smoothProviderLatencyMs,
 } from '@/utils/provider/provider-expiry.js';
 import {
   getAddresses,
@@ -25,10 +32,11 @@ import {
   setAddresses,
   setArchivedAddressOverflow,
 } from '@/utils/storage/storage-keys.js';
+import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import type { Address, NotificationSettings } from '@/utils/types.js';
 import { clearStoredEmails, restoreArchivedEmailsToStored } from './email-storage.js';
 import { registerExpiryAlarmListeners, scheduleNextExpiryAlarm } from './expiry-alarms.js';
-import { getRenewalFailureUpdates } from './renewal-retry.js';
+import { getRenewalFailureUpdates, isAmbiguousRenewalFailure } from './renewal-retry.js';
 
 type NotificationType = 'expired' | 'renewed' | 'expiring-soon';
 
@@ -38,9 +46,7 @@ let expiryAlarmListenerRegistered = false;
  * runs would double-renew and double-notify. Skip while one is in flight. */
 let expiryCheckRunning = false;
 
-/** One notification card per mailbox: the warning, renewal, and expiry states
- * of the same address replace each other instead of stacking a new card per
- * event. Click behavior is unchanged (no click routing exists for these). */
+/** Stable per-mailbox ID; the action layout is encoded for restart-safe clicks. */
 function addressNotificationId(addressId: string): string {
   return `address-expiry:${addressId}`;
 }
@@ -49,7 +55,8 @@ function createAddressNotification(
   type: NotificationType,
   address: string,
   soundEnabled: boolean,
-  notificationId: string
+  notificationId: string,
+  record?: Address
 ): void {
   const messages: Record<NotificationType, { title: string; message: string }> = {
     expired: {
@@ -66,11 +73,31 @@ function createAddressNotification(
     },
   };
   const { title, message } = messages[type];
-  createBrowserNotification(notificationId, {
+  const actions = record
+    ? addressNotificationActions(
+        record,
+        loadProviderConfig(record.provider),
+        type === 'renewed',
+        typeof browser.notifications?.onButtonClicked?.addListener === 'function'
+      )
+    : null;
+  if (actions && record && typeof browser.notifications?.clear === 'function') {
+    const opposite = actions.id.includes(':renew:') ? 'open' : 'renew';
+    for (const stale of [
+      notificationId,
+      `address-expiry:${opposite}:${encodeURIComponent(record.id)}`,
+    ]) {
+      void browser.notifications
+        .clear(stale)
+        .catch((error) => logError('Failed to retire superseded expiry notification', error));
+    }
+  }
+  createBrowserNotification(actions?.id || notificationId, {
     type: 'basic',
     iconUrl: 'icons/icon48.png',
     title,
     message,
+    ...(actions?.buttons ? { buttons: actions.buttons } : {}),
     priority: 1,
     // Respect the soundEnabled toggle: mute the OS notification chime.
     silent: !soundEnabled,
@@ -131,7 +158,8 @@ export async function checkAddressExpiry(): Promise<void> {
             'expired',
             record.address,
             notificationSettings.soundEnabled !== false,
-            addressNotificationId(record.id)
+            addressNotificationId(record.id),
+            record
           );
           modifiedAddresses.set(record.id, {
             ...modifiedAddresses.get(record.id),
@@ -149,7 +177,11 @@ export async function checkAddressExpiry(): Promise<void> {
       // A dormant auto-archive can still owe an expiry notice if notifications
       // were disabled when it expired. Backfill that notice without renewing,
       // re-archiving, or notifying about an inbox the user manually archived.
-      if (record.accountStatus === 'archived' && !record.autoExtend) {
+      if (
+        record.accountStatus === 'archived' &&
+        !record.autoExtend &&
+        !record.renewalInProgressAt
+      ) {
         if (
           record.archiveReason !== undefined &&
           record.archiveReason !== 'manual' &&
@@ -191,6 +223,19 @@ export async function checkAddressExpiry(): Promise<void> {
       };
 
       const isExpired = !!(record.expiresAt && record.expiresAt <= now);
+      if (record.renewalInProgressAt || record.renewalOutcomeUnknown) {
+        if (record.renewalInProgressAt)
+          modifiedAddresses.set(record.id, {
+            renewalInProgressAt: undefined,
+            renewalOutcomeUnknown: true,
+            nextRetryAt: undefined,
+          });
+        if (isExpired) {
+          notifyExpiredOnce();
+          archiveAfterRenewalFailure(record.renewalInProgressAt ?? now);
+        }
+        continue;
+      }
       // Adaptive pre-expiry window: uses measured renewal latency (own or a
       // sibling's - same provider/instance - since network latency is a property
       // of the provider, not the address) so auto-renew fires early enough to
@@ -237,7 +282,8 @@ export async function checkAddressExpiry(): Promise<void> {
                 'expiring-soon',
                 record.address,
                 notificationSettings.soundEnabled !== false,
-                addressNotificationId(record.id)
+                addressNotificationId(record.id),
+                record
               );
               modifiedAddresses.set(record.id, {
                 ...modifiedAddresses.get(record.id),
@@ -284,43 +330,52 @@ export async function checkAddressExpiry(): Promise<void> {
               });
             }
 
-            const currentUser = record.emailUser || record.address.split('@')[0];
-
             // Persist a short-lived progress marker so the open extension UI
             // can distinguish an active provider request from a countdown.
             // Re-read under the address lock: a user may have archived,
             // disabled renewal, or deleted this address since the scan began.
             const renewalStartedAt = Date.now();
-            const markedInProgress = await withAddressLock(async () => {
+            const renewalAddress = await withAddressLock(async () => {
               const latestAddresses = await getAddresses();
               const latestIndex = latestAddresses.findIndex((address) => address.id === record.id);
-              if (latestIndex < 0) return false;
+              if (latestIndex < 0) return null;
               const latest = latestAddresses[latestIndex];
               if (
                 latest.accountStatus === 'deleted' ||
                 !latest.autoExtend ||
+                latest.provider !== record.provider ||
+                latest.address !== record.address ||
                 latest.archivedAt !== record.archivedAt
               ) {
-                return false;
+                return null;
+              }
+              const token = latest.token || latest.sidToken;
+              if (!token) {
+                throw new AddressCreationError(latest.provider, {
+                  addressId: latest.id,
+                  reason: 'missing-token',
+                });
               }
               latestAddresses[latestIndex] = { ...latest, renewalInProgressAt: renewalStartedAt };
               await setAddresses(latestAddresses);
-              return true;
+              return { token, instanceUrl: latest.instanceUrl, emailUser: latest.emailUser };
             });
-            if (!markedInProgress) continue;
+            if (!renewalAddress) continue;
             renewalAttempts.set(record.id, renewalStartedAt);
+            const currentUser = renewalAddress.emailUser || record.address.split('@')[0];
 
             // Measure actual renewal latency for the adaptive auto-renew window.
             const renewalStart = Date.now();
             let renewalResponse: Record<string, unknown> = {};
 
             renewalResponse = await service.executeOperation(renewalMethod, {
-              auth: { token: (record.token || record.sidToken) as string },
+              auth: { token: renewalAddress.token },
               variables: { emailUser: currentUser },
+              singleAttempt: true,
               // Renewable multi-instance providers must renew against the same
               // instance that created the mailbox; omitting this silently sends
               // the request to the literal `{instanceUrl}` endpoint.
-              ...(record.instanceUrl ? { instanceUrl: record.instanceUrl } : {}),
+              ...(renewalAddress.instanceUrl ? { instanceUrl: renewalAddress.instanceUrl } : {}),
             });
             const measuredLatencyMs = Date.now() - renewalStart;
 
@@ -331,7 +386,7 @@ export async function checkAddressExpiry(): Promise<void> {
             const newSidToken =
               typeof renewalResponse.token === 'string' && renewalResponse.token.trim()
                 ? renewalResponse.token
-                : capturedCookieToken || record.token || record.sidToken;
+                : capturedCookieToken || renewalAddress.token;
             // BUG FIX: force renewal base to now so the new window is always future.
             const timing = deriveAddressTiming(renewalResponse, providerConfig, Date.now(), {
               renewalBaseNow: true,
@@ -349,7 +404,10 @@ export async function checkAddressExpiry(): Promise<void> {
               expiringSoonNotified: false,
               expiredNotified: false,
               renewalCount: prevCount + 1,
-              renewalLatencyMs: measuredLatencyMs,
+              renewalLatencyMs: smoothProviderLatencyMs(
+                updatedAddresses[i].renewalLatencyMs,
+                measuredLatencyMs
+              ),
               lastRenewalAt: Date.now(),
               // A successful renewal ends any failure streak and clears the
               // retry backoff - the next failure starts fresh instead of
@@ -382,7 +440,8 @@ export async function checkAddressExpiry(): Promise<void> {
                 'renewed',
                 record.address,
                 notificationSettings.soundEnabled !== false,
-                addressNotificationId(record.id)
+                addressNotificationId(record.id),
+                record
               );
             }
             void addAutoExtendEvent(record.address, record.provider);
@@ -391,6 +450,18 @@ export async function checkAddressExpiry(): Promise<void> {
               address: record.address,
               error: renewError,
             });
+            if (renewalAttempts.has(record.id) && isAmbiguousRenewalFailure(renewError)) {
+              modifiedAddresses.set(record.id, {
+                ...modifiedAddresses.get(record.id),
+                renewalOutcomeUnknown: true,
+                nextRetryAt: undefined,
+              });
+              if (isExpired) {
+                notifyExpiredOnce();
+                archiveAfterRenewalFailure(now);
+              }
+              continue;
+            }
             // Once expired, move the inbox to Archived so the status explains
             // why it left Live. Keep autoExtend + retry metadata: retries
             // continue, and success returns the inbox to Live.
@@ -432,7 +503,8 @@ export async function checkAddressExpiry(): Promise<void> {
                 'expiring-soon',
                 record.address,
                 notificationSettings.soundEnabled !== false,
-                addressNotificationId(record.id)
+                addressNotificationId(record.id),
+                record
               );
               modifiedAddresses.set(record.id, {
                 ...modifiedAddresses.get(record.id),
@@ -540,7 +612,8 @@ export async function checkAddressExpiry(): Promise<void> {
             'expiring-soon',
             currentAddressState.address,
             notificationSettings.soundEnabled !== false,
-            addressNotificationId(currentAddressState.id)
+            addressNotificationId(currentAddressState.id),
+            currentAddressState
           );
           modifiedAddresses.set(currentAddressState.id, {
             ...modifiedAddresses.get(currentAddressState.id),
@@ -556,9 +629,15 @@ export async function checkAddressExpiry(): Promise<void> {
       }
     }
 
-    if (modifiedAddresses.size > 0) {
+    const hasExpiryCandidates = addresses.some(
+      (address) => address.expiresAt > now && address.expiresAt <= now + warningThreshold
+    );
+    if (modifiedAddresses.size > 0 || hasExpiryCandidates) {
       await withAddressLock(async () => {
         const currentAddresses = await getAddresses();
+        const automationRules = await loadAddressTagRules();
+        const renewed = new Set<string>();
+        const newlyArchived = new Set<string>();
         let changed = false;
         for (const [id, updates] of modifiedAddresses) {
           const idx = currentAddresses.findIndex((inb) => inb.id === id);
@@ -574,6 +653,11 @@ export async function checkAddressExpiry(): Promise<void> {
             // its new expiry and token, but it must not undo that user action.
             const renewalSettingChanged = currentRecord.autoExtend !== scannedRecord?.autoExtend;
             if ((archiveChanged || renewalSettingChanged) && !renewalSucceeded) continue;
+            if (
+              currentRecord.renewalInProgressAt !==
+              (renewalAttempts.get(id) ?? scannedRecord?.renewalInProgressAt)
+            )
+              continue;
             const shouldReactivate =
               renewalSucceeded &&
               currentRecord.accountStatus === 'archived' &&
@@ -608,6 +692,7 @@ export async function checkAddressExpiry(): Promise<void> {
             }
             const nextRecord = { ...currentRecord, ...appliedUpdates };
             if (renewalAttempts.has(id)) delete nextRecord.renewalInProgressAt;
+            if (renewalSucceeded) delete nextRecord.renewalOutcomeUnknown;
             if (shouldReactivate) {
               delete nextRecord.archiveReason;
               delete nextRecord.archivedAt;
@@ -615,50 +700,91 @@ export async function checkAddressExpiry(): Promise<void> {
             } else if (renewalSucceeded && currentRecord.archiveReason === 'manual') {
               delete nextRecord.unarchiveAfterRenewal;
             }
+            if (renewalSucceeded) renewed.add(id);
+            if (
+              nextRecord.accountStatus === 'archived' &&
+              currentRecord.accountStatus !== 'archived'
+            )
+              newlyArchived.add(id);
             currentAddresses[idx] = nextRecord;
             changed = true;
           }
         }
-        if (changed) {
-          // User-settable cap (0 = keep all archived mailboxes). When the cap is
-          // exceeded the OLDEST archived records are moved to the recoverable
-          // overflow list - never destroyed - so the user can restore/renew an
-          // evicted address (it may still be live and receiving mail).
-          const maxArchived = await getMaxArchivedAddresses();
-          const archived = currentAddresses
-            .filter((inb) => inb.accountStatus === 'archived')
-            .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-          if (maxArchived > 0 && archived.length > maxArchived) {
-            let toRemove = archived.length - maxArchived;
-            const overflow = await getArchivedAddressOverflow();
-            const overflowIds = new Set(overflow.map((o) => o.id));
-            // Evict from the RAW (still-encrypted) inbox list, never the
-            // decrypted `currentAddresses`: overflow records must keep their
-            // `_enc_:` tokens so credentials never sit in plaintext in
-            // storage.local, and survive a vault-locked eviction (where
-            // getAddresses() would have blanked them to undefined).
-            const rawArchivedById = new Map(
-              (await getRawAddresses())
-                .filter((record) => record.accountStatus === 'archived')
-                .map((record) => [record.id, record])
-            );
-            for (const archivedRecord of archived) {
-              if (toRemove <= 0) break;
-              const record = rawArchivedById.get(archivedRecord.id);
-              if (!record) continue;
-              if (!overflowIds.has(record.id)) {
-                overflow.push(record);
-                overflowIds.add(record.id);
+        const automationTime = Date.now();
+        const relevantRules = automationRules.filter(
+          ({ trigger }) =>
+            (trigger === 'address.renewed' && renewed.size > 0) ||
+            (trigger === 'address.archived' && newlyArchived.size > 0) ||
+            (trigger === 'address.expiring' && hasExpiryCandidates)
+        );
+        await commitAddressRuleChanges(
+          (apply) => {
+            for (const [index, address] of currentAddresses.entries()) {
+              let next = address;
+              if (renewed.has(address.id)) next = apply(next, 'address.renewed');
+              if (newlyArchived.has(address.id)) next = apply(next, 'address.archived');
+              if (
+                hasExpiryCandidates &&
+                addressExpiryRuleIsDue(next, automationTime, warningThreshold)
+              ) {
+                const expiring = apply(next, 'address.expiring');
+                if (expiring !== next) next = { ...expiring, automationExpiryAt: next.expiresAt };
               }
-              // Drop the evicted record from the persisted inbox list too.
-              const dropIdx = currentAddresses.findIndex((c) => c.id === record.id);
-              if (dropIdx !== -1) currentAddresses.splice(dropIdx, 1);
-              toRemove--;
+              if (next === address) continue;
+              currentAddresses[index] = next;
+              changed = true;
             }
-            await setArchivedAddressOverflow(overflow);
-          }
-          await setAddresses(currentAddresses);
-        }
+            return {
+              value: undefined,
+              write: async (patch) => {
+                if (!changed) {
+                  if (Object.keys(patch).length) await writeWithRetry(patch);
+                  return;
+                }
+                // User-settable cap (0 = keep all archived mailboxes). When the cap is
+                // exceeded the OLDEST archived records are moved to the recoverable
+                // overflow list - never destroyed - so the user can restore/renew an
+                // evicted address (it may still be live and receiving mail).
+                const maxArchived = await getMaxArchivedAddresses();
+                const archived = currentAddresses
+                  .filter((inb) => inb.accountStatus === 'archived')
+                  .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                if (maxArchived > 0 && archived.length > maxArchived) {
+                  let toRemove = archived.length - maxArchived;
+                  const overflow = await getArchivedAddressOverflow();
+                  const overflowIds = new Set(overflow.map((o) => o.id));
+                  // Evict from the RAW (still-encrypted) inbox list, never the
+                  // decrypted `currentAddresses`: overflow records must keep their
+                  // `_enc_:` tokens so credentials never sit in plaintext in
+                  // storage.local, and survive a vault-locked eviction (where
+                  // getAddresses() would have blanked them to undefined).
+                  const rawArchivedById = new Map(
+                    (await getRawAddresses())
+                      .filter((record) => record.accountStatus === 'archived')
+                      .map((record) => [record.id, record])
+                  );
+                  for (const archivedRecord of archived) {
+                    if (toRemove <= 0) break;
+                    const record = rawArchivedById.get(archivedRecord.id);
+                    if (!record) continue;
+                    if (!overflowIds.has(record.id)) {
+                      overflow.push(record);
+                      overflowIds.add(record.id);
+                    }
+                    // Drop the evicted record from the persisted inbox list too.
+                    const dropIdx = currentAddresses.findIndex((c) => c.id === record.id);
+                    if (dropIdx !== -1) currentAddresses.splice(dropIdx, 1);
+                    toRemove--;
+                  }
+                  await setArchivedAddressOverflow(overflow);
+                }
+                await setAddresses(currentAddresses, patch);
+              },
+            };
+          },
+          relevantRules,
+          automationTime
+        );
       });
     }
   } catch (error: unknown) {
@@ -678,6 +804,8 @@ export async function checkAddressExpiry(): Promise<void> {
             if (index < 0 || currentAddresses[index].renewalInProgressAt !== startedAt) continue;
             const address = { ...currentAddresses[index] };
             delete address.renewalInProgressAt;
+            address.renewalOutcomeUnknown = true;
+            delete address.nextRetryAt;
             currentAddresses[index] = address;
             changed = true;
           }
@@ -696,19 +824,6 @@ export async function checkAddressExpiry(): Promise<void> {
 }
 
 export function setupAddressExpiryCheck(): void {
-  // Retire the legacy periodic alarm from pre-scheduler versions first. Leaving
-  // it alive would still wake the worker every minute even though no listener
-  // consumes it, defeating the single-deadline scheduler.
-  void browser.alarms
-    .clear('checkAddressExpiry')
-    .catch((error) =>
-      logError(
-        'Failed to clear legacy expiry alarm:',
-        undefined,
-        error instanceof Error ? error : new Error(String(error))
-      )
-    );
-
   // Event-driven scheduling: a single one-shot alarm at the earliest pending
   // address event replaces the former 1-minute periodic alarm (which woke the
   // service worker 60×/hour regardless of whether anything was pending). The

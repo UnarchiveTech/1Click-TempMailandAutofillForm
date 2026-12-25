@@ -211,6 +211,9 @@ function neutralizeLightStyle(node: Element): void {
 /** Set while sanitizing with `darkMode: true` so the shared DOMPurify hook can
  * neutralize hardcoded light colors (the hook is registered once globally). */
 let activeDarkMode = false;
+// Owned by one synchronous DOMPurify run, then released in finally. Never keep
+// mail styles across messages, settings changes or dark/light renders.
+let activeInlineStyles: { values: Map<string, string>; bytes: number } | null = null;
 
 /**
  * CSS properties that let an email overlay or hijack the whole extension UI
@@ -413,13 +416,26 @@ function sanitizeCssRules(nodes: CssNode[], darkMode: boolean): string[] {
 
 /** Sanitize an inline style attribute using the same parser and declaration policy as style blocks. */
 function sanitizeStyleAttribute(style: string, darkMode = false): string {
+  const cached = activeInlineStyles?.values.get(style);
+  if (cached !== undefined) return cached;
   const ast = parseCssSafely(style, 'declarationList');
-  if (!ast) return '';
-  const declarations = cssChildren(ast)
-    .map((declaration) => sanitizeCssDeclaration(declaration, darkMode))
-    .filter(Boolean)
-    .join('; ');
-  return declarations ? `${declarations};` : '';
+  const declarations = ast
+    ? cssChildren(ast)
+        .map((declaration) => sanitizeCssDeclaration(declaration, darkMode))
+        .filter(Boolean)
+        .join('; ')
+    : '';
+  const result = declarations ? `${declarations};` : '';
+  const bytes = (style.length + result.length) * 2;
+  if (
+    activeInlineStyles &&
+    activeInlineStyles.values.size < 512 &&
+    activeInlineStyles.bytes + bytes <= 256 * 1024
+  ) {
+    activeInlineStyles.values.set(style, result);
+    activeInlineStyles.bytes += bytes;
+  }
+  return result;
 }
 
 /**
@@ -574,7 +590,10 @@ async function ensureLoaded(): Promise<void> {
       /* ignore */
       _dompurify = null;
     }
-  })();
+  })().finally(() => {
+    // A failed import or an unavailable DOM must not poison future attempts.
+    _loading = null;
+  });
   return _loading;
 }
 
@@ -771,12 +790,18 @@ export function sanitizeHtml(
     ...(cachedHtmlSettings.form ? ['form', 'input', 'button', 'select', 'textarea', 'label'] : []),
   ];
 
+  const previousDarkMode = activeDarkMode;
+  const previousInlineStyles = activeInlineStyles;
   activeDarkMode = options?.darkMode === true;
+  activeInlineStyles = { values: new Map(), bytes: 0 };
   try {
     const sanitized = _dompurify.sanitize(unblockedHtml, {
       ALLOWED_TAGS: baseAllowed,
       ALLOWED_ATTR: [
         ...(cachedHtmlSettings.style !== false ? ['style'] : []),
+        // Class selectors are required by the sanitized responsive CSS, and
+        // are retained only for the isolated shadow-DOM rendering path.
+        ...(allowStyleBlocks ? ['class'] : []),
         'href',
         'src',
         'srcset',
@@ -817,11 +842,13 @@ export function sanitizeHtml(
     // rules stay scoped to the email's shadow tree.
     return sanitized + safeStyleBlocks;
   } finally {
-    activeDarkMode = false;
+    activeDarkMode = previousDarkMode;
+    activeInlineStyles = previousInlineStyles;
   }
 }
 
 export interface HtmlRenderingSettings {
+  guardRemoteImages: boolean;
   img: boolean;
   style: boolean;
   table: boolean;
@@ -835,6 +862,7 @@ export interface HtmlRenderingSettings {
 }
 
 export const DEFAULT_HTML_RENDERING_SETTINGS: HtmlRenderingSettings = {
+  guardRemoteImages: true,
   img: false,
   // Inline style attributes. When enabled, sanitized (safe-subset) <style>
   // blocks are also kept for shadow-DOM renderers; when disabled, both go.
@@ -875,6 +903,23 @@ function ensureHtmlSettingsListener(): void {
   htmlSettingsListenerRegistered = true;
 }
 
+/**
+ * Monotonic id of the settings the sanitizer is currently applying.
+ *
+ * Callers that MEMOIZE sanitizer output must include this in their cache key:
+ * the sanitizer's effective allow-list is not all passed as options (style,
+ * table, svg, audio, video, iframe, object and form come from these settings),
+ * so a memo keyed only by its arguments would keep rendering with the previous
+ * allow-list after the user toggled one.
+ */
+export function htmlRenderingRevision(): number {
+  return htmlSettingsRevision;
+}
+
+export function currentHtmlRenderingSettings(): Readonly<HtmlRenderingSettings> {
+  return cachedHtmlSettings;
+}
+
 export async function loadHtmlRenderingSettings(): Promise<HtmlRenderingSettings> {
   try {
     ensureHtmlSettingsListener();
@@ -907,9 +952,10 @@ export async function saveHtmlRenderingSettings(
  * Initialize DOMPurify loading. Call in onMount or at startup.
  * Subsequent calls are no-ops.
  */
-export async function initSanitize(): Promise<void> {
+export async function initSanitize(): Promise<boolean> {
   await ensureLoaded();
   await loadHtmlRenderingSettings();
+  return _dompurify !== null && _cssTree !== null;
 }
 
 /**

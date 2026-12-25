@@ -1,0 +1,11 @@
+{
+  "count": 500,
+  "chars": 12000,
+  "mode": "legacy",
+  "preparationMs": 189.67560000000003,
+  "rawBytes": 6229142,
+  "preparedBytes": 6508000,
+  "mappedDigest": "ea9971e60a1d177802726730f99af8a232f3867c55dd38b48d0ccf5640f32e0c",
+  "equal": true,
+  "sizeUnit": "UTF-8 bytes"
+}

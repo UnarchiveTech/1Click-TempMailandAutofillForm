@@ -24,7 +24,7 @@ test('message links show favicon or avatar, with social destinations grouped', a
         },
       ],
       favicon_success_cache: {
-        'instagram.com': { timestamp: Date.now(), url: canvas.toDataURL() },
+        'instagram.com': { timestamp: Date.now(), url: canvas.toDataURL(), resolutionVersion: 3 },
       },
       favicon_error_cache: {
         'shop.example': { timestamp: Date.now() },

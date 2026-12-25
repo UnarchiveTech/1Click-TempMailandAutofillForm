@@ -1,0 +1,27 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+
+test('browser suites wait only for their matching build and validation requires all builds', () => {
+  const workflow = Bun.YAML.parse(readFileSync('.github/workflows/pr-validation.yml', 'utf8')) as {
+    jobs: Record<string, { needs?: string | string[] }>;
+  };
+  const jobs = workflow.jobs;
+  for (const [target, build] of [
+    ['chrome', 'build-chrome'],
+    ['firefox', 'build-firefox'],
+    ['safari', 'build-safari'],
+  ]) {
+    expect(jobs[build]).toBeDefined();
+    expect(jobs[`e2e-mirror-${target}`].needs).toEqual([build, 'browser-shard-plan']);
+    expect(jobs.validate.needs).toContain(build);
+  }
+  expect(jobs['e2e-chrome'].needs).toEqual(['build-chrome', 'browser-shard-plan']);
+  expect(jobs['e2e-firefox'].needs).toBe('build-firefox');
+  expect(jobs['e2e-webkit'].needs).toBe('build-safari');
+  expect(jobs['save-browser-timings'].needs).toEqual([
+    'e2e-chrome',
+    'e2e-mirror-chrome',
+    'e2e-mirror-firefox',
+    'e2e-mirror-safari',
+  ]);
+});

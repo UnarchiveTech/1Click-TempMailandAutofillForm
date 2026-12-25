@@ -1,0 +1,1499 @@
+{
+  "sourceInventorySha256": "1A0801C9005CC4961B47095FE2C2AD194601A2B36A80AEBFC6F051BCAE492602",
+  "qualification": "Curated complete-module source reviews reconciled to the unchanged current source inventory and authored behavior contracts. Some modules were reread in this latest batch; others have earlier complete reviews recorded by their named chapters and the semantic ledger. A binding does not claim a new full reread, native execution or an independent assertion for every private function. Section prefixes identify entry sections; adjoining sections/cross-references remain part of the owner. Absence is a metadata queue item, not evidence a module has never been read.",
+  "groups": [
+    {
+      "owner": "03-architecture/Backup-Pipeline-and-Commit-Boundaries.md",
+      "sectionPrefix": "BACKUPHELP-001",
+      "sources": ["src/features/settings/backup-actions.ts"]
+    },
+    {
+      "owner": "03-architecture/Physical-Mail-Storage.md",
+      "sectionPrefix": "MAILSTORE-001",
+      "sources": ["src/utils/storage/storage-keys.ts"]
+    },
+    {
+      "owner": "03-architecture/WebDAV-Transport-and-Settings.md",
+      "sectionPrefix": "DAVHELP-001",
+      "sources": ["src/features/backup/webdav-sync.ts"]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-019",
+      "sources": ["src/features/settings/settings-actions.ts"]
+    },
+    {
+      "owner": "02-interface/Provider-Settings.md",
+      "sectionPrefix": "PROVIDER-CREATE-005",
+      "sources": ["src/features/address/address-creator.ts"]
+    },
+    {
+      "owner": "04-engineering/Identity-and-Address-Action-Assertions.md",
+      "sectionPrefix": "RECORDACT-008",
+      "sources": ["src/features/address/address-lifecycle.ts"]
+    },
+    {
+      "owner": "01-product/Settings-Diagnostics-and-Demo.md",
+      "sectionPrefix": "DEMO-NATIVE-002",
+      "sources": ["src/features/demo/demo-mode.ts"]
+    },
+    {
+      "owner": "03-architecture/Data-Models.md",
+      "sectionPrefix": "MODEL-009",
+      "sources": [
+        "src/utils/types.ts",
+        "src/features/intelligence/types.ts",
+        "src/features/types/view-types.ts",
+        "src/features/product-tour/tour-types.ts",
+        "src/utils/content/content-constants.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Keyboard-and-Selection-Assertions.md",
+      "sectionPrefix": "KEYASSERT-004",
+      "sources": ["src/features/keyboard-shortcuts/escape-stack.ts"]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-018",
+      "sources": [
+        "src/features/settings/settings-controller.ts",
+        "src/features/settings/settings-state.svelte.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Vault-Key-and-Recovery-Lifecycle.md",
+      "sectionPrefix": "VAULTHELP-002",
+      "sources": ["src/utils/constants.ts"]
+    },
+    {
+      "owner": "03-architecture/Polling-and-Expiry-Scheduling.md",
+      "sectionPrefix": "SCHEDULE-008",
+      "sources": ["src/utils/provider/provider-expiry.ts"]
+    },
+    {
+      "owner": "02-interface/Shared-Record-Controls.md",
+      "sectionPrefix": "PROVIDERHELP-001",
+      "sources": ["src/utils/provider/provider-instance.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-005",
+      "sources": ["src/utils/storage/mailbox-read-state.ts"]
+    },
+    {
+      "owner": "02-interface/Settings-Subpages.md",
+      "sectionPrefix": "PREF-UI-001",
+      "sources": ["src/features/settings/page-zoom.ts"]
+    },
+    {
+      "owner": "02-interface/Settings-Subpages.md",
+      "sectionPrefix": "PREF-UI-002",
+      "sources": ["src/features/settings/keybinding-recorder.svelte.ts"]
+    },
+    {
+      "owner": "02-interface/Settings-Subpages.md",
+      "sectionPrefix": "SETTINGS-PAGE-005",
+      "sources": ["src/features/settings/address-color.ts"]
+    },
+    {
+      "owner": "02-interface/Tag-QR-and-Confirm-Dialogs.md",
+      "sectionPrefix": "DIALOG-QR-002",
+      "sources": ["src/features/qr/qr-actions.ts"]
+    },
+    {
+      "owner": "02-interface/Navigation-and-Layout.md",
+      "sectionPrefix": "SHELL-003",
+      "sources": ["src/features/address/message-tabs.ts"]
+    },
+    {
+      "owner": "02-interface/Navigation-and-Layout.md",
+      "sectionPrefix": "NAV-SELECTION-001",
+      "sources": ["src/utils/ui/selection-api.ts", "src/utils/ui/selection-registry.ts"]
+    },
+    {
+      "owner": "02-interface/Navigation-and-Layout.md",
+      "sectionPrefix": "NAV-001",
+      "sources": ["src/ui/blocks/layout/layout-store.svelte.ts"]
+    },
+    {
+      "owner": "02-interface/Design-System.md",
+      "sectionPrefix": "DS-001",
+      "sources": ["src/styles.css", "src/styles/theme.css"]
+    },
+    {
+      "owner": "02-interface/Design-System.md",
+      "sectionPrefix": "DS-002",
+      "sources": ["src/utils/i18n/locale-font-scale.ts"]
+    },
+    {
+      "owner": "02-interface/Design-System.md",
+      "sectionPrefix": "DS-003",
+      "sources": ["src/styles/scroll-gutters.css"]
+    },
+    {
+      "owner": "02-interface/Design-System.md",
+      "sectionPrefix": "DS-004",
+      "sources": ["src/utils/ui/responsive-button-layout.ts"]
+    },
+    {
+      "owner": "02-interface/Design-System.md",
+      "sectionPrefix": "DS-005",
+      "sources": ["src/styles/action-controls.css"]
+    },
+    {
+      "owner": "02-interface/Design-System.md",
+      "sectionPrefix": "DS-006",
+      "sources": ["src/utils/ui/breakpoints.ts", "src/utils/ui/icon-variants.ts"]
+    },
+    {
+      "owner": "02-interface/Design-System.md",
+      "sectionPrefix": "DS-007",
+      "sources": ["src/utils/ui/elevation.ts", "src/utils/ui/portal-layers.ts"]
+    },
+    {
+      "owner": "02-interface/Design-System.md",
+      "sectionPrefix": "DS-008",
+      "sources": [
+        "src/utils/theme/theme-generator.ts",
+        "src/utils/theme/color-utils.ts",
+        "src/ui/blocks/layout/use-theme.svelte.ts",
+        "src/features/theme/theme-actions.ts"
+      ]
+    },
+    {
+      "owner": "02-interface/Favicon-and-Avatar-Behavior.md",
+      "sectionPrefix": "IMAGE-001",
+      "sources": ["src/utils/ui/favicon.ts", "src/utils/ui/favicon-content-type.ts"]
+    },
+    {
+      "owner": "02-interface/Favicon-and-Avatar-Behavior.md",
+      "sectionPrefix": "IMAGE-004",
+      "sources": ["src/utils/theme/avatar-color.ts", "src/utils/theme/default-avatar.ts"]
+    },
+    {
+      "owner": "03-architecture/Color-Solver.md",
+      "sectionPrefix": "COLOR-001",
+      "sources": ["src/utils/theme/material-color-utils.ts"]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "REQ-SEC-001",
+      "sources": ["src/utils/content/content-message-guard.ts"]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "REQ-SEC-003",
+      "sources": ["src/utils/ui/gesture-token.ts"]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "REQ-SEC-007",
+      "sources": ["src/utils/email/sanitize-html.ts"]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "REQ-SEC-009",
+      "sources": [
+        "src/utils/logger.ts",
+        "src/utils/log-redaction.ts",
+        "src/utils/content/content-logger.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "REQ-SEC-011",
+      "sources": ["src/utils/security/dom-guard.ts"]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "REQ-SEC-012",
+      "sources": ["src/utils/canonical-json.ts"]
+    },
+    {
+      "owner": "03-architecture/Vault-Key-and-Recovery-Lifecycle.md",
+      "sectionPrefix": "VAULTHELP-001",
+      "sources": ["src/utils/security/crypto.ts"]
+    },
+    {
+      "owner": "03-architecture/Vault-Key-and-Recovery-Lifecycle.md",
+      "sectionPrefix": "VAULTHELP-004",
+      "sources": ["src/utils/storage/vault-lock.ts"]
+    },
+    {
+      "owner": "04-engineering/Provider-HTTP-and-AI-Detection-Assertions.md",
+      "sectionPrefix": "MAILAI-001",
+      "sources": ["src/utils/email/email-service.ts"]
+    },
+    {
+      "owner": "04-engineering/Localization-Build-and-Fit.md",
+      "sectionPrefix": "LOCALEBUILD-001",
+      "sources": ["src/utils/i18n/packed-locale.ts"]
+    },
+    {
+      "owner": "04-engineering/Locale-Graph-and-Palette-Generation.md",
+      "sectionPrefix": "LOCALEGEN-004",
+      "sources": ["src/utils/content/content-default-theme-colors.ts"]
+    },
+    {
+      "owner": "04-engineering/Icon-References-and-Vocabulary-Registry.md",
+      "sectionPrefix": "ICONCHECK-001",
+      "sources": ["src/ui/components/icons/icon-names.ts"]
+    },
+    {
+      "owner": "04-engineering/Audit-Version-and-Type-Coverage.md",
+      "sectionPrefix": "BUILDHELP-002",
+      "sources": ["src/utils/version-sanitize.ts"]
+    },
+    {
+      "owner": "04-engineering/Browser-Preview-Transport-and-Assertions.md",
+      "sectionPrefix": "PREVIEWASSERT-002",
+      "sources": ["src/utils/browser/preview-api.ts"]
+    },
+    {
+      "owner": "04-engineering/Web-Demo-and-Browser-Identity-Assertions.md",
+      "sectionPrefix": "DEMOBROWSER-002",
+      "sources": [
+        "src/web-demo/bootstrap.ts",
+        "src/web-demo/broker.ts",
+        "src/web-demo/sample.ts",
+        "src/web-demo/shell.ts",
+        "src/web-demo/demo.css"
+      ]
+    },
+    {
+      "owner": "04-engineering/Web-Demo-and-Browser-Identity-Assertions.md",
+      "sectionPrefix": "DEMOBROWSER-004",
+      "sources": ["src/utils/content/user-agent.ts"]
+    },
+    {
+      "owner": "04-engineering/Browser-Preview-Transport-and-Assertions.md",
+      "sectionPrefix": "PREVIEWASSERT-001",
+      "sources": ["src/web-demo/seed.ts"]
+    },
+    {
+      "owner": "04-engineering/Mail-Ingest-and-Remaining-Helper-Assertions.md",
+      "sectionPrefix": "INGESTASSERT-004",
+      "sources": ["src/features/address/promotional-email-detector.ts"]
+    },
+    {
+      "owner": "03-architecture/Verification-Records-and-Preferences.md",
+      "sectionPrefix": "VERHELP-003",
+      "sources": ["src/features/address/verification-items.ts"]
+    },
+    {
+      "owner": "03-architecture/Verification-Records-and-Preferences.md",
+      "sectionPrefix": "VERHELP-006",
+      "sources": ["src/features/address/use-verification-preferences.svelte.ts"]
+    },
+    {
+      "owner": "03-architecture/Verification-Records-and-Preferences.md",
+      "sectionPrefix": "VERHELP-001",
+      "sources": ["src/utils/otp/otp-code.ts"]
+    },
+    {
+      "owner": "03-architecture/Verification-Records-and-Preferences.md",
+      "sectionPrefix": "VERHELP-002",
+      "sources": ["src/utils/otp/verification-policy.ts"]
+    },
+    {
+      "owner": "03-architecture/Intelligence-Algorithms.md",
+      "sectionPrefix": "INTEL-011",
+      "sources": ["src/features/intelligence/undo-stack.ts"]
+    },
+    {
+      "owner": "02-interface/Feedback-and-Tooltips.md",
+      "sectionPrefix": "KEYBOARDUI-001",
+      "sources": [
+        "src/features/keyboard-shortcuts/shortcuts.ts",
+        "src/ui/blocks/layout/use-keyboard-tooltip.svelte.ts"
+      ]
+    },
+    {
+      "owner": "02-interface/Feedback-and-Tooltips.md",
+      "sectionPrefix": "FB-005",
+      "sources": ["src/features/keyboard-shortcuts/shortcut-discovery.ts"]
+    },
+    {
+      "owner": "02-interface/Feedback-and-Tooltips.md",
+      "sectionPrefix": "FEEDBACK-001",
+      "sources": ["src/utils/ui/toastStore.ts", "src/ui/blocks/layout/use-toast.ts"]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-014",
+      "sources": [
+        "src/features/navigation/navbar-preferences.ts",
+        "src/features/settings/use-extension-storage-sync.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-015",
+      "sources": ["src/ui/blocks/layout/use-layout-measurement.svelte.ts"]
+    },
+    {
+      "owner": "03-architecture/Navigation-and-Preparation-Support.md",
+      "sectionPrefix": "PREPHELP-001",
+      "sources": ["src/features/onboarding/onboarding-actions.ts"]
+    },
+    {
+      "owner": "03-architecture/Navigation-and-Preparation-Support.md",
+      "sectionPrefix": "NAVHELP-003",
+      "sources": ["src/ui/blocks/layout/navigation-helpers.ts"]
+    },
+    {
+      "owner": "03-architecture/Residual-UI-Adapters-and-Static-Contracts.md",
+      "sectionPrefix": "UIADAPTER-005",
+      "sources": [
+        "src/features/product-tour/tour-steps.ts",
+        "src/ui/blocks/feedback/toast-types.ts",
+        "src/ui/blocks/layout/addresses-list-pane-props.ts",
+        "src/ui/blocks/layout/settings-view-props.ts",
+        "src/ui/blocks/mail/filter-list-props.ts",
+        "src/ui/blocks/overlays/palette-command-types.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Residual-UI-Adapters-and-Static-Contracts.md",
+      "sectionPrefix": "UIADAPTER-003",
+      "sources": ["src/ui/components/icons/icon-svg.ts", "src/utils/content/content-typography.ts"]
+    },
+    {
+      "owner": "03-architecture/Residual-UI-Adapters-and-Static-Contracts.md",
+      "sectionPrefix": "UIADAPTER-004",
+      "sources": ["src/ui/views/autofill/login-health-ui.ts"]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-004",
+      "sources": ["src/ui/blocks/layout/use-address-tags.svelte.ts"]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-005",
+      "sources": [
+        "src/ui/blocks/layout/use-confirm-dialog.svelte.ts",
+        "src/ui/blocks/layout/use-layout-overlays.svelte.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-006",
+      "sources": ["src/features/settings/blocklist-settings.ts"]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-007",
+      "sources": [
+        "src/features/settings/product-tour.ts",
+        "src/features/product-tour/tour-storage.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-008",
+      "sources": ["src/utils/dom/selector-hint.ts"]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-010",
+      "sources": ["src/features/settings/use-common-setters.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-008",
+      "sources": ["src/ui/blocks/layout/use-retention-cleanup.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-009",
+      "sources": ["src/utils/perf/perf-marks.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-003",
+      "sources": [
+        "src/features/intelligence/address-usage.ts",
+        "src/utils/provider/site-email-domains.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-002",
+      "sources": ["src/utils/provider/blocked-temp-mail-sites.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Bridge-and-DOM-Discovery.md",
+      "sectionPrefix": "BRIDGEHELP-001",
+      "sources": ["src/utils/content/content-bg-bridge.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Bridge-and-DOM-Discovery.md",
+      "sectionPrefix": "BRIDGEHELP-003",
+      "sources": ["src/utils/content/site-privacy-settings.ts"]
+    },
+    {
+      "owner": "03-architecture/Activity-Accounting-and-Recovery.md",
+      "sectionPrefix": "ACTHELP-001",
+      "sources": ["src/utils/activity/activity-tracker.ts"]
+    },
+    {
+      "owner": "03-architecture/Activity-Accounting-and-Recovery.md",
+      "sectionPrefix": "ACTHELP-002",
+      "sources": ["src/utils/activity/activity-history.ts"]
+    },
+    {
+      "owner": "03-architecture/Activity-Accounting-and-Recovery.md",
+      "sectionPrefix": "ACTHELP-008",
+      "sources": ["src/utils/activity/action-history.ts"]
+    },
+    {
+      "owner": "03-architecture/Tag-Identity-and-Persistence.md",
+      "sectionPrefix": "TAGHELP-001",
+      "sources": ["src/utils/address/address-tags.ts"]
+    },
+    {
+      "owner": "03-architecture/Tag-Identity-and-Persistence.md",
+      "sectionPrefix": "TAGHELP-005",
+      "sources": ["src/features/tags/tag-actions.ts"]
+    },
+    {
+      "owner": "03-architecture/Tag-Identity-and-Persistence.md",
+      "sectionPrefix": "TAGHELP-007",
+      "sources": ["src/utils/ui/tag-pill-fit.ts"]
+    },
+    {
+      "owner": "03-architecture/Error-Transport-and-Rendering.md",
+      "sectionPrefix": "ERRORHELP-003",
+      "sources": ["src/utils/content/content-errors.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-001",
+      "sources": ["src/utils/email/email-mapper.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-002",
+      "sources": ["src/utils/otp/otp-magic-expiry.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-003",
+      "sources": ["src/utils/email/email-links.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-004",
+      "sources": ["src/utils/email/html-scan.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-005",
+      "sources": ["src/utils/email/body-preview.ts", "src/utils/email/sender-avatars.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-008",
+      "sources": ["src/utils/email/email-threads.ts", "src/utils/email/decode-html-entities.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-009",
+      "sources": ["src/utils/email/csv-export.ts"]
+    },
+    {
+      "owner": "03-architecture/Notification-Delivery.md",
+      "sectionPrefix": "NOTIFYHELP-004",
+      "sources": [
+        "src/utils/notifications/notification-permission.ts",
+        "src/utils/notifications/notification-sound.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Notification-Delivery.md",
+      "sectionPrefix": "NOTIFY-004",
+      "sources": ["src/utils/otp/otp-auto-copy.ts"]
+    },
+    {
+      "owner": "03-architecture/Notification-Delivery.md",
+      "sectionPrefix": "NOTIFYHELP-005",
+      "sources": ["src/utils/otp/otp-cache.ts"]
+    },
+    {
+      "owner": "03-architecture/Search-and-Filter-Support.md",
+      "sectionPrefix": "SEARCHHELP-001",
+      "sources": ["src/utils/search/search-shortcuts.ts"]
+    },
+    {
+      "owner": "03-architecture/Search-and-Filter-Support.md",
+      "sectionPrefix": "SEARCHHELP-007",
+      "sources": ["src/utils/search/search-history.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-001",
+      "sources": ["src/utils/ui/virtual-list.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-002",
+      "sources": ["src/utils/ui/pull-to-refresh.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-003",
+      "sources": ["src/utils/ui/horizontal-wheel-scroll.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-004",
+      "sources": [
+        "src/utils/ui/gesture-selection.ts",
+        "src/utils/ui/selection-keyboard.ts",
+        "src/utils/ui/selection-row-cursor.ts",
+        "src/ui/blocks/layout/use-selection-keyboard.svelte.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-005",
+      "sources": ["src/utils/ui/resize-observer.ts", "src/utils/ui/scroll-gutters.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-006",
+      "sources": ["src/utils/ui/fit-label-font.ts", "src/utils/ui/action-pill-spacing.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-007",
+      "sources": ["src/utils/ui/focusTrap.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-009",
+      "sources": ["src/utils/ui/keyboard-reorder.ts", "src/utils/ui/marquee-selection.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-010",
+      "sources": ["src/utils/ui/more-menu-layout.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-011",
+      "sources": ["src/utils/ui/dialog-density.ts", "src/utils/ui/optical-center.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-012",
+      "sources": ["src/utils/ui/dialog-lifecycle.ts", "src/utils/ui/anchored-flyout.ts"]
+    },
+    {
+      "owner": "04-engineering/Identity-and-Address-Action-Assertions.md",
+      "sectionPrefix": "RECORDACT-001",
+      "sources": ["src/features/identities/identity-actions.ts"]
+    },
+    {
+      "owner": "04-engineering/Identity-and-Address-Action-Assertions.md",
+      "sectionPrefix": "RECORDACT-002",
+      "sources": ["src/features/address/address-actions.ts"]
+    },
+    {
+      "owner": "04-engineering/Identity-and-Address-Action-Assertions.md",
+      "sectionPrefix": "RECORDACT-004",
+      "sources": [
+        "src/features/address/address-bulk-actions.ts",
+        "src/features/address/address-management.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Identity-and-Address-Action-Assertions.md",
+      "sectionPrefix": "RECORDACT-005",
+      "sources": ["src/features/address/inbox-export.ts"]
+    },
+    {
+      "owner": "03-architecture/Residual-UI-Adapters-and-Static-Contracts.md",
+      "sectionPrefix": "UIADAPTER-001",
+      "sources": [
+        "src/features/address/mailbox-filter-state.svelte.ts",
+        "src/features/address/use-search-filters.svelte.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Residual-UI-Adapters-and-Static-Contracts.md",
+      "sectionPrefix": "UIADAPTER-002",
+      "sources": [
+        "src/features/address/address-bulk-ui.ts",
+        "src/features/address/use-address-actions.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Search-and-Filter-Support.md",
+      "sectionPrefix": "SEARCHHELP-003",
+      "sources": ["src/features/address/email-filters.ts"]
+    },
+    {
+      "owner": "03-architecture/Search-and-Filter-Support.md",
+      "sectionPrefix": "SEARCHHELP-005",
+      "sources": ["src/features/address/use-saved-search-filters.ts"]
+    },
+    {
+      "owner": "03-architecture/Search-and-Filter-Support.md",
+      "sectionPrefix": "SEARCHHELP-006",
+      "sources": [
+        "src/features/address/use-email-filters.ts",
+        "src/features/address/search-filter-controller.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/UI-Startup-and-Synchronization.md",
+      "sectionPrefix": "SYNC-001",
+      "sources": ["src/features/address/email-sync.ts"]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-010",
+      "sources": ["src/features/address/mailbox-read-state.ts"]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-012",
+      "sources": ["src/features/address/email-bulk-ui.ts"]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-013",
+      "sources": ["src/features/address/address-detail-operations.ts"]
+    },
+    {
+      "owner": "03-architecture/Automation-Rules-and-Deadlines.md",
+      "sectionPrefix": "AUTOHELP-001",
+      "sources": [
+        "src/features/address/mailbox-rule-validation.ts",
+        "src/features/intelligence/rule-validation.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Automation-Rules-and-Deadlines.md",
+      "sectionPrefix": "AUTOHELP-002",
+      "sources": [
+        "src/features/address/mailbox-rules.ts",
+        "src/features/intelligence/site-rules.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-008",
+      "sources": ["src/features/address/provider-failover.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-007",
+      "sources": ["src/features/navigation/form-detection-controller.ts"]
+    },
+    {
+      "owner": "03-architecture/Activity-Accounting-and-Recovery.md",
+      "sectionPrefix": "ACTHELP-006",
+      "sources": [
+        "src/features/analytics/analytics-actions.ts",
+        "src/features/analytics/use-analytics-actions.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Activity-Accounting-and-Recovery.md",
+      "sectionPrefix": "ACTHELP-007",
+      "sources": [
+        "src/features/analytics/dialog-visit-observer.ts",
+        "src/features/analytics/visit-tracker.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-010",
+      "sources": ["src/features/archived-mail/archived-actions.ts"]
+    },
+    {
+      "owner": "01-product/Mail-Rules-and-Libraries.md",
+      "sectionPrefix": "LIBRARYHELP-001",
+      "sources": ["src/features/attachments/attachment-library.ts"]
+    },
+    {
+      "owner": "01-product/Mail-Rules-and-Libraries.md",
+      "sectionPrefix": "LIBRARYHELP-003",
+      "sources": ["src/features/login-info/related-messages.ts"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-002",
+      "sources": ["src/features/intelligence/a11y-fields.ts"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-001",
+      "sources": ["src/features/intelligence/smart-settings.ts"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-004",
+      "sources": ["src/features/intelligence/form-score.ts"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-005",
+      "sources": ["src/features/intelligence/autofill-plan.ts"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-006",
+      "sources": ["src/features/intelligence/field-maps.ts"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-009",
+      "sources": [
+        "src/features/intelligence/fill-timing.ts",
+        "src/features/intelligence/dry-run.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-010",
+      "sources": ["src/features/intelligence/blocklist-learn.ts"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-011",
+      "sources": [
+        "src/features/intelligence/conflict-regexes.ts",
+        "src/features/intelligence/conflict-watch.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Intelligence-Algorithms.md",
+      "sectionPrefix": "INTEL-009",
+      "sources": ["src/features/intelligence/active-inbox-meta.ts"]
+    },
+    {
+      "owner": "03-architecture/Signup-State-and-Routing.md",
+      "sectionPrefix": "JOURNEY-001",
+      "sources": ["src/features/intelligence/identity-router.ts"]
+    },
+    {
+      "owner": "03-architecture/Signup-State-and-Routing.md",
+      "sectionPrefix": "JOURNEY-002",
+      "sources": ["src/features/intelligence/provider-health.ts"]
+    },
+    {
+      "owner": "03-architecture/Signup-State-and-Routing.md",
+      "sectionPrefix": "JOURNEY-003",
+      "sources": ["src/features/intelligence/wizard-session.ts"]
+    },
+    {
+      "owner": "03-architecture/Signup-State-and-Routing.md",
+      "sectionPrefix": "JOURNEY-005",
+      "sources": ["src/features/intelligence/signup-attempts.ts"]
+    },
+    {
+      "owner": "03-architecture/Signup-State-and-Routing.md",
+      "sectionPrefix": "JOURNEY-008",
+      "sources": [
+        "src/features/intelligence/signup-page.ts",
+        "src/features/intelligence/signup-state.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Signup-State-and-Routing.md",
+      "sectionPrefix": "JOURNEY-009",
+      "sources": ["src/features/intelligence/submit-action.ts"]
+    },
+    {
+      "owner": "03-architecture/Signup-State-and-Routing.md",
+      "sectionPrefix": "JOURNEY-011",
+      "sources": ["src/features/intelligence/site-memory.ts"]
+    },
+    {
+      "owner": "03-architecture/Signup-State-and-Routing.md",
+      "sectionPrefix": "JOURNEY-012",
+      "sources": ["src/features/intelligence/freshness.ts"]
+    },
+    {
+      "owner": "03-architecture/Notification-Delivery.md",
+      "sectionPrefix": "NOTIFY-001",
+      "sources": ["src/features/intelligence/notification-policy.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Bridge-and-DOM-Discovery.md",
+      "sectionPrefix": "BRIDGEHELP-007",
+      "sources": ["src/features/intelligence/dom-pierce.ts"]
+    },
+    {
+      "owner": "03-architecture/Username-and-Email-Recovery.md",
+      "sectionPrefix": "RECOVER-005",
+      "sources": ["src/features/intelligence/site-email-rejections.ts"]
+    },
+    {
+      "owner": "03-architecture/Saved-Login-Support.md",
+      "sectionPrefix": "LOGINHELP-001",
+      "sources": ["src/features/login-info/saved-login-credentials.ts"]
+    },
+    {
+      "owner": "03-architecture/Saved-Login-Support.md",
+      "sectionPrefix": "LOGINHELP-002",
+      "sources": ["src/features/login-info/login-actions.ts"]
+    },
+    {
+      "owner": "03-architecture/Saved-Login-Support.md",
+      "sectionPrefix": "LOGINHELP-006",
+      "sources": ["src/features/login-info/policy-review.ts"]
+    },
+    {
+      "owner": "03-architecture/Saved-Login-Support.md",
+      "sectionPrefix": "LOGINHELP-007",
+      "sources": ["src/features/login-info/login-auditor.ts"]
+    },
+    {
+      "owner": "03-architecture/Navigation-and-Preparation-Support.md",
+      "sectionPrefix": "NAVHELP-001",
+      "sources": ["src/features/navigation/view-handoff.ts"]
+    },
+    {
+      "owner": "03-architecture/Navigation-and-Preparation-Support.md",
+      "sectionPrefix": "NAVHELP-004",
+      "sources": ["src/features/navigation/app-state-restore.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Bridge-and-DOM-Discovery.md",
+      "sectionPrefix": "BRIDGEHELP-006",
+      "sources": ["src/features/navigation/reload-required-tabs.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-011",
+      "sources": ["src/utils/email/email-body-zoom.ts"]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-007",
+      "sources": ["src/utils/email/print-email.ts", "src/features/navigation/print-intent.ts"]
+    },
+    {
+      "owner": "03-architecture/Activity-Accounting-and-Recovery.md",
+      "sectionPrefix": "ACTHELP-005",
+      "sources": ["src/entrypoints/background/address/analytics.ts"]
+    },
+    {
+      "owner": "03-architecture/Notification-Delivery.md",
+      "sectionPrefix": "NOTIFYHELP-005",
+      "sources": ["src/entrypoints/background/address/latest-otp-shortcut.ts"]
+    },
+    {
+      "owner": "03-architecture/Runtime-Handler-Contracts.md",
+      "sectionPrefix": "RPC-009",
+      "sources": ["src/entrypoints/background/credentials/session-credentials.ts"]
+    },
+    {
+      "owner": "04-engineering/Web-Demo-and-Browser-Identity-Assertions.md",
+      "sectionPrefix": "DEMOBROWSER-004",
+      "sources": ["src/entrypoints/background/apply-user-agent-spoof.ts"]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "REQ-SEC-010",
+      "sources": ["src/utils/security/client-ip.ts"]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-009",
+      "sources": ["src/utils/provider/connectivity-log.ts"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-002",
+      "sources": ["src/utils/security/dom-safe.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-007",
+      "sources": ["src/features/navigation/url-utils.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-008",
+      "sources": ["src/features/backup/backup-export-status.ts"]
+    },
+    {
+      "owner": "03-architecture/Residual-UI-Adapters-and-Static-Contracts.md",
+      "sectionPrefix": "UIADAPTER-005",
+      "sources": [
+        "src/ui/views/mailbox/MailboxView.nav.ts",
+        "src/ui/views/addresses/AddressesView.nav.ts",
+        "src/ui/views/autofill/AutofillView.nav.ts",
+        "src/ui/views/OrganizeView.nav.ts",
+        "src/ui/views/AutomationView.nav.ts",
+        "src/ui/views/ActivityView.nav.ts",
+        "src/ui/views/SettingsView.nav.ts",
+        "src/ui/views/AboutView.nav.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-007",
+      "sources": [
+        "src/utils/ui/bottom-sheet-preference.ts",
+        "src/utils/ui/reduced-motion.svelte.ts"
+      ]
+    },
+    {
+      "owner": "01-product/Settings-Diagnostics-and-Demo.md",
+      "sectionPrefix": "SET-001",
+      "sources": ["src/config/domain-policy.jsonc"]
+    },
+    {
+      "owner": "04-engineering/Detector-Extraction-and-Corpus-Assertions.md",
+      "sectionPrefix": "DETECTASSERT-001",
+      "sources": [
+        "src/entrypoints/background/parsing/otp.ts",
+        "src/entrypoints/background/parsing/magic-link.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-001",
+      "sources": ["src/utils/validation.ts"]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-002",
+      "sources": ["src/utils/security/root-domain.ts"]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-003",
+      "sources": ["src/utils/storage/stored-prefs-sync.ts"]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-004",
+      "sources": [
+        "src/ui/components/composites/fab-action-store.ts",
+        "src/ui/components/composites/tabs-sidebar-store.ts",
+        "src/ui/components/composites/view-header-store.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-005",
+      "sources": [
+        "src/utils/address/address-status.ts",
+        "src/entrypoints/content/shared/address-liveness.ts",
+        "src/utils/storage/storage-shape-guards.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-006",
+      "sources": ["src/features/intelligence/inbox-lifecycle.ts"]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-007",
+      "sources": ["src/utils/theme/avatar-initials.ts", "src/utils/ui/iconMapping.ts"]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-008",
+      "sources": ["src/utils/content/autofill-blocklist.ts"]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-009",
+      "sources": ["src/entrypoints/content/dom/positioning.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-001",
+      "sources": ["src/utils/ui/nav-layout.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-003",
+      "sources": ["src/utils/ui/fit-nav-pill.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-005",
+      "sources": ["src/utils/ui/row-surface.ts", "src/styles/row-surfaces.css"]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-006",
+      "sources": ["src/utils/ui/mail-row-state.ts", "src/utils/ui/avatar-size.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-007",
+      "sources": ["src/utils/time/time-store.ts"]
+    },
+    {
+      "owner": "04-engineering/Provider-DSL-Mapping-and-MIME-Assertions.md",
+      "sectionPrefix": "DSLASSERT-001",
+      "sources": ["src/utils/dsl/email-fetcher.ts"]
+    },
+    {
+      "owner": "04-engineering/Technical-Specification.md",
+      "sectionPrefix": "TECH-006",
+      "sources": [
+        "src/global.d.ts",
+        "src/utils/email/css-tree.d.ts",
+        "src/utils/security/hash-wasm-argon2.d.ts",
+        "src/entrypoints/entrypoint.ts",
+        "src/entrypoints/content-runtime.unlisted.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/UI-Startup-and-Synchronization.md",
+      "sectionPrefix": "BOOT-000",
+      "sources": [
+        "src/entrypoints/app/index.html",
+        "src/entrypoints/app/index.ts",
+        "src/entrypoints/popup/index.html",
+        "src/entrypoints/popup/index.ts",
+        "src/entrypoints/sidepanel/index.html",
+        "src/entrypoints/sidepanel/index.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-001",
+      "sources": ["src/utils/storage/storage-repository.ts"]
+    },
+    {
+      "owner": "03-architecture/Intelligence-Algorithms.md",
+      "sectionPrefix": "INTEL-010",
+      "sources": ["src/features/intelligence/storage.ts"]
+    },
+    {
+      "owner": "04-engineering/Technical-Specification.md",
+      "sectionPrefix": "TECH-007",
+      "sources": ["src/features/intelligence/index.ts", "src/ui/components/primitives/index.ts"]
+    },
+    {
+      "owner": "03-architecture/UI-Startup-and-Synchronization.md",
+      "sectionPrefix": "BOOT-003",
+      "sources": ["src/ui/blocks/layout/lazy-view.svelte.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-008",
+      "sources": ["src/ui/detail-toolbar.ts"]
+    },
+    {
+      "owner": "02-interface/UI-Specification.md",
+      "sectionPrefix": "Screen identifiers",
+      "sources": ["src/ui/views/view-registry.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-009",
+      "sources": ["src/utils/concurrency.ts", "src/utils/array-utils.ts"]
+    },
+    {
+      "owner": "02-interface/Address-Workspace.md",
+      "sectionPrefix": "ORDERHELP-001",
+      "sources": ["src/features/address/address-list-order.ts"]
+    },
+    {
+      "owner": "04-engineering/Storage-Cache-and-Undo-Audits.md",
+      "sectionPrefix": "STORECHECK-001",
+      "sources": ["src/utils/storage/undo-generation.ts", "src/features/address/undo-generation.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-003",
+      "sources": ["src/utils/email/email-label-key.ts", "src/utils/email/email-star-key.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-004",
+      "sources": ["src/utils/storage/email-labels-store.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "LABELHELP-003",
+      "sources": ["src/utils/email/email-label-catalog.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "LABELHELP-004",
+      "sources": ["src/features/address/label-usage.ts", "src/features/address/display-labels.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-006",
+      "sources": ["src/features/address/archived-overflow.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-007",
+      "sources": ["src/utils/security/login-credential-normalization.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-010",
+      "sources": ["src/utils/storage/storage-snapshot.ts"]
+    },
+    {
+      "owner": "03-architecture/Network-Probes-and-Redirects.md",
+      "sectionPrefix": "NETHELP-001",
+      "sources": ["src/utils/provider/ping-service.ts"]
+    },
+    {
+      "owner": "03-architecture/Network-Probes-and-Redirects.md",
+      "sectionPrefix": "NETHELP-004",
+      "sources": ["src/utils/security/safe-fetch.ts"]
+    },
+    {
+      "owner": "03-architecture/Network-Probes-and-Redirects.md",
+      "sectionPrefix": "NETHELP-008",
+      "sources": ["src/utils/browser/browser-details.ts"]
+    },
+    {
+      "owner": "03-architecture/Network-Probes-and-Redirects.md",
+      "sectionPrefix": "NETHELP-009",
+      "sources": ["src/utils/provider/instance-validation.ts"]
+    },
+    {
+      "owner": "03-architecture/Concurrency-and-Storage-Primitives.md",
+      "sectionPrefix": "LOCKHELP-001",
+      "sources": ["src/utils/mutex.ts"]
+    },
+    {
+      "owner": "03-architecture/Concurrency-and-Storage-Primitives.md",
+      "sectionPrefix": "WRITEHELP-001",
+      "sources": ["src/utils/storage/storage-write.ts"]
+    },
+    {
+      "owner": "03-architecture/Concurrency-and-Storage-Primitives.md",
+      "sectionPrefix": "READHELP-004",
+      "sources": ["src/utils/perf/coalescer-stats.ts"]
+    },
+    {
+      "owner": "03-architecture/Concurrency-and-Storage-Primitives.md",
+      "sectionPrefix": "RMWHELP-001",
+      "sources": ["src/utils/storage/rmw.ts"]
+    },
+    {
+      "owner": "03-architecture/Storage-Maintenance-and-Quota.md",
+      "sectionPrefix": "HYGIENE-001",
+      "sources": ["src/utils/storage/storage-hygiene.ts"]
+    },
+    {
+      "owner": "03-architecture/Storage-Maintenance-and-Quota.md",
+      "sectionPrefix": "HYGIENE-007",
+      "sources": ["src/utils/storage/storageMonitor.ts"]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-001",
+      "sources": ["src/utils/provider/provider-validation.ts"]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-002",
+      "sources": ["src/utils/provider/instance-manager.ts"]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-003",
+      "sources": ["src/features/address/reauthenticate-address.ts"]
+    },
+    {
+      "owner": "03-architecture/Localization-and-Time.md",
+      "sectionPrefix": "LOCALEHELP-001",
+      "sources": ["src/utils/i18n/i18n-utils.ts", "src/utils/i18n/i18n-background.ts"]
+    },
+    {
+      "owner": "03-architecture/Localization-and-Time.md",
+      "sectionPrefix": "LOCALEHELP-002",
+      "sources": ["src/utils/i18n/i18n-shared.ts"]
+    },
+    {
+      "owner": "03-architecture/Localization-and-Time.md",
+      "sectionPrefix": "LOCALEHELP-003",
+      "sources": ["src/utils/i18n/i18n.ts", "src/utils/i18n/view-display-names.ts"]
+    },
+    {
+      "owner": "03-architecture/Localization-and-Time.md",
+      "sectionPrefix": "LOCALEHELP-004",
+      "sources": ["src/utils/i18n/content-i18n.ts"]
+    },
+    {
+      "owner": "03-architecture/Localization-and-Time.md",
+      "sectionPrefix": "LOCALEHELP-005",
+      "sources": ["src/utils/i18n/i18n-plural.ts"]
+    },
+    {
+      "owner": "03-architecture/Localization-and-Time.md",
+      "sectionPrefix": "LOCALEHELP-006",
+      "sources": ["src/utils/time/time.ts", "src/utils/time/time-format.ts"]
+    },
+    {
+      "owner": "03-architecture/Generated-Data-and-Authenticators.md",
+      "sectionPrefix": "GENHELP-001",
+      "sources": ["src/utils/security/secure-random.ts"]
+    },
+    {
+      "owner": "03-architecture/Generated-Data-and-Authenticators.md",
+      "sectionPrefix": "GENHELP-002",
+      "sources": ["src/entrypoints/content/autofill/generators.ts"]
+    },
+    {
+      "owner": "03-architecture/Generated-Data-and-Authenticators.md",
+      "sectionPrefix": "GENHELP-005",
+      "sources": ["src/entrypoints/content/shared/storage-reads.ts"]
+    },
+    {
+      "owner": "03-architecture/Generated-Data-and-Authenticators.md",
+      "sectionPrefix": "GENHELP-006",
+      "sources": ["src/features/intelligence/locale-fill.ts"]
+    },
+    {
+      "owner": "03-architecture/Generated-Data-and-Authenticators.md",
+      "sectionPrefix": "GENHELP-007",
+      "sources": ["src/utils/i18n/locale-profile.ts"]
+    },
+    {
+      "owner": "03-architecture/Generated-Data-and-Authenticators.md",
+      "sectionPrefix": "GENHELP-009",
+      "sources": ["src/utils/otp/totp.ts"]
+    },
+    {
+      "owner": "03-architecture/Clipboard-Lifecycle-and-Verification.md",
+      "sectionPrefix": "CLIPHELP-001",
+      "sources": ["src/utils/clipboard/clipboard-settings.ts", "src/utils/clipboard/clipboard.ts"]
+    },
+    {
+      "owner": "03-architecture/Clipboard-Lifecycle-and-Verification.md",
+      "sectionPrefix": "CLIPHELP-006",
+      "sources": [
+        "src/utils/clipboard/clipboard-purge-status.ts",
+        "src/utils/clipboard/clear-clipboard.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Error-Transport-and-Rendering.md",
+      "sectionPrefix": "ERRORHELP-001",
+      "sources": ["src/utils/errors.ts"]
+    },
+    {
+      "owner": "03-architecture/Shared-Interaction-Algorithms.md",
+      "sectionPrefix": "UI-ALG-008",
+      "sources": ["src/utils/ui/sidebar-fab.ts", "src/utils/ui/shared-ui.ts"]
+    },
+    {
+      "owner": "03-architecture/State-Management.md",
+      "sectionPrefix": "STATE-015",
+      "sources": ["src/utils/ui/layout-state-store.ts"]
+    },
+    {
+      "owner": "01-product/Provider-and-Address-Lifecycle.md",
+      "sectionPrefix": "FEAT-001",
+      "sources": ["src/config/providers.jsonc", "src/config/providers.schema.jsonc"]
+    },
+    {
+      "owner": "03-architecture/Autofill-Field-Planning.md",
+      "sectionPrefix": "FIELDPLAN-008",
+      "sources": [
+        "src/config/identity-field-maps.jsonc",
+        "src/features/intelligence/domain-field-overrides.ts"
+      ]
+    },
+    {
+      "owner": "01-product/Provider-and-Address-Lifecycle.md",
+      "sectionPrefix": "FEAT-002",
+      "sources": ["src/entrypoints/background/address/address-manager.ts"]
+    },
+    {
+      "owner": "01-product/Mail-Rules-and-Libraries.md",
+      "sectionPrefix": "FEAT-019",
+      "sources": ["src/entrypoints/background/address/email-storage.ts"]
+    },
+    {
+      "owner": "03-architecture/Polling-and-Expiry-Scheduling.md",
+      "sectionPrefix": "SCHEDULE-001",
+      "sources": ["src/entrypoints/background/address/periodic-checks.ts"]
+    },
+    {
+      "owner": "03-architecture/Polling-and-Expiry-Scheduling.md",
+      "sectionPrefix": "SCHEDULE-005",
+      "sources": ["src/entrypoints/background/address/expiry-alarms.ts"]
+    },
+    {
+      "owner": "01-product/Provider-and-Address-Lifecycle.md",
+      "sectionPrefix": "FEAT-004",
+      "sources": ["src/entrypoints/background/address/expiry-manager.ts"]
+    },
+    {
+      "owner": "03-architecture/Polling-and-Expiry-Scheduling.md",
+      "sectionPrefix": "SCHEDULE-007",
+      "sources": ["src/entrypoints/background/address/renewal-retry.ts"]
+    },
+    {
+      "owner": "03-architecture/Navigation-and-Preparation-Support.md",
+      "sectionPrefix": "PREPHELP-001",
+      "sources": ["src/entrypoints/background/address/onboarding-preparation.ts"]
+    },
+    {
+      "owner": "03-architecture/Host-DOM-and-OTP-Support.md",
+      "sectionPrefix": "HOSTDOM-005",
+      "sources": ["src/entrypoints/background/address/otp-broadcast.ts"]
+    },
+    {
+      "owner": "03-architecture/Username-and-Email-Recovery.md",
+      "sectionPrefix": "RECOVER-004",
+      "sources": ["src/entrypoints/background/credentials/username-recovery.ts"]
+    },
+    {
+      "owner": "01-product/Runtime-Surfaces.md",
+      "sectionPrefix": "Background ownership",
+      "sources": ["src/entrypoints/background/index.ts"]
+    },
+    {
+      "owner": "01-product/Runtime-Surfaces.md",
+      "sectionPrefix": "Commands and frame readiness",
+      "sources": ["src/entrypoints/background/tab-autofill.ts"]
+    },
+    {
+      "owner": "03-architecture/Runtime-Handler-Contracts.md",
+      "sectionPrefix": "RPC-001",
+      "sources": ["src/entrypoints/background/runtime/message-handler.ts"]
+    },
+    {
+      "owner": "04-engineering/Provider-HTTP-and-AI-Detection-Assertions.md",
+      "sectionPrefix": "MAILAI-005",
+      "sources": ["src/entrypoints/background/parsing/ai-detection.ts"]
+    },
+    {
+      "owner": "04-engineering/WebMCP-Tool-Assertion-Boundaries.md",
+      "sectionPrefix": "TOOLASSERT-001",
+      "sources": ["src/entrypoints/background/webmcp/tools.ts"]
+    },
+    {
+      "owner": "02-interface/Host-Autofill-Controls.md",
+      "sectionPrefix": "HOST-UI-001",
+      "sources": ["src/entrypoints/content/autofill/autofill-buttons.ts"]
+    },
+    {
+      "owner": "03-architecture/Host-DOM-and-OTP-Support.md",
+      "sectionPrefix": "HOSTDOM-001",
+      "sources": ["src/entrypoints/content/autofill/fillable.ts"]
+    },
+    {
+      "owner": "03-architecture/Host-DOM-and-OTP-Support.md",
+      "sectionPrefix": "HOSTDOM-002",
+      "sources": ["src/entrypoints/content/autofill/challenge-detector.ts"]
+    },
+    {
+      "owner": "03-architecture/Form-Discovery-and-Readiness.md",
+      "sectionPrefix": "FORMHELP-001",
+      "sources": ["src/entrypoints/content/autofill/form-detector.ts"]
+    },
+    {
+      "owner": "01-product/Autofill-and-Signup.md",
+      "sectionPrefix": "FILL-001",
+      "sources": ["src/entrypoints/content/autofill/form-filler.ts"]
+    },
+    {
+      "owner": "04-engineering/OTP-Fill-Watcher-and-Submit-Guard-Assertions.md",
+      "sectionPrefix": "OTPASSERT-004",
+      "sources": ["src/entrypoints/content/autofill/submit-destination.ts"]
+    },
+    {
+      "owner": "03-architecture/Username-and-Email-Recovery.md",
+      "sectionPrefix": "RECOVER-001",
+      "sources": ["src/entrypoints/content/autofill/username-recovery.ts"]
+    },
+    {
+      "owner": "03-architecture/Host-DOM-and-OTP-Support.md",
+      "sectionPrefix": "HOSTDOM-003",
+      "sources": ["src/entrypoints/content/autofill/username-recovery-model.ts"]
+    },
+    {
+      "owner": "03-architecture/Username-and-Email-Recovery.md",
+      "sectionPrefix": "RECOVER-006",
+      "sources": ["src/entrypoints/content/autofill/email-domain-recovery.ts"]
+    },
+    {
+      "owner": "03-architecture/Form-Discovery-and-Readiness.md",
+      "sectionPrefix": "FORMHELP-005",
+      "sources": ["src/entrypoints/content/index.ts"]
+    },
+    {
+      "owner": "03-architecture/Form-Discovery-and-Readiness.md",
+      "sectionPrefix": "FORMHELP-006",
+      "sources": [
+        "src/entrypoints/content/content-frame-gate.ts",
+        "src/entrypoints/content/content-runtime.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-002",
+      "sources": ["src/entrypoints/content/disposable/disposable-detector.ts"]
+    },
+    {
+      "owner": "03-architecture/Host-DOM-and-OTP-Support.md",
+      "sectionPrefix": "HOSTDOM-006",
+      "sources": ["src/entrypoints/content/dom/shadow-dom.ts"]
+    },
+    {
+      "owner": "03-architecture/Host-DOM-and-OTP-Support.md",
+      "sectionPrefix": "HOSTDOM-007",
+      "sources": ["src/entrypoints/content/dom/tooltip.ts"]
+    },
+    {
+      "owner": "04-engineering/OTP-Fill-Watcher-and-Submit-Guard-Assertions.md",
+      "sectionPrefix": "OTPASSERT-001",
+      "sources": ["src/entrypoints/content/otp/otp-handler.ts"]
+    },
+    {
+      "owner": "04-engineering/OTP-Fill-Watcher-and-Submit-Guard-Assertions.md",
+      "sectionPrefix": "OTPASSERT-002",
+      "sources": ["src/entrypoints/content/otp/multi-step-otp.ts"]
+    },
+    {
+      "owner": "04-engineering/OTP-Fill-Watcher-and-Submit-Guard-Assertions.md",
+      "sectionPrefix": "OTPASSERT-003",
+      "sources": ["src/entrypoints/content/otp/wait-otp-panel.ts"]
+    },
+    {
+      "owner": "03-architecture/Host-DOM-and-OTP-Support.md",
+      "sectionPrefix": "HOSTDOM-004",
+      "sources": [
+        "src/entrypoints/content/otp/otp-code.ts",
+        "src/entrypoints/content/otp/otp-recipient.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Content-Support-and-Telemetry.md",
+      "sectionPrefix": "CONTENT-HELP-004",
+      "sources": ["src/entrypoints/content/privacy/site-privacy-controls.ts"]
+    },
+    {
+      "owner": "04-engineering/Web-Demo-and-Browser-Identity-Assertions.md",
+      "sectionPrefix": "DEMOBROWSER-004",
+      "sources": ["src/entrypoints/ua-spoof.content.ts"]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "REQ-SEC-008",
+      "sources": [
+        "src/entrypoints/webmcp-bridge.content.ts",
+        "src/entrypoints/webmcp-page.unlisted.ts"
+      ]
+    }
+  ]
+}

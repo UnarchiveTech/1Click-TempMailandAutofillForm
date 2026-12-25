@@ -4,11 +4,15 @@ import { PORTAL_Z } from './portal-layers.js';
 export interface AnchoredFlyoutOptions {
   /** Defaults to the local wrapper, captured before the menu is portaled. */
   anchor?: HTMLElement | (() => HTMLElement | null);
+  /** Horizontal edge of an enclosing rail; vertical alignment stays with the trigger. */
+  inlineBoundary?: HTMLElement;
   placement?:
     | 'bottom-start'
     | 'bottom-end'
+    | 'bottom-center'
     | 'top-start'
     | 'top-end'
+    | 'top-center'
     | 'inline-start'
     | 'inline-end';
   matchWidth?: boolean;
@@ -98,7 +102,11 @@ export function anchoredFlyout(node: HTMLElement, options?: AnchoredFlyoutOption
     node.style.overflowY = 'auto';
     node.style.overscrollBehavior = 'contain';
     const placement = config.placement || 'bottom-start';
-    let left = placement.endsWith('end') !== rtl ? rect.right - width : rect.left;
+    let left = placement.endsWith('center')
+      ? rect.left + (rect.width - width) / 2
+      : placement.endsWith('end') !== rtl
+        ? rect.right - width
+        : rect.left;
     let top = rect.bottom + gap;
     let available = window.innerHeight - top - margin;
     let overlap = false;
@@ -107,15 +115,16 @@ export function anchoredFlyout(node: HTMLElement, options?: AnchoredFlyoutOption
       top = config.point.y;
       available = window.innerHeight - margin * 2;
     } else if (placement.startsWith('inline')) {
+      const boundary = config.inlineBoundary?.getBoundingClientRect() || rect;
       const preferLeft = (placement === 'inline-start') !== rtl;
-      const fitsLeft = rect.left - gap - width >= margin;
-      const fitsRight = rect.right + gap + width <= window.innerWidth - margin;
+      const fitsLeft = boundary.left - gap - width >= margin;
+      const fitsRight = boundary.right + gap + width <= window.innerWidth - margin;
       overlap = !fitsLeft && !fitsRight;
       left = overlap
         ? rect.left
         : (preferLeft && fitsLeft) || !fitsRight
-          ? rect.left - gap - width
-          : rect.right + gap;
+          ? boundary.left - gap - width
+          : boundary.right + gap;
       top = rect.top;
       available = window.innerHeight - margin * 2;
     } else {

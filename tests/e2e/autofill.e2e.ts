@@ -24,6 +24,67 @@ import type { CDPSession } from 'playwright-core';
 import type { ProbeWindow } from './closed-shadow-probe';
 import { expect, test } from './fixtures';
 
+test('account workflow review remains mandatory with ordinary preview disabled and never submits', async ({
+  demoSignupPage,
+  extensionPage,
+}, info) => {
+  const { page, cdp } = demoSignupPage;
+  await waitForButton(
+    cdp,
+    (button) => button.visible && button.cls.includes('fill-all-button'),
+    'autofill ready'
+  );
+  await extensionPage.evaluate(async () => {
+    const { smartAutofillSettings } = await chrome.storage.local.get('smartAutofillSettings');
+    await chrome.storage.local.set({
+      smartAutofillSettings: { ...smartAutofillSettings, dryRunPreview: false },
+    });
+  });
+  await page.evaluate(() => {
+    document.querySelector('form')?.addEventListener('submit', () => {
+      document.documentElement.dataset.workflowSubmitted = 'true';
+    });
+  });
+  const invoke = () =>
+    extensionPage
+      .evaluate(async (url) => {
+        const tabs = await chrome.tabs.query({});
+        const tab = tabs.find((candidate: { url?: string }) => candidate.url === url);
+        if (tab?.id === undefined) throw new Error('Test signup tab is unavailable');
+        return chrome.tabs.sendMessage(tab.id, {
+          type: 'reviewSignup',
+          domain: new URL(url).hostname,
+          email: 'demo.user@example.com',
+        });
+      }, page.url())
+      .catch((error) => ({ success: false, error: String(error) }));
+  const cancelled = invoke();
+  const cancel = await waitForButton(
+    cdp,
+    (button) => button.visible && button.text === 'Cancel',
+    'mandatory review cancellation'
+  );
+  await expect(page.locator('#email')).toHaveValue('');
+  await clickInjectedButton(page, cdp, cancel);
+  expect(await cancelled).toMatchObject({ success: false });
+  await expect(page.locator('#email')).toHaveValue('');
+  const confirmed = invoke();
+  const fill = await waitForButton(
+    cdp,
+    (button) => button.visible && button.text === 'Fill form',
+    'mandatory workflow review'
+  );
+  await expect(page.locator('#email')).toHaveValue('');
+  await page.screenshot({
+    path: info.outputPath('workflow-autofill-review.png'),
+    animations: 'disabled',
+  });
+  await clickInjectedButton(page, cdp, fill);
+  expect(await confirmed).toMatchObject({ success: true });
+  await expect(page.locator('#email')).toHaveValue('demo.user@example.com');
+  expect(await page.locator('html').getAttribute('data-workflow-submitted')).toBeNull();
+});
+
 // ── CDP helpers for the closed shadow DOM ──────────────────────────────────
 
 interface CdpNode {
@@ -136,14 +197,42 @@ async function waitForButton(
 async function clickInjectedButton(
   page: Page,
   cdp: CDPSession | Page,
-  button: ButtonInfo
+  button: ButtonInfo,
+  isTarget: (candidate: ButtonInfo) => boolean = () => true
 ): Promise<void> {
+  const matches = (candidate: ButtonInfo) =>
+    candidate.visible &&
+    candidate.title === button.title &&
+    candidate.text === button.text &&
+    isTarget(candidate);
   if (!('send' in cdp)) {
-    const { x, y, w, h } = await cdp.evaluate(
-      (id) => (globalThis as unknown as ProbeWindow).__e2eClosedShadow.scrollButton(id),
-      button.nodeId
-    );
-    await page.mouse.click(x + w / 2, y + h / 2);
+    // Match the native CDP branch: scans can replace a control between the
+    // snapshot and measurement. Re-resolve BEFORE input, never repeat a click.
+    await expect
+      .poll(async () => {
+        const current = (await listInjectedButtons(cdp)).find(matches);
+        if (!current) return false;
+        const handle = await cdp.evaluateHandle(
+          (id) => (globalThis as unknown as ProbeWindow).__e2eClosedShadow.buttonElement(id),
+          current.nodeId
+        );
+        try {
+          const element = handle.asElement();
+          if (!element) return false;
+          // Actionability waits account for fixed controls repositioned by scroll.
+          await element.click();
+          return true;
+        } catch (error) {
+          // This failure occurs during pre-input actionability checks. Other
+          // failures are never retried, and a completed click returns immediately.
+          if (error instanceof Error && /Element is not attached to the DOM/.test(error.message))
+            return false;
+          throw error;
+        } finally {
+          await handle.dispose();
+        }
+      })
+      .toBe(true);
     return;
   }
   // Resolve and measure again if a scan detached the snapshot's node. Retry
@@ -151,10 +240,7 @@ async function clickInjectedButton(
   let point = { x: 0, y: 0, w: 0, h: 0 };
   await expect
     .poll(async () => {
-      const current = (await listInjectedButtons(cdp)).find(
-        (candidate) =>
-          candidate.visible && candidate.title === button.title && candidate.text === button.text
-      );
+      const current = (await listInjectedButtons(cdp)).find(matches);
       if (!current) return false;
       try {
         const { object } = (await cdp.send('DOM.resolveNode', { nodeId: current.nodeId })) as {
@@ -198,15 +284,15 @@ test.describe('Content-script autofill on a real web page', () => {
   }, testInfo) => {
     const { page, cdp } = demoSignupPage;
     const signupUrl = page.url();
+    test.setTimeout(90_000);
     const signupDomain = new URL(signupUrl).hostname;
     const pendingUrl = new URL('/__e2e__/verify-email?next=/dashboard', signupUrl).href;
-    const confirmationUrl =
-      'https://confirmation.example.test/__e2e__/email-confirmed?token=offline-test';
-    expect(
-      await extensionPage.evaluate(() =>
-        chrome.permissions.contains({ origins: ['https://confirmation.example.test/*'] })
-      )
-    ).toBe(false);
+    const confirmation = new URL('/__e2e__/email-confirmed?token=offline-test', signupUrl);
+    confirmation.protocol = 'https:';
+    const confirmationUrl = confirmation.href;
+    const existingOrigins = await extensionPage.evaluate(async () =>
+      (await chrome.permissions.getAll()).origins?.sort()
+    );
     await page.route(pendingUrl, (route) =>
       route.fulfill({
         contentType: 'text/html',
@@ -258,7 +344,9 @@ test.describe('Content-script autofill on a real web page', () => {
     if (!original) throw new Error('Missing signup attempt');
     await page.getByRole('button', { name: 'Continue shopping' }).click();
     await page.evaluate(() =>
-      document.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true }))
+      document
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     );
     await expect.poll(async () => (await account())?.status).toBe('pending_submit');
     await page.reload();
@@ -343,9 +431,9 @@ test.describe('Content-script autofill on a real web page', () => {
         }),
       confirmationUrl
     );
-    expect(response.success).toBe(true);
-    const confirmation = await nextPage;
-    await expect(confirmation.getByText('Your email address has been confirmed.')).toBeVisible();
+    expect(response).toMatchObject({ success: true });
+    const confirmedPage = await nextPage;
+    await expect(confirmedPage.getByText('Your email address has been confirmed.')).toBeVisible();
     await expect.poll(async () => (await account())?.emailStatus).toBe('confirmed');
     expect((await account())?.notifiedAt).toBeTruthy();
     const other = await extensionPage.evaluate(async () => {
@@ -355,25 +443,43 @@ test.describe('Content-script autofill on a real web page', () => {
     });
     expect(other).toEqual({ verified: false, status: 'pending_submit' });
     const evidencePath = testInfo.outputPath('email-confirmed.png');
-    await confirmation.screenshot({ path: evidencePath });
+    expect(
+      await extensionPage.evaluate(async () => (await chrome.permissions.getAll()).origins?.sort())
+    ).toEqual(existingOrigins);
+    await confirmedPage.screenshot({ path: evidencePath });
     await testInfo.attach('offline email confirmation without an extra host permission', {
       path: evidencePath,
       contentType: 'image/png',
     });
-    await confirmation.close();
+    await confirmedPage.close();
   });
 
   test('open-shadow signup fields do not wait for the idle-frame probe', async ({
     demoSignupPage,
   }, testInfo) => {
     const { page, cdp } = demoSignupPage;
+    if (!('send' in cdp)) {
+      await page.addInitScript(() => {
+        window.setInterval = new Proxy(window.setInterval, {
+          apply(schedule, receiver, parameters) {
+            const [callback, delay, ...args] = parameters;
+            if (delay !== 8000 || typeof callback !== 'function')
+              return Reflect.apply(schedule, receiver, parameters);
+            const probe = () => {
+              performance.mark('signup-idle-probe');
+              callback(...args);
+            };
+            return Reflect.apply(schedule, receiver, [probe, delay]);
+          },
+        });
+      });
+    }
     await page.route(page.url(), (route) =>
       route.fulfill({
         contentType: 'text/html',
-        body: '<!doctype html><html><body><div id="auth"></div><script>document.getElementById("auth").attachShadow({mode:"open"}).innerHTML=\'<form><h1>Create account</h1><label>Email<input type="email" autocomplete="email"></label><label>Password<input type="password" autocomplete="new-password"></label></form>\';</script></body></html>',
+        body: '<!doctype html><html><body><div id="auth"></div><script>performance.mark("signup-fields-inserted");document.getElementById("auth").attachShadow({mode:"open"}).innerHTML=\'<form><h1>Create account</h1><label>Email<input type="email" autocomplete="email"></label><label>Password<input type="password" autocomplete="new-password"></label></form>\';</script></body></html>',
       })
     );
-    const started = performance.now();
     await page.reload();
     await expect
       .poll(
@@ -384,11 +490,20 @@ test.describe('Content-script autofill on a real web page', () => {
         { intervals: [25, 50, 100], timeout: 6500 }
       )
       .toBeGreaterThanOrEqual(2);
+    const { detectionMs, idleProbeRan } = await page.evaluate(() => ({
+      detectionMs: Math.round(
+        performance.measure('signup-detection', 'signup-fields-inserted').duration
+      ),
+      idleProbeRan: performance.getEntriesByName('signup-idle-probe').length > 0,
+    }));
     await testInfo.attach('open shadow detection latency', {
-      body: JSON.stringify({ detectionMs: Math.round(performance.now() - started) }),
+      body: JSON.stringify({ detectionMs }),
       contentType: 'application/json',
     });
-    expect(Math.round(performance.now() - started)).toBeLessThan(1500);
+    // Preview RPC has a separate transport. Test the trigger itself there and
+    // keep the native deadline for the real extension.
+    if ('send' in cdp) expect(detectionMs).toBeLessThan(1500);
+    else expect(idleProbeRan).toBe(false);
   });
 
   test('saved-login action fills the login fields without submitting the form', async ({
@@ -398,13 +513,19 @@ test.describe('Content-script autofill on a real web page', () => {
     const { page, cdp } = demoSignupPage;
     const domain = new URL(page.url()).hostname;
     await extensionPage.evaluate(async (domain) => {
+      const result = await chrome.runtime.sendMessage({
+        type: 'encryptData',
+        text: 'Test-only-password-37!',
+      });
+      if (!result?.success) throw new Error('Could not encrypt the test login');
       await chrome.storage.local.set({
         loginInfo: [
           {
+            id: 'test-saved-login',
             domain,
             addressId: 'demo-inbox-1',
             email: 'saved.user@example.com',
-            password: 'Test-only-password-37!',
+            password: result.encrypted,
             timestamp: Date.now(),
           },
         ],
@@ -849,7 +970,7 @@ test.describe('Content-script autofill on a real web page', () => {
     );
     await clickInjectedButton(page, cdp, confirmFill);
 
-    // Email gets the seeded demo address (deterministic in demo mode)
+    // Email gets the seeded provider inbox.
     await expect(page.locator('#email')).toHaveValue('demo.user@example.com', {
       timeout: 15_000,
     });
@@ -973,13 +1094,30 @@ test.describe('Content-script autofill on a real web page', () => {
   }) => {
     const { page, cdp } = demoSignupPage;
 
-    // First in-field icon in DOM order belongs to the email field
+    // Add-on controls can be mounted at different times. Match the icon to
+    // the email field by position instead of using shadow-root insertion order.
+    const field = page.locator('#email');
+    await expect(field).toBeVisible();
+    const bounds = await field.boundingBox();
+    if (!bounds) throw new Error('Email field has no rendered bounds');
+    const isEmailIcon = (button: ButtonInfo) => {
+      const x = button.x + button.w / 2;
+      const y = button.y + button.h / 2;
+      return (
+        // Some engines position the overlay just beyond the input's painted
+        // edge; keep the vertical match so a neighboring field cannot match.
+        x >= bounds.x - 24 &&
+        x <= bounds.x + bounds.width + 24 &&
+        y >= bounds.y &&
+        y <= bounds.y + bounds.height
+      );
+    };
     const emailIcon = await waitForButton(
       cdp,
-      (b) => b.title === 'Auto-fill this field',
+      (b) => b.visible && b.title === 'Auto-fill this field' && isEmailIcon(b),
       'email field icon'
     );
-    await clickInjectedButton(page, cdp, emailIcon);
+    await clickInjectedButton(page, cdp, emailIcon, isEmailIcon);
 
     // The menu opens with the active address as a clickable item
     const activeItem = await waitForButton(
@@ -994,30 +1132,34 @@ test.describe('Content-script autofill on a real web page', () => {
     });
   });
 
-  test('Generate New Email from the menu creates and fills a fresh address', async ({
-    demoSignupPage,
-  }) => {
-    const { page, cdp } = demoSignupPage;
+  test.describe('Installed demo provider', () => {
+    test.use({ legacyDemo: true });
 
-    const emailIcon = await waitForButton(
-      cdp,
-      (b) => b.title === 'Auto-fill this field',
-      'email field icon'
-    );
-    await clickInjectedButton(page, cdp, emailIcon);
+    test('Generate New Email from the menu creates and fills a fresh address', async ({
+      demoSignupPage,
+    }) => {
+      const { page, cdp } = demoSignupPage;
 
-    const generateItem = await waitForButton(
-      cdp,
-      (b) => b.text === 'Generate New Email' && b.visible,
-      'Generate New Email menu item'
-    );
-    await clickInjectedButton(page, cdp, generateItem);
+      const emailIcon = await waitForButton(
+        cdp,
+        (b) => b.title === 'Auto-fill this field',
+        'email field icon'
+      );
+      await clickInjectedButton(page, cdp, emailIcon);
 
-    // A brand-new demo address lands in the email field
-    const email = page.locator('#email');
-    await expect(email).toHaveValue(/@/, { timeout: 15_000 });
-    const freshAddress = await email.inputValue();
-    expect(freshAddress).not.toBe('demo.user@example.com');
-    expect(freshAddress).toMatch(/@example\.com$/);
+      const generateItem = await waitForButton(
+        cdp,
+        (b) => b.text === 'Generate New Email' && b.visible,
+        'Generate New Email menu item'
+      );
+      await clickInjectedButton(page, cdp, generateItem);
+
+      // A brand-new demo address lands in the email field
+      const email = page.locator('#email');
+      await expect(email).toHaveValue(/@/, { timeout: 15_000 });
+      const freshAddress = await email.inputValue();
+      expect(freshAddress).not.toBe('demo.user@example.com');
+      expect(freshAddress).toMatch(/@example\.com$/);
+    });
   });
 });

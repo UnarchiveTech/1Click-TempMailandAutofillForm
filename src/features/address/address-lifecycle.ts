@@ -124,6 +124,7 @@ export async function removeSingleAddress(
 
   showConfirm(getTranslation('address.deleteConfirmBody', { address: account.address }), doDelete, {
     title: getTranslation('address.deleteConfirmTitle'),
+    dependencyAddressIds: [account.id],
     confirmLabel: getTranslation('address.deletePermanently'),
     secondaryLabel:
       account.accountStatus !== 'archived' ? getTranslation('address.archiveInstead') : undefined,

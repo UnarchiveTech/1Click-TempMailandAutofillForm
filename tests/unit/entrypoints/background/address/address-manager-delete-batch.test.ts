@@ -1,6 +1,7 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -15,9 +16,12 @@ afterAll(() => {
 
 const store: Record<string, unknown> = {};
 const sessionStore: Record<string, unknown> = {};
+let afterSet: ((items: Record<string, unknown>) => Promise<void>) | null = null;
+let beforeSet: ((items: Record<string, unknown>) => void) | null = null;
 
 const fakeBrowser = {
   runtime: { id: 'test-extension' },
+  alarms: { get: async () => undefined },
   storage: {
     local: {
       get: async (keys?: string | string[] | null) => {
@@ -28,7 +32,9 @@ const fakeBrowser = {
         return out;
       },
       set: async (items: Record<string, unknown>) => {
+        if (beforeSet) beforeSet(items);
         Object.assign(store, items);
+        if (afterSet) await afterSet(items);
       },
       remove: async (keys: string | string[]) => {
         for (const k of Array.isArray(keys) ? keys : [keys]) delete store[k];
@@ -58,8 +64,11 @@ const { archiveAddresses, deleteAddress, deleteAddresses, renewAddresses, unarch
 const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
   '@/utils/storage/storage-keys.js'
 );
-const { __clearMutexRegistryForTests } = await import('@/utils/mutex.js');
+const { __clearMutexRegistryForTests, withAddressLock } = await import('@/utils/mutex.js');
 const { runWithConcurrency } = await import('@/utils/concurrency.js');
+const { markAddressMutation } = await import('@/utils/storage/undo-generation.js');
+const { restoreImportUndo } = await import('@/utils/storage/storage-snapshot.js');
+const { EmailService } = await import('@/utils/email/email-service.js');
 
 function liveAddress(id: string, address: string): Address {
   return {
@@ -96,6 +105,8 @@ function seedAddress(record: Address, messageIds: string[]): void {
 beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
   for (const k of Object.keys(sessionStore)) delete sessionStore[k];
+  afterSet = null;
+  beforeSet = null;
   // bun distributes test files across a worker pool and (on this build) the
   // real module registry is SHARED between sibling files, so a sibling that
   // left the address lock pending would otherwise wedge every withAddressLock
@@ -107,6 +118,80 @@ beforeEach(() => {
 });
 
 describe('deleteAddresses (batched bulk delete)', () => {
+  test('captures the address and mailbox state after a preceding writer finishes', async () => {
+    const old = liveAddress('a1', 'a@test.com');
+    seedAddress(old, ['old']);
+    let release!: () => void;
+    let entered!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const locked = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const writer = withAddressLock(async () => {
+      entered();
+      await blocked;
+      store.addresses = [{ ...old, address: 'new@test.com' }];
+      store.emailStorageAddressIndex = { a1: 'new@test.com' };
+      store[storedEmailsByAddressKey('a1')] = [{ id: 'new-mail', subject: 'new', received_at: 1 }];
+    });
+    await locked;
+    const deletion = deleteAddresses(['a1'], false, true);
+    release();
+    await writer;
+    const result = await deletion;
+    expect(result.undoSnapshot?.addresses?.[0]?.address).toBe('new@test.com');
+    expect(result.undoSnapshot?.storedEmails?.['new@test.com']?.[0]?.id).toBe('new-mail');
+  });
+
+  test('does not call the provider when revision publication fails', async () => {
+    seedAddress({ ...liveAddress('a1', 'a@test.com'), provider: 'guerrilla' }, []);
+    beforeSet = (items) => {
+      if ('_undo_generation' in items) throw new Error('Extension context invalidated');
+    };
+    const provider = spyOn(EmailService.prototype, 'executeOperation');
+    try {
+      const result = await deleteAddresses(['a1']);
+      expect(result.results[0]?.success).toBe(false);
+      expect(provider).not.toHaveBeenCalled();
+      expect((store.addresses as Address[]).map((address) => address.id)).toEqual(['a1']);
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
+  test('a newer delete publishes its revision before an older import undo can run', async () => {
+    const a1 = liveAddress('a1', 'a@test.com');
+    seedAddress(a1, []);
+    const oldRevision = await markAddressMutation(fakeBrowser.storage.local);
+    store.pendingImportUndo = { capturedAt: 1, addresses: [a1] };
+    let release!: () => void;
+    let entered!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const addressWritten = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    afterSet = async (items) => {
+      if (!('addresses' in items)) return;
+      afterSet = null;
+      entered();
+      await blocked;
+    };
+    const deletion = deleteAddresses(['a1']);
+    await addressWritten;
+    expect(store._undo_generation).not.toBe(oldRevision);
+    const undo = restoreImportUndo(fakeBrowser as never, oldRevision);
+    release();
+    const result = await deletion;
+    expect(result.undoRevision).toBe(store._undo_generation as string);
+    expect(await undo).toBe(false);
+    expect(store.addresses).toEqual([]);
+    expect(store.pendingImportUndo).toBeDefined();
+  });
+
   test('permanently deletes scoped stars for stored and archived messages only in that inbox', async () => {
     const a1 = liveAddress('a1', 'a@test.com');
     const a2 = liveAddress('a2', 'b@test.com');
@@ -371,9 +456,9 @@ describe('archiveAddresses / unarchiveAddresses (batched lifecycle)', () => {
     // Stored emails moved to the archived bag (clearStoredEmails), not lost;
     // the emptied live bags are removed (absent = empty on read).
     expect(store[storedEmailsByAddressKey('a1')]).toBeUndefined();
-    expect(
-      (store[archivedEmailsByAddressKey('a1')] as Email[] | undefined)?.length
-    ).toBeGreaterThan(0);
+    expect((await readTestMailbox(store, archivedEmailsByAddressKey('a1'))).length).toBeGreaterThan(
+      0
+    );
     expect(store[storedEmailsByAddressKey('a3')]).toBeUndefined();
   });
 
@@ -397,7 +482,7 @@ describe('archiveAddresses / unarchiveAddresses (batched lifecycle)', () => {
     expect((store.addresses as Address[]).find((a) => a.id === 'a2')?.accountStatus).toBe('active');
     // Archived bag moved into the stored bag as local_only history; the
     // emptied archived bag is removed (absent = empty on read).
-    const restoredBag = store[storedEmailsByAddressKey('a2')] as Email[];
+    const restoredBag = await readTestMailbox(store, storedEmailsByAddressKey('a2'));
     expect(restoredBag.some((e) => e.id === 'old-1' && e.local_only)).toBe(true);
     expect(store[archivedEmailsByAddressKey('a2')]).toBeUndefined();
   });
@@ -478,7 +563,7 @@ describe('deleteAddress (single wrapper preserves the old contract)', () => {
 
     const result = await deleteAddress('a1', false);
 
-    expect(result).toEqual({ addressId: 'a1', success: true });
+    expect(result).toEqual({ addressId: 'a1', success: true, undoRevision: expect.any(String) });
     expect(store.addresses).toEqual([]);
     expect(store[storedEmailsByAddressKey('a1')]).toBeUndefined();
   });
@@ -488,4 +573,31 @@ describe('deleteAddress (single wrapper preserves the old contract)', () => {
     expect(result).toMatchObject({ success: false });
     expect(result?.error).toBe('errors.addressNotFound');
   });
+});
+
+test('a permanent inbox delete commits its workflow review without retaining its mail', async () => {
+  const { upsertMailboxRule } = await import('@/features/address/mailbox-rules.js');
+  const target = liveAddress('automation-target', 'delete@example.test');
+  seedAddress(target, ['private-mail']);
+  store.featureMode = { mode: 'extended' };
+  await upsertMailboxRule({
+    trigger: 'address.deleted',
+    field: 'recipient',
+    contains: '',
+    recipientAllowlist: [target.address],
+    workflowId: 'deleted-inbox-review',
+  });
+  const commits: Record<string, unknown>[] = [];
+  beforeSet = (patch) => {
+    if ('automationWorkflowReviews' in patch) commits.push(structuredClone(patch));
+  };
+  expect((await deleteAddresses([target.id])).results[0].success).toBe(true);
+  expect(commits).toHaveLength(1);
+  expect(commits[0]).toMatchObject({
+    addresses: [],
+    automationWorkflowReviews: [
+      { addressId: target.id, emailId: '', workflowId: 'deleted-inbox-review' },
+    ],
+  });
+  expect(store[storedEmailsByAddressKey(target.id)]).toBeUndefined();
 });

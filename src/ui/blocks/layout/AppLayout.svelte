@@ -3,9 +3,15 @@ import { onDestroy, onMount, tick, untrack } from 'svelte';
 import { get } from 'svelte/store';
 import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import { liveKeybindings } from '@/features/keyboard-shortcuts/live-bindings.js';
+import { allowsView, hasFeature } from '@/features/settings/feature-mode.js';
+import { featureMode } from '@/features/settings/feature-mode-store.js';
+import { installKeytips } from '@/ui/blocks/overlays/keytips.js';
 import ShortcutDiscovery from '@/ui/blocks/overlays/ShortcutDiscovery.svelte';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import Btn from '@/ui/components/primitives/Btn.svelte';
+import { virtualLabelsByInbox } from '@/utils/email/virtual-email-labels.js';
+import { DEFAULT_PRIMARY_COLOR } from '@/utils/theme/color-utils.js';
 // Bootstrap svelte-i18n (register locales + preferred language)
 import '@/utils/i18n/i18n.js';
 
@@ -80,6 +86,15 @@ import {
 import { evaluateProviderFailoverAfterRefresh as evaluateProviderFailoverAction } from '@/features/address/provider-failover.js';
 import { createSearchFilterController } from '@/features/address/search-filter-controller.js';
 import { useAddressActions } from '@/features/address/use-address-actions.js';
+import {
+  addUtilityTab,
+  isSettingsTab,
+  isUtilityView,
+  type OpenedUtilityTab,
+  settingsPageFor,
+  type UtilityView,
+  utilityRoute,
+} from '@/features/address/workspace-tabs.js';
 import { observeDialogVisits } from '@/features/analytics/dialog-visit-observer.js';
 import type { useAnalyticsActions } from '@/features/analytics/use-analytics-actions.js';
 import { trackVisit as trackVisitAction } from '@/features/analytics/visit-tracker.js';
@@ -127,6 +142,12 @@ import {
   removeFromAutofillBlocklistSetting,
   toggleAutofillBlocklistSetting as toggleAutofillBlocklistSettingAction,
 } from '@/features/settings/blocklist-settings.js';
+import {
+  answerOtpArchiveOffer,
+  decideAfterOtpCopy,
+  loadMailboxAutomationPreferences,
+  parseMailboxAutomationPreferences,
+} from '@/features/settings/mailbox-automation-preferences.js';
 import {
   changePageZoom as changeStoredPageZoom,
   getPageZoomSetting,
@@ -181,6 +202,7 @@ import {
   restoreThemeFromStorage,
 } from '@/ui/blocks/layout/use-theme.svelte.js';
 import { showToast as showToastAction } from '@/ui/blocks/layout/use-toast.js';
+import { completeCopiedOtp, provideOtpCopied } from '@/ui/blocks/mail/otp-copy-context.js';
 import type { PaletteCommand } from '@/ui/blocks/overlays/palette-command-types.js';
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import { buildTagAddressUsage, existingTagNames } from '@/utils/address/address-tags.js';
@@ -195,23 +217,26 @@ import {
   type ProviderConfig,
 } from '@/utils/email/email-service.js';
 import { groupEmailsByThread } from '@/utils/email/email-threads.js';
+import { selectedMailboxBagChanged } from '@/utils/email/mailbox-change.js';
 import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
 import { createTranslator, preloadTranslations, setCachedLocale } from '@/utils/i18n/i18n-utils.js';
 import { logDebug, logError } from '@/utils/logger.js';
+import { isRealOtp } from '@/utils/otp/otp-code.js';
 import { recordConnectivityEvent } from '@/utils/provider/connectivity-log.js';
 import { DEFAULT_PRE_EXPIRY_WINDOW_MINUTES } from '@/utils/provider/provider-expiry.js';
 import { emailLabelsStore } from '@/utils/storage/email-labels-store.js';
+import { readMailboxBags } from '@/utils/storage/mailbox-record-storage.js';
 import {
   DEFAULT_SIDEBAR_POSITION,
   getAutofillBlocklist,
   getAutoRefreshInterval,
   normalizeSidebarPosition,
-  resolveBagKey,
   type SidebarPosition,
   setAddresses,
   type UiDensity,
 } from '@/utils/storage/storage-keys.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { readLocalStorage } from '@/utils/storage/storage-read-batch.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 import type {
   Address,
   CredentialsHistoryItem,
@@ -428,6 +453,8 @@ let accountSelectorDropdownOpen = $state<boolean>(false);
 let archivedSectionOpen = $state<'active' | 'archived' | 'expired' | null>(null);
 const mailboxFilters = createMailboxFilterState({
   emailLabelsById: () => emailLabelsById,
+  virtualLabelsByInbox: () => inheritedLabels,
+  defaultRecipient: () => selectedEmail,
 });
 const {
   searchQuery,
@@ -452,6 +479,7 @@ let loadingAddresses = $state<boolean>(false);
 let loadingEmails = $state<boolean>(false);
 let accounts = $state<Address[]>([]);
 let allAddresses = $state<Address[]>([]); // Includes archived addresses for management view
+const inheritedLabels = $derived(virtualLabelsByInbox(allAddresses));
 let emails = $state<Email[]>([]);
 let threadGroupingSetting = $state<boolean>(false);
 let showQuotaBanner = $state<boolean>(false);
@@ -477,11 +505,12 @@ let connectivityHeartbeat: ReturnType<typeof setInterval> | null = null;
 let savedSearchFilters = $state<SavedSearchFilter[]>([]);
 /** True after the first address load has resolved, so an empty list is known to be real. */
 let addressBootstrapReady = $state(false);
+let onboardingSkipped = $state(false);
 
 /** True while the empty shell shows onboarding (no sidebar / footer / logo nav). */
 const isOnboardingShell = $derived(
   !addressBootstrapReady ||
-    (accounts.length === 0 && !loadingAddresses && allAddresses.length === 0)
+    (!onboardingSkipped && accounts.length === 0 && !loadingAddresses && allAddresses.length === 0)
 );
 
 onMount(() => {
@@ -544,7 +573,7 @@ let selectedIdentityId = $state<string | null>(null);
 
 async function loadIdentities() {
   try {
-    const result = (await browser.storage.local.get(['identities', 'selectedIdentityId'])) as {
+    const result = (await readLocalStorage(['identities', 'selectedIdentityId'])) as {
       identities?: Identity[];
       selectedIdentityId?: string;
     };
@@ -595,7 +624,8 @@ $effect(() => {
 let lastTrackedView: ActivityViewId | null = null;
 const trackVisit = (key: ActivityViewId) => trackVisitAction(key);
 $effect(() => {
-  const view = currentView;
+  const view =
+    currentView === 'mailbox' && activeUtilityView ? utilityRoute(activeUtilityView) : currentView;
   if (!view || view === lastTrackedView) return;
   lastTrackedView = view;
   void trackVisit(view);
@@ -603,6 +633,7 @@ $effect(() => {
 // Observe dialog roots across the whole document, including view-owned and
 // body-portaled surfaces. Dialog components provide a stable category when
 // they have one; the observer counts unclassified dialogs as `dialog:other`.
+onMount(installKeytips);
 onMount(() => observeDialogVisits());
 onMount(() => observeScrollGutters(document.body));
 
@@ -711,6 +742,13 @@ let currentNavigationIndex = $derived.by(() => {
 let hasPrevMessage = $derived(currentNavigationIndex > 0);
 let hasNextMessage = $derived(
   currentNavigationIndex !== -1 && currentNavigationIndex < activeNavigationList.length - 1
+);
+
+const prevMessage = $derived(
+  hasPrevMessage ? activeNavigationList[currentNavigationIndex - 1]?.emails[0] : undefined
+);
+const nextMessage = $derived(
+  hasNextMessage ? activeNavigationList[currentNavigationIndex + 1]?.emails[0] : undefined
 );
 
 function navigateToPrevMessage() {
@@ -921,7 +959,7 @@ let allTagColors = $derived.by(() => {
   for (const a of allAddresses) {
     if (Array.isArray(a.tags) && a.tags.length) {
       for (const t of a.tags) if (t?.name && t.color) c[t.name] = t.color;
-    } else if (a.tag && a.tagColor) c[a.tag] = a.tagColor;
+    }
   }
   return c;
 });
@@ -962,18 +1000,13 @@ let mgmtAddresses = $derived(
     const matchesTab = mgmtTab === 'active' ? !isInactive : isInactive;
     const addr = (a.address || '').toLowerCase();
     const prov = (a.provider || '').toLowerCase();
-    const tag = (a.tag || '').toLowerCase();
     const tags = Array.isArray(a.tags)
       ? a.tags.map((t) => (t?.name || '').toLowerCase()).filter(Boolean)
       : [];
     const qRaw = (mgmtSearch || '').trim().toLowerCase();
     const q = qRaw.startsWith('tag:') ? qRaw.slice(4).trim() : qRaw;
     const matchesSearch =
-      q === '' ||
-      addr.includes(q) ||
-      prov.includes(q) ||
-      tag.includes(q) ||
-      tags.some((t) => t.includes(q));
+      q === '' || addr.includes(q) || prov.includes(q) || tags.some((t) => t.includes(q));
     return matchesTab && matchesSearch;
   })
 );
@@ -1058,15 +1091,17 @@ const markOtpEmailRead = (otp: string = latestOtp) =>
   markOtpEmailReadAction(mailboxReadStateDeps, otp);
 
 const copyOtp = () => {
-  addressActions.copyOtp();
-  void markOtpEmailRead();
+  void copyOtpFromMessage(latestOtp);
 };
 const toggleNotifications = addressActions.toggleNotifications;
 
 let shortcutDiscoveryOpen = $state(false);
 const keyboardTooltipController = createKeyboardTooltipController({
   get: {
-    currentView: () => currentView,
+    currentView: () =>
+      currentView === 'mailbox' && activeUtilityView
+        ? utilityRoute(activeUtilityView)
+        : currentView,
     mgmtTab: () => mgmtTab,
     selectedAddresses: () => selectedAddresses,
     mgmtSearch: () => mgmtSearch,
@@ -1087,7 +1122,7 @@ const keyboardTooltipController = createKeyboardTooltipController({
     headerBackAvailable: () => HEADER_BACK_VIEWS.has(currentView),
   },
   set: {
-    setCurrentView: (view) => (currentView = view as View),
+    setCurrentView: navigateWorkspace,
     setCheatSheetOpen: (open) => overlaySetters.setCheatSheetOpen(open),
     setShortcutDiscoveryOpen: (open) => {
       shortcutDiscoveryOpen = open;
@@ -1411,12 +1446,6 @@ function addressDetailToast(
   showToast(message, (type as ToastType) || 'success', undo ?? null);
 }
 
-function createRuleFromMessage(from?: string) {
-  automationInitialSender = from || '';
-  selectedThread = [];
-  currentView = 'automation';
-}
-
 function markSelectedThreadUnreadAndClose(mode: 'split' | 'page') {
   const closingKey = messageTabKey(selectedThread, selectedEmail);
   const threadAddress = selectedThread[0]?.original_inbox || selectedEmail;
@@ -1491,6 +1520,7 @@ function searchFromMessage(query: string) {
 }
 
 async function autofillForm() {
+  if (!hasFeature($featureMode, 'autofill')) return;
   await autofillFormAction(ext, selectedEmail, (message, type) => showToast(message, type));
 }
 
@@ -1547,18 +1577,20 @@ const notificationsEnabled = $derived(settings.notificationsEnabled);
 const soundEnabled = $derived(settings.soundEnabled);
 const expiryWarningThreshold = $derived(settings.expiryWarningThreshold);
 const keybindings = $derived(settings.keybindings);
+$effect(() => {
+  liveKeybindings.set(keybindings);
+});
+onDestroy(() => liveKeybindings.set(DEFAULT_KEYBINDINGS));
 const emailPreviewMode = $derived(settings.emailPreviewMode);
 const defaultDomain = $derived(settings.defaultDomain);
 
 let addressColors = $state<Record<string, string>>({});
+let inboxThemeReady = $state(false);
 
 async function loadSettings() {
   await settingsController.load(settingsState());
   try {
-    const res = (await browser.storage.local.get([
-      'addressColorThemeEnabled',
-      'addressColors',
-    ])) as {
+    const res = (await readLocalStorage(['addressColorThemeEnabled', 'addressColors'])) as {
       addressColorThemeEnabled?: boolean;
       addressColors?: Record<string, string>;
     };
@@ -1574,7 +1606,7 @@ async function loadSettings() {
   // Sync the toast master switch so toasts are suppressed across entrypoints
   // before the user ever opens Settings.
   try {
-    const res = (await browser.storage.local.get(['toastsEnabled'])) as {
+    const res = (await readLocalStorage(['toastsEnabled'])) as {
       toastsEnabled?: boolean;
     };
     toastStore.setEnabled(res.toastsEnabled !== false);
@@ -1614,30 +1646,61 @@ async function updateAutoRefreshInterval(intervalMs: number) {
   }
 }
 
-async function copyOtpFromMessage(otp: string) {
-  if (!otp) return;
+let otpArchiveOfferOpen = $state(false);
+let otpArchiveOfferSaving = $state(false);
+
+async function onManualOtpCopied(email: Email, address: string) {
   try {
-    await copyToClipboardAndSchedulePurge(otp);
+    const cleanup = await completeCopiedOtp(email, address);
+    if (
+      !hasFeature($featureMode, 'automation') ||
+      cleanup !== 'inherit' ||
+      !address ||
+      !isRealOtp(email.otp) ||
+      email.local_archived ||
+      email.local_deleted
+    )
+      return;
+    const decision = await decideAfterOtpCopy();
+    if (decision === 'archive')
+      await archiveSelectedEmails([{ ...email, original_inbox: address }]);
+  } catch (error) {
+    logError('Failed OTP copy cleanup', error);
+  }
+}
+provideOtpCopied(onManualOtpCopied);
+
+async function respondToOtpArchiveOffer(enable: boolean) {
+  if (!otpArchiveOfferOpen || otpArchiveOfferSaving) return;
+  otpArchiveOfferSaving = true;
+  try {
+    await answerOtpArchiveOffer(enable);
+    otpArchiveOfferOpen = false;
+  } catch (error) {
+    logError('Failed to save OTP archive choice', error);
+    showToast($t('toasts.operationFailed'), 'error');
+  } finally {
+    otpArchiveOfferSaving = false;
+  }
+}
+
+async function copyOtpFromMessage(otp: string, source?: Email) {
+  if (!isRealOtp(otp)) return;
+  const candidates = source ? [source] : emails.filter((email) => email.otp === otp);
+  const targetEmail = candidates.length === 1 ? candidates[0] : undefined;
+  const address = targetEmail?.original_inbox || selectedEmail;
+  try {
+    if (!(await copyToClipboardAndSchedulePurge(otp))) {
+      showToast($t('toasts.otpCopyFailed'), 'error');
+      return;
+    }
     showToast($t('inbox.otpCopied'));
     const marked = await markOtpEmailRead(otp);
     if (!marked) {
       showToast($t('toasts.operationFailed'), 'error');
     }
 
-    // Automation Rule: Auto-Archive on OTP copy
-    try {
-      const res = (await browser.storage.local.get(['automationRules'])) as {
-        automationRules?: { autoArchiveOnCopyOtp?: boolean };
-      };
-      if (res.automationRules?.autoArchiveOnCopyOtp && selectedEmail) {
-        const targetEmail = emails.find((e) => e.otp === otp || e.id === selectedEmail);
-        if (targetEmail) {
-          await archiveSelectedEmails([targetEmail]);
-        }
-      }
-    } catch (_ruleErr) {
-      /* ignore non-critical automation rule check failure */
-    }
+    if (targetEmail) await onManualOtpCopied(targetEmail, address);
   } catch (error) {
     logError('Failed to copy OTP from message', error);
     showToast($t('toasts.otpCopyFailed'), 'error');
@@ -1707,8 +1770,12 @@ async function setProviderInstance(instanceId: string) {
   await settingsController.setProviderInstance(instanceId);
 }
 
-async function addCustomInstance(name: string, url: string) {
-  await settingsController.addCustomInstance(name, url);
+async function addCustomInstance(
+  name: string,
+  url: string,
+  edit?: { provider: string; instanceId: string }
+) {
+  return settingsController.addCustomInstance(name, url, edit);
 }
 
 async function hardReset() {
@@ -1764,7 +1831,7 @@ function importData() {
 
 /** Demo mode banner (isolated from real data) */
 $effect(() => {
-  void browser.storage.local.get(['demoMode']).then((r) => {
+  void readLocalStorage(['demoMode']).then((r) => {
     overlaySetters.setDemoModeActive(!!(r as { demoMode?: boolean }).demoMode);
   });
   const onCh = (changes: Record<string, { newValue?: unknown }>, area: string) => {
@@ -1926,7 +1993,47 @@ async function copyQrImage() {
 let selectedThread = $state<Email[]>([]);
 // Per-app session state; closing tabs releases their message/scroll snapshots.
 let messageTabs = $state<MessageTabsState>({ tabs: [], activeKey: '' });
+let utilityTabs = $state<OpenedUtilityTab[]>([]);
+let activeUtilityView = $state<UtilityView | null>(null);
+let expandedUtilityView = $state<UtilityView | null>(null);
+function navigateWorkspace(view: View) {
+  if (!allowsView($featureMode, view)) return;
+  expandedUtilityView = null;
+  if (isUtilityView(view) && (layoutSplit || layoutVerticalSplit)) {
+    openUtilityTab(view);
+  } else {
+    if (view === 'mailbox') activeUtilityView = null;
+    currentView = view;
+  }
+}
+$effect(() => {
+  const mode = $featureMode;
+  layoutStore.setFeatureMode(mode);
+  if (!allowsView(mode, currentView)) currentView = 'mailbox';
+  if (activeUtilityView && !allowsView(mode, utilityRoute(activeUtilityView)))
+    activeUtilityView = null;
+  if (expandedUtilityView && !allowsView(mode, utilityRoute(expandedUtilityView)))
+    expandedUtilityView = null;
+  const visibleTabs = utilityTabs.filter((tab) => allowsView(mode, utilityRoute(tab.view)));
+  if (visibleTabs.length !== utilityTabs.length) utilityTabs = visibleTabs;
+});
+
 const activeMessageTabKey = $derived(messageTabKey(selectedThread, selectedEmail));
+function openUtilityTab(view: UtilityView) {
+  if (!allowsView($featureMode, utilityRoute(view))) return;
+  expandedUtilityView = null;
+  utilityTabs = addUtilityTab(utilityTabs, view);
+  activeUtilityView = view;
+  mailProviderSplitOpen = false;
+  splitSecondaryView = null;
+  currentView = 'mailbox';
+  expandSplitPane();
+}
+function expandUtilityPage(view: UtilityView) {
+  expandedUtilityView = view;
+  settingsSubpage = settingsPageFor(view);
+  currentView = utilityRoute(view);
+}
 
 // Handoffs and the existing keyboard controller can select a thread directly.
 $effect(() => {
@@ -1957,27 +2064,12 @@ $effect(() => {
   });
 });
 
-// Storage refreshes can remove messages from another popup/app context.
-$effect(() => {
-  const bags = allStoredEmails;
-  untrack(() => {
-    const removed = new Set<string>();
-    for (const tab of messageTabs.tabs) {
-      const bag = bags[resolveBagKey(bags, tab.mailboxAddress)];
-      if (!bag) continue;
-      const current = bag.find((email) => messageTabKey([email], tab.mailboxAddress) === tab.key);
-      const opened = tab.thread[0];
-      if (
-        current?.local_deleted ||
-        (!opened?.local_archived && (!current || current.local_archived))
-      )
-        removed.add(tab.key);
-    }
-    if (removed.size) removeOpenedMessageTabs(removed);
-  });
-});
-
 function selectMessageTab(key: string) {
+  const utility = utilityTabs.find((tab) => tab.key === key);
+  if (utility) {
+    openUtilityTab(utility.view);
+    return;
+  }
   const tab = messageTabs.tabs.find((item) => item.key === key);
   if (tab) openMessageDetail(tab.thread);
 }
@@ -1987,12 +2079,27 @@ function removeOpenedMessageTabs(keys: Set<string>) {
   messageTabs = removeMessageTabs({ ...messageTabs, activeKey: activeMessageTabKey }, keys);
   if (wasActive) {
     const next = messageTabs.tabs.find((tab) => tab.key === messageTabs.activeKey);
-    if (next) openMessageDetail(next.thread);
+    if (next && !activeUtilityView) openMessageDetail(next.thread);
+    else if (next) selectedThread = next.thread;
     else selectedThread = [];
   }
 }
 
 function closeMessageTab(key: string) {
+  const index = utilityTabs.findIndex((tab) => tab.key === key);
+  if (index >= 0) {
+    const closedView = utilityTabs[index].view;
+    const wasActive = activeUtilityView === closedView;
+    utilityTabs = utilityTabs.filter((tab) => tab.key !== key);
+    if (wasActive && isSettingsTab(closedView))
+      utilityTabs = addUtilityTab(utilityTabs, 'settings');
+    if (wasActive)
+      activeUtilityView =
+        isSettingsTab(closedView) && utilityTabs.some((tab) => tab.view === 'settings')
+          ? 'settings'
+          : utilityTabs[index]?.view || utilityTabs[index - 1]?.view || null;
+    return;
+  }
   removeOpenedMessageTabs(new Set([key]));
 }
 
@@ -2002,6 +2109,7 @@ function onMessageScroll(key: string, scrollTop: number) {
 
 function openMessageDetail(thread: Email[]) {
   if (!thread.length) return;
+  activeUtilityView = null;
   const outgoing = document.querySelector<HTMLElement>(
     '[data-message-tab-panel] [data-message-scroll]'
   );
@@ -2347,6 +2455,7 @@ let splitSecondaryView = $state<View | null>(null);
  * rather than a hardcoded list of secondary views.
  */
 let activeViewForExpand = $derived.by((): View => {
+  if (currentView === 'mailbox' && activeUtilityView) return utilityRoute(activeUtilityView);
   // Settings subpage docked in the split pane
   if (splitSecondaryView) return splitSecondaryView;
   // Message detail (split pane when currentView='mailbox', or full-page 'mailView')
@@ -2367,7 +2476,8 @@ async function expandCurrentView() {
   try {
     const expandPayload = {
       currentView: activeViewForExpand,
-      settingsSubpage: settingsSubpage ?? undefined,
+      settingsSubpage:
+        (activeUtilityView ? settingsPageFor(activeUtilityView) : settingsSubpage) ?? undefined,
       previousViewBeforeSubpage,
       mgmtTab,
       autofillTab: autofillTabValue,
@@ -2468,7 +2578,21 @@ $effect(() => {
 // (full-page) even though a split pane is available. Reactively migrate a
 // selected detail into the split host the moment split capability exists.
 $effect(() => {
-  if (!(layoutSplit || layoutVerticalSplit)) return;
+  if (!(layoutSplit || layoutVerticalSplit)) {
+    if (currentView === 'mailbox' && activeUtilityView) {
+      settingsSubpage = settingsPageFor(activeUtilityView);
+      currentView = utilityRoute(activeUtilityView);
+    }
+    return;
+  }
+  if (
+    isUtilityView(currentView) &&
+    !(expandedUtilityView && currentView === utilityRoute(expandedUtilityView))
+  ) {
+    const view = currentView;
+    untrack(() => navigateWorkspace(view));
+    return;
+  }
   if (currentView === 'mailView' && selectedThread.length > 0) {
     currentView = 'mailbox';
     splitPaneCollapsed = false;
@@ -2486,7 +2610,7 @@ let layoutRootEl = $state<HTMLElement | null>(null);
 let splitListWidthPx = $state(420);
 /** Ctrl/Cmd+K command palette (owned by layout overlays) */
 /** UI density for sidepanel / wide layouts */
-let uiDensity = $state<UiDensity>('expanded');
+let uiDensity = $state<UiDensity>('minimised');
 /** Mailbox folder + label (sidebar / list sync) */
 let mailboxListTab = $state<'inbox' | 'archived' | 'deleted' | 'storedLocally' | 'all'>('inbox');
 let activeMailboxLabel = $state<string | null>(null);
@@ -2535,7 +2659,7 @@ let sidebarTagCount = $derived(
   new Set(
     allAddresses.flatMap((a) => {
       if (Array.isArray(a.tags) && a.tags.length) return a.tags.map((t) => t.name).filter(Boolean);
-      return a.tag ? [a.tag] : [];
+      return [];
     })
   ).size
 );
@@ -2682,6 +2806,7 @@ let cleanupMountedResources = () => {};
 /** Print intent handed off from popup/sidepanel: prepared HTML + subject for the app tab's print bar. */
 
 $effect(() => {
+  if (!inboxThemeReady) return;
   const enabled = addressColorThemeEnabled;
   const address = displayedEmail || selectedEmail;
   const account =
@@ -2692,15 +2817,11 @@ $effect(() => {
   // Key by inbox id so domain swaps never recolor the theme
   let activeColor = '';
   if (enabled) {
-    activeColor =
-      (addressId && addressColors[addressId]) ||
-      (address ? addressColors[address] || '' : '') ||
-      '';
-    if (!activeColor && (address || addressId)) {
+    activeColor = (addressId && addressColors[addressId]) || '';
+    if (!activeColor && addressId) {
       activeColor = untrack(() =>
         getAddressColorAction(address || '', addressId, addressColors, customColor, (updater) => {
-          // Serialized: the same map is written by the domain-rewrite
-          // migration, so this persist must edit what storage holds NOW.
+          // Serialize with the color picker so concurrent changes survive.
           void updateAddressColors((current) => {
             const next = updater(current);
             addressColors = next;
@@ -2709,7 +2830,7 @@ $effect(() => {
         })
       );
     }
-    if (!activeColor) activeColor = fallback || '#4c662b';
+    if (!activeColor) activeColor = fallback || DEFAULT_PRIMARY_COLOR;
   } else {
     activeColor = fallback || '';
   }
@@ -2828,8 +2949,10 @@ onMount(async () => {
   window.addEventListener('blur', keyboardTooltipController.clearDiscovery);
   window.addEventListener('keydown', preventUiZoom, { capture: true });
   window.addEventListener('wheel', preventUiWheelZoom, { capture: true, passive: false });
+  // Address/provider I/O is independent of zoom preference restoration.
+  const initialAddressLoad = setupAddressBootstrap();
   try {
-    const stored = (await browser.storage.local.get(['globalZoomScale', 'pageZoomSettings'])) as {
+    const stored = (await readLocalStorage(['globalZoomScale', 'pageZoomSettings'])) as {
       globalZoomScale?: unknown;
       pageZoomSettings?: unknown;
     };
@@ -2844,7 +2967,6 @@ onMount(async () => {
 
   // Start the address bootstrap early; the UI stays behind the explicit gate
   // (addressBootstrapReady below) until the address state is known.
-  const initialAddressLoad = setupAddressBootstrap();
   await recordExtensionOpens();
 
   // Popup/content-script handoffs: open view, print intent, live navigation
@@ -2866,7 +2988,7 @@ onMount(async () => {
     (v) => (themeMode = v),
     (v) => (contrastLevel = v),
     () => themeController.applyTheme(),
-    () => customColor
+    () => (context === 'popup' ? '' : customColor)
   );
 
   await initialAddressLoad;
@@ -2885,6 +3007,8 @@ onMount(async () => {
     getAllAddresses: () => allAddresses,
     getEmails: () => emails,
     getCurrentView: () => currentView,
+    getSelectedEmail: () => selectedEmail,
+    getSelectedThread: () => selectedThread,
     setCurrentView: (value) => (currentView = value),
     setSettingsSubpage: (value) => (settingsSubpage = value),
     setPreviousViewBeforeSubpage: (value) => (previousViewBeforeSubpage = value),
@@ -2912,7 +3036,7 @@ onMount(async () => {
     tick,
   });
   cleanups.push(appStateRestore.stop);
-  const restoredThread = await appStateRestore.restore(hydration.initialEmailHydration);
+  await appStateRestore.restore(hydration.initialEmailHydration);
 
   // Form presence badge + OTP runtime toasts
   cleanups.push(await setupFormDetectionAndOtp());
@@ -3117,26 +3241,18 @@ async function handleContentScriptPrompts(): Promise<(() => void)[]> {
         // session storage is unavailable (session-less browsers). Purge local
         // with the consume so a session-less fallback copy can never replay a
         // stale handoff on a later open (write-once, read-once).
-        await browser.storage.local.remove([
-          'openExtensionReason',
-          'openExtensionHint',
-          'openExtensionAt',
-        ]);
+        await removeWithRetry(['openExtensionReason', 'openExtensionHint', 'openExtensionAt']);
       }
     } catch {
       /* ignore */
-      const s = (await browser.storage.local.get(['openExtensionReason', 'openExtensionHint'])) as {
+      const s = (await readLocalStorage(['openExtensionReason', 'openExtensionHint'])) as {
         openExtensionReason?: string;
         openExtensionHint?: string;
       };
       reason = s.openExtensionReason || '';
       hint = s.openExtensionHint || '';
       if (reason)
-        await browser.storage.local.remove([
-          'openExtensionReason',
-          'openExtensionHint',
-          'openExtensionAt',
-        ]);
+        await removeWithRetry(['openExtensionReason', 'openExtensionHint', 'openExtensionAt']);
     }
     if (hint) {
       showToast(hint, 'info');
@@ -3169,7 +3285,7 @@ async function handleContentScriptPrompts(): Promise<(() => void)[]> {
             ]);
             // Purge legacy persistent copies: older builds wrote these keys to
             // storage.local via setStorageViaBg before the session-handoff fix.
-            await browser.storage.local.remove([
+            await removeWithRetry([
               'pendingAutofillReturn',
               'pendingAutofillUrl',
               'pendingAutofillAt',
@@ -3187,6 +3303,18 @@ async function handleContentScriptPrompts(): Promise<(() => void)[]> {
   }
 
   // Resume import after popup → full-page handoff (file picker closes popup)
+  if (context === 'app') {
+    const handoffUrl = new URL(window.location.href);
+    if (handoffUrl.searchParams.get('openImportBackup') === '1') {
+      handoffUrl.searchParams.delete('openImportBackup');
+      overlaySetters.setShowImportBackupDialog(true);
+      try {
+        window.history.replaceState(window.history.state, '', handoffUrl.href);
+      } catch (error) {
+        logDebug(`Could not clear import handoff URL: ${String(error)}`);
+      }
+    }
+  }
   // Also honor flag on any surface so full-page import is never skipped.
   const openImportIfFlagged = async () => {
     try {
@@ -3203,11 +3331,11 @@ async function handleContentScriptPrompts(): Promise<(() => void)[]> {
         /* session may be unavailable */
       }
       if (!flag) {
-        const s = (await browser.storage.local.get(['openImportBackup'])) as {
+        const s = (await readLocalStorage(['openImportBackup'])) as {
           openImportBackup?: boolean;
         };
         flag = !!s.openImportBackup;
-        if (flag) await browser.storage.local.remove(['openImportBackup', 'openImportAt']);
+        if (flag) await removeWithRetry(['openImportBackup', 'openImportAt']);
       }
       if (flag) {
         overlaySetters.setShowImportBackupDialog(true);
@@ -3237,9 +3365,17 @@ async function handleContentScriptPrompts(): Promise<(() => void)[]> {
 /** Locale preload, product-tour flags, thread grouping, quota banner, blocklist. */
 async function preloadLocaleAndMisc(): Promise<(() => void)[]> {
   const cleanups: (() => void)[] = [];
+  // One owner snapshot for passive startup preferences, not a retained storage
+  // cache. Action/handoff flags below still use their live, dedicated readers.
+  const preferences = readLocalStorage([
+    'locale',
+    'preferredLanguage',
+    'threadGrouping',
+    'storageQuotaWarning',
+  ]);
   // Preload locale JSON for tSync helpers (timeAgo etc.) so list never shows raw keys
   try {
-    const stored = (await browser.storage.local.get(['locale', 'preferredLanguage'])) as {
+    const stored = (await preferences) as {
       locale?: string;
       preferredLanguage?: string;
     };
@@ -3274,19 +3410,21 @@ async function preloadLocaleAndMisc(): Promise<(() => void)[]> {
 
   // Resume interactive product tour only after at least one real/demo inbox exists
   try {
-    const pending = await isPendingProductTour();
-    const done = await isProductTourCompleted();
-    const { addresses: tourAddresses = [] } = (await browser.storage.local.get(['addresses'])) as {
-      addresses?: Address[];
-    };
-    const hasAddress = Array.isArray(tourAddresses) && tourAddresses.length > 0;
-    if (pending && !done && hasAddress) {
-      setTimeout(() => {
-        void startProductTour();
-      }, 400);
-    } else if (pending && !hasAddress) {
-      // Wait until first address is created (onboarding) - do not show tour on empty shell
-      await clearPendingProductTour();
+    if (await isPendingProductTour()) {
+      const [done, stored] = await Promise.all([
+        isProductTourCompleted(),
+        readLocalStorage(['addresses']),
+      ]);
+      const tourAddresses = stored.addresses;
+      const hasAddress = Array.isArray(tourAddresses) && tourAddresses.length > 0;
+      if (!done && hasAddress) {
+        setTimeout(() => {
+          void startProductTour();
+        }, 400);
+      } else if (!hasAddress) {
+        // Wait until the first address is created before showing the tour.
+        await clearPendingProductTour();
+      }
     }
   } catch {
     /* ignore */
@@ -3294,7 +3432,7 @@ async function preloadLocaleAndMisc(): Promise<(() => void)[]> {
 
   // Load thread grouping setting
   try {
-    const { threadGrouping = false } = (await browser.storage.local.get(['threadGrouping'])) as {
+    const { threadGrouping = false } = (await preferences) as {
       threadGrouping?: boolean;
     };
     threadGroupingSetting = threadGrouping;
@@ -3304,9 +3442,7 @@ async function preloadLocaleAndMisc(): Promise<(() => void)[]> {
 
   // Load storage quota warning
   try {
-    const { storageQuotaWarning = false } = (await browser.storage.local.get([
-      'storageQuotaWarning',
-    ])) as {
+    const { storageQuotaWarning = false } = (await preferences) as {
       storageQuotaWarning?: boolean;
     };
     if (storageQuotaWarning) {
@@ -3341,6 +3477,7 @@ function setupEmailSync(): {
    */
   const _emailSyncCtrl = createEmailSyncController({
     ext,
+    onError: () => showToast($t('errors.storageReadFailed'), 'error'),
     getSelectedEmail: () => selectedEmail,
     getDisplayedEmail: () => displayedEmail,
     getAllAddresses: () => allAddresses,
@@ -3368,35 +3505,80 @@ function setupEmailSync(): {
   });
   const syncEmailsFromStorage = (reason: 'change' | 'poll' | 'initial') =>
     _emailSyncCtrl.sync(reason);
+  let mailboxProjectionDisposed = false;
+  let mailboxProjectionGeneration = 0;
+  let otpArchivePreferenceChanged = false;
+  const mailboxProjectionRevisions = new Map<string, number>();
 
   // Listen for storedEmails storage changes (set by background periodic check)
   const handleStorageChange = async (
-    changes: Record<string, { oldValue?: unknown; newValue?: unknown }>
+    changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+    area: string
   ) => {
-    // Empty bags are omitted from broad count projections. Apply the changed
-    // bag itself so retained tabs can observe deletion, including inactive
-    // inboxes and a context whose visible-mailbox refresh is currently paused.
-    for (const [key, change] of Object.entries(changes)) {
-      if (!key.startsWith('storedEmailsByAddress_')) continue;
-      let ownerKey: string;
-      try {
-        ownerKey = decodeURIComponent(key.slice('storedEmailsByAddress_'.length));
-      } catch {
-        // A malformed unrelated storage key cannot identify an open inbox.
-        continue;
-      }
-      const owner = allAddresses.find(
-        (address) => address.id === ownerKey || address.address === ownerKey
-      )?.address;
-      if (owner && (change.newValue === undefined || Array.isArray(change.newValue)))
-        allStoredEmails = { ...allStoredEmails, [owner]: (change.newValue as Email[]) || [] };
+    if (area !== 'local') return;
+    if (changes.automationRules) {
+      otpArchivePreferenceChanged = true;
+      otpArchiveOfferOpen =
+        parseMailboxAutomationPreferences(changes.automationRules.newValue).otpArchiveConsent ===
+        'offered';
     }
+    // Only a mailbox publication can close an open message. Startup or focus
+    // refreshes may project a partial or older set of mail for counts.
+    const changedBags = Object.keys(changes).filter((key) =>
+      key.startsWith('storedEmailsByAddress_')
+    );
+    if (changedBags.length) {
+      const generation = ++mailboxProjectionGeneration;
+      const openTabs = messageTabs.tabs;
+      for (const key of changedBags) mailboxProjectionRevisions.set(key, generation);
+      try {
+        const bags = await readMailboxBags(browser.storage.local, changedBags);
+        const projected: Record<string, Email[]> = {};
+        for (const key of changedBags) {
+          if (mailboxProjectionDisposed || mailboxProjectionRevisions.get(key) !== generation)
+            continue;
+          mailboxProjectionRevisions.delete(key);
+          let ownerKey: string;
+          try {
+            ownerKey = decodeURIComponent(key.slice('storedEmailsByAddress_'.length));
+          } catch {
+            continue; /* A malformed key cannot identify a mailbox. */
+          }
+          const owner = allAddresses.find(
+            (address) => address.id === ownerKey || address.address === ownerKey
+          )?.address;
+          if (owner) projected[owner] = bags[key] || [];
+        }
+        if (!mailboxProjectionDisposed && Object.keys(projected).length) {
+          allStoredEmails = { ...allStoredEmails, ...projected };
+          const removed = new Set<string>();
+          for (const tab of openTabs) {
+            const bag = projected[tab.mailboxAddress];
+            if (!bag) continue;
+            const current = bag.find(
+              (email) => messageTabKey([email], tab.mailboxAddress) === tab.key
+            );
+            if (
+              current?.local_deleted ||
+              (!tab.thread[0]?.local_archived && (!current || current.local_archived))
+            )
+              removed.add(tab.key);
+          }
+          if (removed.size) removeOpenedMessageTabs(removed);
+        }
+      } catch (error) {
+        logError('Failed to project changed mailbox records', error);
+        for (const key of changedBags)
+          if (mailboxProjectionRevisions.get(key) === generation)
+            mailboxProjectionRevisions.delete(key);
+      }
+    }
+    if (mailboxProjectionDisposed) return;
     const hasEmailStorageChange = Object.keys(changes).some(
       (key) =>
         key === 'readEmails' ||
         key === 'addresses' ||
-        key.startsWith('storedEmailsByAddress_') ||
-        key.startsWith('archivedEmailsByAddress_')
+        selectedMailboxBagChanged(key, allAddresses, selectedEmail)
     );
     if (hasEmailStorageChange && selectedEmail) {
       await syncEmailsFromStorage('change');
@@ -3407,6 +3589,13 @@ function setupEmailSync(): {
   };
 
   browser.storage.onChanged.addListener(handleStorageChange);
+  void loadMailboxAutomationPreferences().then(
+    (preferences) => {
+      if (!otpArchivePreferenceChanged)
+        otpArchiveOfferOpen = preferences.otpArchiveConsent === 'offered';
+    },
+    (error) => logError('Failed to load OTP archive preference', error)
+  );
 
   // Listen for blocklist changes
   const handleBlocklistChange = async (
@@ -3419,7 +3608,24 @@ function setupEmailSync(): {
   browser.storage.onChanged.addListener(handleBlocklistChange);
 
   // Listen for status messages from content scripts to show them as toasts
-  const handleContentMessage = (message: unknown) => {
+  const handleContentMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0] = (
+    message,
+    sender,
+    respond
+  ) => {
+    if (
+      message &&
+      typeof message === 'object' &&
+      'type' in message &&
+      message.type === 'automationToast'
+    ) {
+      if (sender.id !== browser.runtime.id || sender.tab || document.visibilityState !== 'visible')
+        return;
+      const toast = message as { text?: unknown; warning?: unknown };
+      if (typeof toast.text !== 'string' || !toast.text.trim() || toast.text.length > 250) return;
+      respond(Boolean(toastStore.add(toast.warning === true ? 'warning' : 'info', toast.text)));
+      return;
+    }
     if (message && typeof message === 'object' && 'status' in message) {
       const msg = message as { status: string; isError?: boolean };
       showToast(msg.status, msg.isError ? 'error' : 'success');
@@ -3505,6 +3711,8 @@ function setupEmailSync(): {
   return {
     syncEmailsFromStorage,
     cleanup: () => {
+      mailboxProjectionDisposed = true;
+      mailboxProjectionRevisions.clear();
       browser.storage.onChanged.removeListener(handleStorageChange);
       browser.storage.onChanged.removeListener(handleBlocklistChange);
       browser.storage.onChanged.removeListener(handleRefreshSettingChange);
@@ -3545,6 +3753,7 @@ function startEmailHydration(
 /** Post-bootstrap loads (settings, saved filters, analytics, retention). */
 async function loadPostBootstrapData(initialMetadataHydration: Promise<unknown>) {
   await loadSettings();
+  inboxThemeReady = true;
   await loadSavedSearchFilters();
   await loadAnalytics();
   // Reuse the already-hydrated global map instead of deserializing it again for
@@ -3763,8 +3972,12 @@ let paletteCommands = $derived.by((): PaletteCommand[] => {
     });
 
   return [
-    ...navigationCommands,
-    ...credentialCommands,
+    ...navigationCommands.filter(({ id }) =>
+      id === 'sites'
+        ? hasFeature($featureMode, 'autofill')
+        : !isView(id) || allowsView($featureMode, id)
+    ),
+    ...(hasFeature($featureMode, 'autofill') ? credentialCommands : []),
     ...inboxCommands,
     {
       id: 'export-backup',
@@ -3870,6 +4083,12 @@ $effect(() => {
   const badge = overlayState.demoModeActive ? el.querySelector('[data-demo-exit]') : null;
   const measure = () => {
     const rect = target.getBoundingClientRect();
+    const island = target.querySelector('.bottom-nav-container');
+    if (island) {
+      const islandHeight = Math.ceil(island.getBoundingClientRect().height);
+      if (islandHeight > 0)
+        document.documentElement.style.setProperty('--floating-nav-height', `${islandHeight}px`);
+    }
     // The demo exit control floats above the island and must not cover a dock
     // or a selected-items strip. Include its measured bounds in the safe area.
     const badgeHeight = badge
@@ -3910,7 +4129,8 @@ $effect.pre(() => {
     !(layoutSplit || layoutVerticalSplit) ||
     splitPaneCollapsed ||
     (layoutVerticalSplit && $activeSelectionStore?.surface === 'mailbox') ||
-    currentView !== 'mailbox';
+    currentView !== 'mailbox' ||
+    !!activeUtilityView;
   untrack(() => {
     const node = document.querySelector<HTMLElement>(
       '[data-message-tab-panel] [data-message-scroll]'
@@ -3955,7 +4175,7 @@ $effect.pre(() => {
     {context}
     contentReloadRequiredTabId={reloadRequiredTabId}
     onReloadRequiredTab={reloadContentTab}
-    bind:currentView={currentView}
+    bind:currentView={() => currentView, navigateWorkspace}
     {layoutWide}
     {layoutSplit}
     {layoutVerticalSplit}
@@ -3972,6 +4192,10 @@ $effect.pre(() => {
     bind:currentEmailDetail={currentEmailDetail}
     bind:selectedThread={selectedThread}
     openMessageTabs={messageTabs.tabs}
+    {utilityTabs}
+    {openUtilityTab}
+    {expandUtilityPage}
+    {activeUtilityView}
     {activeMessageTabKey}
     {selectMessageTab}
     {closeMessageTab}
@@ -4082,6 +4306,8 @@ $effect.pre(() => {
     {highlightAddress}
     {hasPrevMessage}
     {hasNextMessage}
+    {prevMessage}
+    {nextMessage}
     {analytics}
     {analyticsLoading}
     {savedSearchFilters}
@@ -4115,6 +4341,8 @@ $effect.pre(() => {
     {isOffline}
     {offlineDismissed}
     {isOnboardingShell}
+    {onboardingSkipped}
+    onSkipOnboarding={() => { onboardingSkipped = true; currentView = 'mailbox'; }}
     {contentBottomSafeAreaPx}
     {totalUnreadCount}
     {showHeaderBack}
@@ -4179,12 +4407,14 @@ $effect.pre(() => {
     {markSelectedThreadUnreadAndClose}
     {archiveSelectedThread}
     {deleteSelectedThread}
-    {createRuleFromMessage}
     {searchFromMessage}
     {navigateToPrevMessage}
     {navigateToNextMessage}
     {autofillForm}
     {copyOtpFromMessage}
+    {otpArchiveOfferOpen}
+    {otpArchiveOfferSaving}
+    {respondToOtpArchiveOffer}
     {applySearchQuery}
     {clearFilters}
     {archiveSelectedEmails}

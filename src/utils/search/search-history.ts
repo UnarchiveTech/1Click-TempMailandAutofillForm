@@ -5,7 +5,7 @@
 
 import { browser } from 'wxt/browser';
 import { LOCKS, withLock } from '@/utils/mutex.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 
 const HISTORY_KEY = 'searchHistoryByScope';
 const LIMIT_KEY = 'searchHistoryLimit';
@@ -98,7 +98,7 @@ export async function removeSearchHistoryItem(scope: string, query: string): Pro
 export async function clearSearchHistory(scope?: string): Promise<void> {
   await withLock(LOCKS.SEARCH_HISTORY, async () => {
     if (!scope) {
-      await browser.storage.local.remove([HISTORY_KEY]);
+      await removeWithRetry([HISTORY_KEY]);
       return;
     }
     const map = await readMap();

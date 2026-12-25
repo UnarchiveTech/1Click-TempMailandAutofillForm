@@ -19,6 +19,7 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { injectScript } from 'wxt/utils/inject-script';
+import { websiteAutofillEnabled } from '@/features/settings/feature-mode.js';
 import { logError, logInfo, setContentLogging } from '@/utils/content/content-logger.js';
 
 /** Must match the CHANNEL in webmcp-page.unlisted.ts. */
@@ -66,19 +67,34 @@ function postBridgeError(requestId: string, error: string): void {
 }
 
 export default defineContentScript({
-  matches: ['http://*/*', 'https://*/*'],
+  registration: 'runtime',
   // Register tools as early as possible (modelContext can appear at any point;
   // the page script retries on its own).
   runAt: 'document_start',
   allFrames: false,
-  async main() {
+  async main(ctx) {
+    if (!(await websiteAutofillEnabled())) return;
     // Respect the developer-settings logging toggle so raw WebMCP output
     // only appears when the user opted in (Settings → Developer → Enable logging).
     let loggingEnabled = false;
+    let possiblyGranted = false;
     try {
-      const result = await browser.storage.local.get(['developerSettings']);
+      const result = await browser.storage.local.get([
+        'developerSettings',
+        'webmcpAccessList',
+        'webmcpSiteDecisions',
+      ]);
       const dev = result.developerSettings as { enableLogging?: boolean } | undefined;
       loggingEnabled = dev?.enableLogging === true;
+      // A hint only: the background remains the authority, including tab grants.
+      // Default opted-out browsing must not wake the worker on every navigation.
+      possiblyGranted =
+        (Array.isArray(result.webmcpAccessList) && result.webmcpAccessList.length > 0) ||
+        (!!result.webmcpSiteDecisions &&
+          typeof result.webmcpSiteDecisions === 'object' &&
+          Object.values(result.webmcpSiteDecisions).some(
+            (choice) => choice === 'always' || choice === 'once'
+          ));
     } catch {
       /* storage unavailable - leave logging off */
     }
@@ -93,9 +109,6 @@ export default defineContentScript({
 
     // Avoid double-injection if the content script runs more than once.
     if (document.documentElement?.dataset.oneclickWebmcpInjected === '1') return;
-    if (document.documentElement) {
-      document.documentElement.dataset.oneclickWebmcpInjected = '1';
-    }
 
     // 1. Bridge: page (window.postMessage) ↔ background (chrome.runtime).
     //    Registered BEFORE the page script is injected so a tool call can never
@@ -178,13 +191,36 @@ export default defineContentScript({
     //    calculator's manual script-tag injection, minus the boilerplate).
     //    Injected AFTER the listener above is registered so a tool call can
     //    never arrive before the bridge is able to answer it.
-    try {
-      await injectScript('/webmcp-page.js');
-    } catch (err) {
-      logError('Failed to inject page script', err);
-      return;
-    }
-
-    logInfo('Content bridge active.');
+    let injecting = false;
+    const injectIfAllowed = async () => {
+      if (!possiblyGranted) return;
+      if (
+        injecting ||
+        ctx.isInvalid ||
+        document.documentElement?.dataset.oneclickWebmcpInjected === '1'
+      )
+        return;
+      injecting = true;
+      try {
+        const status = await browser.runtime.sendMessage({ type: 'getWebmcpAccessStatus' });
+        if (!status?.enabled || ctx.isInvalid) return;
+        await injectScript('/webmcp-page.js');
+        if (document.documentElement) document.documentElement.dataset.oneclickWebmcpInjected = '1';
+        logInfo('Content bridge active.');
+      } catch (err) {
+        logError('Failed to activate granted WebMCP bridge', err);
+      } finally {
+        injecting = false;
+      }
+    };
+    const accessChanged = (message: { type?: string }) => {
+      if (message.type === 'webmcpAccessChanged') {
+        possiblyGranted = true;
+        void injectIfAllowed();
+      }
+    };
+    browser.runtime.onMessage.addListener(accessChanged);
+    ctx.onInvalidated(() => browser.runtime.onMessage.removeListener(accessChanged));
+    await injectIfAllowed();
   },
 });

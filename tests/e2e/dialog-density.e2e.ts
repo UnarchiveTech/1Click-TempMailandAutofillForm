@@ -1,21 +1,34 @@
 import { writeFile } from 'node:fs/promises';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import en from '../../src/locales/en.json' with { type: 'json' };
 import type { Identity } from '../../src/utils/types';
 import { expect, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
 
+// The address export asks its provider for the latest messages. This probe
+// uses the built-in offline provider so that step never needs a live inbox.
+test.use({ legacyDemo: true });
+
 async function capture(
   page: Page,
   info: TestInfo,
   name: string,
-  selector = '[data-dialog-density]'
+  selector = '[data-dialog-density]',
+  management?: Locator
 ) {
-  const surface = page.locator(selector).last();
+  const surface = (management ?? page).locator(selector).last();
+  const step = management?.locator('h3.dialog-heading');
+  if (step) await expect(step).toBeVisible();
   await expect(surface).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const metrics = await surface.evaluate((node) => {
-    const heading = node.querySelector<HTMLElement>('.dialog-heading');
+  // Keep the exact surface: another dialog may remain underneath it while
+  // this one exits, and its density observer is released before it is hidden.
+  const capturedSurface = await surface.elementHandle();
+  if (!capturedSurface) throw new Error(`Dialog surface disappeared before capture: ${name}`);
+  const metrics = await capturedSurface.evaluate((node) => {
+    const heading =
+      node.querySelector<HTMLElement>('h3.dialog-heading') ??
+      node.querySelector<HTMLElement>('.dialog-heading');
     const description = node.querySelector<HTMLElement>('.dialog-description');
     const header = node.querySelector<HTMLElement>('.dialog-header');
     const style = getComputedStyle(node);
@@ -33,8 +46,8 @@ async function capture(
     };
   });
   const roomy = metrics.width >= 480 && metrics.availableHeight >= 720;
-  if (selector === '[data-dialog-density]') {
-    expect(metrics.density).toBe(roomy ? 'roomy' : 'compact');
+  if (selector.includes('[data-dialog-density]')) {
+    expect(metrics.density, `Dialog density for ${name}`).toBe(roomy ? 'roomy' : 'compact');
   }
   if (metrics.titleSize) {
     expect(metrics.titleSize).toBe(roomy ? '22px' : '16px');
@@ -66,7 +79,14 @@ async function capture(
     });
   }
   if (selector === '#account-selector-dialog') await page.locator('#button-close-dialog').click();
+  else if (selector === '.color-picker-panel') await surface.press('Escape');
   else await page.keyboard.press('Escape');
+  if (step) {
+    await expect(step).toHaveCount(0);
+    await expect(surface).toBeVisible();
+  } else {
+    await capturedSurface.waitForElementState('hidden');
+  }
 }
 
 for (const shell of [
@@ -85,6 +105,7 @@ for (const shell of [
       const { addresses } = await chrome.storage.local.get('addresses');
       const now = Date.now();
       await chrome.storage.local.set({
+        uiDensity: 'expanded',
         locale: 'en',
         language: 'en',
         preferredLanguage: 'en',
@@ -155,6 +176,7 @@ for (const shell of [
     });
     const go = async (view: string) => {
       await page.goto(extensionUrl(extensionId, `${shell.file}.html?view=${view}`));
+      await page.waitForFunction(() => !new URL(location.href).searchParams.has('view'));
       await expect(page.locator('.view-crossfade').first()).toBeVisible();
     };
 
@@ -165,21 +187,40 @@ for (const shell of [
     await capture(page, info, 'address-drawer', '#account-selector-dialog');
     await page.locator('#button-open-dropdown').click();
     await page.locator('#button-create-new-mail').click();
-    await capture(page, info, 'create-address');
+    await capture(
+      page,
+      info,
+      'create-address',
+      '[data-activity-dialog-key="dialog:createAddress"] [data-dialog-density]'
+    );
     await go('mailbox');
     await page.getByRole('button', { name: 'Edit tag Work', exact: true }).first().click();
     await page.getByRole('button', { name: en.tagManagement.customColor, exact: true }).click();
-    await capture(page, info, 'custom-color');
+    await capture(page, info, 'custom-color', '.color-picker-panel');
     await capture(page, info, 'set-tags');
     await page.locator('#button-delete').click();
     await capture(page, info, 'delete-confirm');
     await page.getByRole('button', { name: en.attachmentLibrary.title, exact: true }).click();
     await capture(page, info, 'attachment-library');
     await page.keyboard.press('?');
+    await expect(
+      page.getByRole('dialog', { name: en.keyboardShortcuts.title, exact: true })
+    ).toBeVisible();
     await capture(page, info, 'shortcuts');
     await page.keyboard.press('Control+k');
-    await capture(page, info, 'command-palette');
-    await page.locator('#inbox-search-input').focus();
+    await expect(
+      page
+        .getByRole('dialog', { name: en.commandPalette.title, exact: true })
+        .getByRole('searchbox')
+    ).toBeFocused();
+    await capture(
+      page,
+      info,
+      'command-palette',
+      '[data-activity-dialog-key="dialog:commandPalette"] .dialog-surface'
+    );
+    await page.locator('[data-mailbox-open-search]').click();
+    await expect(page.locator('#inbox-search-input')).toBeFocused();
     await page.locator('#button-manage-filters').click();
     await capture(page, info, 'manage-filters');
     await page.locator('#inbox-search-input').fill('receipt');
@@ -225,61 +266,82 @@ for (const shell of [
     await go('identities');
     await page.getByRole('button', { name: en.identities.edit, exact: true }).click();
     await capture(page, info, 'identity-edit');
-    await go('autofill');
-    await page.getByRole('tab', { name: /^Saved Logins/ }).click();
+    // On wide layouts the tab is represented in the sidebar instead.
+    await go('loginInfo');
     await page.locator('[data-selectable-row="login"] [data-row-primary]').click();
     await page.getByRole('button', { name: en.relatedMessages.title, exact: true }).click();
     await capture(page, info, 'related-messages');
 
-    await go('organize');
-    await page.getByRole('button', { name: en.nav.fabCreateTag, exact: true }).click();
-    await capture(page, info, 'tag-create');
-    await page.getByRole('button', { name: 'Edit tag Work', exact: true }).first().click();
-    await capture(page, info, 'tag-edit');
-    await page
+    const openManager = async (view: 'organize' | 'automation') => {
+      if (shell.file !== 'app') {
+        await go(view);
+        return undefined;
+      }
+      await go('mailbox');
+      await page.locator(`[data-sidebar-destination="${view}"]`).click();
+      const manager = page.getByRole('dialog', { name: en.nav[view], exact: true });
+      await expect(manager).toBeVisible();
+      return manager;
+    };
+    const organizeManager = await openManager('organize');
+    const organize = organizeManager ?? page;
+    const captureOrganize = (name: string) =>
+      capture(page, info, name, '[data-dialog-density]', organizeManager);
+    await organize.getByRole('tab', { name: /^Tags/ }).click();
+    await organize.getByRole('button', { name: en.nav.fabCreateTag, exact: true }).click();
+    await captureOrganize('tag-create');
+    await organize
+      .getByRole('button', { name: 'Edit tag Work', exact: true })
+      .and(organize.getByTitle('Edit tag Work', { exact: true }))
+      .click();
+    await captureOrganize('tag-edit');
+    await organize
       .getByRole('button', {
         name: en.organize.openTagUsage.replace('{name}', 'Work'),
         exact: true,
       })
       .click();
-    await capture(page, info, 'tag-usage');
-    await page.getByRole('tab', { name: /^Labels/ }).click();
-    await page.getByRole('button', { name: en.nav.fabCreateLabel, exact: true }).click();
-    await capture(page, info, 'label-create');
-    await page
+    await captureOrganize('tag-usage');
+    await organize.getByRole('tab', { name: /^Labels/ }).click();
+    await organize.getByRole('button', { name: en.nav.fabCreateLabel, exact: true }).click();
+    await captureOrganize('label-create');
+    await organize
       .getByRole('button', { name: en.labelManagement.rename, exact: true })
       .first()
       .click();
-    await capture(page, info, 'label-rename');
-    await page
+    await captureOrganize('label-rename');
+    await organize
       .getByRole('button', {
         name: en.organize.openLabelUsage.replace('{name}', 'Receipts'),
         exact: true,
       })
       .click();
-    await capture(page, info, 'label-usage');
-    await page.getByRole('tab', { name: /^(Filters|Saved Searches)/ }).click();
-    await page
+    await captureOrganize('label-usage');
+    await organize.getByRole('tab', { name: /^(Filters|Saved Searches)/ }).click();
+    await organize
       .getByRole('button', {
         name: en.filtersManagement.editFilter.replace('{name}', 'Work messages'),
         exact: true,
       })
       .click();
-    await capture(page, info, 'filter-edit');
-    await page
+    await captureOrganize('filter-edit');
+    await organize
       .getByRole('button', {
         name: en.filtersManagement.renameFilter.replace('{name}', 'Work messages'),
         exact: true,
       })
       .click();
-    await capture(page, info, 'filter-rename');
+    await captureOrganize('filter-rename');
 
-    await go('automation');
-    await page.getByRole('button', { name: en.automation.ruleAdd, exact: true }).click();
-    await capture(page, info, 'mailbox-rule');
-    await page.getByRole('tab').last().click();
-    await page.getByRole('button', { name: en.intelligence.ruleAdd, exact: true }).click();
-    await capture(page, info, 'site-rule');
+    const automationManager = await openManager('automation');
+    const automation = automationManager ?? page;
+    await automation.getByRole('button', { name: en.automation.ruleAdd, exact: true }).click();
+    await capture(page, info, 'mailbox-rule', '[data-dialog-density]', automationManager);
+    await automation
+      .getByRole('tab', { name: new RegExp(`^${en.intelligence.rulesTitle}`) })
+      .click();
+    await automation.getByRole('button', { name: en.intelligence.ruleAdd, exact: true }).click();
+    await capture(page, info, 'site-rule', '[data-dialog-density]', automationManager);
 
     await go('analytics');
     await page.getByRole('button', { name: en.activityExplorer.dashboard, exact: true }).click();
@@ -293,7 +355,12 @@ for (const shell of [
     await page.getByRole('button', { name: en.about.sourceCode, exact: true }).click();
     await capture(page, info, 'source-code');
     await page.getByRole('button', { name: en.productTour.replay, exact: true }).click();
-    await capture(page, info, 'product-tour');
+    await capture(
+      page,
+      info,
+      'product-tour',
+      '[aria-labelledby="product-tour-title"] [data-dialog-density]'
+    );
 
     await page.evaluate(() => chrome.storage.local.set({ dialogPresentationBottomSheet: true }));
     await go('mailbox');

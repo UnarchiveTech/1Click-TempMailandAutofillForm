@@ -9,8 +9,10 @@ async function tabTo(page: Page, target: Locator) {
   let backwards = false;
   let unchanged = 0;
   for (let i = 0; i < 250; i++) {
-    if (await target.evaluateAll((nodes) => nodes.some((node) => node === document.activeElement)))
-      return;
+    const targetCount = await target.count();
+    for (let index = 0; index < targetCount; index++) {
+      if (await target.nth(index).evaluate((node) => node === document.activeElement)) return;
+    }
     visited.push(
       await page.evaluate(() => `${document.activeElement?.tagName}#${document.activeElement?.id}`)
     );
@@ -29,7 +31,7 @@ async function tabTo(page: Page, target: Locator) {
     }
   }
   throw new Error(
-    `Control was not reachable through Tab: ${target}; visited: ${JSON.stringify(visited.slice(0, 40))}; target: ${await target.evaluate((node) => node.outerHTML)}`
+    `Control was not reachable through Tab: ${target}; visited: ${JSON.stringify(visited.slice(0, 40))}; targets still rendered: ${await target.count()}`
   );
 }
 
@@ -43,10 +45,14 @@ async function open(page: Page, id: string, view: string, shell = 'app', width =
   );
 }
 
-async function selectFirst(page: Page) {
-  await tabTo(page, page.locator('[data-selectable-row] button[aria-pressed]').first());
+async function selectFirst(
+  page: Page,
+  avatar = page.locator('[data-selectable-row] button[aria-pressed]').first()
+) {
+  await tabTo(page, avatar);
   await page.keyboard.press('Space');
   await expect(page.locator('[data-selection-strip]')).toBeVisible();
+  await expect(avatar).toHaveAttribute('aria-pressed', 'true');
 }
 
 for (const shell of ['popup', 'sidepanel', 'app']) {
@@ -89,9 +95,16 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     extensionId,
   }) => {
     await open(page, extensionId, 'mailbox', shell);
-    await selectFirst(page);
-    await expect(page.locator('[data-selectable-row]')).toHaveCount(1);
+    await expect(page.locator('[data-selectable-row] [data-row-primary]')).toHaveCount(1);
+    await expect(page.locator('[data-selectable-row] [data-row-primary] button')).toHaveCount(0);
+    // Tabbing through the search field opens search mode, which replaces the
+    // mailbox list with search results for the same message.
+    const mailAvatar = page
+      .locator('[data-selectable-row] button[aria-pressed], [data-marquee-id] button[aria-pressed]')
+      .first();
+    await selectFirst(page, mailAvatar);
     await open(page, extensionId, 'autofill', shell);
+    await expect(page.locator('[data-selectable-row] [data-row-primary] button')).toHaveCount(0);
     await selectFirst(page);
     await expect(page.locator('.identity-overlay')).toHaveCount(0);
   });
@@ -183,13 +196,18 @@ test('mailbox arrows and range selection cross virtual windows', async ({
     });
   });
   await open(page, extensionId, 'mailbox');
-  await tabTo(page, page.locator('[data-selectable-row="keyboard-0"] [data-row-primary]'));
+  // Start from a focused row to isolate virtual-list navigation. Tabbing
+  // through the search input opens a different list.
+  const firstRow = page.locator('[data-selectable-row="keyboard-0"] [data-row-primary]');
+  await firstRow.focus();
+  await expect(firstRow).toBeFocused();
   for (let i = 1; i <= 60; i++) {
     await page.keyboard.press('ArrowDown');
     await expect(
       page.locator(`[data-selectable-row="keyboard-${i}"] [data-row-primary]`)
     ).toBeFocused();
   }
+  await expect(page.locator('#email-button-keyboard-60')).toHaveCSS('outline-style', 'solid');
   await page.keyboard.press('Shift+ArrowDown');
   await expect(
     page.locator('[data-selectable-row="keyboard-61"] button[aria-pressed]').first()
@@ -207,7 +225,7 @@ test('mailbox arrows and range selection cross virtual windows', async ({
     ).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-selection-strip]')).toHaveCount(0);
-  await expect(page.locator('#inbox-search-input')).toBeVisible();
+  await expect(page.locator('[data-mailbox-open-search]')).toBeVisible();
 });
 
 test('provider chooser focuses its contents and closes with Escape', async ({
@@ -215,8 +233,10 @@ test('provider chooser focuses its contents and closes with Escape', async ({
   extensionId,
 }) => {
   await open(page, extensionId, 'mailbox');
-  const trigger = page.locator('#footer-contextual-fab');
-  await tabTo(page, trigger);
+  const trigger = page.locator('#button-mailbox-create-address');
+  // Isolate the chooser's keyboard behavior from the search view handoff.
+  await trigger.focus();
+  await expect(trigger).toBeFocused();
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'New address', exact: true });
   await expect
@@ -235,7 +255,9 @@ test('search history survives Tab and can be removed from the keyboard', async (
 }) => {
   await open(page, extensionId, 'mailbox');
   const search = page.locator('#inbox-search-input');
-  await tabTo(page, search);
+  await tabTo(page, page.locator('[data-mailbox-open-search]'));
+  await page.keyboard.press('Enter');
+  await expect(search).toBeFocused();
   await page.keyboard.type('github');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');

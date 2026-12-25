@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { dismissFirstRunTour, expect, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
 import { demoSeedStorage } from './seed';
 
@@ -7,6 +7,7 @@ test('inline verification groups retain recipients and support keyboard switchin
   extensionId,
 }, info) => {
   const page = await context.newPage();
+  await dismissFirstRunTour(page);
   try {
     await page.setViewportSize({ width: 360, height: 600 });
     await page.goto(extensionUrl(extensionId, 'popup.html'));
@@ -47,9 +48,7 @@ test('inline verification groups retain recipients and support keyboard switchin
     });
     await page.reload();
     const strip = page.locator('#verification-strip');
-    await strip
-      .getByRole('button', { name: 'Expand verification details', exact: true })
-      .press('Enter');
+    await strip.getByRole('button', { name: 'Verification history', exact: true }).press('Enter');
     const history = strip.locator('[data-verification-history]');
     await expect(history.locator('[data-verification-item]')).toHaveCount(2);
     await page.screenshot({
@@ -70,8 +69,10 @@ test('inline verification groups retain recipients and support keyboard switchin
     await expect(history.locator('h4').filter({ hasText: 'second@example.com' })).toBeVisible();
     const group = history.locator('[data-verification-group]').first();
     await group.locator('summary').press('Enter');
+    await expect(group).toHaveJSProperty('open', false);
     await expect(group.locator('[data-verification-item]').first()).not.toBeVisible();
     await group.locator('summary').press('Enter');
+    await expect(group).toHaveJSProperty('open', true);
     await expect(group.locator('[data-verification-item]').first()).toBeVisible();
     await page.screenshot({
       path: info.outputPath('verification-history.png'),
@@ -94,9 +95,7 @@ test('inline verification groups retain recipients and support keyboard switchin
       await history.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
     ).toBe(true);
     await page.reload();
-    await strip
-      .getByRole('button', { name: 'Expand verification details', exact: true })
-      .press('Enter');
+    await strip.getByRole('button', { name: 'Verification history', exact: true }).press('Enter');
     await expect(history.getByRole('button', { name: 'By website', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -128,10 +127,12 @@ test('a newer expired code cannot revive an earlier code; the time limit can be 
     (now) =>
       chrome.storage.local.set({
         verificationPreferences: { maxAgeMinutes: 30, grouping: 'address' },
+        stripsEdgeCollapsed: false,
         'storedEmailsByAddress_demo-inbox-1': [
           {
             id: 'older',
             from: 'security@github.com',
+            subject: 'Verification',
             received_at: now - 20 * 60_000,
             otp: '111111',
             body_plain: 'Your verification code: 111111',
@@ -140,6 +141,7 @@ test('a newer expired code cannot revive an earlier code; the time limit can be 
           {
             id: 'newer',
             from: 'security@github.com',
+            subject: 'Verification',
             received_at: now - 10 * 60_000,
             otp: '222222',
             body_plain: 'Your verification code: 222222',
@@ -154,9 +156,7 @@ test('a newer expired code cannot revive an earlier code; the time limit can be 
   await page.clock.setSystemTime(now + 6 * 60_000);
   await expect(page.locator('#button-copy-current-otp')).toHaveCount(0);
   const strip = page.locator('#verification-strip');
-  await strip
-    .getByRole('button', { name: 'Expand verification details', exact: true })
-    .press('Enter');
+  await strip.getByRole('button', { name: 'Verification history', exact: true }).press('Enter');
   await strip.getByRole('button', { name: 'Show earlier and expired items', exact: true }).click();
   await expect(
     strip.locator('[data-verification-item]').filter({ hasText: '111111' })

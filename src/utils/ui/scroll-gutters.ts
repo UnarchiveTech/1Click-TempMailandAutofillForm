@@ -47,9 +47,14 @@ export function observeScrollGutters(root: HTMLElement): () => void {
       }
     }
     for (const { body, padding, space } of measurements) {
-      body.style.setProperty('--scroll-base-padding', padding);
-      body.style.setProperty('--scrollbar-space', `${space}px`);
-      body.dataset.scrollBalanced = 'true';
+      // Clock/placeholder text mutations can request a refresh without changing
+      // geometry. Avoid rewriting identical inline styles and waking observers
+      // (including dialog visibility tracking) for an unchanged surface.
+      if (body.style.getPropertyValue('--scroll-base-padding') !== padding)
+        body.style.setProperty('--scroll-base-padding', padding);
+      if (body.style.getPropertyValue('--scrollbar-space') !== `${space}px`)
+        body.style.setProperty('--scrollbar-space', `${space}px`);
+      if (body.dataset.scrollBalanced !== 'true') body.dataset.scrollBalanced = 'true';
     }
     for (const frame of frames) {
       if (!frameSpaces.has(frame)) {
@@ -59,7 +64,8 @@ export function observeScrollGutters(root: HTMLElement): () => void {
     }
     for (const [frame, space] of frameSpaces) {
       frames.add(frame);
-      frame.style.setProperty('--scroll-edge-space', `${space}px`);
+      if (frame.style.getPropertyValue('--scroll-edge-space') !== `${space}px`)
+        frame.style.setProperty('--scroll-edge-space', `${space}px`);
     }
   }
 

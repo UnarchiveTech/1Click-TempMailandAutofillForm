@@ -39,6 +39,7 @@ describe('isTrustedContentScriptMessage - sender check', () => {
   test('accepts every allowlisted message type from our own extension', () => {
     const samples: Array<[string, unknown]> = [
       ['startSignup', { type: 'startSignup' }],
+      ['reviewSignup', { type: 'reviewSignup', domain: 'example.com' }],
       ['fillOTP', { type: 'fillOTP', otp: '482901' }],
       ['ping', { type: 'ping' }],
       ['checkFormDetected', { type: 'checkFormDetected' }],

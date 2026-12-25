@@ -338,6 +338,19 @@ describe('a same-file binding handed to `name`', () => {
     ]);
   });
 
+  test('checks ternary results, not identifiers used only in the condition', () => {
+    expect(
+      uncheckedBindings(
+        'const rowId: string = raw;\n<Icon name={rowId === account.id ? "add" : "close"} />'
+      )
+    ).toEqual([]);
+    expect(
+      uncheckedBindings(
+        'const glyph: string = raw;\n<Icon name={condition ? glyph : other ? "add" : glyph} />'
+      )
+    ).toEqual(['glyph: string @1->2', 'glyph: string @1->2']);
+  });
+
   test('an annotated binding still contributes its literal as a reference', () => {
     // Both verdicts are real: the annotation defeats the compiler, and the
     // literal is a name the catalog must have.

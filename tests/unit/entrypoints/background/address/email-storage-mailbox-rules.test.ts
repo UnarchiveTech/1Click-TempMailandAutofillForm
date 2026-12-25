@@ -11,6 +11,7 @@ const store: Record<string, unknown> = {};
 const sessionStore: Record<string, unknown> = {};
 const sentMessages: Record<string, unknown>[] = [];
 let notificationCalls = 0;
+const notificationOptions: Record<string, unknown>[] = [];
 
 const fakeBrowser = {
   runtime: {
@@ -27,8 +28,9 @@ const fakeBrowser = {
     },
   },
   notifications: {
-    create: async () => {
+    create: async (_id: string, options: Record<string, unknown>) => {
       notificationCalls += 1;
+      notificationOptions.push(options);
       return `notif_${notificationCalls}`;
     },
   },
@@ -100,11 +102,111 @@ function seedAddress(): void {
 beforeEach(() => {
   sentMessages.length = 0;
   notificationCalls = 0;
+  notificationOptions.length = 0;
   for (const k of Object.keys(store)) delete store[k];
   seedAddress();
 });
 
 describe('inbox rules hook in processNewMessages', () => {
+  test('site notification preferences defer to explicit mailbox rules and skip shared inboxes', async () => {
+    store.siteRules = [
+      { id: 'site', domainPattern: 'github.com', enabled: true, notifications: 'silence' },
+    ];
+    const lifecycle = {
+      addressId: 'inbox-1',
+      address: 'foo@bar.com',
+      sitesUsed: ['github.com'],
+      otpCount: 0,
+      magicLinkCount: 0,
+      autofillCount: 1,
+      lastActivityAt: Date.now(),
+    };
+    store.addressLifecycle = { 'inbox-1': lifecycle };
+    await storeNewMessages('foo@bar.com', [email('site-silenced')]);
+    expect(notificationCalls).toBe(0);
+    store.mailboxRules = [
+      {
+        id: 'mail',
+        enabled: true,
+        field: 'sender',
+        matchingVersion: 2,
+        contains: 'github',
+        notificationMode: 'notify',
+      },
+    ];
+    await storeNewMessages('foo@bar.com', [email('mail-notified')]);
+    expect(notificationCalls).toBe(1);
+    store.mailboxRules = [];
+    store.addressLifecycle = {
+      'inbox-1': { ...lifecycle, sitesUsed: ['github.com', 'example.com'] },
+    };
+    await storeNewMessages('foo@bar.com', [email('shared-notified')]);
+    expect(notificationCalls).toBe(2);
+  });
+
+  test('Notify includes ordinary mail but respects the main switch, snooze and sender mute', async () => {
+    store.notificationIntelligence = {
+      otpAndMagicOnly: true,
+      groupDigest: false,
+      mutedSenderDomains: [],
+    };
+    store.mailboxRules = [
+      {
+        id: 'notify',
+        name: 'github',
+        enabled: true,
+        field: 'sender',
+        matchingVersion: 2,
+        contains: 'github',
+        notificationMode: 'notify',
+        createdAt: 0,
+        updatedAt: 0,
+      },
+    ];
+    await storeNewMessages('foo@bar.com', [email('notify-allowed')]);
+    expect(notificationCalls).toBe(1);
+    store.notificationSettings = { enabled: false, soundEnabled: false };
+    await storeNewMessages('foo@bar.com', [email('notify-disabled')]);
+    expect(notificationCalls).toBe(1);
+    store.notificationSettings = { enabled: true, soundEnabled: false };
+    store.notificationSnoozeByAddress = { 'foo@bar.com': Date.now() + 60_000 };
+    await storeNewMessages('foo@bar.com', [email('notify-snoozed')]);
+    expect(notificationCalls).toBe(1);
+    store.notificationSnoozeByAddress = {};
+    store.notificationIntelligence = { otpAndMagicOnly: true, mutedSenderDomains: ['github.com'] };
+    await storeNewMessages('foo@bar.com', [email('notify-muted')]);
+    expect(notificationCalls).toBe(1);
+  });
+
+  test('a silent rule stays outside the digest and all notifications respect global sound mute', async () => {
+    store.notificationIntelligence = {
+      otpAndMagicOnly: false,
+      groupDigest: true,
+      mutedSenderDomains: [],
+    };
+    store.mailboxRules = [
+      {
+        id: 'silent',
+        name: 'silent',
+        enabled: true,
+        field: 'subject',
+        contains: 'Silent',
+        notificationSound: 'silent',
+        createdAt: 0,
+        updatedAt: 0,
+      },
+    ];
+    await storeNewMessages('foo@bar.com', [
+      email('a'),
+      email('b'),
+      email('c', { subject: 'Silent receipt' }),
+    ]);
+    expect(notificationCalls).toBe(2);
+    expect(notificationOptions.every((options) => options.silent === true)).toBe(true);
+    expect(
+      notificationOptions.some((options) => String(options.message).includes('Silent receipt'))
+    ).toBe(true);
+  });
   test('a silence rule suppresses the OS notification but still delivers the OTP', async () => {
     store.mailboxRules = [
       {

@@ -1,0 +1,114 @@
+{
+  "en": {
+    "emailRendering": {
+      "scrollTable": "Email table: scroll horizontally"
+    },
+    "postUnsubscribe": {
+      "title": "Review sender’s messages",
+      "hint": "You opened an unsubscribe link for {domain}. Confirm the unsubscribe on that website, then choose which messages to archive or delete.",
+      "strip": "After unsubscribe",
+      "pending": "Unsubscribe links opened. Review these senders’ messages.",
+      "keep": "Keep messages",
+      "empty": "No matching messages remain.",
+      "changed": "Some messages are no longer available. Remaining selected messages were processed."
+    }
+  },
+  "ar": {
+    "emailRendering": {
+      "scrollTable": "جدول الرسالة: مرّر أفقياً"
+    },
+    "postUnsubscribe": {
+      "title": "مراجعة رسائل المرسِل",
+      "hint": "فتحت رابط إلغاء الاشتراك لدى {domain}. أكّد الإلغاء على ذلك الموقع، ثم اختر الرسائل لأرشفتها أو حذفها.",
+      "strip": "بعد إلغاء الاشتراك",
+      "pending": "فُتحت روابط إلغاء الاشتراك. راجع رسائل هؤلاء المرسِلين.",
+      "keep": "الاحتفاظ بالرسائل",
+      "empty": "لا توجد رسائل مطابقة متبقية.",
+      "changed": "بعض الرسائل لم تعد متاحة. تمت معالجة بقية الرسائل المحددة."
+    }
+  },
+  "de": {
+    "emailRendering": {
+      "scrollTable": "E-Mail-Tabelle: horizontal scrollen"
+    },
+    "postUnsubscribe": {
+      "title": "Nachrichten des Absenders prüfen",
+      "hint": "Du hast einen Abmeldelink für {domain} geöffnet. Bestätige die Abmeldung auf dieser Website und wähle dann Nachrichten zum Archivieren oder Löschen aus.",
+      "strip": "Nach der Abmeldung",
+      "pending": "Abmeldelinks geöffnet. Prüfe die Nachrichten dieser Absender.",
+      "keep": "Nachrichten behalten",
+      "empty": "Keine passenden Nachrichten mehr vorhanden.",
+      "changed": "Einige Nachrichten sind nicht mehr verfügbar. Die übrigen ausgewählten Nachrichten wurden verarbeitet."
+    }
+  },
+  "es": {
+    "emailRendering": {
+      "scrollTable": "Tabla del correo: desplazar horizontalmente"
+    },
+    "postUnsubscribe": {
+      "title": "Revisar mensajes del remitente",
+      "hint": "Abriste un enlace de baja de {domain}. Confirma la baja en ese sitio y luego elige qué mensajes archivar o eliminar.",
+      "strip": "Después de la baja",
+      "pending": "Se abrieron enlaces de baja. Revisa los mensajes de estos remitentes.",
+      "keep": "Conservar mensajes",
+      "empty": "No quedan mensajes coincidentes.",
+      "changed": "Algunos mensajes ya no están disponibles. Se procesaron los demás mensajes seleccionados."
+    }
+  },
+  "fr": {
+    "emailRendering": {
+      "scrollTable": "Tableau du message : faire défiler horizontalement"
+    },
+    "postUnsubscribe": {
+      "title": "Examiner les messages de l’expéditeur",
+      "hint": "Vous avez ouvert un lien de désinscription pour {domain}. Confirmez la désinscription sur ce site, puis choisissez les messages à archiver ou supprimer.",
+      "strip": "Après la désinscription",
+      "pending": "Des liens de désinscription ont été ouverts. Examinez les messages de ces expéditeurs.",
+      "keep": "Conserver les messages",
+      "empty": "Aucun message correspondant ne reste.",
+      "changed": "Certains messages ne sont plus disponibles. Les autres messages sélectionnés ont été traités."
+    }
+  },
+  "ja": {
+    "emailRendering": {
+      "scrollTable": "メールの表：横方向にスクロール"
+    },
+    "postUnsubscribe": {
+      "title": "送信者のメールを確認",
+      "hint": "{domain} の配信停止リンクを開きました。そのサイトで配信停止を確定してから、アーカイブまたは削除するメールを選んでください。",
+      "strip": "配信停止後の確認",
+      "pending": "配信停止リンクを開きました。これらの送信者のメールを確認してください。",
+      "keep": "メールを残す",
+      "empty": "該当するメールは残っていません。",
+      "changed": "一部のメールは利用できなくなりました。残りの選択されたメールは処理されました。"
+    }
+  },
+  "th": {
+    "emailRendering": {
+      "scrollTable": "ตารางอีเมล: เลื่อนในแนวนอน"
+    },
+    "postUnsubscribe": {
+      "title": "ตรวจสอบข้อความของผู้ส่ง",
+      "hint": "คุณเปิดลิงก์ยกเลิกการรับจาก {domain} แล้ว โปรดยืนยันบนเว็บไซต์นั้น จากนั้นเลือกข้อความที่จะเก็บถาวรหรือลบ",
+      "strip": "หลังยกเลิกการรับ",
+      "pending": "เปิดลิงก์ยกเลิกการรับแล้ว ตรวจสอบข้อความจากผู้ส่งเหล่านี้",
+      "keep": "เก็บข้อความไว้",
+      "empty": "ไม่มีข้อความที่ตรงกันเหลืออยู่",
+      "changed": "บางข้อความไม่มีอยู่แล้ว ระบบประมวลผลข้อความที่เลือกที่เหลือแล้ว"
+    }
+  },
+  "zh": {
+    "emailRendering": {
+      "scrollTable": "邮件表格：水平滚动"
+    },
+    "postUnsubscribe": {
+      "title": "查看发件人的邮件",
+      "hint": "你已打开 {domain} 的退订链接。请先在该网站确认退订，再选择要归档或删除的邮件。",
+      "strip": "退订后整理",
+      "pending": "已打开退订链接。请查看这些发件人的邮件。",
+      "keep": "保留邮件",
+      "empty": "没有剩余的匹配邮件。",
+      "changed": "部分邮件已不可用。其余选中的邮件已处理。"
+    }
+  }
+}

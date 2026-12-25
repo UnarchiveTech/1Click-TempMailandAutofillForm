@@ -17,6 +17,21 @@ async function assertCorner(indicator: Locator, label?: Locator) {
   await expect
     .poll(async () =>
       indicator.evaluate((badge) => {
+        const anchor = badge.parentElement;
+        if (anchor?.classList.contains('nav-label')) {
+          const text = anchor.querySelector('.nav-label-text');
+          if (!text) return false;
+          const b = badge.getBoundingClientRect();
+          const t = text.getBoundingClientRect();
+          const box = anchor.getBoundingClientRect();
+          const rtl = getComputedStyle(anchor).direction === 'rtl';
+          return (
+            b.width > 0 &&
+            b.height > 0 &&
+            Math.abs(b.bottom - (box.top + box.bottom) / 2) < 0.6 &&
+            (rtl ? b.right <= t.left + 0.6 : b.left >= t.right - 0.6)
+          );
+        }
         const icon = badge.parentElement?.querySelector('svg');
         if (!icon) return false;
         const b = badge.getBoundingClientRect();

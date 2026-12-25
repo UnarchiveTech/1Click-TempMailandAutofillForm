@@ -16,6 +16,7 @@
  */
 
 import { toMs } from '@/utils/time/time.js';
+import type { Email } from '@/utils/types.js';
 
 /** Cache shape written by the email-storage M5 step (all fields optional on read). */
 export interface OtpCacheRecord {
@@ -46,4 +47,30 @@ export function isOtpCacheFresh(record?: OtpCacheRecord | null): boolean {
   const receivedMs = record.received_at ? toMs(record.received_at) : 0;
   const ageMs = Date.now() - receivedMs;
   return receivedMs > 0 && ageMs <= OTP_CACHE_MAX_AGE_MS && ageMs >= -OTP_FUTURE_SKEW_MS;
+}
+
+export function isOtpMessageAvailable(message: Email, now: number): boolean {
+  return (
+    !message.local_deleted &&
+    !message.local_archived &&
+    !(typeof message.otpExpiresAt === 'number' && toMs(message.otpExpiresAt) <= now)
+  );
+}
+
+/** The cache can arrive before its message. Reject it when the matching source
+ * is already present and known to be unavailable. Pass only the recipient's bag.
+ */
+export function hasUnavailableOtpSource(
+  record: OtpCacheRecord,
+  messages: readonly Email[]
+): boolean {
+  const receivedAt = toMs(record.received_at ?? 0);
+  const now = Date.now();
+  return messages.some(
+    (message) =>
+      message &&
+      message.otp === record.otp &&
+      toMs(message.received_at ?? 0) === receivedAt &&
+      !isOtpMessageAvailable(message, now)
+  );
 }

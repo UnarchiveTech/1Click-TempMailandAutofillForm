@@ -25,7 +25,7 @@ let {
 const isMac =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform || '');
 
-const shortcutLabels: Record<string, { label: string; icon: KnownIconName }> = {
+const shortcutLabels: Record<keyof Keybindings, { label: string; icon: KnownIconName }> = {
   refreshMailbox: { label: 'keyboardShortcuts.refreshMailbox', icon: 'refresh' },
   createAddress: { label: 'keyboardShortcuts.createAddress', icon: 'add' },
   copyEmail: { label: 'keyboardShortcuts.copyEmail', icon: 'contentCopy' },
@@ -36,26 +36,29 @@ const shortcutLabels: Record<string, { label: string; icon: KnownIconName }> = {
   openSavedLogins: { label: 'keyboardShortcuts.openSavedLogins', icon: 'lock' },
   toggleAccountSelector: { label: 'keyboardShortcuts.toggleAccountSelector', icon: 'person' },
   focusSearch: { label: 'keyboardShortcuts.focusSearch', icon: 'search' },
+  searchShortcut: { label: 'keyboardShortcuts.fixedFocusSearch', icon: 'search' },
+  commandPalette: { label: 'keyboardShortcuts.fixedCommandPalette', icon: 'gridView' },
+  commandPaletteAlt: { label: 'keyboardShortcuts.sysCommandPaletteAlt', icon: 'gridView' },
+  selectAll: { label: 'keyboardShortcuts.sysSelectAll', icon: 'check' },
+  toggleSplitPane: { label: 'keyboardShortcuts.sysToggleSplitPane', icon: 'sideNavigation' },
+  deleteSelection: { label: 'keyboardShortcuts.sysDeleteItem', icon: 'delete' },
+  deleteSelectionAlt: { label: 'keyboardShortcuts.sysDeleteItem', icon: 'delete' },
+  nextMessage: { label: 'keyboardShortcuts.fixedNextMessage', icon: 'chevronDown' },
+  previousMessage: { label: 'keyboardShortcuts.fixedPreviousMessage', icon: 'chevronUp' },
+  shortcutHelp: { label: 'keyboardShortcuts.title', icon: 'key' },
+  selectFocused: { label: 'keyboardShortcuts.fixedSelectRow', icon: 'check' },
+  reorderUp: { label: 'keyboardShortcuts.reorderUp', icon: 'chevronUp' },
+  reorderDown: { label: 'keyboardShortcuts.reorderDown', icon: 'chevronDown' },
 };
 
 /** Extra fixed shortcuts not stored in Keybindings */
 const fixedShortcuts: Array<{ label: string; keys: string[]; icon: KnownIconName }> = [
-  { label: 'keyboardShortcuts.fixedFocusSearch', keys: ['/'], icon: 'search' },
-  { label: 'keyboardShortcuts.fixedNextMessage', keys: ['J'], icon: 'chevronDown' },
-  { label: 'keyboardShortcuts.fixedPreviousMessage', keys: ['K'], icon: 'chevronUp' },
-  {
-    label: 'keyboardShortcuts.fixedCommandPalette',
-    keys: [isMac ? '⌘' : 'Ctrl', 'K'],
-    icon: 'gridView',
-  },
   // Multi-select from the keyboard. The Select row that used to be every list's
   // pointer-free way in has been retired (the shell renders one selection strip),
   // so these four are that way in: `X` ticks the row the cursor is on, arrows
   // move it, Shift+arrows extend, and Enter runs the list's own first action -
   // the same one the strip's first button shows.
-  { label: 'keyboardShortcuts.fixedSelectRow', keys: ['X'], icon: 'check' },
   { label: 'keyboardShortcuts.fixedMoveRow', keys: ['↑', '↓'], icon: 'chevronUp' },
-  { label: 'keyboardShortcuts.fixedReorderRow', keys: ['Alt', 'Shift', '↑↓'], icon: 'dragHandle' },
   { label: 'keyboardShortcuts.fixedExtendSelection', keys: ['Shift', '↑↓'], icon: 'add' },
   { label: 'keyboardShortcuts.fixedRunSelectionAction', keys: ['Enter'], icon: 'key' },
 ];
@@ -77,7 +80,6 @@ function formatKey(binding?: {
 }
 
 let dialogRef = $state<HTMLElement | null>(null);
-let closeBtnRef = $state<HTMLElement | null>(null);
 let overlayEl = $state<HTMLElement | null>(null);
 let dialogLifecycle = $state<ReturnType<typeof beginDialogLifecycle> | null>(null);
 let useBottomSheet = $state(false);
@@ -105,11 +107,11 @@ function handleKeydown(e: KeyboardEvent) {
 
 $effect(() => {
   if (open) {
-    const lifecycle = beginDialogLifecycle({ initialFocus: closeBtnRef });
+    const lifecycle = beginDialogLifecycle();
     dialogLifecycle = lifecycle;
     window.addEventListener('keydown', handleKeydown);
 
-    void tick().then(() => lifecycle.attach(dialogRef));
+    void tick().then(() => lifecycle.attach(dialogRef, dialogRef));
     return () => {
       window.removeEventListener('keydown', handleKeydown);
       lifecycle.cleanup();
@@ -136,7 +138,7 @@ $effect(() => {
 
     <!-- Modal Card -->
     <div
-      class="dialog-surface dialog-block-padding scroll-frame dialog-enter relative w-full {useBottomSheet ? 'max-w-full rounded-t-2xl' : 'max-w-sm rounded-2xl'} bg-md-surface-container/90 backdrop-blur-xl border border-md-outline-variant/30 {ELEVATION.level3} flex flex-col gap-3 text-md-on-surface z-10"
+      class="dialog-surface dialog-block-padding scroll-frame dialog-enter relative w-full {useBottomSheet ? 'max-w-full rounded-t-2xl' : 'max-w-3xl rounded-2xl'} bg-md-surface-container/90 backdrop-blur-xl border border-md-outline-variant/30 {ELEVATION.level3} flex flex-col gap-3 text-md-on-surface z-10 outline-none"
       bind:this={dialogRef}
       tabindex="-1"
     >
@@ -145,7 +147,7 @@ $effect(() => {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-3 min-w-0 flex-1">
             <div class="w-8 h-8 shrink-0 rounded-xl bg-md-primary/10 flex items-center justify-center text-md-primary">
-              <Icon name="key" class="w-6 h-6" />
+              <Icon name="keyboard" class="w-6 h-6" />
             </div>
             <h2 id="cheat-sheet-title" class="dialog-heading min-w-0 break-words">{$t('keyboardShortcuts.title')}</h2>
           </div>
@@ -160,7 +162,6 @@ $effect(() => {
               <Icon name="settings" class="w-5 h-5" />
             </button>
             <button
-              bind:this={closeBtnRef}
               type="button"
               class="md-action w-8 h-8 shrink-0 text-md-on-surface-variant flex items-center justify-center rounded-full transition-colors"
               onclick={(e) => { e.stopPropagation(); onClose(); }}
@@ -174,7 +175,7 @@ $effect(() => {
       </div>
 
       <!-- Shortcuts list -->
-      <div class="dialog-inset scroll-body scroll-body-framed space-y-2.5 max-h-[55vh] overflow-y-auto overscroll-contain">
+      <div class="dialog-inset scroll-body scroll-body-framed shortcut-sheet-grid max-h-[55vh] overflow-y-auto overscroll-contain">
         {#each Object.entries(shortcutLabels) as [key, entry]}
           {@const binding = keybindings[key as keyof Keybindings]}
           {@const keyCaps = formatKey(binding)}
@@ -226,3 +227,7 @@ $effect(() => {
     </div>
   </div>
 {/if}
+
+<style>
+  .shortcut-sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; align-content: start; }
+</style>

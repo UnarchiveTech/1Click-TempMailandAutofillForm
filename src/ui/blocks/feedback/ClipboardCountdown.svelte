@@ -6,15 +6,26 @@ import {
   type ClipboardPurgeRecord,
   verifyClipboardPurgeInFocusedDocument,
 } from '@/utils/clipboard/clipboard.js';
+import { clipboardCountdownStatus } from '@/utils/clipboard/clipboard-countdown-store.js';
 import { logError } from '@/utils/logger.js';
 import { formatCompactDuration } from '@/utils/time/time-format.js';
+
+let { presentation = 'standalone' }: { presentation?: 'standalone' | 'controller' | 'dock' } =
+  $props();
 
 let queue = $state<ClipboardPurgeRecord[]>([]);
 let now = $state(Date.now());
 const latest = $derived(
-  [...queue].sort((a, b) => (b.copiedAt ?? b.purgeAt) - (a.copiedAt ?? a.purgeAt))[0]
+  presentation === 'dock'
+    ? $clipboardCountdownStatus.latest
+    : [...queue].sort((a, b) => (b.copiedAt ?? b.purgeAt) - (a.copiedAt ?? a.purgeAt))[0]
 );
-const waiting = $derived(!!latest && (latest.purgeAt <= now || (latest.attempts ?? 0) > 0));
+const clock = $derived(presentation === 'dock' ? $clipboardCountdownStatus.now : now);
+const waiting = $derived(!!latest && (latest.purgeAt <= clock || (latest.attempts ?? 0) > 0));
+
+$effect(() => {
+  if (presentation === 'controller') clipboardCountdownStatus.set({ latest, now });
+});
 
 function update(value: unknown) {
   queue = Array.isArray(value)
@@ -27,6 +38,7 @@ function update(value: unknown) {
 }
 
 onMount(() => {
+  if (presentation === 'dock') return;
   let disposed = false;
   let changed = false;
   const onChanged = (changes: Record<string, { newValue?: unknown }>, area: string) => {
@@ -55,18 +67,20 @@ onMount(() => {
     browser.storage.onChanged.removeListener(onChanged);
     window.removeEventListener('focus', verify);
     document.removeEventListener('visibilitychange', verify);
+    if (presentation === 'controller')
+      clipboardCountdownStatus.set({ latest: undefined, now: Date.now() });
   };
 });
 
 $effect(() => {
-  if (waiting)
+  if (presentation !== 'dock' && waiting)
     void verifyClipboardPurgeInFocusedDocument().catch((error) =>
       logError('Failed to verify due clipboard clear', error)
     );
 });
 
 $effect(() => {
-  if (!latest || waiting) return;
+  if (presentation === 'dock' || !latest || waiting) return;
   const timer = setInterval(() => {
     now = Date.now();
   }, 1000);
@@ -74,13 +88,13 @@ $effect(() => {
 });
 </script>
 
-{#if latest}
+{#if latest && presentation !== 'controller'}
   <div class="px-3 py-2 bg-md-surface-container-high text-xs text-md-on-surface-variant border-b border-md-outline-variant" data-clipboard-countdown>
     <!-- A schedule is not proof of erasure. Unverified wipes stay visible. -->
     {#if waiting}
       <span role="status">{$t('clipboardControls.waiting')}</span>
     {:else}
-      <span role="timer" aria-live="off">{$t('clipboardControls.countdown', { values: { time: formatCompactDuration(Math.ceil((latest.purgeAt - now) / 1000) * 1000) } })}</span>
+      <span role="timer" aria-live="off">{$t('clipboardControls.countdown', { values: { time: formatCompactDuration(Math.ceil((latest.purgeAt - clock) / 1000) * 1000) } })}</span>
     {/if}
   </div>
 {/if}

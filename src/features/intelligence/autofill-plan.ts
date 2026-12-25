@@ -4,8 +4,8 @@
 
 import type { ReusableCredential } from '@/features/login-info/saved-login-credentials.js';
 import {
+  getSiteAutofillPreferenceViaBg,
   routeIdentityForDomainViaBg,
-  shouldPreferReplayViaBg,
 } from '@/utils/content/content-bg-bridge.js';
 import type { Identity } from '@/utils/types.js';
 import { normalizeDomain } from '@/utils/validation.js';
@@ -19,6 +19,7 @@ export async function buildAutofillPlan(
     replayCredential?: ReusableCredential | null;
     identities?: Identity[];
     selectedIdentityId?: string | null;
+    formType?: import('@/features/automation/fields.js').FormPageType;
   }
 ): Promise<AutofillPlan> {
   const domain =
@@ -40,7 +41,10 @@ export async function buildAutofillPlan(
     replay = null;
   }
 
-  const preferReplay = await shouldPreferReplayViaBg(domain);
+  const { preferReplay, preferNewAddress } = await getSiteAutofillPreferenceViaBg(
+    domain,
+    opts?.formType === 'signup'
+  );
   const useReplay = !!(replay && preferReplay);
 
   return {
@@ -49,6 +53,7 @@ export async function buildAutofillPlan(
     identityId: route.identityId,
     identityReason: route.reason,
     useReplay,
+    preferNewAddress,
     mode: useReplay ? 'replay' : 'generate',
   };
 }

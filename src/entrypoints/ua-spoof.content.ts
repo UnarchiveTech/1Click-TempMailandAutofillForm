@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
+import { websiteAutofillEnabled } from '@/features/settings/feature-mode.js';
 import { logError, setContentLogging } from '@/utils/content/content-logger.js';
 import { inferPlatformFromUA, isSafeUserAgentString } from '@/utils/content/user-agent.js';
 
@@ -14,11 +15,12 @@ import { inferPlatformFromUA, isSafeUserAgentString } from '@/utils/content/user
 const CSP_REFUSAL_WINDOW_MS = 1000;
 
 export default defineContentScript({
-  matches: ['<all_urls>'],
+  registration: 'runtime',
   runAt: 'document_start',
   main() {
     void (async () => {
       try {
+        if (!(await websiteAutofillEnabled())) return;
         // Errors are never suppressed by the logger; this only namespaces them
         // (`[1Click UA] …`) instead of logging a bare line into the host page.
         setContentLogging('[1Click UA]', false);

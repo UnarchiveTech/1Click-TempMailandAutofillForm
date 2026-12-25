@@ -71,7 +71,8 @@ function scrollToSection(id: string) {
     isClickScrolling = false;
   }, 600);
 
-  const top = el.offsetTop - 8;
+  const top =
+    root.scrollTop + el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
   root.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   centerActiveChip(id, true);
 }
@@ -83,13 +84,15 @@ function updateActiveSectionFromScroll() {
 
   const rootTop = root.scrollTop;
   const targetY = rootTop + 70;
+  const rootRect = root.getBoundingClientRect();
 
   let currentSectionId = sections[0].id;
   for (let i = 0; i < sections.length; i++) {
     const s = sections[i];
     const el = root.querySelector(`#${CSS.escape(sectionIdPrefix + s.id)}`) as HTMLElement | null;
     if (!el) continue;
-    if (el.offsetTop <= targetY) {
+    const sectionTop = rootTop + el.getBoundingClientRect().top - rootRect.top;
+    if (sectionTop <= targetY) {
       currentSectionId = s.id;
     } else {
       break;

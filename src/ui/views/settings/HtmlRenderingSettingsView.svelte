@@ -96,6 +96,12 @@ const tagOptions: {
   hintKey: string;
 }[] = [
   {
+    key: 'guardRemoteImages',
+    icon: 'shield',
+    labelKey: 'settings.guardRemoteImages',
+    hintKey: 'settings.guardRemoteImagesHint',
+  },
+  {
     key: 'img',
     icon: 'image',
     labelKey: 'settings.htmlRenderingImg',

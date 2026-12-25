@@ -1,0 +1,115 @@
+{
+  "lane": "engine-preview",
+  "nativeExtensionCoverage": false,
+  "status": "passed",
+  "projects": ["mirror-chrome", "mirror-firefox", "mirror-safari-webkit"],
+  "summary": {
+    "mirror-chrome": {
+      "scheduled": 2,
+      "passed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "mirror-firefox": {
+      "scheduled": 2,
+      "passed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "mirror-safari-webkit": {
+      "scheduled": 2,
+      "passed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "scenarios": [
+    {
+      "project": "mirror-chrome",
+      "file": "message-evidence-mirror.e2e.ts",
+      "title": "message-evidence-mirror.e2e.ts > duration and telephone corpus is rejected in stored results and both message surfaces",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-chrome",
+      "file": "message-evidence-mirror.e2e.ts",
+      "title": "message-evidence-mirror.e2e.ts > Deal badge is classified separately and Unsubscribe appears only in details and opens sender flow",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "message-evidence-mirror.e2e.ts",
+      "title": "message-evidence-mirror.e2e.ts > duration and telephone corpus is rejected in stored results and both message surfaces",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "message-evidence-mirror.e2e.ts",
+      "title": "message-evidence-mirror.e2e.ts > Deal badge is classified separately and Unsubscribe appears only in details and opens sender flow",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "message-evidence-mirror.e2e.ts",
+      "title": "message-evidence-mirror.e2e.ts > duration and telephone corpus is rejected in stored results and both message surfaces",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "message-evidence-mirror.e2e.ts",
+      "title": "message-evidence-mirror.e2e.ts > Deal badge is classified separately and Unsubscribe appears only in details and opens sender flow",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    }
+  ]
+}

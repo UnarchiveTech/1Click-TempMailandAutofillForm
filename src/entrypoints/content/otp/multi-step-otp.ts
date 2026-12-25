@@ -5,11 +5,13 @@
  */
 
 import {
+  completeOtpUseViaBg,
   getStorageViaBg,
   loadSmartAutofillSettingsViaBg,
 } from '@/utils/content/content-bg-bridge.js';
 import { getCachedSitePrivacySettingsOrDisabled } from '@/utils/content/site-privacy-settings.js';
 import { logDebug } from '@/utils/logger.js';
+import { detectPageFormType } from '../autofill/form-detector.js';
 import { getOrCreateShadowRoot, protectShadowHost } from '../dom/shadow-dom.js';
 import { isPlausibleOtpCode, otpFreshEnough } from './otp-code.js';
 import { fillOtp, findOtpInputs } from './otp-handler.js';
@@ -139,8 +141,10 @@ export async function startMultiStepOtpWatch(opts?: { email?: string | null }): 
       if (!waitPanelRecipientMatches(email || '', latestOtp?.recipient)) return;
       const inputs = findOtpInputs();
       if (inputs.length === 0) return;
+      const formType = detectPageFormType();
+      if (!(await fillOtp(otp))) return;
       lastFilled = otp;
-      await fillOtp(otp);
+      void completeOtpUseViaBg(otp, latestOtp?.recipient || email || '', 'otp.filled', formType);
       if (stopped || generation !== multiStepGeneration) return;
       const panel = getActiveWaitOtpPanel();
       if (panel) {

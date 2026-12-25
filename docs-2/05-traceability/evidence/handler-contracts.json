@@ -1,0 +1,2916 @@
+[
+  {
+    "name": "ensureContentRuntime",
+    "line": 1296,
+    "responses": [
+      {
+        "success": false
+      },
+      {
+        "success": {
+          "expression": "await ensureContentRuntimeInFrame(tabId, frameId)"
+        }
+      },
+      {
+        "success": false
+      }
+    ],
+    "calls": [
+      "Number.isInteger",
+      "sendResponse",
+      "import",
+      "ensureContentRuntimeInFrame",
+      "logError"
+    ],
+    "guards": [
+      {
+        "line": 1305,
+        "condition": "sender.id !== browser.runtime.id ||\n      typeof tabId !== 'number' ||\n      !Number.isInteger(tabId) ||\n      tabId < 0 ||\n      typeof frameId !== 'number' ||\n      !Number.isInteger(frameId) ||\n      frameId < 0 ||\n      (senderProtocol !== 'http:' && senderProtocol !== 'https:' && senderProtocol !== 'file:')"
+      }
+    ]
+  },
+  {
+    "name": "getSitePrivacySettings",
+    "line": 1328,
+    "responses": [
+      {
+        "success": false
+      },
+      {
+        "success": true,
+        "settings": {
+          "otpDetection": {
+            "expression": "settings.otpDetection !== false"
+          },
+          "formScanning": {
+            "expression": "settings.formScanning !== false"
+          }
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "senderTabHostname",
+      "sendResponse",
+      "normalizeSitePrivacyHost",
+      "browser.storage.local.get",
+      "sanitizeSitePrivacySettingsMap",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 1330,
+        "condition": "sender.id !== browser.runtime.id || sender.tab?.id == null || !host"
+      }
+    ]
+  },
+  {
+    "name": "setSitePrivacySetting",
+    "line": 1353,
+    "responses": [
+      {
+        "success": false
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "senderTabHostname",
+      "['otpDetection', 'formScanning'].includes",
+      "sendResponse",
+      "normalizeSitePrivacyHost",
+      "withLock",
+      "browser.storage.local.get",
+      "sanitizeSitePrivacySettingsMap",
+      "Object.keys",
+      "writeWithRetry",
+      "browser.tabs.query",
+      "Promise.all",
+      "tabs\n            .filter((tab) => {\n              if (typeof tab.id !== 'number' || !tab.url) return false;\n              try {\n                return normalizeSitePrivacyHost(new URL(tab.url).hostname) === normalizedHost;\n              } catch {\n                return false;\n              }\n            })\n            .map",
+      "tabs\n            .filter",
+      "browser.tabs\n                .sendMessage(tab.id as number, { type: 'sitePrivacySettingsChanged' })\n                .catch",
+      "browser.tabs\n                .sendMessage",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 1355,
+        "condition": "sender.id !== browser.runtime.id ||\n      sender.tab?.id == null ||\n      !host ||\n      !['otpDetection', 'formScanning'].includes(message.feature) ||\n      typeof message.enabled !== 'boolean'"
+      },
+      {
+        "line": 1373,
+        "condition": "message.enabled"
+      },
+      {
+        "line": 1375,
+        "condition": "Object.keys(siteSettings).length > 0"
+      },
+      {
+        "line": 1384,
+        "condition": "typeof tab.id !== 'number' || !tab.url"
+      }
+    ]
+  },
+  {
+    "name": "openExtensionUi",
+    "line": 1413,
+    "responses": [
+      {
+        "expression": "res"
+      }
+    ],
+    "calls": ["openExtensionUiInternal", "sendResponse"],
+    "guards": []
+  },
+  {
+    "name": "flagReturnToForm",
+    "line": 1433,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["String", "browser.storage.session.set", "Date.now", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "applyUserAgentSpoof",
+    "line": 1455,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.unknownError"
+      },
+      {
+        "success": {
+          "expression": "await applyUserAgentSpoofToTab(tabId)"
+        }
+      }
+    ],
+    "calls": ["sendResponse", "applyUserAgentSpoofToTab"],
+    "guards": [
+      {
+        "line": 1457,
+        "condition": "tabId == null"
+      }
+    ]
+  },
+  {
+    "name": "createAddress",
+    "line": 1464,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.unknownError"
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["browser.storage.local.get", "sendResponse", "createAddressInternal", "errorPayload"],
+    "guards": [
+      {
+        "line": 1470,
+        "condition": "demoMode"
+      }
+    ]
+  },
+  {
+    "name": "adoptOnboardingAddress",
+    "line": 1484,
+    "responses": [
+      {
+        "expression": "record ? { success: true, address: record.address } : { success: false, unavailable: true }"
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["import", "adoptOnboardingAddress", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "createAddressWithGesture",
+    "line": 1518,
+    "responses": [
+      {
+        "success": true,
+        "address": {
+          "expression": "demoAddress?.address || ''"
+        }
+      },
+      {
+        "success": false,
+        "error": "errors.demoAddressLimitReached"
+      },
+      {
+        "success": false,
+        "error": "errors.gestureTokenInvalid",
+        "needsUserInteraction": true
+      },
+      {
+        "success": false,
+        "error": "errors.unknownError",
+        "needsUserInteraction": true,
+        "opened": {
+          "expression": "!!res.success"
+        }
+      },
+      {
+        "needsUserInteraction": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "browser.storage.local.get",
+      "import",
+      "createDemoAddress",
+      "sendResponse",
+      "isExtensionSender",
+      "siteEmailHost",
+      "validateAndConsumeGestureToken",
+      "createAddressInternal",
+      "consumePendingGestureToken",
+      "openExtensionUiInternal",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 1527,
+        "condition": "demoMode"
+      },
+      {
+        "line": 1530,
+        "condition": "addr"
+      },
+      {
+        "line": 1550,
+        "condition": "!isExtensionSender(sender)"
+      },
+      {
+        "line": 1553,
+        "condition": "msg.gestureToken"
+      },
+      {
+        "line": 1559,
+        "condition": "!ok"
+      },
+      {
+        "line": 1577,
+        "condition": "pendingToken && tabId != null"
+      },
+      {
+        "line": 1583,
+        "condition": "ok"
+      }
+    ]
+  },
+  {
+    "name": "getStorageViaBg",
+    "line": 1617,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.invalidRequestFormat"
+      },
+      {
+        "success": false,
+        "error": "errors.storageAccessDenied"
+      },
+      {
+        "success": false,
+        "error": "errors.otpAccessNotEnabled"
+      },
+      {
+        "success": true,
+        "data": {
+          "expression": "scopedData"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "isExtensionSender",
+      "Array.isArray",
+      "sendResponse",
+      "requestedKeys.filter",
+      "isReadableStorageKeyForContentScript",
+      "logWarn",
+      "requestedKeys.includes",
+      "isOtpOptedInForContentSender",
+      "storageReadCoalescer.run",
+      "(async () => {\n          const raw = (await browser.storage.local.get(requestedKeys)) as Record<string, unknown>;\n          if (!isExt) redactContentStorageData(raw);\n          return raw;\n        })",
+      "browser.storage.local.get",
+      "redactContentStorageData",
+      "getSiteRejectedEmailDomains",
+      "siteEmailHost",
+      "data.addresses.filter",
+      "allowsSiteEmail",
+      "addresses.some",
+      "addresses.find",
+      "isLive",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 1622,
+        "condition": "typeof keys === 'string'"
+      },
+      {
+        "line": 1624,
+        "condition": "Array.isArray(keys)"
+      },
+      {
+        "line": 1631,
+        "condition": "!isExt"
+      },
+      {
+        "line": 1633,
+        "condition": "disallowed.length > 0"
+      },
+      {
+        "line": 1640,
+        "condition": "!isExt &&\n        requestedKeys.includes('latestOtp') &&\n        !(await isOtpOptedInForContentSender(sender))"
+      },
+      {
+        "line": 1658,
+        "condition": "!isExt"
+      },
+      {
+        "line": 1665,
+        "condition": "!isExt && Array.isArray(data.addresses)"
+      },
+      {
+        "line": 1667,
+        "condition": "rejected.length"
+      },
+      {
+        "line": 1678,
+        "condition": "!addresses.some((item) => item.id === scopedData.activeAddressId)"
+      }
+    ]
+  },
+  {
+    "name": "setStorageViaBg",
+    "line": 1688,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.invalidRequestFormat"
+      },
+      {
+        "success": false,
+        "error": "errors.storageAccessDenied"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "Array.isArray",
+      "sendResponse",
+      "isExtensionSender",
+      "Object.keys",
+      "itemKeys.filter",
+      "isWritableStorageKeyForContentScript",
+      "logWarn",
+      "withLock",
+      "readKeys.push",
+      "browser.storage.local.get",
+      "senderTabHostname",
+      "normalizeSavedLoginCredential",
+      "isDomainAllowedForSender",
+      "looksLikeCiphertext",
+      "(normalized?.email || normalized?.username || '').toLowerCase",
+      "loginKey",
+      "[\n              incoming,\n              ...existing.filter((item) => loginKey(item) !== incomingKey),\n            ].slice",
+      "existing.filter",
+      "filterPersistedAddresses",
+      "filterPersistedIdentities",
+      "current.addresses.some",
+      "current.identities.some",
+      "writeWithRetry",
+      "writeItems",
+      "invalidateStorageReads",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 1691,
+        "condition": "!items || typeof items !== 'object' || Array.isArray(items)"
+      },
+      {
+        "line": 1696,
+        "condition": "!isExt"
+      },
+      {
+        "line": 1699,
+        "condition": "disallowed.length > 0"
+      },
+      {
+        "line": 1711,
+        "condition": "!isExt && 'loginInfo' in items"
+      },
+      {
+        "line": 1712,
+        "condition": "!isExt && 'activeAddressId' in items"
+      },
+      {
+        "line": 1713,
+        "condition": "!isExt && 'selectedIdentityId' in items"
+      },
+      {
+        "line": 1719,
+        "condition": "!isExt && 'loginInfo' in items"
+      },
+      {
+        "line": 1722,
+        "condition": "!Array.isArray(rawEntries) || rawEntries.length !== 1 || !senderHost"
+      },
+      {
+        "line": 1734,
+        "condition": "!incoming ||\n              !isDomainAllowedForSender(incoming.domain, sender) ||\n              (incoming.password && !looksLikeCiphertext(incoming.password))"
+      },
+      {
+        "line": 1749,
+        "condition": "!item || typeof item !== 'object' || Array.isArray(item)"
+      },
+      {
+        "line": 1760,
+        "condition": "next.addresses !== undefined"
+      },
+      {
+        "line": 1763,
+        "condition": "next.identities !== undefined"
+      },
+      {
+        "line": 1766,
+        "condition": "typeof next.activeAddressId !== 'undefined' &&\n            typeof next.activeAddressId !== 'string'"
+      },
+      {
+        "line": 1772,
+        "condition": "!isExt && 'activeAddressId' in items"
+      },
+      {
+        "line": 1781,
+        "condition": "typeof items.activeAddressId !== 'string' || !validAddress"
+      },
+      {
+        "line": 1789,
+        "condition": "typeof next.selectedIdentityId !== 'undefined' &&\n            typeof next.selectedIdentityId !== 'string'"
+      },
+      {
+        "line": 1795,
+        "condition": "!isExt && 'selectedIdentityId' in items"
+      },
+      {
+        "line": 1804,
+        "condition": "typeof items.selectedIdentityId !== 'string' || !validIdentity"
+      },
+      {
+        "line": 1815,
+        "condition": "!(key in items)"
+      },
+      {
+        "line": 1819,
+        "condition": "!isExt && 'loginInfo' in items"
+      }
+    ]
+  },
+  {
+    "name": "removeLatestOtp",
+    "line": 1838,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.otpAccessNotEnabled"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "isExtensionSender",
+      "isOtpOptedInForContentSender",
+      "sendResponse",
+      "requireString(message, 'recipient').trim().toLowerCase",
+      "requireString(message, 'recipient').trim",
+      "requireString",
+      "withLock",
+      "browser.storage.local.get",
+      "current.latestOtp.recipient?.trim().toLowerCase",
+      "current.latestOtp.recipient?.trim",
+      "browser.storage.local.remove",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 1840,
+        "condition": "!isExtensionSender(sender) && !(await isOtpOptedInForContentSender(sender))"
+      },
+      {
+        "line": 1854,
+        "condition": "current.latestOtp?.otp === otp &&\n          current.latestOtp.recipient?.trim().toLowerCase() === recipient"
+      }
+    ]
+  },
+  {
+    "name": "rescanEmailsForDetection",
+    "line": 1869,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["rescanStoredEmails", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "clearAiDetectionCache",
+    "line": 1879,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["clearAiDetectionCache", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "closePrintTab",
+    "line": 1894,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.permissionDenied"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["isExtensionSender", "sendResponse", "browser.tabs.remove", "errorPayload"],
+    "guards": [
+      {
+        "line": 1896,
+        "condition": "!isExtensionSender(sender)"
+      },
+      {
+        "line": 1900,
+        "condition": "sender.tab?.id != null"
+      }
+    ]
+  },
+  {
+    "name": "checkEmails",
+    "line": 1909,
+    "responses": [
+      {
+        "success": true,
+        "messages": {
+          "expression": "await getStoredEmailsForAddress(addressId, addr)"
+        }
+      },
+      {
+        "expression": "stillExists\n          ? { success: true, messages }\n          : errorPayload(undefined, 'errors.addressNotFound')"
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "browser.storage.local.get",
+      "addresses.find",
+      "getStoredEmailsForAddress",
+      "sendResponse",
+      "checkNewEmails",
+      "getAddresses",
+      "liveAddresses.find",
+      "messages.filter",
+      "storeNewMessages",
+      "(await getAddresses()).some",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 1921,
+        "condition": "demoMode || demoAddress?.provider === 'demo'"
+      },
+      {
+        "line": 1932,
+        "condition": "record && messages.length > 0"
+      },
+      {
+        "line": 1934,
+        "condition": "apiMsgs.length > 0"
+      }
+    ]
+  },
+  {
+    "name": "requestInboxCheck",
+    "line": 1965,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.otpAccessNotEnabled"
+      },
+      {
+        "success": false,
+        "error": "errors.otpAccessNotEnabled"
+      },
+      {
+        "success": true,
+        "newMessages": 0,
+        "throttled": true
+      },
+      {
+        "success": {
+          "expression": "result.success"
+        },
+        "newMessages": {
+          "expression": "result.success ? (result.messages?.length ?? 0) : 0"
+        }
+      },
+      {
+        "newMessages": 0
+      }
+    ],
+    "calls": [
+      "isExtensionSender",
+      "isOtpOptedInForContentSender",
+      "sendResponse",
+      "requireString",
+      "browser.storage.local.get",
+      "Date.now",
+      "lastContentInboxCheckByAddress.delete",
+      "lastContentInboxCheckByAddress.get",
+      "lastContentInboxCheckByAddress.keys().next",
+      "lastContentInboxCheckByAddress.keys",
+      "lastContentInboxCheckByAddress.set",
+      "checkEmailsForBatch",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 1967,
+        "condition": "!isExtensionSender(sender) && !(await isOtpOptedInForContentSender(sender))"
+      },
+      {
+        "line": 1972,
+        "condition": "!isExtensionSender(sender)"
+      },
+      {
+        "line": 1979,
+        "condition": "!activeAddressId || addressId !== activeAddressId"
+      },
+      {
+        "line": 1985,
+        "condition": "now - at >= 60_000"
+      },
+      {
+        "line": 1988,
+        "condition": "now - lastCheckedAt < CONTENT_INBOX_CHECK_MIN_INTERVAL_MS"
+      },
+      {
+        "line": 1992,
+        "condition": "lastContentInboxCheckByAddress.size >= 512"
+      },
+      {
+        "line": 1994,
+        "condition": "oldestId !== undefined"
+      }
+    ]
+  },
+  {
+    "name": "checkEmailsBulk",
+    "line": 2011,
+    "responses": [
+      {
+        "results": []
+      },
+      {},
+      {
+        "results": {
+          "expression": "addressIds.map((addressId) => ({ addressId, ...payload }))"
+        }
+      }
+    ],
+    "calls": [
+      "Array.isArray",
+      "message.addressIds.filter",
+      "sendResponse",
+      "runWithConcurrency",
+      "checkEmailsForBatch",
+      "errorPayload",
+      "addressIds.map"
+    ],
+    "guards": [
+      {
+        "line": 2016,
+        "condition": "addressIds.length === 0"
+      }
+    ]
+  },
+  {
+    "name": "deleteAddress",
+    "line": 2035,
+    "responses": [
+      {
+        "expression": "await checkEmailsForBatch(\n        addressId,\n        (message as { filters?: EmailFilters }).filters\n      )"
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["deleteAddress", "requireString", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "deleteAddresses",
+    "line": 2051,
+    "responses": [
+      {
+        "expression": "await deleteAddress(\n        requireString(message, 'addressId'),\n        message.preserveEmails ?? false\n      )"
+      },
+      {
+        "results": [
+          {
+            "expression": "errorPayload(error)"
+          }
+        ]
+      }
+    ],
+    "calls": [
+      "Array.isArray",
+      "message.addressIds.filter",
+      "deleteAddresses",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "archiveAddresses",
+    "line": 2066,
+    "responses": [
+      {
+        "expression": "await deleteAddresses(addressIds, message.preserveEmails ?? false)"
+      },
+      {
+        "results": [
+          {
+            "expression": "errorPayload(error)"
+          }
+        ]
+      }
+    ],
+    "calls": [
+      "Array.isArray",
+      "message.addressIds.filter",
+      "archiveAddresses",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "unarchiveAddresses",
+    "line": 2078,
+    "responses": [
+      {
+        "expression": "await archiveAddresses(addressIds)"
+      },
+      {
+        "results": [
+          {
+            "expression": "errorPayload(error)"
+          }
+        ]
+      }
+    ],
+    "calls": [
+      "Array.isArray",
+      "message.addressIds.filter",
+      "unarchiveAddresses",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "renewAddresses",
+    "line": 2090,
+    "responses": [
+      {
+        "expression": "await unarchiveAddresses(addressIds)"
+      },
+      {
+        "results": [
+          {
+            "expression": "errorPayload(error)"
+          }
+        ]
+      }
+    ],
+    "calls": [
+      "Array.isArray",
+      "message.addressIds.filter",
+      "renewAddresses",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "restoreAddress",
+    "line": 2102,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.addressNotFound"
+      },
+      {
+        "success": true
+      },
+      {
+        "success": false,
+        "error": "errors.unknownError"
+      }
+    ],
+    "calls": [
+      "withAddressLock",
+      "getAddresses",
+      "addresses.find",
+      "sendResponse",
+      "restoreArchivedEmailsToStored",
+      "setAddresses",
+      "addresses.map",
+      "logError"
+    ],
+    "guards": [
+      {
+        "line": 2110,
+        "condition": "!record"
+      },
+      {
+        "line": 2117,
+        "condition": "i.id !== message.addressId"
+      }
+    ]
+  },
+  {
+    "name": "getAddresses",
+    "line": 2131,
+    "responses": [
+      {
+        "success": true,
+        "addresses": {
+          "expression": "addresses\n            .filter((address) => !rejected.length || allowsSiteEmail(address.address, rejected))\n            .map((address) => {\n              const safeAddress = { ...address };\n              delete safeAddress.token;\n              delete safeAddress.sidToken;\n              return safeAddress;\n            })"
+        }
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "getAddresses",
+      "isExtensionSender",
+      "getSiteRejectedEmailDomains",
+      "siteEmailHost",
+      "sendResponse",
+      "addresses\n            .filter((address) => !rejected.length || allowsSiteEmail(address.address, rejected))\n            .map",
+      "addresses\n            .filter",
+      "allowsSiteEmail",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2134,
+        "condition": "!isExtensionSender(sender)"
+      }
+    ]
+  },
+  {
+    "name": "setProvider",
+    "line": 2155,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "String(message.provider || '').trim",
+      "String",
+      "getAllProviderConfigs().some",
+      "getAllProviderConfigs",
+      "withLock",
+      "writeWithRetry",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2158,
+        "condition": "!provider || !getAllProviderConfigs().some((item) => item.id === provider)"
+      }
+    ]
+  },
+  {
+    "name": "updateAddressTag",
+    "line": 2170,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.addressNotFound"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "withAddressLock",
+      "getAddresses",
+      "addresses.findIndex",
+      "sendResponse",
+      "setAddresses",
+      "applyTagEditToAddresses",
+      "String",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2175,
+        "condition": "addressIndex === -1"
+      }
+    ]
+  },
+  {
+    "name": "updateAddressesTag",
+    "line": 2194,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.addressNotFound"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "Array.isArray",
+      "message.addressIds.filter",
+      "withAddressLock",
+      "getAddresses",
+      "addresses.map",
+      "addressIds.filter",
+      "present.has",
+      "applyTagEditToAddresses",
+      "next.some",
+      "setAddresses",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2208,
+        "condition": "changed"
+      },
+      {
+        "line": 2209,
+        "condition": "missing.length > 0"
+      }
+    ]
+  },
+  {
+    "name": "archiveAddress",
+    "line": 2220,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.addressNotFound"
+      },
+      {
+        "success": true,
+        "previousAutoExtend": {
+          "expression": "record.autoExtend === true"
+        }
+      },
+      {
+        "success": false,
+        "error": "errors.unknownError"
+      }
+    ],
+    "calls": [
+      "withAddressLock",
+      "getAddresses",
+      "addresses.find",
+      "sendResponse",
+      "clearStoredEmails",
+      "setAddresses",
+      "addresses.map",
+      "Math.max",
+      "Date.now",
+      "logError"
+    ],
+    "guards": [
+      {
+        "line": 2225,
+        "condition": "!record"
+      }
+    ]
+  },
+  {
+    "name": "unarchiveAddress",
+    "line": 2252,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.addressNotFound"
+      },
+      {
+        "success": true
+      },
+      {
+        "success": false,
+        "error": "errors.unknownError"
+      }
+    ],
+    "calls": [
+      "withAddressLock",
+      "getAddresses",
+      "addresses.find",
+      "sendResponse",
+      "restoreArchivedEmailsToStored",
+      "setAddresses",
+      "addresses.map",
+      "logError"
+    ],
+    "guards": [
+      {
+        "line": 2257,
+        "condition": "!record"
+      },
+      {
+        "line": 2265,
+        "condition": "i.id !== message.addressId"
+      }
+    ]
+  },
+  {
+    "name": "restoreArchivedOverflowAddress",
+    "line": 2287,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.addressNotFound"
+      },
+      {
+        "success": true
+      },
+      {
+        "success": false,
+        "error": "errors.unknownError"
+      }
+    ],
+    "calls": ["requireString", "restoreArchivedOverflowAddress", "sendResponse", "logError"],
+    "guards": [
+      {
+        "line": 2291,
+        "condition": "!restored"
+      }
+    ]
+  },
+  {
+    "name": "getProvider",
+    "line": 2302,
+    "responses": [
+      {
+        "success": true,
+        "provider": {
+          "expression": "selectedProvider"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["providerCoalescer.run", "getSelectedProvider", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "clearSessionCredentials",
+    "line": 2317,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["browser.storage.session.remove", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "updateSessionCredentials",
+    "line": 2326,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.domainMismatch"
+      },
+      {
+        "expression": "await renewAddresses(addressIds)"
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "isExtensionSender",
+      "isDomainAllowedForSender",
+      "sendResponse",
+      "handleUpdateSessionCredentials",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2338,
+        "condition": "!isExtensionSender(sender) &&\n        credentials &&\n        typeof credentials === 'object' &&\n        typeof (credentials as Record<string, unknown>).website === 'string' &&\n        ((credentials as Record<string, unknown>).website as string).length > 0 &&\n        !isDomainAllowedForSender(\n          (credentials as Record<string, unknown>).websi"
+      }
+    ]
+  },
+  {
+    "name": "saveLoginCredential",
+    "line": 2366,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.invalidRequestFormat"
+      },
+      {
+        "success": false,
+        "error": "errors.invalidRequestFormat"
+      },
+      {
+        "success": false,
+        "error": "errors.domainMismatch"
+      },
+      {
+        "success": true,
+        "count": {
+          "expression": "loginInfo.length"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "sendResponse",
+      "normalizeSavedLoginCredential",
+      "isExtensionSender",
+      "isDomainAllowedForSender",
+      "withLock",
+      "browser.storage.local.get",
+      "Array.isArray",
+      "(credential.email || credential.username || '').toLowerCase",
+      "credential.domain.toLowerCase",
+      "loginInfo.filter",
+      "(item.email || item.username || '').toString().toLowerCase",
+      "(item.email || item.username || '').toString",
+      "(item.domain || '').toString().toLowerCase",
+      "(item.domain || '').toString",
+      "loginInfo.unshift",
+      "writeWithRetry",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2369,
+        "condition": "!raw || typeof raw !== 'object'"
+      },
+      {
+        "line": 2374,
+        "condition": "!credential"
+      },
+      {
+        "line": 2378,
+        "condition": "!isExtensionSender(sender) && !isDomainAllowedForSender(credential.domain, sender)"
+      },
+      {
+        "line": 2389,
+        "condition": "credEmail && credDomain"
+      },
+      {
+        "line": 2397,
+        "condition": "loginInfo.length > 50"
+      }
+    ]
+  },
+  {
+    "name": "updatePendingSignupUsername",
+    "line": 2406,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.domainMismatch"
+      },
+      {
+        "expression": "await updatePendingSignupUsername({\n          domain,\n          credentialId: requireString(message, 'credentialId'),\n          expectedUsername: requireString(message, 'expectedUsername'),\n          username: requireString(message, 'username'),\n        })"
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "isExtensionSender",
+      "isDomainAllowedForSender",
+      "sendResponse",
+      "updatePendingSignupUsername",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2414,
+        "condition": "!isExtensionSender(sender) && !isDomainAllowedForSender(domain, scopedSender)"
+      }
+    ]
+  },
+  {
+    "name": "getAnalytics",
+    "line": 2431,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["getAnalytics", "getPerformanceSummary", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "resetAnalytics",
+    "line": 2441,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["resetAnalyticsData", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "recordExtensionOpen",
+    "line": 2450,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["recordExtensionOpen", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "recordPageVisit",
+    "line": 2459,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["isActivityViewId", "recordPageVisit", "sendResponse", "errorPayload"],
+    "guards": [
+      {
+        "line": 2466,
+        "condition": "viewId"
+      }
+    ]
+  },
+  {
+    "name": "recordEmailRead",
+    "line": 2473,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["recordEmailRead", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "recordUIRenderTime",
+    "line": 2482,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["recordUIRenderTime", "requireNumber", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "recordStorageSnapshot",
+    "line": 2491,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["recordStorageTrend", "requireNumber", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "getArchivedEmails",
+    "line": 2500,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["getArchivedEmails", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "getStorageUsage",
+    "line": 2509,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["getStorageUsage", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "getEmailsToBeDeleted",
+    "line": 2518,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["Number.isFinite", "getEmailsToBeDeleted", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "cleanupOldStoredEmails",
+    "line": 2535,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "Number.isFinite",
+      "logWarn",
+      "cleanupOldStoredEmails",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2551,
+        "condition": "activeRetentionDays < 0"
+      },
+      {
+        "line": 2557,
+        "condition": "archivedRetentionDays < 0"
+      }
+    ]
+  },
+  {
+    "name": "hardReset",
+    "line": 2570,
+    "responses": [
+      {
+        "success": true,
+        "lastHardReset": {
+          "expression": "hardResetAt"
+        },
+        "forceNewSessions": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "browser.alarms.clearAll",
+      "logWarn",
+      "browser.storage.session.clear",
+      "self.caches.keys",
+      "self.caches.delete",
+      "Date.now",
+      "writeWithRetry",
+      "setTimeout",
+      "isLatestHardReset",
+      "browser.storage.local.remove",
+      "setupPeriodicEmailCheck",
+      "setupAddressExpiryCheck",
+      "ensureBadgeCountdownAlarm",
+      "addHardResetEvent",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2579,
+        "condition": "self.caches"
+      },
+      {
+        "line": 2597,
+        "condition": "!(await isLatestHardReset(hardResetAt))"
+      }
+    ]
+  },
+  {
+    "name": "getProviderInstances",
+    "line": 2620,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["getProviderInstancesWithCustom", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "translate",
+    "line": 2630,
+    "responses": [
+      {
+        "success": true,
+        "translated": {
+          "expression": "await browser.storage.local.get(['loginInfo'])"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["requireString", "t", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "reauthenticateAddress",
+    "line": 2641,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.addressNotFound"
+      },
+      {
+        "success": false,
+        "error": {
+          "expression": "outcome.error ?? 'errors.reauthFailed'"
+        }
+      },
+      {
+        "success": true,
+        "address": {
+          "expression": "outcome.address"
+        },
+        "expiresAt": {
+          "expression": "outcome.expiresAt"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "withAddressLock",
+      "getAddresses",
+      "addresses.find",
+      "sendResponse",
+      "loadProviderConfig",
+      "reauthenticateAddressCoreForLockedCaller",
+      "service.executeOperation",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2652,
+        "condition": "!record"
+      },
+      {
+        "line": 2669,
+        "condition": "!outcome.ok"
+      }
+    ]
+  },
+  {
+    "name": "reauthenticateAddresses",
+    "line": 2689,
+    "responses": [
+      {
+        "success": {
+          "expression": "ordered.every((o) => o.success)"
+        },
+        "results": {
+          "expression": "ordered"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "Array.isArray",
+      "message.addressIds.filter",
+      "withAddressLock",
+      "getAddresses",
+      "addresses.find",
+      "outcomes.push",
+      "loadProviderConfig",
+      "entries.push",
+      "service.executeOperation",
+      "runReauthBatch",
+      "Date.now",
+      "setAddresses",
+      "restoreArchivedEmailsToStored",
+      "outcomes.map",
+      "addressIds\n          .map((id) => byId.get(id))\n          .filter",
+      "addressIds\n          .map",
+      "byId.get",
+      "sendResponse",
+      "ordered.every",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2700,
+        "condition": "!record"
+      },
+      {
+        "line": 2720,
+        "condition": "!outcome.success || !outcome.address"
+      }
+    ]
+  },
+  {
+    "name": "renewAddress",
+    "line": 2739,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.addressNotFound"
+      },
+      {
+        "success": false,
+        "error": "errors.renewUnsupported"
+      },
+      {
+        "success": false,
+        "error": "errors.renewNoToken"
+      },
+      {
+        "success": false,
+        "error": "errors.renewAddressGone"
+      },
+      {
+        "success": true,
+        "renewalCount": {
+          "expression": "prevCount + 1"
+        }
+      },
+      {
+        "success": false,
+        "error": "errors.renewAddressGone"
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "withAddressLock",
+      "getAddresses",
+      "currentAddresses.find",
+      "sendResponse",
+      "loadProviderConfig",
+      "record.address.split",
+      "Date.now",
+      "currentAddresses.findIndex",
+      "setAddresses",
+      "service.executeOperation",
+      "restoreArchivedEmailsToStored",
+      "service.getSessionCookies",
+      "renewalResponse.token.trim",
+      "deriveAddressTiming",
+      "readProgressMarker",
+      "addresses.findIndex",
+      "logError",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 2757,
+        "condition": "!record"
+      },
+      {
+        "line": 2766,
+        "condition": "!supportsRenewal || !renewalMethod"
+      },
+      {
+        "line": 2776,
+        "condition": "!token"
+      },
+      {
+        "line": 2785,
+        "condition": "renewalAddressIndex < 0"
+      },
+      {
+        "line": 2807,
+        "condition": "addressIndex !== -1"
+      },
+      {
+        "line": 2815,
+        "condition": "shouldReactivateAfterRenewal"
+      },
+      {
+        "line": 2860,
+        "condition": "shouldReactivateAfterRenewal"
+      },
+      {
+        "line": 2876,
+        "condition": "marker"
+      },
+      {
+        "line": 2882,
+        "condition": "index < 0 || address.renewalInProgressAt !== marker.startedAt"
+      }
+    ]
+  },
+  {
+    "name": "addCustomInstance",
+    "line": 2896,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "validateCustomInstanceName",
+      "validateCustomInstanceUrl",
+      "getSelectedProvider",
+      "addCustomProviderInstance",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "removeCustomInstance",
+    "line": 2909,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "getSelectedProvider",
+      "removeCustomProviderInstance",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "getSelectedInstance",
+    "line": 2919,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["getSelectedProvider", "getSelectedProviderInstance", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "setSelectedInstance",
+    "line": 2929,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["getSelectedProvider", "setProviderInstance", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "setDisabledInstances",
+    "line": 2941,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["Array.isArray", "setDisabledInstances", "sendResponse", "errorPayload"],
+    "guards": [
+      {
+        "line": 2944,
+        "condition": "!provider"
+      }
+    ]
+  },
+  {
+    "name": "initializeDefaultProvider",
+    "line": 2961,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["initializeDefaultProvider", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "providerApiCall",
+    "line": 2970,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "loadProviderConfig",
+      "requireString",
+      "service.executeOperation",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "fetchFavicon",
+    "line": 2984,
+    "responses": [
+      {
+        "success": false,
+        "error": {
+          "expression": "finalSafe.error || 'errors.invalidUrl'"
+        }
+      },
+      {
+        "expression": "errorPayload(undefined, 'errors.networkErrorGeneric')"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error, 'errors.networkErrorGeneric')"
+      }
+    ],
+    "calls": [
+      "logInfo",
+      "isSafeFetchUrlWithDns",
+      "parsedUrl.toString",
+      "setTimeout",
+      "controller.abort",
+      "fetch",
+      "isSafeFetchUrl",
+      "sendResponse",
+      "errorPayload",
+      "response.headers.get",
+      "Number",
+      "Number.isFinite",
+      "readResponseBodyLimited",
+      "clearTimeout",
+      "crypto.subtle.digest",
+      "Array.from",
+      "hashArray.map((b) => b.toString(16).padStart(2, '0')).join",
+      "hashArray.map",
+      "b.toString(16).padStart",
+      "b.toString",
+      "String.fromCharCode.apply",
+      "uint8.subarray",
+      "btoa",
+      "normalizeFaviconContentType",
+      "logError"
+    ],
+    "guards": [
+      {
+        "line": 3000,
+        "condition": "!safeUrl.ok"
+      },
+      {
+        "line": 3016,
+        "condition": "!finalSafe.ok"
+      },
+      {
+        "line": 3022,
+        "condition": "!response.ok"
+      },
+      {
+        "line": 3029,
+        "condition": "Number.isFinite(declaredLength) && declaredLength > 5 * 1024 * 1024"
+      }
+    ]
+  },
+  {
+    "name": "updateRefreshInterval",
+    "line": 3061,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["Number.isFinite", "updateRefreshAlarm", "sendResponse", "errorPayload"],
+    "guards": [
+      {
+        "line": 3064,
+        "condition": "typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0 || ms > 3600000"
+      }
+    ]
+  },
+  {
+    "name": "findReusableIdentity",
+    "line": 3074,
+    "responses": [
+      {
+        "found": false,
+        "error": "errors.domainMismatch"
+      },
+      {
+        "found": {
+          "expression": "!!replay.credential"
+        },
+        "credential": {
+          "expression": "replay.credential"
+        },
+        "lastEmail": {
+          "expression": "replay.lastEmail"
+        },
+        "lastAddressId": {
+          "expression": "replay.lastAddressId"
+        },
+        "lastIdentityId": {
+          "expression": "replay.lastIdentityId"
+        },
+        "fromSiteProfile": {
+          "expression": "replay.fromSiteProfile"
+        }
+      },
+      {
+        "found": false,
+        "error": {
+          "expression": "errorPayload(error).error"
+        }
+      }
+    ],
+    "calls": [
+      "requireString",
+      "isExtensionSender",
+      "isDomainAllowedForSender",
+      "sendResponse",
+      "findSiteReplayForDomain",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3077,
+        "condition": "!isExtensionSender(sender) && !isDomainAllowedForSender(domain, sender)"
+      }
+    ]
+  },
+  {
+    "name": "findSiteReplay",
+    "line": 3099,
+    "responses": [
+      {
+        "success": false,
+        "found": false,
+        "error": "errors.domainMismatch"
+      },
+      {
+        "success": true,
+        "found": {
+          "expression": "!!replay.credential"
+        }
+      },
+      {
+        "success": false,
+        "found": false,
+        "error": {
+          "expression": "errorPayload(error).error"
+        }
+      }
+    ],
+    "calls": [
+      "requireString",
+      "isExtensionSender",
+      "isDomainAllowedForSender",
+      "sendResponse",
+      "findSiteReplayForDomain",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3102,
+        "condition": "!isExtensionSender(sender) && !isDomainAllowedForSender(domain, sender)"
+      }
+    ]
+  },
+  {
+    "name": "copySiteLoginPassword",
+    "line": 3117,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.domainMismatch"
+      },
+      {
+        "success": false
+      },
+      {},
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "isDomainAllowedForSender",
+      "sendResponse",
+      "findSiteReplayForDomain",
+      "credential.email.toLowerCase",
+      "email.toLowerCase",
+      "copyToClipboardFromBackground",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3125,
+        "condition": "!isDomainAllowedForSender(domain, sender)"
+      },
+      {
+        "line": 3131,
+        "condition": "!credential?.password || credential.email.toLowerCase() !== email.toLowerCase()"
+      }
+    ]
+  },
+  {
+    "name": "clearAllOtps",
+    "line": 3142,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["clearAllOtps", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "ensureActiveTabAutofill",
+    "line": 3152,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["import", "ensureActiveTabAutofill", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "getPerfReport",
+    "line": 3162,
+    "responses": [
+      {
+        "success": true,
+        "swMarks": {
+          "expression": "getPerfReport()"
+        },
+        "isDevBuild": {
+          "expression": "process.env.NODE_ENV !== 'production'"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "import",
+      "browser.tabs.query",
+      "/^https?:/i.test",
+      "browser.tabs.sendMessage",
+      "Array.isArray",
+      "tabMarks.push",
+      "sendResponse",
+      "getPerfReport",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3171,
+        "condition": "tab?.id && tab.url && /^https?:/i.test(tab.url)"
+      },
+      {
+        "line": 3175,
+        "condition": "res?.ok"
+      },
+      {
+        "line": 3176,
+        "condition": "Array.isArray(res.marks)"
+      }
+    ]
+  },
+  {
+    "name": "formPresence",
+    "line": 3198,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["import", "setFormBadge", "sendResponse", "errorPayload"],
+    "guards": [
+      {
+        "line": 3202,
+        "condition": "typeof tabId === 'number'"
+      }
+    ]
+  },
+  {
+    "name": "generateIdentityField",
+    "line": 3212,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "generatePhoneNumber",
+      "generateUsername",
+      "generateWebsiteUrl",
+      "generateRandomName",
+      "generatePassword",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "encryptData",
+    "line": 3245,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "assertCryptoOracleSender",
+      "requireString",
+      "encrypt",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3249,
+        "condition": "text.length > MAX_CRYPTO_ORACLE_TEXT_LENGTH"
+      }
+    ]
+  },
+  {
+    "name": "decryptStoredCustomPassword",
+    "line": 3266,
+    "responses": [
+      {
+        "success": true,
+        "decrypted": {
+          "expression": "ciphertext"
+        }
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "assertCryptoOracleSender",
+      "requireString",
+      "browser.storage.local.get",
+      "identities.find",
+      "resolveDomainFieldOverrides",
+      "looksLikeCiphertext",
+      "sendResponse",
+      "decrypt",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3271,
+        "condition": "source === 'passwordSettings'"
+      },
+      {
+        "line": 3276,
+        "condition": "source === 'identity'"
+      },
+      {
+        "line": 3283,
+        "condition": "!identity"
+      },
+      {
+        "line": 3292,
+        "condition": "typeof effectivePassword !== 'string' || !effectivePassword"
+      },
+      {
+        "line": 3293,
+        "condition": "identity.useRandomPassword && overrides.customPassword === undefined"
+      },
+      {
+        "line": 3314,
+        "condition": "!ciphertext"
+      },
+      {
+        "line": 3317,
+        "condition": "ciphertext.length > MAX_CRYPTO_ORACLE_TEXT_LENGTH"
+      },
+      {
+        "line": 3330,
+        "condition": "!looksLikeCiphertext(ciphertext)"
+      }
+    ]
+  },
+  {
+    "name": "copyToClipboard",
+    "line": 3340,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.permissionDenied"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "isExtensionSender",
+      "isPlausibleClipboardText",
+      "sendResponse",
+      "Number",
+      "copyToClipboardAndSchedulePurge",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3348,
+        "condition": "!isExtensionSender(sender) && !isPlausibleClipboardText(text)"
+      }
+    ]
+  },
+  {
+    "name": "getProviderDisplayName",
+    "line": 3359,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "providerDisplayNameCoalescer.run",
+      "loadProviderConfig",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "generateLocaleExtras",
+    "line": 3375,
+    "responses": [
+      {
+        "success": true,
+        "city": {
+          "expression": "extras.city"
+        },
+        "pin": {
+          "expression": "extras.pin"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "localeToCountryHint",
+      "localeAwareAddressExtras",
+      "randomAdultDob",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "generateLocaleAwarePhone",
+    "line": 3387,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["localeAwarePhone", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "getIconSvg",
+    "line": 3396,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["requireString", "getIconSvg", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "recordAutofillSuccess",
+    "line": 3406,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["requireString", "recordAutofillSuccess", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "recordAutofillFailure",
+    "line": 3415,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["requireString", "recordAutofillFailure", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "loadSmartAutofillSettings",
+    "line": 3424,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "smartSettingsCoalescer.run",
+      "loadSmartAutofillSettings",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "routeIdentityForDomain",
+    "line": 3438,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "isExtensionSender",
+      "isDomainAllowedForSender",
+      "routeIdentityForDomain",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3441,
+        "condition": "!isExtensionSender(sender) && !isDomainAllowedForSender(domain, sender)"
+      }
+    ]
+  },
+  {
+    "name": "recordAutofillOutcome",
+    "line": 3455,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "recordAutofillOutcome",
+      "replayCoalescer.invalidate",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3463,
+        "condition": "domain"
+      }
+    ]
+  },
+  {
+    "name": "shouldPreferReplay",
+    "line": 3469,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "replayCoalescer.run",
+      "shouldPreferReplay",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "pickFreshestIdentity",
+    "line": 3482,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["pickFreshestIdentity", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "getActiveAddressMeta",
+    "line": 3495,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "isExtensionSender",
+      "siteEmailHost",
+      "getSiteRejectedEmailDomains",
+      "activeMetaCoalescer.run",
+      "JSON.stringify",
+      "getActiveAddressMeta",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "beginSignupAttempt",
+    "line": 3511,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "beginSignupAttempt",
+      "requireString",
+      "signupCaller",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "getSignupAttempt",
+    "line": 3522,
+    "responses": [
+      {
+        "success": true,
+        "attempt": {
+          "expression": "await getSignupAttempt(signupCaller(sender))"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["sendResponse", "getSignupAttempt", "signupCaller", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "reportSignupProgress",
+    "line": 3529,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.invalidRequestFormat"
+      },
+      {
+        "success": {
+          "expression": "await reportSignupProgress(\n          requireString(message, 'attemptId'),\n          progress as SignupProgress,\n          signupCaller(sender)\n        )"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "['submitted', 'created', 'verification_pending', 'email_confirmed', 'failed'].includes",
+      "sendResponse",
+      "reportSignupProgress",
+      "signupCaller",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3532,
+        "condition": "!['submitted', 'created', 'verification_pending', 'email_confirmed', 'failed'].includes(\n          progress\n        )"
+      }
+    ]
+  },
+  {
+    "name": "openSignupVerificationLink",
+    "line": 3551,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.permissionDenied"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "isExtensionSender",
+      "sendResponse",
+      "openSignupVerificationLink",
+      "requireString",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3553,
+        "condition": "!isExtensionSender(sender)"
+      }
+    ]
+  },
+  {
+    "name": "getWizardSession",
+    "line": 3564,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "wizardSessionCoalescer.run",
+      "getWizardSession",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "upsertWizardSession",
+    "line": 3581,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "upsertWizardSession",
+      "wizardSessionCoalescer.invalidate",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "advanceWizardStep",
+    "line": 3599,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "advanceWizardStep",
+      "wizardSessionCoalescer.invalidate",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "clearWizardSession",
+    "line": 3619,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "clearWizardSession",
+      "wizardSessionCoalescer.invalidate",
+      "wizardSessionCoalescer.invalidateAll",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3625,
+        "condition": "sender.tab?.id != null"
+      }
+    ]
+  },
+  {
+    "name": "recordSiteEmailDomainRejection",
+    "line": 3635,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.invalidRequestFormat"
+      },
+      {
+        "success": false,
+        "error": "errors.invalidRequestFormat"
+      },
+      {
+        "success": {
+          "expression": "recorded"
+        }
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "siteEmailHost",
+      "requireString",
+      "sendResponse",
+      "browser.storage.local.get",
+      "Array.isArray",
+      "addresses.some",
+      "item.address.toLowerCase",
+      "email.toLowerCase",
+      "recordSiteEmailRejection",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3640,
+        "condition": "!host || email.length > 512 || text.length > 600"
+      },
+      {
+        "line": 3647,
+        "condition": "!Array.isArray(addresses) ||\n        !addresses.some(\n          (item) =>\n            typeof item?.address === 'string' && item.address.toLowerCase() === email.toLowerCase()\n        )"
+      }
+    ]
+  },
+  {
+    "name": "clearSiteEmailDomainRejections",
+    "line": 3663,
+    "responses": [
+      {
+        "success": false,
+        "error": "errors.storageAccessDenied"
+      },
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "isExtensionSender",
+      "sendResponse",
+      "clearSiteEmailRejections",
+      "requireString",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3665,
+        "condition": "!isExtensionSender(sender)"
+      }
+    ]
+  },
+  {
+    "name": "testConflictText",
+    "line": 3675,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["requireString", "classifyConflictText", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "resolveDomainFieldOverrides",
+    "line": 3684,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["requireString", "resolveDomainFieldOverrides", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "getFieldMap",
+    "line": 3697,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "fieldMapCoalescer.run",
+      "getFieldMap",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "recordFieldMapHit",
+    "line": 3710,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "requireString",
+      "recordFieldMapHitBySelector",
+      "fieldMapCoalescer.invalidate",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": []
+  },
+  {
+    "name": "setFieldMapCorrection",
+    "line": 3723,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": [
+      "normalizeDomain",
+      "requireString",
+      "allowedKinds.has",
+      "setFieldMapCorrectionBySelector",
+      "fieldMapCoalescer.invalidate",
+      "sendResponse",
+      "errorPayload"
+    ],
+    "guards": [
+      {
+        "line": 3739,
+        "condition": "sender.id !== browser.runtime.id ||\n        !sender.tab ||\n        !pageHost ||\n        pageHost !== domain ||\n        !allowedKinds.has(kind) ||\n        selector.length > 512"
+      }
+    ]
+  },
+  {
+    "name": "matchKindFromText",
+    "line": 3760,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["requireString", "matchKindFromText", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "classifyFieldFast",
+    "line": 3769,
+    "responses": [
+      {
+        "success": true
+      },
+      {
+        "expression": "errorPayload(error)"
+      }
+    ],
+    "calls": ["requireString", "classifyFieldFast", "sendResponse", "errorPayload"],
+    "guards": []
+  },
+  {
+    "name": "webmcpTool",
+    "line": 3788,
+    "responses": [
+      {
+        "success": false,
+        "error": "WebMCP requires a page context"
+      },
+      {
+        "expression": "classifyFieldFast(text)"
+      },
+      {
+        "success": false,
+        "error": "The extension could not complete this request."
+      }
+    ],
+    "calls": ["sendResponse", "import", "String", "handleWebmcpTool", "logError"],
+    "guards": [
+      {
+        "line": 3798,
+        "condition": "typeof tabId !== 'number' || typeof tabUrl !== 'string'"
+      }
+    ]
+  }
+]

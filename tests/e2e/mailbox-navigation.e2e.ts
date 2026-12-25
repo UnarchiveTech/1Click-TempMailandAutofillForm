@@ -1,16 +1,23 @@
 import { expect, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
 
-test('mailbox folders stay in the visible sidebar while searching and return when it collapses', async ({
+test('mailbox folders stay in the sidebar during search and follow sidebar collapse', async ({
   extensionPage: page,
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => chrome.storage.local.set({ uiDensity: 'expanded' }));
   await page.goto(extensionUrl(extensionId, 'app.html?view=mailbox'));
   await expect(page.locator('[data-sidebar-submenu="mailbox"]')).toBeVisible();
   await expect(page.locator('[data-tour="email-list-tabs"]')).toHaveCount(0);
   await page.locator('#inbox-search-input').fill('GitHub');
   await expect(page.locator('[data-tour="email-list-tabs"]')).toHaveCount(0);
+  await expect(page.locator('[data-sidebar-submenu="mailbox"]')).toBeVisible();
+  await page
+    .locator('[data-search-actions]')
+    .getByRole('button', { name: 'Close', exact: true })
+    .click();
+  await expect(page.locator('[data-sidebar-submenu="mailbox"]')).toBeVisible();
   await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
   await expect(page.locator('[data-tour="email-list-tabs"]')).toBeVisible();
   await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
@@ -23,15 +30,18 @@ test('refresh failure is the first dock category and disappears after recovery',
   extensionPage: page,
 }, info) => {
   await page.setViewportSize({ width: 360, height: 640 });
+  await expect(page.locator('#email-button-demo-seed-1')).toBeVisible();
   await page.evaluate(async () => {
     const { addresses } = await chrome.storage.local.get('addresses');
+    const now = Date.now();
     await chrome.storage.local.set({
       stripsEdgeCollapsed: false,
       addresses: addresses.map((address: Record<string, unknown>) => ({
         ...address,
+        providerPollBackoffUntil: now + 60_000,
         mailboxRefreshFailure: {
           kind: 'provider',
-          failedAt: Date.now(),
+          failedAt: now,
           errorKey: 'errors.networkErrorGeneric',
         },
       })),
@@ -39,7 +49,7 @@ test('refresh failure is the first dock category and disappears after recovery',
   });
   const dock = page.locator('[data-strip-dock]');
   await expect(dock.getByRole('tab').first()).toHaveAttribute('id', 'strip-tab-health');
-  await dock.locator('#strip-tab-health').click();
+  await dock.locator('#strip-tab-health').press('Enter');
   await expect(dock.getByRole('status')).toBeVisible();
   await page.screenshot({
     path: info.outputPath('mailbox-health-strip.png'),
@@ -50,7 +60,10 @@ test('refresh failure is the first dock category and disappears after recovery',
   ).toHaveCount(0);
   await page.evaluate(async () => {
     const { addresses } = await chrome.storage.local.get('addresses');
-    for (const address of addresses) delete address.mailboxRefreshFailure;
+    for (const address of addresses) {
+      delete address.mailboxRefreshFailure;
+      delete address.providerPollBackoffUntil;
+    }
     await chrome.storage.local.set({ addresses });
   });
   await expect(dock.locator('#strip-tab-health')).toHaveCount(0);
@@ -64,6 +77,7 @@ test('Saved login details use a dismissible dialog and full-page expansion prese
   await page.setViewportSize({ width: 360, height: 640 });
   await page.evaluate(async () =>
     chrome.storage.local.set({
+      uiDensity: 'expanded',
       loginInfo: [
         {
           id: 'details-login',

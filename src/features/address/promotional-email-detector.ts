@@ -4,15 +4,64 @@
  * Detects promotional/marketing emails based on subject keywords, sender indicators,
  * and unsubscribe headers while strictly protecting OTP and transactional verification codes.
  */
+
 import { browser } from 'wxt/browser';
+import { isUnconditionalScheduledCleanup } from '@/features/intelligence/rule-validation.js';
+import {
+  FEATURE_MODE_KEY,
+  hasFeature,
+  parseFeatureMode,
+} from '@/features/settings/feature-mode.js';
+import { senderAddress } from '@/utils/email/sender-address.js';
 import { log } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';
 import {
   getEmailMaps,
+  getRawAddresses,
   getStoredEmailsMap,
   setLogicalEmailMapsUnlockedForLockedCaller,
 } from '@/utils/storage/storage-keys.js';
+import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import type { Email } from '@/utils/types.js';
+
+export const NOT_SPAM_SENDERS_KEY = 'automationNotSpamSenders_v1';
+const MAX_NOT_SPAM_SENDERS = 500;
+
+export function readNotSpamSenders(raw: unknown): Set<string> {
+  return new Set(
+    Array.isArray(raw)
+      ? raw
+          .slice(-MAX_NOT_SPAM_SENDERS)
+          .filter(
+            (value): value is string =>
+              typeof value === 'string' && value === senderAddress(value) && !!value
+          )
+      : []
+  );
+}
+
+export async function setSenderNotSpam(
+  address: string,
+  emailId: string,
+  protect: boolean
+): Promise<boolean> {
+  return withLock('emails_storage_lock', async () => {
+    const { storedEmails, archivedEmails } = await getEmailMaps();
+    const inbox = address.trim().toLowerCase();
+    const message = [...(storedEmails[inbox] ?? []), ...(archivedEmails[inbox] ?? [])].find(
+      ({ id }) => String(id) === emailId
+    );
+    const sender = senderAddress(message?.from);
+    if (!sender) return false;
+    const allowed = readNotSpamSenders(
+      (await browser.storage.local.get(NOT_SPAM_SENDERS_KEY))[NOT_SPAM_SENDERS_KEY]
+    );
+    if (protect) allowed.add(sender);
+    else allowed.delete(sender);
+    await writeWithRetry({ [NOT_SPAM_SENDERS_KEY]: [...allowed].slice(-MAX_NOT_SPAM_SENDERS) });
+    return true;
+  });
+}
 
 const PROMO_KEYWORDS = [
   'discount',
@@ -140,42 +189,68 @@ export async function purgePromotionalEmailsOlderThan24Hours(
   now: number = Date.now()
 ): Promise<number> {
   try {
-    const res = (await browserExt.storage.local.get(['automationRules'])) as {
+    const res = (await browserExt.storage.local.get(['automationRules', FEATURE_MODE_KEY])) as {
+      featureMode?: unknown;
       automationRules?: { autoDeletePromo24h?: boolean };
     };
-    if (!res.automationRules?.autoDeletePromo24h) {
+    if (
+      !hasFeature(parseFeatureMode(res.featureMode), 'automation') ||
+      !res.automationRules?.autoDeletePromo24h
+    ) {
       return 0;
     }
 
     let purgedCount = 0;
 
-    await withLock('emails_storage_lock', async () => {
-      // All 3.0 runtime paths use the stable address-ID storage adapter.
-      const storedEmails = await getStoredEmailsMap();
-
-      let modified = false;
-      for (const [address, emails] of Object.entries(storedEmails)) {
-        if (!Array.isArray(emails)) continue;
-        const remaining = emails.filter((email) => {
-          const isOld = isEmailOlderThan24Hours(email, now);
-          if (isOld && isPromotionalEmail(email)) {
-            purgedCount++;
-            return false;
-          }
-          return true;
-        });
-
-        if (remaining.length !== emails.length) {
-          storedEmails[address] = remaining;
-          modified = true;
+    await withLock('mailbox_rules_lock', async () => {
+      const { loadMailboxRules, rulePassesRecipientAllowlist } = await import('./mailbox-rules.js');
+      const rules = (await loadMailboxRules(true)).filter(
+        (rule) =>
+          rule.enabled && rule.scheduledPromoCleanup && isUnconditionalScheduledCleanup(rule)
+      );
+      const customRetention = new Set<string>();
+      if (rules.length) {
+        const addresses = await getRawAddresses();
+        for (const rule of rules) {
+          const inbox = addresses.find(
+            ({ id, accountStatus }) =>
+              id === rule.schedule?.addressId && accountStatus !== 'deleted'
+          );
+          if (inbox && rulePassesRecipientAllowlist(rule, inbox.address))
+            customRetention.add(inbox.address.toLowerCase());
         }
       }
+      await withLock('emails_storage_lock', async () => {
+        // All 3.0 runtime paths use the stable address-ID storage adapter.
+        const storedEmails = await getStoredEmailsMap();
+        const allowed = readNotSpamSenders(
+          (await browserExt.storage.local.get(NOT_SPAM_SENDERS_KEY))[NOT_SPAM_SENDERS_KEY]
+        );
 
-      if (modified) {
-        const { archivedEmails } = await getEmailMaps();
-        await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
-        log(`Auto-deleted ${purgedCount} promotional emails older than 24h`);
-      }
+        let modified = false;
+        for (const [address, emails] of Object.entries(storedEmails)) {
+          if (!Array.isArray(emails) || customRetention.has(address.toLowerCase())) continue;
+          const remaining = emails.filter((email) => {
+            const isOld = isEmailOlderThan24Hours(email, now);
+            if (isOld && !allowed.has(senderAddress(email.from)) && isPromotionalEmail(email)) {
+              purgedCount++;
+              return false;
+            }
+            return true;
+          });
+
+          if (remaining.length !== emails.length) {
+            storedEmails[address] = remaining;
+            modified = true;
+          }
+        }
+
+        if (modified) {
+          const { archivedEmails } = await getEmailMaps();
+          await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
+          log(`Auto-deleted ${purgedCount} promotional emails older than 24h`);
+        }
+      });
     });
 
     return purgedCount;

@@ -30,6 +30,8 @@
  * keep the diff of a new glyph local.
  */
 export const KNOWN_ICON_NAMES = [
+  'keyboard',
+  'sideNavigation',
   // Shell + views
   'analytics',
   'archive',
@@ -45,6 +47,7 @@ export const KNOWN_ICON_NAMES = [
   'schedule',
   'localActivity',
   'contentCopy',
+  'share',
   'database',
   'download',
   'upload',
@@ -95,6 +98,8 @@ export const KNOWN_ICON_NAMES = [
   'star',
   'lightMode',
   'tag',
+  'label',
+  'newLabel',
   'threads',
   'delete',
   'unarchive',
@@ -118,6 +123,7 @@ export const KNOWN_ICON_NAMES = [
   // One shared chevron path, rotated per direction (see CHEVRON_DIR).
   'chevron',
   'chevronDown',
+  'arrowDropDown',
   'chevronUp',
   'chevronLeft',
   'chevronRight',

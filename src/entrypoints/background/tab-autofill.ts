@@ -3,15 +3,15 @@
  * Existing tabs often lack the content script until reload - inject or ask for refresh.
  */
 import { browser } from 'wxt/browser';
+import { websiteAutofillEnabled } from '@/features/settings/feature-mode.js';
 import { DEFAULT_PRIMARY_COLOR } from '@/utils/constants.js';
+import { CONTENT_GATE_FILE, CONTENT_RUNTIME_FILE } from '@/utils/content/content-script-files.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
 import { logError, logWarn } from '@/utils/logger.js';
 import { createBrowserNotification } from '@/utils/notifications/notification-permission.js';
 
 export type TabAutofillStatus = 'ready' | 'form' | 'no_form' | 'need_refresh' | 'blocked' | 'skip';
 
-const CONTENT_GATE_FILE = 'content-scripts/content.js';
-const CONTENT_RUNTIME_FILE = 'content-runtime.js';
 const contentGateLoads = new Map<string, Promise<boolean | null>>();
 const contentRuntimeLoads = new Map<string, Promise<boolean>>();
 
@@ -159,6 +159,7 @@ export async function ensureContentRuntimeInFrame(
     return false;
   }
 
+  if (!(await websiteAutofillEnabled())) return false;
   const key = `${tabId}:${frameId}`;
   const inFlight = contentRuntimeLoads.get(key);
   if (inFlight) return inFlight;
@@ -216,6 +217,7 @@ export async function ensureTabAutofillReady(
   opts?: { notifyIfRefreshNeeded?: boolean }
 ): Promise<TabAutofillStatus> {
   try {
+    if (!(await websiteAutofillEnabled())) return 'skip';
     const tab = await browser.tabs.get(tabId);
     if (!isInjectableUrl(tab.url)) return 'skip';
 

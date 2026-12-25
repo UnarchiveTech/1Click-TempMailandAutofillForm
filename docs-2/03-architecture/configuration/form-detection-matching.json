@@ -1,0 +1,140 @@
+{
+  "evidence": [
+    "src/entrypoints/content/autofill/form-detector.ts",
+    "src/entrypoints/content/content-frame-gate.ts"
+  ],
+  "status": "IMPLEMENTED matching data; page-type and low-PII exports have no discovered callers in src/tests/scripts. This is not a native-site compatibility result.",
+  "phraseLists": {
+    "scoringSignup": [
+      "sign up",
+      "signup",
+      "register",
+      "create account",
+      "create your account",
+      "join",
+      "get started",
+      "free account",
+      "create free"
+    ],
+    "scoringLogin": [
+      "log in",
+      "login",
+      "sign in",
+      "signin",
+      "welcome back",
+      "already have an account"
+    ],
+    "intentSignup": [
+      "sign up",
+      "signup",
+      "register",
+      "create account",
+      "create your account",
+      "join now",
+      "get started",
+      "free account",
+      "create free",
+      "start free"
+    ],
+    "intentLogin": [
+      "log in",
+      "login",
+      "sign in",
+      "signin",
+      "welcome back",
+      "already have an account",
+      "forgot password",
+      "remember me"
+    ]
+  },
+  "regexes": {
+    "pageSignup": {
+      "source": "\\b(create account|sign up|register|get started|free trial|join now)\\b",
+      "flags": "i"
+    },
+    "pageLogin": {
+      "source": "\\b(log in|sign in|welcome back|enter password)\\b",
+      "flags": "i"
+    },
+    "skipChoice": {
+      "source": "\\b(skip|not now|maybe later|skip for now|do this later|no thanks|لاحقًا|إتخطي|pas maintenant|más tarde|スキップ|跳过)\\b",
+      "flags": "i"
+    },
+    "emailChoice": {
+      "source": "\\b(continue\\s+with\\s+email|use\\s+email|sign\\s+up\\s+with\\s+email|email\\s+instead|by\\s+email)\\b",
+      "flags": "i"
+    },
+    "confirmEmail": {
+      "source": "\\b(confirm|repeat|retype|verify|re-?enter|re-?type)\\b.*\\bemail\\b|\\bemail\\b.*\\b(confirm|repeat|retype|verify|re-?enter|re-?type)\\b",
+      "flags": "i"
+    },
+    "emailThenPhone": {
+      "source": "(email|e-mail|correo|courriel|メール|邮箱).{0,16}(or|\\/|ou|oder|または|或).{0,16}(phone|mobile|tel)",
+      "flags": "i"
+    },
+    "phoneThenEmail": {
+      "source": "(phone|mobile|tel).{0,16}(or|\\/|ou|oder).{0,16}(email|e-mail)",
+      "flags": "i"
+    },
+    "localizedEmail": {
+      "source": "correo|courriel|メール|邮箱|بريد",
+      "flags": ""
+    },
+    "profileInput": {
+      "source": "\\b(username|first.?name|last.?name|full.?name|given-name|family-name|one-time-code|otp|phone|mobile|address|street|postal|zip|birth|dob)\\b",
+      "flags": "i"
+    },
+    "addressField": {
+      "source": "address|street|zip|postal|city|country|dob|birth",
+      "flags": ""
+    },
+    "scoreContinue": {
+      "source": "continue|next|sign\\s*up|log\\s*in|sign\\s*in|verify|submit|get\\s+started|join|登録|登录|登錄|다음|ถัดไป|متابعة|suivant|weiter|siguiente",
+      "flags": "i"
+    },
+    "passwordCreation": {
+      "source": "(create|set|choose|pick|make)\\s+(a\\s+|an\\s+|your\\s+|new\\s+)?(password|passcode)|new\\s+password",
+      "flags": "i"
+    },
+    "progressiveSignupContext": {
+      "source": "sign\\s*up|register|create\\s+account|join|get\\s+started",
+      "flags": "i"
+    },
+    "progressiveContinue": {
+      "source": "continue|next|sign\\s*up|log\\s*in|sign\\s*in|verify|submit|get\\s+started|join|create|send|confirm|登録|登录|다음|ถัดไป|suivant|weiter|siguiente|متابعة|créer|registr",
+      "flags": "i"
+    },
+    "progressiveAuthContext": {
+      "source": "sign\\s*up|log\\s*in|sign\\s*in|register|email|phone|continue|welcome|create|account|verify|code|otp|one.?time|name|join|get\\s+started",
+      "flags": "i"
+    },
+    "progressiveSignupBonus": {
+      "source": "sign\\s*up|register|create.?account|join|get\\s+started",
+      "flags": "i"
+    },
+    "progressiveEmailBonus": {
+      "source": "email|phone|mobile",
+      "flags": "i"
+    },
+    "intentName": {
+      "source": "first.?name|last.?name|full.?name|given-name|family-name",
+      "flags": ""
+    },
+    "whitespaceCollapse": {
+      "source": "\\s+",
+      "flags": "g"
+    }
+  },
+  "selectors": {
+    "lowPiiChoices": "button, a, [role=\"button\"], input[type=\"button\"], input[type=\"submit\"]",
+    "availableInputs": "input",
+    "headingText": "h1, h2, h3, h4, h5, h6, legend, label, [role=\"heading\"], p, span, div",
+    "headingExcludedAncestors": "button, input, select, textarea, a[role=\"button\"], [role=\"button\"]",
+    "scoreSubmit": "button[type=\"submit\"], input[type=\"submit\"], button:not([type]), [role=\"button\"]",
+    "countrySelect": "select[name*=\"country\" i], select[id*=\"country\" i]",
+    "scoreContinueElements": "button, input[type=\"submit\"], [role=\"button\"]",
+    "progressiveContinueElements": "button, [role=\"button\"], input[type=\"submit\"], a[class*=\"btn\" i]",
+    "authSurface": "input[type=\"email\"], input[type=\"password\"], input[type=\"tel\"], input[autocomplete=\"email\"], input[autocomplete=\"one-time-code\"]",
+    "anyFormSurface": "form, input, select, textarea"
+  }
+}

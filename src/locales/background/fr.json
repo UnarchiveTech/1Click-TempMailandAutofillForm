@@ -1,6 +1,24 @@
 {
+  "mailActions": {
+    "renewNow": "Renouveler maintenant",
+    "extendNow": "Prolonger maintenant",
+    "openInbox": "Ouvrir la boîte"
+  },
   "automation": {
+    "fleetStopToast": "La limite d’adresses a été atteinte. La règle a été arrêtée.",
+    "quotaProtection": "Protection du quota du fournisseur",
+    "quotaAlert": "Le quota restant pour {address} est de {remaining}. Les alertes de nouveaux e-mails sont suspendues.",
+    "inactiveInboxNotice": "Aucun message reçu pour {address} durant la période configurée.",
+    "ruleStoppedBudget": "Arrêt après avoir atteint la limite des actions automatisées",
+    "summaryTitle": "Résumé de l’automatisation",
+    "summaryMessage": "{name} · correspondances {count}",
+    "switchProvider": "Changer de fournisseur par défaut",
+    "ruleTriggerOtpDetected": "Code de vérification détecté",
+    "runActionsFailed": "Actions en échec",
     "ruleLimit": "Vous pouvez enregistrer 40 règles par onglet. Supprimez-en une avant d'en ajouter une autre."
+  },
+  "backup": {
+    "vaultLockedWarning": "Le coffre est verrouillé. Déverrouillez-le ou activez « Exclure les secrets » avant d’exporter les données protégées."
   },
   "common": {
     "cancel": "Annuler",
@@ -106,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · Formulaire d'inscription détecté - ouvrez la popup ou remplissez cette page",
-    "tempMailAndAutofill": "1Click : Mail temporaire et remplissage",
+    "tempMailAndAutofill": "E-mail jetable et saisie auto par 1Click",
     "contentReloadRequired": "Rechargez cette page pour reconnecter 1Click"
   },
   "omnibox": {
@@ -289,5 +307,8 @@
     "today": "Aujourd'hui",
     "yesterday": "Hier",
     "never": "Jamais"
+  },
+  "toasts": {
+    "operationFailed": "L'opération a échoué"
   }
 }

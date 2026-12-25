@@ -1,5 +1,6 @@
 <script lang="ts">
 import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { resolveProviderInstanceUrl } from '@/utils/provider/instance-validation.js';
 import { instanceLabelFor } from '@/utils/provider/provider-instance.js';
 import { AVATAR_BOX } from '@/utils/ui/avatar-size.js';
 import FaviconImage from './FaviconImage.svelte';
@@ -31,9 +32,16 @@ const instanceLabel = $derived(instanceLabelFor(provider, instanceUrl));
 const faviconDomain = $derived.by(() => {
   if (instanceUrl) {
     try {
-      return new URL(instanceUrl).hostname;
+      const instances = provider
+        ? loadProviderConfig(provider).multiInstance?.instances
+        : undefined;
+      return new URL(resolveProviderInstanceUrl(instances, instanceUrl)).hostname;
     } catch {
-      /* fall through */
+      try {
+        return new URL(instanceUrl).hostname;
+      } catch {
+        /* Fall through to the provider site. */
+      }
     }
   }
   try {

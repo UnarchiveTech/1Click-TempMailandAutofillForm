@@ -1,7 +1,10 @@
+import { readAutomationStorage } from '@/features/automation/rule-storage.js';
 /**
  * Local site memory - outcomes & profiles without becoming a password vault.
  * Passwords stay only in encrypted loginInfo; this stores routing metadata.
  */
+
+import { isFeatureEnabled } from '@/features/settings/feature-mode.js';
 
 import { LOCKS, withLock } from '@/utils/mutex.js';
 import { uniqueFieldKinds } from './form-score.js';
@@ -75,7 +78,7 @@ export async function recordAutofillOutcome(opts: {
   if (opts.success && opts.addressId) {
     try {
       const { scheduleArchiveFromRule } = await import('./site-rules.js');
-      await scheduleArchiveFromRule(domain, opts.addressId);
+      await scheduleArchiveFromRule(domain, opts.addressId, opts.email || undefined);
     } catch {
       /* optional */
     }
@@ -84,10 +87,28 @@ export async function recordAutofillOutcome(opts: {
 
 /** Whether site memory prefers offering replay when credential exists. */
 export async function shouldPreferReplay(domain: string): Promise<boolean> {
-  const p = await getSiteProfile(domain);
-  if (!p) return true; // default: offer replay when available
-  if (p.preferredMode === 'generate') return false;
-  if (p.preferredMode === 'replay') return true;
-  // auto: prefer replay if it worked before more often
-  return p.successCount >= p.failureCount;
+  return (await getSiteAutofillPreference(domain)).preferReplay;
+}
+
+export async function getSiteAutofillPreference(domain: string, forSignup = false) {
+  const { executeStoredSiteRule, siteReuseRulesAfterSignup } = await import('./site-rules.js');
+  const data = (await readAutomationStorage(['siteRules', 'siteProfiles']).catch(() => ({}))) as {
+    siteRules?: unknown;
+    siteProfiles?: Record<string, SiteProfile>;
+  };
+  const rules = (await isFeatureEnabled('automation'))
+    ? await siteReuseRulesAfterSignup(domain, data.siteRules, forSignup)
+    : undefined;
+  const selected = (await executeStoredSiteRule(domain, rules, 'addressReuse'))?.rule;
+  if (selected?.addressReuse)
+    return {
+      preferReplay: selected.addressReuse === 'replay',
+      preferNewAddress: selected.addressReuse === 'generate',
+    };
+  const p = data.siteProfiles?.[normalizeDomain(domain)];
+  const preferReplay =
+    !p ||
+    p.preferredMode === 'replay' ||
+    (p.preferredMode !== 'generate' && p.successCount >= p.failureCount);
+  return { preferReplay, preferNewAddress: false };
 }

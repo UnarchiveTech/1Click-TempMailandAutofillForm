@@ -35,6 +35,17 @@ const { cleanupDom, renderComponent, unmountComponent } = await import(
 
 afterEach(() => cleanupDom());
 
+function findButton(text: string) {
+  return Array.from(document.body.querySelectorAll('button')).find((button) =>
+    button.textContent?.includes(text)
+  );
+}
+
+async function waitForUpdate(ready: () => boolean) {
+  const deadline = performance.now() + 2_000;
+  while (!ready() && performance.now() < deadline) await Bun.sleep(20);
+}
+
 describe('ExportWizardDialog failure recovery', () => {
   test('offers retry in place and reruns the selected export', async () => {
     let attempts = 0;
@@ -48,19 +59,15 @@ describe('ExportWizardDialog failure recovery', () => {
 
     try {
       expect(document.body.textContent).toContain('Export file');
-      const exportButton = [...document.body.querySelectorAll('button')].find((button) =>
-        button.textContent?.includes('Export file')
-      );
+      const exportButton = findButton('Export file');
       expect(exportButton).not.toBeUndefined();
       exportButton?.click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await waitForUpdate(() => Boolean(findButton('Retry')));
 
-      const retryButton = [...document.body.querySelectorAll('button')].find((button) =>
-        button.textContent?.includes('Retry')
-      );
+      const retryButton = findButton('Retry');
       expect(retryButton).not.toBeUndefined();
       retryButton?.click();
-      await new Promise((resolve) => setTimeout(resolve, 220));
+      await waitForUpdate(() => document.body.textContent?.includes('Export complete') === true);
 
       expect(attempts).toBe(2);
       expect(document.body.textContent).toContain('Export complete');

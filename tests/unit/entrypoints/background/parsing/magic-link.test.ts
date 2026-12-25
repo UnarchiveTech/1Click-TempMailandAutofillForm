@@ -28,6 +28,16 @@ describe('normalizeUrl', () => {
 });
 
 describe('extractMagicLinks', () => {
+  it('drops an editorial headline even when its URL also appears as plain text', () => {
+    const headline = 'ChatGPT is a great tool, here are tips';
+    const url = 'https://example.com/verify?token=abcdefghijklmnopqrstuvwxyz';
+    const signup = 'https://example.com/signup?token=abcdefghijklmnopqrstuvwxyz';
+    const html = `<a href="${url}">${headline}</a><a href="${signup}">Create an account</a>`;
+    expect(extractMagicLinks('Welcome to Example', html, url).map((link) => link.url)).toEqual([
+      signup,
+    ]);
+  });
+
   it('requires authentication intent rather than opaque marketing tokens or product names', () => {
     const html = `
       <a href="https://news.example.com/app-link/post?token=longrandomauthenticationtoken&action=comment">COMMENT</a>

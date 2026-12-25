@@ -27,9 +27,16 @@ mock.module('wxt/browser', () => ({
   },
 }));
 
-const { normalizeDomain, domainMatchesHost, looksLikeCiphertext } = await import(
-  '@/features/login-info/saved-login-credentials'
-);
+const { decryptCredentials, normalizeDomain, domainMatchesHost, looksLikeCiphertext } =
+  await import('@/features/login-info/saved-login-credentials');
+
+test('unreadable stored passwords are never returned as plaintext', async () => {
+  const [entry] = await decryptCredentials([
+    { domain: 'example.com', password: 'plaintext' } as never,
+  ]);
+  expect(entry.password).toBeUndefined();
+  expect(entry.passwordNeedsReentry).toBe(true);
+});
 
 describe('normalizeDomain', () => {
   test('strips protocol, port (at end), path, www, lowercases', () => {

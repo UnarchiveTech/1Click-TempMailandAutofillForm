@@ -62,6 +62,7 @@ let parseError = $state('');
 let importError = $state('');
 let decryptPassword = $state('');
 let needsPassword = $state(false);
+let pendingArchive = $state<Uint8Array | null>(null);
 let selected = $state<Record<BackupCategory, boolean>>({
   settings: true,
   identities: true,
@@ -70,6 +71,7 @@ let selected = $state<Record<BackupCategory, boolean>>({
   filters: true,
   mailboxRules: true,
   siteRules: true,
+  addressTagRules: true,
 });
 let includeEmails = $state(true);
 // Prefer importing expired sessions too so export → hard-reset → import restores mailboxes
@@ -106,6 +108,7 @@ let canImport = $derived(
 );
 
 function resetState() {
+  pendingArchive = null;
   step = 1;
   fileName = '';
   fileBytes = 0;
@@ -125,6 +128,7 @@ function resetState() {
     filters: true,
     mailboxRules: true,
     siteRules: true,
+    addressTagRules: true,
   };
   includeEmails = true;
   expiredMode = 'all';
@@ -147,6 +151,7 @@ function applyDefaultSelection(present: BackupCategory[]) {
     filters: false,
     mailboxRules: false,
     siteRules: false,
+    addressTagRules: false,
   };
   for (const c of present) next[c] = true;
   selected = next;
@@ -166,6 +171,7 @@ function clearAll() {
     filters: false,
     mailboxRules: false,
     siteRules: false,
+    addressTagRules: false,
   };
   dryRun = null;
 }
@@ -195,6 +201,8 @@ function categoryCountLabel(cat: BackupCategory): string {
       return c.mailboxRules ? String(c.mailboxRules) : '';
     case 'siteRules':
       return c.siteRules ? String(c.siteRules) : '';
+    case 'addressTagRules':
+      return c.addressTagRules ? String(c.addressTagRules) : '';
     default:
       return '';
   }
@@ -243,6 +251,7 @@ $effect(() => {
 });
 
 async function loadFromText(text: string, name: string) {
+  pendingArchive = null;
   parseError = '';
   payload = null;
   inspection = null;
@@ -287,9 +296,28 @@ async function applyPlainPayload(p: BackupFileV3, bytes: number) {
 }
 
 async function unlockEncrypted() {
-  if (parsed?.kind !== 'encrypted') return;
   parseError = '';
   try {
+    if (pendingArchive) {
+      const text = await (await import('@/features/backup/explorable-archive.js')).readZipBackup(
+        pendingArchive,
+        decryptPassword
+      );
+      if (text === null)
+        throw new BaseExtensionError(
+          'errors.backupDecryptionFailed',
+          ErrorCode.BACKUP_DECRYPTION_FAILED
+        );
+      const result = await parseBackupText(text);
+      parsed = result;
+      if (result.kind === 'plain') {
+        await applyPlainPayload(result.payload, result.bytes);
+        pendingArchive = null;
+        needsPassword = false;
+        return;
+      }
+    }
+    if (parsed?.kind !== 'encrypted') return;
     const resolved = await resolveBackupPayload(parsed, decryptPassword);
     let p = resolved.payload;
     // Cross-device restore: if the backup wrapped the exporting device's
@@ -309,6 +337,7 @@ async function unlockEncrypted() {
     }
     await applyPlainPayload(p, parsed.bytes);
     needsPassword = false;
+    pendingArchive = null;
   } catch (err) {
     // Wrong password, corrupt ciphertext and key mismatch all arrive as keyed
     // backup errors; an unexpected throw collapses to the same user-facing
@@ -353,7 +382,23 @@ async function ingestFile(file: File | null | undefined) {
     return;
   }
   try {
-    const text = await readFileAsText(file);
+    const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    const isZip = header[0] === 0x50 && header[1] === 0x4b;
+    let text: string | null;
+    if (isZip) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      text = await (await import('@/features/backup/explorable-archive.js')).readZipBackup(bytes);
+      if (text === null) {
+        pendingArchive = bytes;
+        needsPassword = true;
+        parsed = null;
+        payload = null;
+        inspection = null;
+        fileName = file.name;
+        step = 1;
+        return;
+      }
+    } else text = await readFileAsText(file);
     if (!text?.trim()) {
       parseError = $t('backup.emptyBackup');
       return;
@@ -367,27 +412,21 @@ async function ingestFile(file: File | null | undefined) {
 
 /** Optional: open full app tab for import (paste/drag still work in popup). */
 async function openImportInFullPage() {
+  const runtime = browser.runtime as unknown as { getURL: (path: string) => string };
+  const appUrl = new URL(runtime.getURL('/app.html'));
+  appUrl.searchParams.set('openImportBackup', '1');
   try {
-    await browser.storage.session.set({ openImportBackup: true, openImportAt: Date.now() });
+    await browser.tabs.create({ url: appUrl.href });
   } catch {
-    /* ignore */
     try {
-      await writeWithRetry({ openImportBackup: true, openImportAt: Date.now() });
+      if (!window.open(appUrl.href, '_blank')) {
+        parseError = $t('toasts.operationFailed');
+        return;
+      }
     } catch {
-      /* ignore */
+      parseError = $t('toasts.operationFailed');
+      return;
     }
-  }
-  try {
-    const appUrl = (browser.runtime as unknown as { getURL: (path: string) => string }).getURL(
-      '/app.html'
-    );
-    await browser.tabs.create({ url: appUrl });
-  } catch {
-    /* ignore */
-    const appUrl = (browser.runtime as unknown as { getURL: (path: string) => string }).getURL(
-      '/app.html'
-    );
-    window.open(appUrl, '_blank');
   }
   onClose();
 }
@@ -705,7 +744,7 @@ async function reauthenticateAll() {
           <input
             bind:this={fileInputRef}
             type="file"
-            accept=".json,.jsonc,.txt,application/json,text/json,text/plain,*/*"
+            accept=".zip,.json,.jsonc,.txt,application/zip,application/json,text/json,text/plain,*/*"
             class="hidden"
             onchange={(e) => void onFileSelected(e)}
           />
@@ -783,7 +822,7 @@ async function reauthenticateAll() {
             </div>
           {/if}
 
-          {#if needsPassword && parsed?.kind === 'encrypted'}
+          {#if needsPassword && (parsed?.kind === 'encrypted' || pendingArchive)}
             <div class="space-y-2">
               <p class="text-sm text-md-on-surface-variant">{$t('preferences.decryptBackupPrompt')}</p>
               <input

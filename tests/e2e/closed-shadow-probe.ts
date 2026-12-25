@@ -14,6 +14,7 @@ export interface InjectedButton {
 
 export interface ClosedShadowProbe {
   buttons(): InjectedButton[];
+  buttonElement(nodeId: number): HTMLButtonElement | null;
   scrollButton(nodeId: number): { x: number; y: number; w: number; h: number };
 }
 
@@ -39,6 +40,7 @@ export function retainClosedRoots(): void {
     ];
   };
   (globalThis as unknown as ProbeWindow).__e2eClosedShadow = {
+    buttonElement: (nodeId) => buttons().find((button) => ids.get(button) === nodeId) || null,
     buttons: () =>
       buttons().map((element) => {
         let nodeId = ids.get(element);

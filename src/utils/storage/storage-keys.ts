@@ -16,7 +16,13 @@ export {
 } from '@/utils/content/autofill-blocklist.js';
 
 import { browser } from 'wxt/browser';
+import { labelExpiryPatch } from '@/features/automation/label-expiry.js';
+import {
+  type UserLabelTarget,
+  withManualLabelJournal,
+} from '@/features/automation/read-journal.js';
 import { DEFAULT_PROVIDER } from '@/utils/email/email-service.js';
+import { exclusiveLabelGroups, resolveExclusiveLabels } from '@/utils/email/label-groups.js';
 import { logWarn } from '@/utils/logger.js';
 import { isLockHeld, LOCKS, withLock } from '@/utils/mutex.js';
 import { decrypt, encrypt } from '@/utils/security/crypto.js';
@@ -29,16 +35,25 @@ import type {
   NotificationSettings,
   ProviderInstance,
 } from '@/utils/types.js';
+import {
+  ARCHIVED_EMAILS_BY_ADDRESS_PREFIX,
+  commitMailboxPatch,
+  isMailboxBagStorageKey,
+  isMailboxRecordKey,
+  mailboxRecordKeys,
+  readMailboxBags,
+  removeMailboxBags,
+  STORED_EMAILS_BY_ADDRESS_PREFIX,
+} from './mailbox-record-storage.js';
 // Every write below goes through the retry wrapper: these are the keys a quota
 // crunch or a leveldb hiccup hits first (mail bags, the metadata map, the
 // address index, analytics), and losing one of them silently drops mail.
 import { updateStoredObject } from './rmw.js';
-import { writeWithRetry } from './storage-write.js';
+import { inspectStorageKeys } from './storage-inspection.js';
+import { removeWithRetry, writeWithRetry } from './storage-write.js';
 
 /** Current 3.0 storage schema for mailbox email bags. */
-export const EMAIL_STORAGE_SCHEMA_VERSION = 1;
-const STORED_EMAILS_BY_ADDRESS_PREFIX = 'storedEmailsByAddress_';
-const ARCHIVED_EMAILS_BY_ADDRESS_PREFIX = 'archivedEmailsByAddress_';
+export const EMAIL_STORAGE_SCHEMA_VERSION = 2;
 export const EMAIL_STORAGE_ADDRESS_INDEX_KEY = 'emailStorageAddressIndex';
 const EMAIL_STORAGE_METADATA_KEY = 'emailStorageMetadata';
 
@@ -85,7 +100,6 @@ export function archivedEmailsByAddressKey(addressId: string): string {
  */
 export type ProviderStorageKey =
   | `customInstances_${string}`
-  | `selectedInstance_${string}`
   | `disabledInstances_${string}`
   | `defaultDomain_${string}`
   | `domainIndex_${string}_${string}`;
@@ -95,7 +109,10 @@ export type ProviderStorageKey =
  */
 export type StorageKey =
   | ProviderStorageKey
+  | 'demoModeSession_v1'
+  | 'demoModeEntryPending_v1'
   | 'selectedProvider'
+  | 'postUnsubscribeReviews_v1'
   | 'sitePrivacySettings_v1'
   | 'addressColorThemeEnabled'
   | 'useCustomPassword'
@@ -109,6 +126,7 @@ export type StorageKey =
   | 'customColor'
   | 'providerInstances'
   | 'emailRetentionDays'
+  | 'mailCleanupSettings'
   | 'showDeveloperSettings'
   | 'enableLogging'
   | 'identities'
@@ -117,17 +135,33 @@ export type StorageKey =
   | `storedEmailsByAddress_${string}`
   | 'archivedEmails'
   | `archivedEmailsByAddress_${string}`
+  | `emailRecord_v2_${string}`
   | 'emailStorageSchemaVersion'
   | 'emailStorageAddressIndex'
   | 'emailStorageMetadata'
+  | 'automationRuleControls'
+  | 'automationSenderMatchHistory_v1'
+  | 'automationRuleFailureHistory_v1'
+  | 'automationAddressBackups_v1'
+  | 'automationNotSpamSenders_v1'
+  | 'automationRuleEffects'
+  | 'automationClosedDigestWindows'
+  | 'automationRules_v1'
+  | 'automationRuleReports'
   | 'readEmails'
   | 'addresses'
   | 'activeAddressId'
   | 'emailLabels'
+  | 'emailLabelsRevision'
   | 'mailboxRuleMatchStats'
   | 'mailboxRules'
   | 'mailboxRulesRecipientPrefilled'
   | 'aiApiKey'
+  | 'virusTotalEnabled'
+  | 'mailTimeFormat'
+  | 'virusTotalApiKey'
+  | 'virusTotalReports'
+  | 'virusTotalQuota'
   | 'aiBaseUrl'
   | 'aiDetectionCache'
   | 'aiModel'
@@ -138,6 +172,21 @@ export type StorageKey =
   | 'emailPollingBaseDeadline'
   | 'emailPollingBackoff'
   | 'automationRules'
+  | 'automationReadJournal'
+  | 'automationScheduleSlots'
+  | 'automationRuleQuota'
+  | 'automationLabelExpiries'
+  | 'automationRuns'
+  | 'automationQuietHours'
+  | 'automationQuotaAlerts'
+  | 'automationQuotaThreshold'
+  | 'automationSiteSignupPreferences'
+  | 'scheduledAddressBatch'
+  | 'automationAddressCreations'
+  | 'automationOnceExecutions'
+  | 'automationThresholdCounters'
+  | 'automationOtpUsage'
+  | 'automationWorkflowReviews'
   | 'autofillBlocklist'
   | 'autofillBlockSuggestions_v1'
   | 'autofillFailureCounts_v1'
@@ -150,6 +199,9 @@ export type StorageKey =
   | 'globalZoomScale'
   | 'pageZoomSettings'
   | 'loginInfo'
+  | 'accountWorkspace_v1'
+  | 'accountWorkflowRuns_v1'
+  | 'messageFacts_v1'
   | 'policyReviewedMap'
   | 'selectedIdentityId'
   | 'passwordSettings'
@@ -205,6 +257,7 @@ export type StorageKey =
   | 'pendingProductTourAt'
   | 'productTourCompleted'
   | 'productTourVersion'
+  | 'pageTourHistory'
   | 'locale'
   | 'preferredLanguage'
   | 'preExpiryWindowMinutes'
@@ -231,6 +284,8 @@ export type StorageKey =
   | 'htmlRenderingSettings'
   | 'showFavicons'
   | 'gesturesEnabled'
+  | 'horizontalRowActionLeft'
+  | 'horizontalRowActionRight'
   | 'githubContributorsCache_v1'
   | 'threadGrouping'
   | 'preferHideVerificationStrip'
@@ -242,32 +297,33 @@ export type StorageKey =
   | 'otpAutoCopyList'
   | 'webmcpAccessList'
   | 'webmcpSiteDecisions'
+  | 'webmcpInboxScopes'
   | `webmcpOnce_${string}`
   | 'siteFieldMaps_v1'
   | 'siteRules'
   | 'smartAutofillSettings'
   | 'mailboxTagCatalog'
   | 'emailLabelCatalog'
+  // Bounded per-address delivery diagnostics in storage.local.
+  | 'deliveryTrace'
   | 'emailListPageSize';
 
 /**
  * Sidebar/content density. `expanded` = full labeled sidebar; `minimised` =
  * icon-only rail (labels become tooltips, theme toggle goes vertical, app
- * logo shows the mark only). Legacy `comfortable`/`compact` values stored by
- * older builds normalize to `expanded`.
+ * logo shows the mark only). Missing or unsupported values use `minimised`.
  */
 export type UiDensity = 'expanded' | 'minimised';
 
 export type SidebarPosition = 'left' | 'right';
-export const DEFAULT_SIDEBAR_POSITION: SidebarPosition = 'right';
+export const DEFAULT_SIDEBAR_POSITION: SidebarPosition = 'left';
 
 export function normalizeSidebarPosition(raw: unknown): SidebarPosition {
   return raw === 'left' || raw === 'right' ? raw : DEFAULT_SIDEBAR_POSITION;
 }
 
 export function normalizeUiDensity(raw: unknown): UiDensity {
-  if (raw === 'minimised') return 'minimised';
-  return 'expanded';
+  return raw === 'expanded' ? 'expanded' : 'minimised';
 }
 
 /**
@@ -285,13 +341,6 @@ export function domainIndexKey(
   username: string
 ): `domainIndex_${string}_${string}` {
   return `domainIndex_${providerId}_${username}` as `domainIndex_${string}_${string}`;
-}
-
-/**
- * Build a typed `selectedInstance_<provider>` storage key.
- */
-export function selectedInstanceKey(provider: string): `selectedInstance_${string}` {
-  return `selectedInstance_${provider}` as `selectedInstance_${string}`;
 }
 
 /**
@@ -415,6 +464,8 @@ export async function getAddresses(): Promise<Address[]> {
         (item as AddressWithEncryptedAuth).__encryptedToken = item.token;
         item.token = undefined;
       }
+    } else if (item.token) {
+      item.token = undefined;
     }
     if (item.sidToken?.startsWith('_enc_:')) {
       try {
@@ -424,6 +475,8 @@ export async function getAddresses(): Promise<Address[]> {
         (item as AddressWithEncryptedAuth).__encryptedSidToken = item.sidToken;
         item.sidToken = undefined;
       }
+    } else if (item.sidToken) {
+      item.sidToken = undefined;
     }
     decryptedAddresses.push(item);
   }
@@ -441,7 +494,14 @@ export async function getAddresses(): Promise<Address[]> {
  * and orphan its ID-keyed `storedEmailsByAddress_*` bag. Exact id duplicates
  * are genuine repeats and are skipped.
  */
-export async function setAddresses(addresses: Address[]): Promise<void> {
+export async function setAddresses(
+  addresses: Address[],
+  additionalStorageData?: Record<string, unknown>
+): Promise<void> {
+  await writeWithRetry({ ...additionalStorageData, addresses: await prepareAddresses(addresses) });
+}
+
+export async function prepareAddresses(addresses: Address[]): Promise<Address[]> {
   const encryptedAddresses: Address[] = [];
   const seenIds = new Set<string>();
 
@@ -479,7 +539,7 @@ export async function setAddresses(addresses: Address[]): Promise<void> {
     delete item.__encryptedSidToken;
     encryptedAddresses.push(item);
   }
-  await writeWithRetry({ addresses: encryptedAddresses });
+  return encryptedAddresses;
 }
 
 /**
@@ -665,7 +725,7 @@ export async function getStoredEmailsForAddress(
   const resolvedId = addressId || (address ? await resolveAddressToId(address) : undefined);
   if (!resolvedId) return [];
   const key = storedEmailsByAddressKey(resolvedId);
-  const result = (await browser.storage.local.get([key])) as Record<string, unknown>;
+  const result = await readMailboxBags(browser.storage.local, [key]);
   return asEmailBag(result[key]);
 }
 
@@ -677,8 +737,20 @@ export async function getArchivedEmailsForAddress(
   const resolvedId = addressId || (address ? await resolveAddressToId(address) : undefined);
   if (!resolvedId) return [];
   const key = archivedEmailsByAddressKey(resolvedId);
-  const result = (await browser.storage.local.get([key])) as Record<string, unknown>;
+  const result = await readMailboxBags(browser.storage.local, [key]);
   return asEmailBag(result[key]);
+}
+
+/** Read both retained mailbox bags in one snapshot. */
+export async function getRetainedEmailsForAddress(
+  addressId?: string,
+  address?: string
+): Promise<Email[]> {
+  const resolvedId = addressId || (address ? await resolveAddressToId(address) : undefined);
+  if (!resolvedId) return [];
+  const keys = [storedEmailsByAddressKey(resolvedId), archivedEmailsByAddressKey(resolvedId)];
+  const bags = await readMailboxBags(browser.storage.local, keys);
+  return keys.flatMap((key) => asEmailBag(bags[key]));
 }
 
 /** Look up the address ID for an email address string from the index. */
@@ -897,12 +969,12 @@ export async function setStoredEmailsForAddressUnlocked(
   // write, including an empty bag before its optional physical cleanup.
   patch[storedEmailsByAddressKey(addressId)] = emails;
   Object.assign(patch, additionalStorageData);
-  await writeWithRetry(patch);
+  await commitMailboxPatch(browser.storage.local, patch);
   if (emails.length === 0) {
     // An emptied bag is a removed bag - reads treat absent bags as empty, so
     // an index-pruned empty address leaves no orphan `[]` key behind for the
     // hygiene sweep to collect later.
-    await browser.storage.local.remove(storedEmailsByAddressKey(addressId));
+    await removeWithRetry(storedEmailsByAddressKey(addressId));
   }
 }
 
@@ -964,24 +1036,28 @@ export async function setArchivedEmailsForAddressUnlocked(
   };
   // Persist the empty bag with the index update before optional cleanup.
   patch[archivedEmailsByAddressKey(addressId)] = emails;
-  await writeWithRetry(patch);
+  await commitMailboxPatch(browser.storage.local, patch);
   if (emails.length === 0) {
     // An emptied bag is a removed bag - reads treat absent bags as empty, so
     // an index-pruned empty address leaves no orphan `[]` key behind for the
     // hygiene sweep to collect later.
-    await browser.storage.local.remove(archivedEmailsByAddressKey(addressId));
+    await removeWithRetry(archivedEmailsByAddressKey(addressId));
   }
 }
 
 /** Remove a single per-address bag while retaining the index for recoverable history. */
 export async function removeStoredEmailsForAddress(addressId: string): Promise<void> {
   if (!addressId) return;
-  await browser.storage.local.remove(storedEmailsByAddressKey(addressId));
+  await withLock(LOCKS.EMAILS_STORAGE, () =>
+    removeMailboxBags(browser.storage.local, [storedEmailsByAddressKey(addressId)])
+  );
 }
 
 export async function removeArchivedEmailsForAddress(addressId: string): Promise<void> {
   if (!addressId) return;
-  await browser.storage.local.remove(archivedEmailsByAddressKey(addressId));
+  await withLock(LOCKS.EMAILS_STORAGE, () =>
+    removeMailboxBags(browser.storage.local, [archivedEmailsByAddressKey(addressId)])
+  );
 }
 
 /** Remove both ID-keyed bags and their index entry for a permanently deleted address.
@@ -1009,13 +1085,13 @@ export async function removeEmailStorageForAddressUnlocked(addressId: string): P
   delete metadata[addressId];
   // Clear both bags in the same write that removes their index entry. If
   // physical key cleanup is interrupted, only empty orphan bags remain.
-  await writeWithRetry({
+  await commitMailboxPatch(browser.storage.local, {
     emailStorageAddressIndex: index,
     [EMAIL_STORAGE_METADATA_KEY]: metadata,
     [storedEmailsByAddressKey(addressId)]: [],
     [archivedEmailsByAddressKey(addressId)]: [],
   });
-  await browser.storage.local.remove([
+  await removeWithRetry([
     storedEmailsByAddressKey(addressId),
     archivedEmailsByAddressKey(addressId),
   ]);
@@ -1139,10 +1215,10 @@ async function setLogicalEmailMapsUnlocked(
   // This write is the logical commit point. Cleanup only removes empty or
   // legacy bags; failure must not make a caller believe that the address and
   // its mail migration rolled back after the commit already succeeded.
-  await writeWithRetry(patch);
+  await commitMailboxPatch(browser.storage.local, patch);
   try {
-    if (emptyKeys.length > 0) await browser.storage.local.remove(emptyKeys);
-    await browser.storage.local.remove(['storedEmails', 'archivedEmails']);
+    if (emptyKeys.length > 0) await removeWithRetry(emptyKeys);
+    await removeWithRetry(['storedEmails', 'archivedEmails']);
   } catch (error) {
     logWarn('Email storage cleanup deferred after successful commit', {
       error: error instanceof Error ? error.message : String(error),
@@ -1189,7 +1265,7 @@ async function getLogicalEmailMaps(): Promise<{
   if (ids.length === 0) return { storedEmails: {}, archivedEmails: {} };
 
   const keys = ids.flatMap((id) => [storedEmailsByAddressKey(id), archivedEmailsByAddressKey(id)]);
-  const perAddress = (await browser.storage.local.get(keys)) as Record<string, unknown>;
+  const perAddress = await readMailboxBags(browser.storage.local, keys);
   const storedEmails: EmailBagMap = {};
   const archivedEmails: EmailBagMap = {};
   // Dedup by deduplicated address (case-insensitive): when two index entries
@@ -1324,9 +1400,16 @@ export async function getEmailMaps(): Promise<{
 
 /** Whether a storage key contains an ID-keyed active or archived email bag. */
 export function isEmailStorageBagKey(key: string): boolean {
+  return isMailboxBagStorageKey(key);
+}
+
+function hasKnownMailboxIndex(index: unknown): index is Record<string, string> {
   return (
-    key.startsWith(STORED_EMAILS_BY_ADDRESS_PREFIX) ||
-    key.startsWith(ARCHIVED_EMAILS_BY_ADDRESS_PREFIX)
+    isRecord(index) &&
+    Object.entries(index).every(
+      ([id, address]) =>
+        id.trim().length > 0 && typeof address === 'string' && address.trim().length > 0
+    )
   );
 }
 
@@ -1339,15 +1422,7 @@ export function findOrphanedEmailStorageBagKeys(
   storage: Record<string, unknown>,
   index: Record<string, unknown> | null | undefined
 ): string[] {
-  if (
-    !isRecord(index) ||
-    !Object.entries(index).every(
-      ([id, address]) =>
-        id.trim().length > 0 && typeof address === 'string' && address.trim().length > 0
-    )
-  ) {
-    return [];
-  }
+  if (!hasKnownMailboxIndex(index)) return [];
   const indexedKeys = new Set(
     Object.keys(index).flatMap((id) => [
       storedEmailsByAddressKey(id),
@@ -1358,18 +1433,55 @@ export function findOrphanedEmailStorageBagKeys(
     if (!isEmailStorageBagKey(key)) return false;
     if (!indexedKeys.has(key)) return true;
     const bag = storage[key];
-    return Array.isArray(bag) && bag.length === 0;
+    return Array.isArray(bag) ? bag.length === 0 : mailboxRecordKeys(key, bag).length === 0;
   });
 }
 
 /** Remove unindexed or empty physical email bags after interrupted cleanup. */
 export async function removeOrphanedEmailStorageBags(): Promise<number> {
   return withLock(LOCKS.EMAILS_STORAGE, async () => {
-    const storage = (await browser.storage.local.get(null)) as Record<string, unknown>;
+    const listing = await inspectStorageKeys(browser.storage.local);
+    const storage =
+      listing.snapshot ??
+      (await browser.storage.local.get([
+        EMAIL_STORAGE_ADDRESS_INDEX_KEY,
+        EMAIL_STORAGE_METADATA_KEY,
+      ])) ??
+      {};
     const index = storage[EMAIL_STORAGE_ADDRESS_INDEX_KEY];
-    if (!isRecord(index)) return 0;
-    const orphanedKeys = findOrphanedEmailStorageBagKeys(storage, index);
-    if (orphanedKeys.length > 0) await browser.storage.local.remove(orphanedKeys);
+    if (!hasKnownMailboxIndex(index)) {
+      // Interrupted staging or corrupt ownership leaves the index unknown. Keep
+      // every existing physical root intact, but retire unreferenced staging.
+      const roots = listing.keys.filter(isEmailStorageBagKey);
+      const wires = listing.snapshot ?? (await browser.storage.local.get(roots)) ?? {};
+      const live = new Set(roots.flatMap((key) => mailboxRecordKeys(key, wires[key])));
+      const unused = listing.keys.filter((key) => isMailboxRecordKey(key) && !live.has(key));
+      if (unused.length) await removeWithRetry(unused);
+      return unused.length;
+    }
+    // Only indexed bags need values to distinguish empty arrays. Unindexed
+    // bags are garbage by key alone; never deserialize their potentially large bodies.
+    const indexedKeys = new Set(
+      Object.keys(index).flatMap((id) => [
+        storedEmailsByAddressKey(id),
+        archivedEmailsByAddressKey(id),
+      ])
+    );
+    const bags =
+      listing.snapshot ??
+      (await browser.storage.local.get(listing.keys.filter((key) => indexedKeys.has(key)))) ??
+      {};
+    const candidates = Object.fromEntries(
+      listing.keys.filter(isEmailStorageBagKey).map((key) => [key, bags[key]])
+    );
+    const orphanedKeys = findOrphanedEmailStorageBagKeys(candidates, index);
+    const liveRecords = new Set(
+      [...indexedKeys].flatMap((key) => mailboxRecordKeys(key, bags[key]))
+    );
+    orphanedKeys.push(
+      ...listing.keys.filter((key) => isMailboxRecordKey(key) && !liveRecords.has(key))
+    );
+    if (orphanedKeys.length > 0) await removeWithRetry(orphanedKeys);
     // Metadata entries for address IDs that left the index are unreachable
     // dead weight AND would feed phantom unread counts to the badge fast
     // path - prune them alongside the orphaned bags (including legacy
@@ -1532,19 +1644,65 @@ export async function getEmailLabelsMap(): Promise<Record<string, string[]>> {
 /** Persists the current per-email label map. */
 export async function setEmailLabelsMap(emailLabels: Record<string, string[]>): Promise<void> {
   await withLock('email_labels_lock', async () => {
-    await writeWithRetry({ emailLabels });
+    await writeWithRetry({
+      emailLabels,
+      emailLabelsRevision: crypto.randomUUID(),
+      ...(await labelExpiryPatch(emailLabels, { replace: true })),
+    });
   });
 }
 
 /** Atomically read, update, and persist the per-email label map. */
 export async function updateEmailLabelsMap(
-  updater: (current: Record<string, string[]>) => Record<string, string[]>
-): Promise<void> {
-  await withLock('email_labels_lock', async () => {
-    const current = await getEmailLabelsMap();
-    const next = updater(current);
-    if (next !== current) await writeWithRetry({ emailLabels: next });
-  });
+  updater: (
+    current: Record<string, string[]>,
+    groups: ReadonlyMap<string, string>
+  ) => Record<string, string[]>,
+  expectedRevision?: string,
+  targets?: readonly UserLabelTarget[],
+  expiryUndo?: Pick<NonNullable<Parameters<typeof labelExpiryPatch>[1]>, 'capture' | 'restore'>,
+  additionalStorageData?:
+    | Record<string, unknown>
+    | ((revision: string) => Promise<Record<string, unknown>>)
+): Promise<string | null> {
+  return withManualLabelJournal(targets ?? [], (journalPatch) =>
+    withLock('email_labels_lock', async () => {
+      const current = await getEmailLabelsMap();
+      if (expectedRevision !== undefined) {
+        const { emailLabelsRevision } = await browser.storage.local.get(['emailLabelsRevision']);
+        if (emailLabelsRevision !== expectedRevision) return null;
+      }
+      const { emailLabelCatalog } = await browser.storage.local.get(['emailLabelCatalog']);
+      const groups = exclusiveLabelGroups(emailLabelCatalog);
+      let next = updater(current, groups);
+      if (next !== current && groups.size && expectedRevision === undefined) {
+        for (const [key, after] of Object.entries(next)) {
+          const before = current[key] ?? [];
+          if (before === after) continue;
+          const exclusive = resolveExclusiveLabels(before, after, groups);
+          if (exclusive !== after) next = { ...next, [key]: exclusive };
+        }
+      }
+      const revision = crypto.randomUUID();
+      if (next !== current)
+        await writeWithRetry({
+          emailLabels: next,
+          emailLabelsRevision: revision,
+          ...(await labelExpiryPatch(next, expiryUndo)),
+          ...(typeof additionalStorageData === 'function'
+            ? await additionalStorageData(revision)
+            : additionalStorageData),
+          ...(await journalPatch(
+            (targets ?? []).map(({ key }) => ({
+              key,
+              before: current[key] ?? [],
+              after: next[key] ?? [],
+            }))
+          )),
+        });
+      return next === current ? null : revision;
+    })
+  );
 }
 
 /** Returns the auto-refresh interval in milliseconds (defaults to 30000ms = 30s). 0 means manual only. */

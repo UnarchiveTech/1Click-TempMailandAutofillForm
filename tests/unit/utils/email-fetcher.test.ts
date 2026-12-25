@@ -13,6 +13,20 @@ const attachmentMapping = {
   },
 };
 
+test('decoded subject and plain-body fields carry single-pass provenance', () => {
+  const mapped = mapMessageItem(
+    { subject: '&euro;4 &amp;lt;tag&amp;gt;', body: 'Don&rsquo;t' },
+    {
+      subject: { path: 'subject', transform: 'htmlEntityDecode' },
+      body_plain: { path: 'body', transform: ['htmlEntityDecode', 'trim'] },
+    },
+    undefined
+  );
+  expect(mapped.subject).toBe('€4 &lt;tag&gt;');
+  expect(mapped.body_plain).toBe('Don’t');
+  expect(mapped.decodedTextFields).toEqual(['subject', 'body_plain']);
+});
+
 describe('mapMessageItem hasAttachment flag', () => {
   test('sets hasAttachment when the list flag is "1"', () => {
     const mapped = mapMessageItem(
@@ -82,6 +96,34 @@ Content-Transfer-Encoding: quoted-printable
   test('handles a single-part HTML message without multipart boundary', () => {
     const raw = 'Content-Type: text/html; charset=UTF-8\r\n\r\n<p>Single part</p>';
     expect(extractHtmlPartFromRawSource(raw)).toBe('<p>Single part</p>');
+  });
+  test('single-part quoted-printable restores attributes, soft wraps and UTF-8 bytes', () => {
+    const raw =
+      'DKIM-Signature: a=rsa-sha256; h=Content-Type: Content-Transfer-Encoding: Subject;\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<table wi=\r\ndth=3D"600"><tr><td>Don=E2=80=99t pay =E2=82=AC4</td></tr></table>';
+    expect(extractHtmlPartFromRawSource(raw)).toBe(
+      '<table width="600"><tr><td>Don’t pay €4</td></tr></table>'
+    );
+  });
+  test('single-part base64 honours UTF-8, and declared plain text is not promoted to HTML', () => {
+    const html = '<p>日本語 €</p>';
+    const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(html)));
+    expect(
+      extractHtmlPartFromRawSource(
+        `Content-Type: text/html\nContent-Transfer-Encoding: base64\n\n${encoded}`
+      )
+    ).toBe(html);
+    expect(extractHtmlPartFromRawSource('Content-Type: text/plain\n\n<p>literal</p>')).toBeNull();
+    expect(
+      extractHtmlPartFromRawSource(
+        'Content-Type: text/html\nContent-Transfer-Encoding: base64\n\n%%broken%%'
+      )
+    ).toBeNull();
+  });
+  test('nested multipart uses folded/unquoted boundaries and excludes HTML attachments', () => {
+    const raw =
+      'Content-Type: multipart/mixed;\n boundary=outer\n\n--outer\nContent-Type: text/html\nContent-Disposition: attachment\n\n<p>attachment</p>\n--outer\nContent-Type: multipart/alternative; boundary=inner\n\n--inner\nContent-Type: text/html; charset=windows-1252\nContent-Transfer-Encoding: quoted-printable\n\n<p>=80 offer</p>\n--inner--\n--outer--';
+    expect(extractHtmlPartFromRawSource(raw)).toBe('<p>€ offer</p>');
+    expect(extractHtmlPartFromRawSource('<html>\n\n<p>headerless</p></html>')).toContain('<html>');
   });
 
   test('returns null for a raw source with no HTML part', () => {

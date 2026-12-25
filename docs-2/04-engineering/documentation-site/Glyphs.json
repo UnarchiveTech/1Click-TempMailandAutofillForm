@@ -1,0 +1,67 @@
+{
+  "source": "scripts/docs-build.ts",
+  "sourceSha256": "5d5dc3504f660311fe333e7a179f78c489e9353cd5edc1dc3a4c6f5b31e6e6e2",
+  "qualification": "Twelve literal site SVGs only. Shared shell structure/semantics documented separately; no app/site build executed.",
+  "glyphs": [
+    {
+      "name": "light",
+      "line": 267,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42\"/></svg>"
+    },
+    {
+      "name": "auto",
+      "line": 270,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2z\"/></svg>"
+    },
+    {
+      "name": "dark",
+      "line": 273,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M20.354 15.354A9 9 0 0 1 8.646 3.646 9.003 9.003 0 0 0 12 21a9.003 9.003 0 0 0 8.354-5.646z\"/></svg>"
+    },
+    {
+      "name": "search",
+      "line": 281,
+      "svg": "<svg class=\"search-icon\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg>"
+    },
+    {
+      "name": "chrome",
+      "line": 490,
+      "svg": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-hidden=\"true\">\n    <path fill=\"#34A853\" d=\"M12 12 17 3.34A10 10 0 0 1 2 12Z\"/>\n    <path fill=\"#FBBC05\" d=\"M12 12 2 12A10 10 0 0 1 17 21.34Z\"/>\n    <path fill=\"#EA4335\" d=\"M12 12 17 21.34A10 10 0 0 1 17 3.34Z\"/>\n    <circle cx=\"12\" cy=\"12\" r=\"3.4\" fill=\"#4285F4\"/>\n  </svg>"
+    },
+    {
+      "name": "firefox",
+      "line": 496,
+      "svg": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-hidden=\"true\">\n    <circle cx=\"12\" cy=\"12\" r=\"11\" fill=\"#FF7139\"/>\n    <path d=\"M17.4 6.6a6.2 6.2 0 1 0 1.4 8.8\" fill=\"none\" stroke=\"#5B21B6\" stroke-width=\"2.1\" stroke-linecap=\"round\"/>\n    <circle cx=\"9.4\" cy=\"10.2\" r=\"1.05\" fill=\"#fff\"/>\n    <circle cx=\"13.6\" cy=\"10.6\" r=\"1.05\" fill=\"#fff\"/>\n  </svg>"
+    },
+    {
+      "name": "safari",
+      "line": 502,
+      "svg": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-hidden=\"true\">\n    <defs>\n      <linearGradient id=\"safariGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#3FB6F2\"/>\n        <stop offset=\"1\" stop-color=\"#0B62D0\"/>\n      </linearGradient>\n    </defs>\n    <circle cx=\"12\" cy=\"12\" r=\"11\" fill=\"url(#safariGrad)\"/>\n    <path d=\"M12 8l4 4-4 4-4-4z\" fill=\"#fff\"/>\n    <path d=\"M8 12l4-4v8z\" fill=\"#E43355\"/>\n    <circle cx=\"12\" cy=\"12\" r=\"1.1\" fill=\"#fff\"/>\n  </svg>"
+    },
+    {
+      "name": "edge",
+      "line": 514,
+      "svg": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-hidden=\"true\">\n    <defs>\n      <linearGradient id=\"edgeGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#35C1F0\"/>\n        <stop offset=\"0.55\" stop-color=\"#0E7FDF\"/>\n        <stop offset=\"1\" stop-color=\"#053DA8\"/>\n      </linearGradient>\n    </defs>\n    <circle cx=\"12\" cy=\"12\" r=\"11\" fill=\"url(#edgeGrad)\"/>\n    <circle cx=\"12\" cy=\"12\" r=\"6\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\"/>\n    <path d=\"M9 12.4h5.2M10.4 12.4V9.2h2.4v1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.5\" stroke-linecap=\"round\"/>\n  </svg>"
+    },
+    {
+      "name": "install",
+      "line": 540,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5\"/><path d=\"M4 17v1.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V17\"/></svg>"
+    },
+    {
+      "name": "demo",
+      "line": 545,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 5.14v13.72a1 1 0 0 0 1.52.85l10.4-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z\"/></svg>"
+    },
+    {
+      "name": "close",
+      "line": 558,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6 6 18\"/></svg>"
+    },
+    {
+      "name": "releases",
+      "line": 652,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 2 3 6v6c0 5 3.9 9.4 9 10 5.1-.6 9-5 9-10V6z\"/><path d=\"M12 8v4m0 4h.01\"/></svg>"
+    }
+  ]
+}

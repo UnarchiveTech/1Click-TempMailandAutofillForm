@@ -72,6 +72,13 @@ export function formatCompactDuration(ms: number): string {
   return h > 0 ? tSync('time.durationDH', { d, h }) : tSync('time.durationD', { d });
 }
 
+/** Live verification countdown retains seconds even when minutes/hours are present. */
+export function formatVerificationCountdown(ms: number): string {
+  const seconds = Number.isFinite(ms) ? Math.max(0, Math.ceil(ms / 1000)) : 0;
+  if (seconds < 60) return formatCompactDuration(seconds * 1000);
+  return `${formatCompactDuration(Math.floor(seconds / 60) * 60000)} ${formatCompactDuration((seconds % 60) * 1000)}`;
+}
+
 export function timeAgo(timestamp: number, now = Date.now()): string {
   if (!timestamp) return '';
   const secondsPast = (now - toMs(timestamp)) / 1000;
@@ -97,6 +104,11 @@ export function timeAgo(timestamp: number, now = Date.now()): string {
       ? tSync('time.hoursAgo', { n })
       : tSync('time.hoursAgoPlural', { n });
   }
+  const days = Math.floor(secondsPast / 86400);
+  const relative = new Intl.RelativeTimeFormat(getCachedLocale(), { numeric: 'always' });
+  if (days >= 365) return relative.format(-Math.floor(days / 365), 'year');
+  if (days >= 30) return relative.format(-Math.floor(days / 30), 'month');
+  if (days >= 7) return relative.format(-Math.floor(days / 7), 'week');
   return tSync('time.daysAgoLong', { n: Math.round(secondsPast / 86400) });
 }
 

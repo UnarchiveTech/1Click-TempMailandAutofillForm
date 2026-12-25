@@ -91,19 +91,15 @@ describe('decryptStoredCustomPassword storage scoping', () => {
     });
   });
 
-  test('passwordSettings source: legacy plaintext is passed through unchanged', async () => {
-    // Values saved before the vault encrypted these stores are plaintext - the
-    // background must return them as-is instead of failing decrypt() and
-    // forcing content to fall back to its own storage read (which could not
-    // distinguish plaintext from ciphertext).
+  test('passwordSettings source rejects an unencrypted stored value', async () => {
     const resp = (await callHandler(messageFor('passwordSettings'))) as {
       success?: boolean;
       decrypted?: string;
       error?: string;
     };
     expect(storageGet).toHaveBeenCalledWith('passwordSettings');
-    expect(resp.success).toBe(true);
-    expect(resp.decrypted).toBe('not-really-encrypted');
+    expect(resp.success).toBe(false);
+    expect(resp.decrypted).toBeUndefined();
   });
 
   test('passwordSettings source: ciphertext-shaped values reach real decryption', async () => {
@@ -132,17 +128,15 @@ describe('decryptStoredCustomPassword storage scoping', () => {
     expect(resp).toEqual({ success: false, error: 'errors.validationError' });
   });
 
-  test('identity source: background resolves the identity by id (legacy plaintext)', async () => {
+  test('identity source rejects an unencrypted stored value', async () => {
     const resp = (await callHandler(messageFor('identity', { identityId: 'identity-1' }))) as {
       success?: boolean;
       decrypted?: string;
       error?: string;
     };
     expect(storageGet).toHaveBeenCalledWith('identities');
-    // 'blob' is not ciphertext-shaped - it is passed through as legacy
-    // plaintext rather than failing at the decrypt step.
-    expect(resp.success).toBe(true);
-    expect(resp.decrypted).toBe('blob');
+    expect(resp.success).toBe(false);
+    expect(resp.decrypted).toBeUndefined();
   });
 
   test('identity source rejects an unknown identityId', async () => {
@@ -175,11 +169,9 @@ describe('decryptStoredCustomPassword storage scoping', () => {
       error?: string;
     };
     expect(storageGet).toHaveBeenCalledWith('identities');
-    // 'override-blob' is not ciphertext-shaped - the override is resolved and
-    // returned as legacy plaintext (the point: NO pre-load rejection and NO
-    // random-password guard fired).
-    expect(resp.success).toBe(true);
-    expect(resp.decrypted).toBe('override-blob');
+    expect(resp.success).toBe(false);
+    expect(resp.decrypted).toBeUndefined();
+    expect(PRE_LOAD_ERRORS.has(resp.error ?? '')).toBe(false);
   });
 
   test('identity source returns Custom password not set when the identity has none', async () => {

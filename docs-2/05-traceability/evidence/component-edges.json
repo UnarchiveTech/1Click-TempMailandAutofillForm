@@ -1,0 +1,546 @@
+{
+  "src/entrypoints/app/App.svelte": [
+    "src/ui/blocks/layout/AppLayout.svelte",
+    "src/ui/components/composites/AppLoadingSkeleton.svelte"
+  ],
+  "src/entrypoints/popup/Popup.svelte": [
+    "src/ui/blocks/layout/AppLayout.svelte",
+    "src/ui/components/composites/AppLoadingSkeleton.svelte"
+  ],
+  "src/entrypoints/sidepanel/Sidepanel.svelte": [
+    "src/ui/blocks/layout/AppLayout.svelte",
+    "src/ui/components/composites/AppLoadingSkeleton.svelte"
+  ],
+  "src/ui/blocks/activity/ActivityDashboardDialog.svelte": [
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/components/primitives/Checkbox.svelte",
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/blocks/activity/ActivityExplorer.svelte": [
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/components/primitives/Checkbox.svelte",
+    "src/ui/components/primitives/Dropdown.svelte",
+    "src/ui/components/primitives/IconButton.svelte",
+    "src/ui/components/primitives/InputField.svelte",
+    "src/ui/components/primitives/Skeleton.svelte"
+  ],
+  "src/ui/blocks/addresses/AddressCard.svelte": [
+    "src/ui/components/composites/MenuList.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Avatar.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/ProviderPill.svelte",
+    "src/ui/components/primitives/TagPill.svelte"
+  ],
+  "src/ui/blocks/addresses/AddressSelectorBar.svelte": [
+    "src/ui/blocks/addresses/AddressSelectorDrawer.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Badge.svelte"
+  ],
+  "src/ui/blocks/addresses/AddressSelectorDrawer.svelte": [
+    "src/ui/blocks/addresses/AddressCard.svelte",
+    "src/ui/blocks/dialogs/TagDialog.svelte",
+    "src/ui/components/composites/BottomSheet.svelte",
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SearchBar.svelte",
+    "src/ui/components/composites/Tabs.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/blocks/dialogs/AttachmentLibraryDialog.svelte": [
+    "src/ui/components/composites/ActiveFilterChips.svelte",
+    "src/ui/components/composites/AppLoadingSkeleton.svelte",
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/MessageSourcePreview.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/components/primitives/Dropdown.svelte"
+  ],
+  "src/ui/blocks/dialogs/ConfirmDialog.svelte": [
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/blocks/dialogs/CreateAddressDialog.svelte": [
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/primitives/Dropdown.svelte"
+  ],
+  "src/ui/blocks/dialogs/ExportBackupDialog.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/blocks/dialogs/ExportWizardDialog.svelte": [
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/blocks/dialogs/ImportBackupDialog.svelte": [
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/blocks/dialogs/MasterPasswordModal.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/IconButton.svelte",
+    "src/ui/components/primitives/InputField.svelte"
+  ],
+  "src/ui/blocks/dialogs/QrDialog.svelte": [
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/blocks/dialogs/RelatedMessagesDialog.svelte": [
+    "src/ui/components/composites/ActiveFilterChips.svelte",
+    "src/ui/components/composites/AppLoadingSkeleton.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/MessageSourcePreview.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/components/primitives/Dropdown.svelte"
+  ],
+  "src/ui/blocks/dialogs/TagDialog.svelte": [
+    "src/ui/components/composites/ColorPicker.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/TagPill.svelte"
+  ],
+  "src/ui/blocks/feedback/ClipboardCountdown.svelte": [],
+  "src/ui/blocks/feedback/OfflineBanner.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/blocks/feedback/Toast.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/blocks/feedback/ToastContainer.svelte": ["src/ui/blocks/feedback/Toast.svelte"],
+  "src/ui/blocks/layout/AddressDetailPane.svelte": ["src/ui/blocks/layout/ViewFallback.svelte"],
+  "src/ui/blocks/layout/AddressesListPane.svelte": ["src/ui/blocks/layout/ViewFallback.svelte"],
+  "src/ui/blocks/layout/AddressesSplitView.svelte": [
+    "src/ui/blocks/dialogs/TagDialog.svelte",
+    "src/ui/blocks/layout/AddressDetailPane.svelte",
+    "src/ui/blocks/layout/AddressesListPane.svelte",
+    "src/ui/blocks/layout/SplitPaneEmptyState.svelte",
+    "src/ui/blocks/layout/SplitViewShell.svelte"
+  ],
+  "src/ui/blocks/layout/AppLayout.svelte": [
+    "src/ui/blocks/overlays/ShortcutDiscovery.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/blocks/layout/AppShell.svelte",
+    "src/ui/blocks/layout/ErrorBoundary.svelte"
+  ],
+  "src/ui/blocks/layout/AppShell.svelte": [
+    "src/ui/blocks/dialogs/ConfirmDialog.svelte",
+    "src/ui/blocks/dialogs/CreateAddressDialog.svelte",
+    "src/ui/blocks/dialogs/TagDialog.svelte",
+    "src/ui/blocks/feedback/ClipboardCountdown.svelte",
+    "src/ui/blocks/feedback/OfflineBanner.svelte",
+    "src/ui/blocks/feedback/ToastContainer.svelte",
+    "src/ui/blocks/layout/AddressDetailPane.svelte",
+    "src/ui/blocks/layout/AddressesSplitView.svelte",
+    "src/ui/blocks/layout/AutofillSplitView.svelte",
+    "src/ui/blocks/layout/FloatingFooter.svelte",
+    "src/ui/blocks/layout/Header.svelte",
+    "src/ui/blocks/layout/MailboxSplitView.svelte",
+    "src/ui/blocks/layout/SecondaryViews.svelte",
+    "src/ui/blocks/layout/SettingsView.svelte",
+    "src/ui/blocks/layout/SidebarNav.svelte",
+    "src/ui/blocks/mail/ListSelectionBar.svelte",
+    "src/ui/blocks/overlays/CommandPalette.svelte",
+    "src/ui/blocks/overlays/KeyboardShortcutsCheatSheet.svelte",
+    "src/ui/blocks/overlays/Onboarding.svelte",
+    "src/ui/blocks/overlays/ProductTour.svelte",
+    "src/ui/components/composites/AppLoadingSkeleton.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/blocks/layout/AutofillSplitView.svelte": [
+    "src/ui/blocks/layout/SplitPaneEmptyState.svelte",
+    "src/ui/blocks/layout/SplitViewShell.svelte",
+    "src/ui/blocks/layout/ViewFallback.svelte"
+  ],
+  "src/ui/blocks/layout/ErrorBoundary.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/blocks/layout/FloatingFooter.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/blocks/layout/Footer.svelte": [
+    "src/ui/components/composites/ProviderCreateMenu.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/NavIconIndicator.svelte"
+  ],
+  "src/ui/blocks/layout/Header.svelte": [
+    "src/ui/components/icons/AppLogo.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/ThemeToggle.svelte"
+  ],
+  "src/ui/blocks/layout/LoadingState.svelte": [],
+  "src/ui/blocks/layout/MailboxSplitView.svelte": [
+    "src/ui/blocks/layout/MessageDetailPane.svelte",
+    "src/ui/blocks/layout/SplitPaneEmptyState.svelte",
+    "src/ui/blocks/layout/SplitViewShell.svelte",
+    "src/ui/blocks/layout/ViewFallback.svelte",
+    "src/ui/blocks/mail/MessageTabs.svelte"
+  ],
+  "src/ui/blocks/layout/MessageDetailPane.svelte": ["src/ui/blocks/layout/ViewFallback.svelte"],
+  "src/ui/blocks/layout/SecondaryViews.svelte": [
+    "src/ui/blocks/layout/LoadingState.svelte",
+    "src/ui/blocks/layout/MessageDetailPane.svelte",
+    "src/ui/blocks/layout/ViewFallback.svelte"
+  ],
+  "src/ui/blocks/layout/SettingsSplitView.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/blocks/layout/SplitViewShell.svelte",
+    "src/ui/blocks/layout/ViewFallback.svelte"
+  ],
+  "src/ui/blocks/layout/SettingsView.svelte": [
+    "src/ui/blocks/layout/SettingsSplitView.svelte",
+    "src/ui/blocks/layout/ViewFallback.svelte"
+  ],
+  "src/ui/blocks/layout/SidebarAddressPicker.svelte": [
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/InputField.svelte",
+    "src/ui/components/primitives/ProviderPill.svelte"
+  ],
+  "src/ui/blocks/layout/SidebarNav.svelte": [
+    "src/ui/blocks/layout/SidebarAddressPicker.svelte",
+    "src/ui/components/composites/ProviderCreateMenu.svelte",
+    "src/ui/components/icons/AppLogo.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/NavIconIndicator.svelte",
+    "src/ui/components/primitives/ThemeToggle.svelte"
+  ],
+  "src/ui/blocks/layout/SplitPaneEmptyState.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/blocks/layout/SplitViewShell.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/blocks/layout/ViewFallback.svelte": ["src/ui/blocks/layout/LoadingState.svelte"],
+  "src/ui/blocks/mail/FilterList.svelte": [
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SearchBar.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Avatar.svelte"
+  ],
+  "src/ui/blocks/mail/ListSelectionBar.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/blocks/mail/MailboxStripDock.svelte": ["src/ui/components/primitives/IconButton.svelte"],
+  "src/ui/blocks/mail/MessageTabs.svelte": [
+    "src/ui/components/primitives/Dropdown.svelte",
+    "src/ui/components/primitives/FaviconImage.svelte",
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/blocks/mail/ResponsiveMailboxTags.svelte": [
+    "src/ui/components/primitives/TagPill.svelte"
+  ],
+  "src/ui/blocks/mail/VerificationHistory.svelte": [
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/FaviconImage.svelte"
+  ],
+  "src/ui/blocks/mail/VerificationSettings.svelte": [
+    "src/ui/components/composites/SettingCard.svelte",
+    "src/ui/components/primitives/InputField.svelte"
+  ],
+  "src/ui/blocks/overlays/CommandPalette.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/blocks/overlays/KeyboardShortcutsCheatSheet.svelte": [
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/blocks/overlays/Onboarding.svelte": [
+    "src/ui/blocks/widgets/LanguageSwitcher.svelte",
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/components/primitives/Radio.svelte"
+  ],
+  "src/ui/blocks/overlays/ProductTour.svelte": [
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/blocks/overlays/ShortcutDiscovery.svelte": [],
+  "src/ui/blocks/widgets/LanguageSwitcher.svelte": [],
+  "src/ui/components/composites/ActiveFilterChips.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/components/composites/AppLoadingSkeleton.svelte": [
+    "src/ui/components/primitives/Skeleton.svelte"
+  ],
+  "src/ui/components/composites/BottomSheet.svelte": [
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/components/composites/ButtonGroup.svelte": [],
+  "src/ui/components/composites/ColorPicker.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/IconButton.svelte",
+    "src/ui/components/primitives/InputField.svelte"
+  ],
+  "src/ui/components/composites/CopyButton.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/DragHint.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/EmailBody.svelte": [],
+  "src/ui/components/composites/EmptyState.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/components/composites/FloatingAction.svelte": [],
+  "src/ui/components/composites/LanguageMenu.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/MenuList.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/MessageSourcePreview.svelte": [
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/components/composites/ModalDialog.svelte": [
+    "src/ui/components/composites/BottomSheet.svelte",
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/components/composites/ProviderCreateMenu.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/FaviconImage.svelte"
+  ],
+  "src/ui/components/composites/ScrollSpy.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/SearchBar.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/SearchFilterHeader.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/SettingCard.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/SubpageShell.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/Tabs.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/composites/TotpBadge.svelte": [
+    "src/ui/components/composites/CopyButton.svelte"
+  ],
+  "src/ui/components/composites/WebDAVSettingsCard.svelte": [
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SettingCard.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/components/icons/AppLogo.svelte": [],
+  "src/ui/components/icons/Icon.svelte": [],
+  "src/ui/components/primitives/AutoRenewToggle.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/primitives/Avatar.svelte": [],
+  "src/ui/components/primitives/Badge.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/primitives/Btn.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/primitives/Checkbox.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/primitives/Dropdown.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/primitives/FaviconImage.svelte": [
+    "src/ui/components/primitives/Avatar.svelte"
+  ],
+  "src/ui/components/primitives/IconButton.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/primitives/InputField.svelte": [
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/components/primitives/NavIconIndicator.svelte": [],
+  "src/ui/components/primitives/ProgressBar.svelte": [],
+  "src/ui/components/primitives/ProviderPill.svelte": [
+    "src/ui/components/primitives/FaviconImage.svelte"
+  ],
+  "src/ui/components/primitives/Radio.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/primitives/Skeleton.svelte": [],
+  "src/ui/components/primitives/TagPill.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/components/primitives/ThemeToggle.svelte": [
+    "src/ui/components/composites/MenuList.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/components/primitives/Toggle.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/views/AboutView.svelte": [
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/FloatingAction.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Avatar.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/views/ActivityView.svelte": [
+    "src/ui/blocks/activity/ActivityDashboardDialog.svelte",
+    "src/ui/blocks/activity/ActivityExplorer.svelte",
+    "src/ui/blocks/dialogs/ConfirmDialog.svelte",
+    "src/ui/components/composites/FloatingAction.svelte",
+    "src/ui/components/composites/ScrollSpy.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/IconButton.svelte",
+    "src/ui/components/primitives/Skeleton.svelte"
+  ],
+  "src/ui/views/AutomationView.svelte": [
+    "src/ui/blocks/dialogs/ConfirmDialog.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/FloatingAction.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/composites/Tabs.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/views/OrganizeView.svelte": [
+    "src/ui/blocks/dialogs/ConfirmDialog.svelte",
+    "src/ui/components/composites/ColorPicker.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/FloatingAction.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/composites/Tabs.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/Skeleton.svelte",
+    "src/ui/components/primitives/TagPill.svelte"
+  ],
+  "src/ui/views/PlaygroundView.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/views/SettingsView.svelte": [
+    "src/ui/blocks/dialogs/ConfirmDialog.svelte",
+    "src/ui/blocks/dialogs/MasterPasswordModal.svelte",
+    "src/ui/blocks/feedback/ToastContainer.svelte",
+    "src/ui/blocks/layout/ErrorBoundary.svelte",
+    "src/ui/blocks/mail/VerificationSettings.svelte",
+    "src/ui/blocks/widgets/LanguageSwitcher.svelte",
+    "src/ui/components/composites/ColorPicker.svelte",
+    "src/ui/components/composites/FloatingAction.svelte",
+    "src/ui/components/composites/ScrollSpy.svelte",
+    "src/ui/components/composites/SettingCard.svelte",
+    "src/ui/components/composites/WebDAVSettingsCard.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/ProgressBar.svelte",
+    "src/ui/components/primitives/Skeleton.svelte",
+    "src/ui/views/addresses/AddressesView.svelte",
+    "src/ui/views/autofill/IdentitiesView.svelte",
+    "src/ui/views/settings/ConstantsSettingsView.svelte",
+    "src/ui/views/settings/HtmlRenderingSettingsView.svelte",
+    "src/ui/views/settings/KeyboardShortcutsView.svelte",
+    "src/ui/views/settings/MailProviderView.svelte",
+    "src/ui/views/settings/NavbarOrderSettingsView.svelte",
+    "src/ui/views/settings/PageZoomSettingsView.svelte",
+    "src/ui/views/settings/StoragePerformanceView.svelte",
+    "src/ui/views/settings/ToolbarSettingsView.svelte"
+  ],
+  "src/ui/views/addresses/AddressView.svelte": [
+    "src/ui/components/composites/CopyButton.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/AutoRenewToggle.svelte",
+    "src/ui/components/primitives/Avatar.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/components/primitives/FaviconImage.svelte",
+    "src/ui/components/primitives/IconButton.svelte",
+    "src/ui/components/primitives/ProviderPill.svelte",
+    "src/ui/components/primitives/TagPill.svelte"
+  ],
+  "src/ui/views/addresses/AddressesView.svelte": [
+    "src/ui/components/composites/ActiveFilterChips.svelte",
+    "src/ui/components/composites/DragHint.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/MenuList.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/composites/Tabs.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Avatar.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/Dropdown.svelte",
+    "src/ui/components/primitives/FaviconImage.svelte",
+    "src/ui/components/primitives/ProviderPill.svelte",
+    "src/ui/components/primitives/Skeleton.svelte"
+  ],
+  "src/ui/views/autofill/AutofillView.svelte": [
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/FloatingAction.svelte",
+    "src/ui/components/composites/Tabs.svelte",
+    "src/ui/views/autofill/IdentitiesView.svelte",
+    "src/ui/views/autofill/SavedLoginsView.svelte",
+    "src/ui/views/autofill/SitesView.svelte"
+  ],
+  "src/ui/views/autofill/IdentitiesView.svelte": [
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Badge.svelte"
+  ],
+  "src/ui/views/autofill/LoginHealthScorecard.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/views/autofill/SavedLoginsView.svelte": [
+    "src/ui/blocks/dialogs/ConfirmDialog.svelte",
+    "src/ui/blocks/dialogs/RelatedMessagesDialog.svelte",
+    "src/ui/components/composites/CopyButton.svelte",
+    "src/ui/components/composites/DragHint.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/composites/TotpBadge.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/FaviconImage.svelte",
+    "src/ui/views/autofill/LoginHealthScorecard.svelte"
+  ],
+  "src/ui/views/autofill/SitesView.svelte": [
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/views/mailbox/MailView.svelte": [
+    "src/ui/components/composites/CopyButton.svelte",
+    "src/ui/components/composites/EmailBody.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Badge.svelte",
+    "src/ui/components/primitives/Btn.svelte",
+    "src/ui/components/primitives/FaviconImage.svelte",
+    "src/ui/components/primitives/IconButton.svelte"
+  ],
+  "src/ui/views/mailbox/MailboxView.svelte": [
+    "src/ui/blocks/addresses/AddressSelectorBar.svelte",
+    "src/ui/blocks/dialogs/AttachmentLibraryDialog.svelte",
+    "src/ui/blocks/dialogs/TagDialog.svelte",
+    "src/ui/blocks/mail/FilterList.svelte",
+    "src/ui/blocks/mail/ResponsiveMailboxTags.svelte",
+    "src/ui/blocks/mail/VerificationHistory.svelte",
+    "src/ui/components/composites/ButtonGroup.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/AutoRenewToggle.svelte",
+    "src/ui/components/primitives/Avatar.svelte",
+    "src/ui/components/primitives/Dropdown.svelte",
+    "src/ui/components/primitives/FaviconImage.svelte",
+    "src/ui/components/primitives/Skeleton.svelte"
+  ],
+  "src/ui/views/settings/AddressAccentColorsView.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/views/settings/ConstantsSettingsView.svelte": [
+    "src/ui/blocks/dialogs/ConfirmDialog.svelte",
+    "src/ui/components/composites/EmptyState.svelte",
+    "src/ui/components/composites/SearchFilterHeader.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Badge.svelte"
+  ],
+  "src/ui/views/settings/DiagnosticsView.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Btn.svelte"
+  ],
+  "src/ui/views/settings/HtmlRenderingSettingsView.svelte": [
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Skeleton.svelte"
+  ],
+  "src/ui/views/settings/KeyboardShortcutsView.svelte": [
+    "src/ui/blocks/dialogs/ConfirmDialog.svelte",
+    "src/ui/components/icons/Icon.svelte",
+    "src/ui/components/primitives/Badge.svelte"
+  ],
+  "src/ui/views/settings/MailProviderView.svelte": [
+    "src/ui/blocks/feedback/ToastContainer.svelte",
+    "src/ui/components/composites/ModalDialog.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/views/settings/NavbarOrderSettingsView.svelte": [
+    "src/ui/components/composites/SubpageShell.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/views/settings/PageZoomSettingsView.svelte": [
+    "src/ui/components/composites/SettingCard.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ],
+  "src/ui/views/settings/StoragePerformanceView.svelte": ["src/ui/components/icons/Icon.svelte"],
+  "src/ui/views/settings/ToolbarSettingsView.svelte": [
+    "src/ui/components/composites/SubpageShell.svelte",
+    "src/ui/components/icons/Icon.svelte"
+  ]
+}

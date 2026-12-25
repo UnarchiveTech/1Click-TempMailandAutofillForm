@@ -237,6 +237,56 @@ describe('routeIdentityForDomain sender binding', () => {
 });
 
 describe('getStorageViaBg content-read allowlist', () => {
+  test('same cached storage read is scoped to each document, and inactive identity PII is withheld', async () => {
+    storage.loginInfo = [
+      { domain: 'example.com', email: 'mine@example.com', password: 'secret' },
+      { domain: 'other.test', email: 'private@other.test', password: 'secret' },
+    ];
+    storage.selectedIdentityId = 'chosen';
+    storage.identities = [
+      {
+        id: 'chosen',
+        name: 'Chosen',
+        firstNames: 'Alice',
+        lastNames: 'User',
+        useRandomPassword: true,
+        isDefault: true,
+        createdAt: 1,
+      },
+      {
+        id: 'unused',
+        name: 'Personal',
+        firstNames: 'Private',
+        lastNames: 'Person',
+        phone: '5551234',
+        useRandomPassword: true,
+        isDefault: false,
+        createdAt: 1,
+      },
+    ];
+    const keys = ['loginInfo', 'identities'];
+    const first = (await callHandler('getStorageViaBg', { keys }, pageSender)) as {
+      data: Record<string, unknown[]>;
+    };
+    expect(first.data.loginInfo).toEqual([{ domain: 'example.com', email: 'mine@example.com' }]);
+    expect(first.data.identities[1]).toEqual({ id: 'unused', name: 'Personal', isDefault: false });
+    const other = (await callHandler(
+      'getStorageViaBg',
+      { keys },
+      { ...pageSender, url: 'https://other.test/frame' }
+    )) as { data: Record<string, unknown[]> };
+    expect(other.data.loginInfo).toEqual([{ domain: 'other.test', email: 'private@other.test' }]);
+    const chosen = (await callHandler(
+      'getStorageViaBg',
+      { keys: ['identities'], identityId: 'unused' },
+      pageSender
+    )) as { data: Record<string, unknown[]> };
+    expect(chosen.data.identities[1]).toMatchObject({
+      id: 'unused',
+      firstNames: 'Private',
+      phone: '5551234',
+    });
+  });
   test('redacts credentials and tokens from content-readable records', async () => {
     storage.addresses = [
       {

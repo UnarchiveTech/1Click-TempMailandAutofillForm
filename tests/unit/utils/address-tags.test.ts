@@ -57,10 +57,9 @@ describe('existingTagNames', () => {
     expect(names).toEqual(['Banking']);
   });
 
-  test('reads the legacy single-tag schema too, without double-adding it', () => {
-    // `tag` mirrors `tags[0]` in the v3 schema, so the union must collapse.
+  test('reads every tag from the current schema', () => {
     const names = existingTagNames([
-      address({ address: 'a@x.com', tag: 'Banking', tags: [tag('Banking'), tag('Work')] }),
+      address({ address: 'a@x.com', tags: [tag('Banking'), tag('Work')] }),
     ]);
     expect(names).toEqual(['Banking', 'Work']);
   });
@@ -68,7 +67,7 @@ describe('existingTagNames', () => {
   test('ignores empty and whitespace-only names', () => {
     const names = existingTagNames([
       address({ address: 'a@x.com', tags: [tag('   '), tag('Work'), tag('')] }),
-      address({ address: 'b@x.com', tag: '  ' }),
+      address({ address: 'b@x.com', tags: [] }),
     ]);
     expect(names).toEqual(['Work']);
   });
@@ -97,10 +96,8 @@ describe('buildTagAddressUsage', () => {
     expect(usage.banking).toEqual(['a@x.com']);
   });
 
-  test('counts an address once per tag even when both schemas carry it', () => {
-    const usage = buildTagAddressUsage([
-      address({ address: 'a@x.com', tag: 'Banking', tags: [tag('Banking')] }),
-    ]);
+  test('counts an address once per tag', () => {
+    const usage = buildTagAddressUsage([address({ address: 'a@x.com', tags: [tag('Banking')] })]);
     expect(usage.banking).toEqual(['a@x.com']);
   });
 
@@ -121,9 +118,7 @@ describe('tagUsageEmails / tagUsedByLabel', () => {
   });
 
   test('counts one address once even when both tag schemas carry the tag', () => {
-    const usage = buildTagAddressUsage([
-      address({ address: 'a@x.com', tag: 'Banking', tagColor: '#6366F1', tags: [tag('Banking')] }),
-    ]);
+    const usage = buildTagAddressUsage([address({ address: 'a@x.com', tags: [tag('Banking')] })]);
     expect(usage.banking).toEqual(['a@x.com']);
     expect(tagUsageInfo(fakeT, usage, 'Banking')?.count).toBe(1);
   });
@@ -254,9 +249,9 @@ describe('caseVariantTags', () => {
     expect(caseVariantTags([])).toEqual([]);
   });
 
-  test('counts an address once per spelling even when both schemas carry it', () => {
+  test('counts an address once per spelling', () => {
     const groups = caseVariantTags([
-      address({ address: 'a@x.com', tag: 'banking', tags: [tag('Banking'), tag('banking')] }),
+      address({ address: 'a@x.com', tags: [tag('Banking'), tag('banking')] }),
       address({ address: 'b@x.com', tags: [tag('Banking')] }),
     ]);
     expect(groups[0]?.canonical).toBe('Banking');
@@ -310,8 +305,6 @@ describe('mergeTagSpellings', () => {
       [
         address({
           address: 'a@x.com',
-          tag: 'Banking',
-          tagColor: '#6366F1',
           tags: [tag('Banking'), tag('banking', '#10B981')],
         }),
       ],
@@ -320,18 +313,12 @@ describe('mergeTagSpellings', () => {
     // The first matching entry's colour survives - the merge keeps the tag the
     // user was already looking at.
     expect(merged?.tags).toEqual([tag('Banking', '#6366F1')]);
-    expect(merged?.tag).toBe('Banking');
-    expect(merged?.tagColor).toBe('#6366F1');
+    expect(merged).not.toHaveProperty('tag');
   });
 
-  test('brings a legacy-only tag into both schemas, keeping its colour', () => {
-    const [merged] = mergeTagSpellings(
-      [address({ address: 'a@x.com', tag: 'banking', tagColor: '#EC4899' })],
-      'Banking'
-    );
-    expect(merged?.tags).toEqual([tag('Banking', '#EC4899')]);
-    expect(merged?.tag).toBe('Banking');
-    expect(merged?.tagColor).toBe('#EC4899');
+  test('does not migrate a single-tag-only record', () => {
+    const original = { ...address({ address: 'a@x.com' }), tag: 'banking', tagColor: '#EC4899' };
+    expect(mergeTagSpellings([original], 'Banking')[0]).toBe(original);
   });
 
   test('leaves every other address and tag as the SAME object, so nothing is written for them', () => {
@@ -339,15 +326,13 @@ describe('mergeTagSpellings', () => {
     const prefix = address({ address: 'c@x.com', tags: [tag('bank')] });
     const canonical = address({
       address: 'd@x.com',
-      tag: 'Banking',
-      tagColor: '#6366F1',
       tags: [tag('Banking')],
     });
     const input = [untouched, prefix, canonical];
     const merged = mergeTagSpellings(input, 'Banking');
     expect(merged[0]).toBe(untouched);
     expect(merged[1]).toBe(prefix);
-    // Already the canonical spelling, in both schemas: no needless write.
+    // Already the canonical spelling: no needless write.
     expect(merged[2]).toBe(canonical);
   });
 
@@ -403,14 +388,11 @@ describe('buildTagColors / tagColorFor', () => {
     expect(colors).toEqual({ banking: '#EC4899' });
   });
 
-  test('one address counts once, even though the legacy field mirrors tags[0]', () => {
+  test('one address contributes once to its tag color', () => {
     const colors = buildTagColors([
-      // The mirror repeats the tag here; counting it twice would make this one
-      // address outweigh the two below and flip the winner.
+      // This one address must not outweigh the two below.
       address({
         address: 'a@x.com',
-        tag: 'banking',
-        tagColor: '#EC4899',
         tags: [tag('banking', '#EC4899')],
       }),
       address({ address: 'b@x.com', tags: [tag('banking', '#10B981')] }),
@@ -419,11 +401,10 @@ describe('buildTagColors / tagColorFor', () => {
     expect(colors).toEqual({ banking: '#10B981' });
   });
 
-  test('a legacy-only tag has a color too', () => {
-    const colors = buildTagColors([
-      address({ address: 'a@x.com', tag: 'banking', tagColor: '#EC4899' }),
-    ]);
-    expect(colors).toEqual({ banking: '#EC4899' });
+  test('single-tag-only records do not add catalog colors', () => {
+    const oldRecord = { ...address({ address: 'a@x.com' }), tag: 'banking', tagColor: '#EC4899' };
+    const colors = buildTagColors([oldRecord]);
+    expect(colors).toEqual({});
   });
 
   test('a tag no address carries is ABSENT, so a caller falls back to its own color', () => {
@@ -518,15 +499,13 @@ describe('unifyTagColors', () => {
     expect(buildTagColors(merged)).toEqual({ banking: '#EC4899', work: '#10B981' });
   });
 
-  test('keeps the legacy mirror on tags[0]', () => {
+  test('recolors the current tag list', () => {
     const [merged] = unifyTagColors(
-      [address({ address: 'a@x.com', tag: 'banking', tagColor: '#6366F1' })],
+      [address({ address: 'a@x.com', tags: [tag('banking', '#6366F1')] })],
       'banking',
       '#EC4899'
     );
     expect(merged?.tags).toEqual([tag('banking', '#EC4899')]);
-    expect(merged?.tag).toBe('banking');
-    expect(merged?.tagColor).toBe('#EC4899');
   });
 
   test('matches a different casing, because the tag is one tag', () => {
@@ -540,11 +519,9 @@ describe('unifyTagColors', () => {
 
   test('leaves other addresses, other tags and uniform carriers as the SAME object', () => {
     const without = address({ address: 'a@x.com', tags: [tag('work', '#10B981')] });
-    // Already the kept color, in BOTH schemas - nothing to write for it.
+    // Already the kept color - nothing to write for it.
     const uniform = address({
       address: 'b@x.com',
-      tag: 'banking',
-      tagColor: '#EC4899',
       tags: [tag('banking', '#EC4899')],
     });
     const offPalette = address({ address: 'c@x.com', tags: [tag('banking', '#6366F1')] });

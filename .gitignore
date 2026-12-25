@@ -1,5 +1,6 @@
 .output/
 .wxt/
+/.bunext/cache/
 dist/
 node_modules/
 
@@ -50,6 +51,8 @@ compare-talis.cjs
 demo/logo-padding-compare.html
 artifacts/
 docs-site/dist/
+docs-site/.astro/
+docs-site/.generated/
 
 CHANGELOG.md
 .mcp.json
@@ -70,3 +73,17 @@ Microsoft/
 # nested `.tmp-*` there should keep failing the gate until it is removed.
 /.tmp-*
 _old_flat.json
+bunext-*.tgz
+
+# Audit verdict cache (scripts/audit-cache.ts) - regenerable, never source
+.cache/
+
+# Agent attachment drops (Codex writes screenshots and GIFs here). Eight of them
+# were staged as new files once - one `git commit` from being permanent history -
+# so the directory is ignored rather than reviewed image by image.
+.codex-attachments/
+
+# Windows reserved device names. A `> nul` redirect creates a REAL file named
+# `nul` at the root (7 MB of discarded output once landed here): Explorer cannot
+# open it, and it is never project content.
+/nul

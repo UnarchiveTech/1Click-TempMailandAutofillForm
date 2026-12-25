@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -120,7 +121,7 @@ describe('restoreArchivedOverflowAddress', () => {
     expect(record?.expiredNotified).toBe(false);
 
     // Offline Saved history moved back into the stable ID-keyed live bag.
-    const restoredMail = store[storedEmailsByAddressKey('ov1')] as Email[];
+    const restoredMail = await readTestMailbox(store, storedEmailsByAddressKey('ov1'));
     expect(restoredMail?.map((e) => e.id)).toEqual(['m1']);
     expect(store[archivedEmailsByAddressKey('ov1')]).toBeUndefined();
   });

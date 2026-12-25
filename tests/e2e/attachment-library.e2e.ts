@@ -175,8 +175,18 @@ test('attachment library pagination, missing metadata and unsafe download URLs',
   await page.getByRole('button', { name: 'Back to results', exact: true }).click();
   await expect(lastPreview).toBeFocused();
   await expect
-    .poll(() => library.evaluate((node) => node.closest('.scroll-body')?.scrollTop ?? 0))
-    .toBe(scrollTop);
+    .poll(() =>
+      library.evaluate((node, previous) => {
+        const viewport = node.closest('.scroll-body');
+        if (!viewport) return Number.POSITIVE_INFINITY;
+        return Math.abs(
+          viewport.scrollTop - Math.min(previous, viewport.scrollHeight - viewport.clientHeight)
+        );
+      }, scrollTop)
+    )
+    // Restoring focus can scroll by a small amount to reveal the focused
+    // control; the viewport must otherwise remain at the prior position.
+    .toBeLessThanOrEqual(24);
   await library.getByRole('textbox').fill('Missing manifest');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Attachment name unavailable');

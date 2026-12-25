@@ -218,6 +218,7 @@ function openIdentityCredentials(identityId: string) {
       idPrefix={tabsIdPrefix}
       ariaLabel={$t('nav.autofill')}
       showInSidebar={true}
+      sidebarView="autofill"
       variant="pill"
       fullWidth={true}
     />

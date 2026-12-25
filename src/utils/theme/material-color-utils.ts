@@ -226,7 +226,7 @@ export class ViewingConditions {
     let d = discountingIlluminant
       ? 1.0
       : f * (1.0 - (1.0 / 3.6) * Math.exp((-adaptingLuminance - 42.0) / 92.0));
-    d = d > 1.0 ? 1.0 : d < 0.0 ? 0.0 : d;
+    d = Math.min(1.0, Math.max(d, 0.0));
     const nc = f;
     const rgbD = [
       d * (100.0 / rW) + 1.0 - d,
@@ -959,7 +959,7 @@ export namespace Contrast {
   }
 
   export function ratioOfYs(y1: number, y2: number): number {
-    const lighter = y1 > y2 ? y1 : y2;
+    const lighter = Math.max(y1, y2);
     const darker = lighter === y2 ? y1 : y2;
     return (lighter + 5.0) / (darker + 5.0);
   }
@@ -1010,7 +1010,7 @@ export namespace Contrast {
 
   export function darkerUnsafe(tone: number, ratio: number): number {
     const darkerSafe = Contrast.darker(tone, ratio);
-    return darkerSafe < 0 ? 0 : darkerSafe;
+    return Math.max(darkerSafe, 0);
   }
 }
 
@@ -1263,7 +1263,7 @@ export class DynamicColor {
     if (availables.length === 1) {
       return availables[0];
     }
-    return darkOption < 0 ? 0 : darkOption;
+    return Math.max(darkOption, 0);
   }
 
   /**

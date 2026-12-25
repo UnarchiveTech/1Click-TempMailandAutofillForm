@@ -1,0 +1,43 @@
+{
+  "date": "2026-10-23",
+  "toolchain": "Bun 1.4.4",
+  "typecheck": {
+    "svelteErrors": 0,
+    "svelteWarnings": 0,
+    "bunTsOnlyFiles": 845,
+    "passed": true
+  },
+  "biome": { "passed": true, "warnings": 0 },
+  "audit": { "passed": 28, "total": 28 },
+  "unitComponentIntegration": { "passed": 3635, "failed": 0, "files": 335 },
+  "additionalVaultRotationRuns": { "runs": 8, "passedTests": 80, "failed": 0 },
+  "nativeChromium": { "passed": 10, "failed": 0 },
+  "targetBundleEnginePreviews": {
+    "chromium": 10,
+    "firefox": 10,
+    "webkit": 10,
+    "failedOnFinalRuns": 0,
+    "transport": "Simulated extension APIs with production target UI/background bundles"
+  },
+  "builds": {
+    "chrome": "passed",
+    "firefox": "passed",
+    "safari": "passed",
+    "staleOutputChecks": "passed"
+  },
+  "documentationLinks": { "checked": 729, "missing": 0 },
+  "testFiles": [
+    "tests/e2e/release-polish.e2e.ts",
+    "tests/e2e/release-flow-ownership.e2e.ts",
+    "tests/e2e/message-evidence-mirror.e2e.ts",
+    "tests/e2e/email-image-privacy.e2e.ts"
+  ],
+  "limits": [
+    "Engine previews do not certify installed Safari extension behavior.",
+    "Return-handler checks explicitly dispatch focus events; they do not certify browser popup dismissal/focus fidelity.",
+    "Native date placeholders differ: Chromium and Firefox show uppercase segments; WebKit may show a blank empty field.",
+    "Opening the sender destination does not prove an unsubscribe completed.",
+    "An initial concurrent browser run lost its shared fixture server; all affected scenarios were rerun with a persistent approved server and passed.",
+    "The current shared gestures preference defaults on; this change does not add a separate swipe-only default-off preference."
+  ]
+}

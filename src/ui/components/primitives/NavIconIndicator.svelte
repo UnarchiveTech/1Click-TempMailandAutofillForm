@@ -3,7 +3,11 @@ import { fitLabelFontSize, resolveLabelFontFamily } from '@/utils/ui/fit-label-f
 import { NAV_DOT_SIZE_PX, NAV_LABEL_BASE_FONT_PX } from '@/utils/ui/nav-layout.js';
 
 /** The parent is the actual icon box; its font follows the destination label. */
-let { countText = null, iconSizePx }: { countText?: string | null; iconSizePx: number } = $props();
+let {
+  countText = null,
+  iconSizePx,
+  anchor = 'icon',
+}: { countText?: string | null; iconSizePx: number; anchor?: 'icon' | 'label' } = $props();
 let badgeElement = $state<HTMLSpanElement>();
 let countFontPx = $state(1);
 
@@ -35,6 +39,7 @@ $effect(() => {
 
 <span
   class={countText ? 'nav-badge' : 'nav-icon-dot'}
+  class:label-anchor={anchor === 'label'}
   bind:this={badgeElement}
   style:--nav-dot-size={`${NAV_DOT_SIZE_PX / NAV_LABEL_BASE_FONT_PX}em`}
   style:--nav-indicator-limit={`${iconSizePx / 2}px`}
@@ -70,6 +75,11 @@ $effect(() => {
     align-items: center;
     justify-content: center;
     white-space: nowrap;
+  }
+
+  .label-anchor {
+    left: auto;
+    inset-inline-end: 0;
   }
 
   .nav-icon-dot {

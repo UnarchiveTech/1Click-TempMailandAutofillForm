@@ -292,21 +292,16 @@
     cursor: pointer;
     transition: background-color 80ms linear;
   }
+  .menu-list-item.is-disabled,
+  .menu-list-item:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
   .menu-list-item .menu-list-icon {
     color: var(--md-on-surface-variant);
   }
   .menu-list-item .menu-list-trailing {
     color: color-mix(in srgb, var(--md-on-surface) 50%, transparent);
-  }
-  .menu-list-item:hover:not(:disabled):not(.is-active):not(.is-disabled) {
-    background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
-  }
-  .menu-list-item:focus-visible:not(:disabled):not(.is-active) {
-    background-color: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
-    outline: none;
-  }
-  .menu-list-item:active:not(:disabled):not(.is-active) {
-    background-color: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
   }
   .menu-list-item.is-active {
     background-color: var(--md-secondary-container);
@@ -331,16 +326,21 @@
   .menu-list-item.is-danger .menu-list-trailing {
     color: var(--md-error);
   }
+  .menu-list-item:focus-visible:not(:disabled):not(.is-active) {
+    background-color: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
+    outline: none;
+  }
+  .menu-list-item:active:not(:disabled):not(.is-active) {
+    background-color: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
+  }
+  .menu-list-item:hover:not(:disabled):not(.is-active):not(.is-disabled) {
+    background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+  }
   .menu-list-item.is-danger:hover:not(:disabled):not(.is-disabled) {
     background-color: color-mix(in srgb, var(--md-error) 8%, transparent);
   }
   .menu-list-item.is-danger:active:not(:disabled):not(.is-disabled) {
     background-color: color-mix(in srgb, var(--md-error) 12%, transparent);
-  }
-  .menu-list-item.is-disabled,
-  .menu-list-item:disabled {
-    opacity: 0.38;
-    cursor: not-allowed;
   }
   .menu-list [data-menu-item]:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
@@ -485,6 +485,19 @@ body {
   stroke: var(--md-on-error);
 }
 
+/* Exceptions: Allow selection only inside Message Detail email body and input controls */
+[data-selectable-text="true"],
+.email-body,
+.select-text,
+input,
+textarea,
+[contenteditable="true"] {
+  /* No competing unlayered rule targets these elements - plain declarations
+     suffice (the only user-select: none is scoped to td/th). */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* Disable focus rings and outlines globally (unlayered, highest priority).
    NOTE: We intentionally do NOT suppress `outline` / `box-shadow` on
    focusable elements - that would break WCAG 2.4.7 (Focus Visible) and the
@@ -588,19 +601,6 @@ td,
 th {
   -webkit-user-select: none;
   user-select: none;
-}
-
-/* Exceptions: Allow selection only inside Message Detail email body and input controls */
-[data-selectable-text="true"],
-.email-body,
-.select-text,
-input,
-textarea,
-[contenteditable="true"] {
-  /* No competing unlayered rule targets these elements - plain declarations
-     suffice (the only user-select: none is scoped to td/th). */
-  -webkit-user-select: text;
-  user-select: text;
 }
 
 /* HTML Email message body: HOST-LEVEL rules only. The .email-body host div

@@ -1,0 +1,39 @@
+{
+  "status": "IMPLEMENTED",
+  "evidence": [
+    "src/features/intelligence/signup-page.ts",
+    "src/features/intelligence/submit-action.ts"
+  ],
+  "meaning": "Exact public page-text recognition data. These patterns classify local evidence and action labels; they do not authenticate remote account creation.",
+  "signupPage": {
+    "flags": "i",
+    "maxCandidatesBeforeFiltering": 160,
+    "maxCollapsedCandidateCharacters": 600,
+    "created": "\\b(?:your account (?:has been|was|is) (?:successfully )?created|account (?:was |has been )?created|registration (?:is |was |has been )?(?:complete|successful)|you (?:have successfully|successfully) (?:registered|signed up))\\b|compte.{0,25}(?:créé|créée)|konto.{0,25}erstellt|cuenta.{0,25}creada|アカウント.{0,12}作成されました|(?:账户|帐号).{0,12}(?:已创建|创建成功)|تم إنشاء حساب|สร้างบัญชี.{0,12}สำเร็จ",
+    "confirmed": "\\b(?:your )?email(?: address)? (?:has been|was|is|is now|has now been) (?:successfully )?(?:confirmed|verified|authenticated)\\b|\\bemail(?: address)? confirmation (?:successful|complete)\\b|adresse.{0,20}(?:confirmée|vérifiée)|e-mail.{0,25}bestätigt|correo.{0,25}confirmado|メールアドレス.{0,15}(?:確認されました|確認済み)|(?:邮箱|邮件地址).{0,12}(?:已确认|已验证)|تم تأكيد.{0,20}(?:البريد|الإيميل)|ยืนยัน.{0,15}อีเมล.{0,15}สำเร็จ",
+    "pending": "\\b(?:check your (?:email|inbox)|(?:verify|confirm) your email(?: address)?|(?:verification|confirmation|activation) (?:email|link) (?:has been |was )?sent|click (?:the )?(?:verification|confirmation|activation) link|verification code|one-time password|enter (?:the )?code|confirmation code|passcode|security code|auth code|code sent|two-factor|2fa|mfa)\\b|رمز التحقق|كود التأكيد|código de verificación|code de vérification|bestätigungscode|認証コード|验证码|vérifi(?:ez|er).{0,20}(?:mail|courriel)|bestätigen.{0,25}e-mail|verifica.{0,20}correo|メール.{0,12}確認してください|(?:请|請).{0,12}(?:验证|驗證|确认|確認).{0,12}(?:邮箱|郵箱|邮件)|(?:تحقق|تأكيد).{0,20}البريد|ตรวจสอบ.{0,15}อีเมล",
+    "failed": "\\b(?:registration (?:failed|unsuccessful)|sign.?up failed|account creation failed|could not create (?:your )?account|unable to create (?:your )?account|email verification failed|confirmation (?:failed|expired)|invalid (?:verification|confirmation) (?:link|code)|email addresses.{0,100}not supported)\\b",
+    "negative": "\\b(?:not|never|unsuccessful|failed|cannot|can't|could not|unable)\\b",
+    "profilePathFlags": "i",
+    "profilePath": "(?:^|\\/)(?:profile|details|about-you|personal|complete-profile)(?:\\/|$)"
+  },
+  "primaryAction": {
+    "flags": "i",
+    "maxJoinedLabelCharacters": 80,
+    "minimumOwnRectPixels": 8,
+    "action": "\\b(sign\\s*up|signup|register|create(\\s+(an?|your|my))?\\s+account|join(\\s+now)?|get\\s+started|continue|next|submit|log\\s*in|login|sign\\s*in|signin|verify|confirm|send(\\s+code)?|proceed|finish|done|s'inscrire|créer|inscrire|registrieren|konto\\s+erstellen|registrarse|crear\\s+cuenta|cadastrar|登録|サインアップ|创建账户|注册|สมัคร|ลงทะเบียน|إنشاء|تسجيل|متابعة|suivant|weiter|siguiente|次へ|下一步|ถัดไป)\\b",
+    "negative": "\\b(cancel|close|back|previous|forgot|reset\\s*password|google|facebook|apple|github|twitter|microsoft|sso|oauth|skip|later|maybe)\\b",
+    "signupBonus": 40,
+    "signupBonusPattern": "sign\\s*up|register|create.*account|登録|注册|สมัคร|إنشاء",
+    "continueBonus": 30,
+    "continueBonusPattern": "continue|next|suivant|weiter|siguiente|次へ|下一步|ถัดไป|متابعة",
+    "loginBonus": 20,
+    "loginBonusPattern": "log\\s*in|sign\\s*in|login|signin",
+    "classBonus": 12,
+    "classBonusPattern": "primary|submit|cta|btn-primary|contained",
+    "baseScore": 10,
+    "buttonOrSubmitInputBonus": 8,
+    "inScopeBonus": 15,
+    "nativeFallbackScore": 25
+  }
+}

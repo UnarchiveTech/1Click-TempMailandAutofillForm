@@ -1,0 +1,30 @@
+{
+  "detail": "Ne ressaisissez plus vos e-mails, codes OTP ni mots de passe. Générez des adresses e-mail jetables, recevez les codes de vérification instantanément et laissez 1Click les remplir dans les formulaires d'inscription et de connexion - directement dans votre navigateur. Votre vraie boîte reste privée ; les adresses expirent quand vous n'en avez plus besoin. Compatible avec GitHub, Linear, les paiements en ligne, les essais gratuits et partout où vous ne voulez pas donner votre adresse principale.",
+  "screenshots": [
+    {
+      "name": "mailbox-overview",
+      "file": "mailbox-overview-light.png",
+      "caption": "Boîte temporaire instantanée - les codes de vérification arrivent en temps réel"
+    },
+    {
+      "name": "autofill",
+      "file": "autofill-light.png",
+      "caption": "Un clic remplit e-mail, OTP et mot de passe sur n'importe quel site"
+    },
+    {
+      "name": "organize",
+      "file": "organize-light.png",
+      "caption": "Tags et filtres pour garder chaque adresse organisée par service"
+    },
+    {
+      "name": "settings-data",
+      "file": "settings-data-light.png",
+      "caption": "Sauvegardez et restaurez adresses et réglages en un seul endroit"
+    },
+    {
+      "name": "mailbox-detail",
+      "file": "mailbox-detail-light.png",
+      "caption": "Lisez les conversations et copiez les codes OTP en un geste"
+    }
+  ]
+}

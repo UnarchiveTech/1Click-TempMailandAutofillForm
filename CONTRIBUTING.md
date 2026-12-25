@@ -29,25 +29,28 @@ Be respectful, inclusive, and constructive. We welcome contributions from everyo
 - Use shared tokens and primitives where they already cover the behavior. Follow the overlay z-index policy in `AGENTS.md` and `src/utils/ui/portal-layers.ts` rather than adding local layer values.
 - Keep dependencies intentional because they ship in browser bundles. Before adding one, check whether existing platform APIs or project utilities suffice, review its license and maintenance, and measure the production build impact. Do not vendor a library solely to avoid adding a dependency.
 
-
 ### Setting Up Development Environment
 
 1. Fork the repository
 2. Clone your fork:
+
    ```bash
    git clone https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm.git
    cd 1Click-TempMailandAutofillForm
    ```
 3. Install dependencies (Bun):
+
    ```bash
    bun install
    ```
 4. Install git hooks:
+
    ```bash
    lefthook install
    # pre-commit runs: check-translations, check-background-locales, check-message-types, audit, etc.
    ```
 5. Create a new branch:
+
    ```bash
    git checkout -b feature/your-feature-name
    ```
@@ -82,11 +85,7 @@ The helper loads `.output/chrome-mv3` and exposes Chrome DevTools on
 {
   "chrome-devtools": {
     "command": "npx",
-    "args": [
-      "-y",
-      "chrome-devtools-mcp@latest",
-      "--browser-url=http://127.0.0.1:9222"
-    ],
+    "args": ["-y", "chrome-devtools-mcp@latest", "--browser-url=http://127.0.0.1:9222"],
     "env": {}
   }
 }
@@ -169,10 +168,12 @@ for the full setup and official Apple/WebKit references.
 
 1. Make your changes following the project structure and coding standards
 2. If needed, format only the files you changed:
+
    ```bash
    bun x biome format --write path/to/changed-file
    ```
 3. Run the verification commands:
+
    ```bash
    bun run typecheck          # Svelte and TypeScript checks
    bun run check              # Biome lint + format check
@@ -180,10 +181,12 @@ for the full setup and official Apple/WebKit references.
    bun run audit              # repository gates; reports every failing gate
    ```
 4. Build the affected browser target; before submitting browser-shared changes, build all targets:
+
    ```bash
    bun run build:all          # Chrome, Firefox, and Safari build targets
    ```
 5. Run the browser target you are working on:
+
    ```bash
    bun run dev                # Chrome dev server (auto-reload). Firefox: `bun run dev:firefox`
    ```
@@ -193,6 +196,7 @@ for the full setup and official Apple/WebKit references.
 ### Commit Messages
 
 Use clear and descriptive commit messages:
+
 - `feat: add OTP auto-detection feature`
 - `fix: resolve email rendering issue`
 - `docs: update README installation instructions`
@@ -201,6 +205,7 @@ Use clear and descriptive commit messages:
 ### Pull Request Process
 
 1. Push your changes to your fork:
+
    ```bash
    git push origin feature/your-feature-name
    ```
@@ -217,7 +222,9 @@ Use clear and descriptive commit messages:
 ## Coding Standards
 
 ### Code Style
+
 - Use Biome for code formatting and linting (`bun run check` / `bun run format`)
+- Use the package's Bun 1.5.1 pin. `bun run typecheck` runs Svelte diagnostics and then `bun check --no-script --project ./tsconfig.ts-only.json`. Keep svelte-check: Bun's TypeScript checker does not check Svelte templates. The `--no-script` flag distinguishes the native checker from our Biome `check` script. Native `bun fmt` is available but is not the project's formatter; running both formatters would introduce conflicting style output.
 - Follow the existing code structure
 - Use TypeScript for type safety
 - Keep functions small and focused
@@ -246,19 +253,20 @@ Do not describe a browser-only feature as a WXT limitation when WXT already expo
 
 Chrome is the currently published/default build target. Firefox and Safari builds are maintained, but some code and developer tooling are Chrome-first. This is the current inventory to keep in mind when changing browser APIs; it is not a claim that every browser has feature parity:
 
-| Target / area | Current browser-specific use | Classification |
-|---|---|---|
-| Chrome | `browser.offscreen` for MV3 notification audio, with the `offscreen` permission added only to Chrome builds; optional `sidePanel`; `management.getSelf().installType`; callback `runtime.lastError`. | `offscreen` and `sidePanel` are Chrome capabilities. WXT exposes these APIs in the current type surface but cannot provide them in browsers that lack them. Raw `globalThis.chrome` checks around side-panel setup and install-type display are present, but are not evidence of a WXT API gap by themselves. |
-| Firefox | Direct Web Audio in the document-based background context; special handling for `notifications.getPermissionLevel() === 'unspecified'`; Firefox notification settings URL. A `storage.session` → local fallback exists for Firefox before 115. | Runtime compatibility branches. The configured Firefox minimum is 115, so the pre-115 fallback is defensive for versions below the supported floor. |
-| Safari / WebKit | Prefixed `webkitAudioContext` and `webkitSpeechRecognition` fallbacks, plus recognition of the `safari-web-extension://` URL scheme. | Web-platform compatibility and URL handling; no Safari-only WebExtension API path was found in the current source scan. |
-| WebMCP | Page-world code checks `document.modelContext` / `navigator.modelContext` and skips registration when unavailable; the current diagnostic mentions Chrome's testing flag. | Experimental page API, not a WXT extension API. Keep it optional and do not treat its absence as a failure of normal extension features. |
-| Developer tooling | The default build and much of the E2E / visual tooling use Chrome (`chrome.storage`, `chrome-extension://`, and a Chrome executable). Dedicated Firefox and WebKit build/test paths also exist. | Tooling is Chrome-biased; a Chrome pass alone does not validate Firefox or Safari behavior. |
+| Target / area     | Current browser-specific use                                                                                                                                                                                                                   | Classification                                                                                                                                                                                                                                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chrome            | `browser.offscreen` for MV3 notification audio, with the `offscreen` permission added only to Chrome builds; optional `sidePanel`; `management.getSelf().installType`; callback `runtime.lastError`.                                           | `offscreen` and `sidePanel` are Chrome capabilities. WXT exposes these APIs in the current type surface but cannot provide them in browsers that lack them. Raw `globalThis.chrome` checks around side-panel setup and install-type display are present, but are not evidence of a WXT API gap by themselves. |
+| Firefox           | Direct Web Audio in the document-based background context; special handling for `notifications.getPermissionLevel() === 'unspecified'`; Firefox notification settings URL. A `storage.session` → local fallback exists for Firefox before 115. | Runtime compatibility branches. The configured Firefox minimum is 115, so the pre-115 fallback is defensive for versions below the supported floor.                                                                                                                                                           |
+| Safari / WebKit   | Prefixed `webkitAudioContext` and `webkitSpeechRecognition` fallbacks, plus recognition of the `safari-web-extension://` URL scheme.                                                                                                           | Web-platform compatibility and URL handling; no Safari-only WebExtension API path was found in the current source scan.                                                                                                                                                                                       |
+| WebMCP            | Page-world code checks `document.modelContext` / `navigator.modelContext` and skips registration when unavailable; the current diagnostic mentions Chrome's testing flag.                                                                      | Experimental page API, not a WXT extension API. Keep it optional and do not treat its absence as a failure of normal extension features.                                                                                                                                                                      |
+| Developer tooling | The default build and much of the E2E / visual tooling use Chrome (`chrome.storage`, `chrome-extension://`, and a Chrome executable). Dedicated Firefox and WebKit build/test paths also exist.                                                | Tooling is Chrome-biased; a Chrome pass alone does not validate Firefox or Safari behavior.                                                                                                                                                                                                                   |
 
 Known compatibility gap: `openNotificationSettingsPage()` branches for Firefox, then sends every other browser-including Safari-to a `chrome://settings/...` URL. It catches a blocked navigation and returns `false`, but has no Safari-specific destination. When changing this flow, add a Safari path or preserve the explicit failure/manual-instructions behavior rather than assuming the Chrome URL works there.
 
 The entrypoint bootstraps currently assign the same native API object to both `window.browser` and `window.chrome`; this is a compatibility alias, not two independent implementations. Likewise, tests and visual scripts that call `chrome.*` are Chrome harness code, not proof that shipped runtime code needs the raw Chrome global. Re-check the installed WXT implementation and types before adding a vendor-global workaround, and keep this inventory updated when browser-specific paths change.
 
 ### File Organization
+
 - `src/entrypoints/` - extension contexts: popup, side panel, full app, background worker, and content scripts.
 - `src/features/` - domain workflows and business logic.
 - `src/ui/` - page views, layout blocks, overlays, and reusable components.
@@ -272,6 +280,7 @@ The entrypoint bootstraps currently assign the same native API object to both `w
 See [Architecture](docs/ARCHITECTURE.md) for the domain-by-domain code map rather than relying on this short directory index.
 
 ### Svelte Best Practices
+
 - Use Svelte 5 runes (`$state`, `$derived`, `$props`, `$effect`)
 - Keep components small and reusable
 - Use TypeScript with Svelte components
@@ -292,6 +301,7 @@ Manual testing should use the actual browser and extension surface affected by t
 ## Reporting Issues
 
 When reporting issues, please include:
+
 - Clear description of the problem
 - Steps to reproduce
 - Expected behavior
@@ -302,6 +312,7 @@ When reporting issues, please include:
 ## Feature Requests
 
 For feature requests:
+
 - Describe the feature clearly
 - Explain the use case
 - Consider how it fits the product model in [Product Context](docs/PRODUCT_CONTEXT.md)
@@ -311,6 +322,7 @@ For feature requests:
 ## Questions
 
 For questions about the project:
+
 - Check existing documentation
 - Search existing issues
 - Create a new issue with the "question" label

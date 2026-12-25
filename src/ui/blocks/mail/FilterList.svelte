@@ -82,40 +82,43 @@ let {
   onLoadFilter = (_filter: SavedSearchFilter) => {},
   onRenameFilter = (_id: string, _name: string) => {},
   onDeleteFilter = (_id: string) => {},
-  onRefreshMailbox = async () => {},
   /** Parent sets true while checkEmails / refresh is in flight */
-  emailsLoading = false,
-  onToggleNotifications = () => {},
-  notificationsEnabled = true,
   /** Current mailbox address - used for per-address notification snooze */
   currentAddress = '' as string,
   onSearchFocus = () => {},
+  onSearchActivate = () => {},
   onSearchBlur = () => {},
+  expanded = false,
+  clearGeneration = 0,
   onFilterClick = () => {},
-  /** Optional layout control rendered just before the refresh control */
-  layoutMenu = undefined as Snippet | undefined,
+  onSearchDismiss = () => {},
+  inHeader = false,
+  compactActions = undefined as Snippet | undefined,
   /** When true, parent shows “filters applied” strip; chips stay available */
   showFilterMenuExternal = false,
 }: FilterQueryProps & {
   /** Parent sets true while checkEmails / refresh is in flight */
-  emailsLoading?: boolean;
   /** Current mailbox address - used for per-address notification snooze */
   currentAddress?: string;
   onSearchFocus?: () => void;
+  onSearchActivate?: () => void;
   onSearchBlur?: () => void;
+  expanded?: boolean;
+  clearGeneration?: number;
   onFilterClick?: () => void;
-  /** Optional layout control rendered just before the refresh control */
-  layoutMenu?: Snippet<[]>;
+  onSearchDismiss?: () => void;
+  inHeader?: boolean;
+  compactActions?: Snippet;
   /** When true, parent shows “filters applied” strip; chips stay available */
   showFilterMenuExternal?: boolean;
 } = $props();
 
 let saveFilterName = $state('');
 let showSaveFilter = $state(false);
-let refreshLoading = $state(false);
 let searchFocused = $state(false);
 /** Filter submenu (does not focus the search bar) */
 let filterMenuOpen = $state(false);
+let filterButton = $state<HTMLButtonElement | null>(null);
 /** Side flyout for nested filter panels (sort / date / from / saved) */
 let filterFlyout = $state<'from' | 'sort' | 'date' | 'saved' | null>(null);
 let notifMenuOpen = $state(false);
@@ -288,6 +291,14 @@ let datePreset = $state<string>('any');
 
 // Visual Search Pills & Autocomplete state
 let currentInputText = $state('');
+let lastClearGeneration = untrack(() => clearGeneration);
+$effect(() => {
+  if (clearGeneration !== lastClearGeneration) {
+    lastClearGeneration = clearGeneration;
+    currentInputText = '';
+    showAutocomplete = false;
+  }
+});
 let showAutocomplete = $state(false);
 let searchBlurTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -398,6 +409,8 @@ function toggleBooleanPill(pill: 'is:otp' | 'is:unread' | 'has:attachment', on: 
 }
 
 function handleInputKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') onSearchDismiss();
+  if (e.key === 'Enter' && !e.isComposing) onSearchActivate();
   if (e.key === 'Backspace' && !currentInputText && parsedPills.length > 0) {
     e.preventDefault();
     const lastPill = parsedPills[parsedPills.length - 1];
@@ -633,7 +646,39 @@ let dateChipLabel = $derived.by(() => {
 });
 </script>
 
-<div class="flex items-center gap-1 px-0 pb-1 relative" bind:this={searchRowRef}>
+{#snippet filterTrigger()}
+  {#if inHeader || !searchFocused}
+    <button
+      id={compactActions ? 'button-mailbox-filter' : 'button-filter'}
+      type="button"
+      bind:this={filterButton}
+      class="flex items-center justify-center rounded-full active:brightness-95 transition-colors {compactActions ? 'size-10 text-md-on-surface-variant' : 'size-8 bg-md-surface text-md-on-surface/50'} {controlSurface(filterMenuOpen || hasActiveFilters)}"
+      aria-label={$t('inbox.filtersAria')}
+      title={$t('inbox.filtersAria')}
+      aria-haspopup="menu"
+      aria-expanded={filterMenuOpen}
+      onclick={(event) => {
+        event.stopPropagation();
+        filterMenuOpen = !filterMenuOpen;
+        filterFlyout = null;
+        onFilterClick();
+      }}
+    >
+      <Icon name="filter" class="w-4 h-4" />
+    </button>
+  {/if}
+{/snippet}
+
+<div class="flex items-center gap-1 relative {compactActions ? 'pointer-events-auto rounded-full border border-md-outline-variant/60 bg-md-surface-container-high px-1.5 py-0.5' : inHeader ? 'min-h-10' : 'pb-1'}" bind:this={searchRowRef}>
+  {#if compactActions}
+    <button type="button" data-mailbox-open-search class="md-action flex size-10 items-center justify-center rounded-full text-md-on-surface-variant"
+      aria-label={$t('inbox.focusSearch')} title={$t('inbox.focusSearch')}
+      onclick={(event) => { event.stopPropagation(); onSearchActivate(); }}>
+      <Icon name="search" class="w-4 h-4" />
+    </button>
+    {@render filterTrigger()}
+    {@render compactActions()}
+  {:else}
   <!-- Canonical SearchBar (shared shell, voice, history, / shortcuts) + mailbox pills -->
   <div class="relative flex-1 min-w-0">
     <SearchBar
@@ -660,6 +705,7 @@ let dateChipLabel = $derived.by(() => {
         description: s.description,
       }))}
       onChange={(val) => {
+        if (val.trim()) onSearchActivate();
         currentInputText = val;
         updateFullQuery(parsedPills, val);
         showAutocomplete = true;
@@ -668,6 +714,7 @@ let dateChipLabel = $derived.by(() => {
         else if (!val.trim()) shortcutsPanelOpen = false;
       }}
       onkeydown={handleInputKeydown}
+      onActivate={onSearchActivate}
       onFocus={() => {
         if (searchBlurTimer) {
           clearTimeout(searchBlurTimer);
@@ -708,32 +755,14 @@ let dateChipLabel = $derived.by(() => {
         </span>
       {/snippet}
       {#snippet filterControl()}
-        {#if !searchFocused}
-          <button
-            id="button-filter"
-            type="button"
-            class="w-8 h-8 flex items-center justify-center rounded-full bg-md-surface text-md-on-surface/50 active:brightness-95 transition-colors {controlSurface(
-              filterMenuOpen || hasActiveFilters
-            )}"
-            aria-label={$t('inbox.filtersAria')}
-            title={$t('inbox.filtersAria')}
-            aria-expanded={filterMenuOpen}
-            onclick={(e) => {
-              e.stopPropagation();
-              filterMenuOpen = !filterMenuOpen;
-              filterFlyout = null;
-              onFilterClick();
-            }}
-          >
-            <Icon name="filter" class="w-4 h-4" />
-          </button>
-        {/if}
+        {@render filterTrigger()}
       {/snippet}
     </SearchBar>
   </div>
+  {/if}
 
   <!-- Filter menu anchored to the search row (button lives in SearchBar filterControl) -->
-  {#if filterMenuOpen && !searchFocused}
+  {#if filterMenuOpen && (inHeader || !searchFocused)}
         <button
           type="button"
           use:portalFlyoutAction
@@ -746,7 +775,7 @@ let dateChipLabel = $derived.by(() => {
         ></button>
         <!-- Compact root menu + side flyouts (MenuList MD3 tokens) -->
         <div
-          use:anchoredFlyout={{ anchor: () => document.getElementById('button-filter'), placement: 'bottom-end', onClose: () => { filterMenuOpen = false; filterFlyout = null; } }}
+          use:anchoredFlyout={{ anchor: () => filterButton, placement: compactActions ? 'top-end' : 'bottom-end', onClose: () => { filterMenuOpen = false; filterFlyout = null; } }}
           class="menu-list absolute top-full end-0 mt-1 {PORTAL_Z_CLASS.accountMenu} w-[200px] rounded-xl border border-md-outline-variant/50 bg-md-surface-container-low {ELEVATION.level2} motion-overlay-in overflow-visible"
           role="menu"
           tabindex="-1"
@@ -921,38 +950,12 @@ let dateChipLabel = $derived.by(() => {
         </div>
   {/if}
 
-  <!-- Layout menu immediately after Filter -->
-  {#if !searchFocused && layoutMenu}
-    {@render layoutMenu()}
-  {/if}
-
-  <!-- Refresh -->
-  {#if !searchFocused}
-    <button
-      id="button-refresh-inbox"
-      type="button"
-      class="relative w-8 h-8 flex items-center justify-center rounded-full transition-colors mt-0 bg-md-surface hover:bg-md-surface-variant active:bg-md-surface-variant/80 shrink-0"
-      aria-label={$t('nav.fabRefresh')}
-      title={$t('nav.fabRefresh')}
-      disabled={refreshLoading}
-      onclick={async () => {
-        refreshLoading = true;
-        try {
-          await onRefreshMailbox();
-        } finally {
-          refreshLoading = false;
-        }
-      }}
-    >
-      <Icon name="refresh" class="w-4 h-4 text-md-primary {refreshLoading || emailsLoading ? 'animate-spin' : ''}" />
-    </button>
-  {/if}
 </div>
 
 
 
 <!-- Inline filter row (appears when search is focused) -->
-{#if searchFocused}
+{#if searchFocused || expanded}
   <div
     bind:this={filterRowRef}
     class="flex flex-col gap-2 px-1 pb-2 pt-0.5 relative"

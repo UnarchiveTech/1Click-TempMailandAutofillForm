@@ -605,13 +605,14 @@ export function computeNavLayout(
    * reference-font count is conservative by design, so capping to it would drop
    * a normal 360px shell to two items.
    */
-  floorItemWidths: Record<string, number> = {}
+  floorItemWidths: Record<string, number> = {},
+  isAvailable: (view: NavKey) => boolean = () => true
 ): NavLayout {
   const fallbackStage = stageForWidth(shellWidth);
   // Repaired first (invalid and duplicate keys dropped, missing canonical items
   // appended), so nothing downstream can render a stranger as a nav item or the
   // same view twice - a repeated key in a keyed list is an error, not a wart.
-  const fullOrder = normalizeNavOrder(customNavOrder);
+  const fullOrder = normalizeNavOrder(customNavOrder).filter(isAvailable);
 
   const hasMeasurements = Object.keys(measuredItemWidths).length > 0;
   const fallbackLadder =
@@ -634,9 +635,9 @@ export function computeNavLayout(
       ? fallbackLadder
       : Math.min(fallbackLadder, minPrimary);
 
-  if (countVisible >= 8) {
+  if (fullOrder.length - countVisible <= 1) {
     return {
-      stage: 'seven',
+      stage: stageLabelForCount(fullOrder.length),
       primaryNav: fullOrder.map(navItemFor),
       moreItems: [],
       moreViewSet: new Set(),

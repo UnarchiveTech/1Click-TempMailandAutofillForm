@@ -23,7 +23,7 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), PING_TIMEOUT);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await fetch(url, { ...init, redirect: 'error', signal: controller.signal });
   } finally {
     clearTimeout(timeoutId);
   }
@@ -170,6 +170,11 @@ export function __pingCacheForTests(): Map<
   { result: number | 'timeout'; timestamp: number; reliable: boolean }
 > {
   return pingCache;
+}
+
+/** Drop only the requested probes so an explicit check performs a fresh request. */
+export function clearProviderPingCache(ids: readonly string[]): void {
+  for (const id of ids) pingCache.delete(id);
 }
 
 export async function probeProviderInstances(

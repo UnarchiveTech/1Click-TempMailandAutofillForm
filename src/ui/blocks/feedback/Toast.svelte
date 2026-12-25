@@ -1,10 +1,11 @@
 <script lang="ts">
-import { onDestroy, onMount, tick, untrack } from 'svelte';
+import { onDestroy, tick, untrack } from 'svelte';
 import { fly } from 'svelte/transition';
 import { t } from 'svelte-i18n';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import { logError } from '@/utils/logger.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
+import { useReducedMotion } from '@/utils/ui/reduced-motion.svelte.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import { toastStore } from '@/utils/ui/toastStore.js';
 import type { Toast, ToastType } from './toast-types.js';
@@ -23,19 +24,9 @@ let timeoutId: ReturnType<typeof setTimeout> | null = null;
 // uncleared timer would fire onClose after unmount.
 let fadeTimeoutId: ReturnType<typeof setTimeout> | null = null;
 // Skip the slide-in when the user prefers reduced motion.
-let reducedMotion = $state(false);
+const motionPreference = useReducedMotion();
+const reducedMotion = $derived(motionPreference.enabled);
 onDestroy(() => toastStore.setFocused(toast.id, false));
-
-onMount(() => {
-  if (typeof window === 'undefined' || !window.matchMedia) return;
-  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-  reducedMotion = mq.matches;
-  const onChange = (e: MediaQueryListEvent) => {
-    reducedMotion = e.matches;
-  };
-  mq.addEventListener('change', onChange);
-  return () => mq.removeEventListener('change', onChange);
-});
 
 $effect(() => {
   if (focusPaused) return;

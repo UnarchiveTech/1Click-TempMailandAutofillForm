@@ -11,6 +11,20 @@ const mail = (id: string, fields: Partial<Email> = {}): Email => ({
   ...fields,
 });
 
+test('confirmed historical emails retain their messages without merging same-ID messages across inboxes', () => {
+  const entries = buildRelatedMessages(
+    { ...login, previousEmails: ['old@example.com'] },
+    {
+      'old@example.com': [mail('same')],
+      'me@example.com': [mail('same')],
+      'other@example.com': [mail('same')],
+    },
+    {}
+  );
+  expect(entries).toHaveLength(2);
+  expect(new Set(entries.map((entry) => entry.key)).size).toBe(2);
+});
+
 test('matches the login mailbox and site, not subject mentions or lookalike domains', () => {
   const entries = buildRelatedMessages(
     login,

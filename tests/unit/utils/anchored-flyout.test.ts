@@ -48,6 +48,25 @@ function elements(top = 540, contentHeight = 160) {
 }
 
 describe('anchored menu contract', () => {
+  test('inline panels stay outside the rail edge and keep the trigger vertical position', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 900 });
+    for (const side of ['left', 'right']) {
+      const { owner, trigger, menu } = elements(100);
+      const boundary = document.createElement('aside');
+      document.body.append(boundary);
+      boundary.append(owner);
+      boundary.getBoundingClientRect = () => rect(side === 'left' ? 0 : 680, 0, 220, 600);
+      trigger.getBoundingClientRect = () => rect(side === 'left' ? 20 : 700, 100, 160, 40);
+      const action = anchoredFlyout(menu, {
+        anchor: trigger,
+        inlineBoundary: boundary,
+        placement: side === 'left' ? 'inline-end' : 'inline-start',
+      });
+      releases.push(() => action.destroy?.());
+      expect(menu.style.left).toBe(side === 'left' ? '224px' : '456px');
+      expect(menu.style.top).toBe('100px');
+    }
+  });
   test('portals beyond clipping ancestors and flips above a bottom trigger', () => {
     const { owner, trigger, menu } = elements();
     owner.style.overflow = 'hidden';

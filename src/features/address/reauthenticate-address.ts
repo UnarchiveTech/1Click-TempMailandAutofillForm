@@ -143,6 +143,8 @@ function applyFreshSessionToRecord(
     expiredNotified: false,
     // A re-auth ends any renewal-failure streak.
     renewalFailCount: 0,
+    renewalOutcomeUnknown: undefined,
+    renewalInProgressAt: undefined,
     lastFailureAt: undefined,
     // accountStatus is the single persisted lifecycle source - background/
     // content paths derive display state from it + expiresAt via

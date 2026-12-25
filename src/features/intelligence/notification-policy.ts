@@ -2,6 +2,7 @@
  * Notification smartness - quiet hours, OTP/magic-only, muted senders, digest.
  */
 
+import { isAutomationQuietNow } from '@/features/automation/execution-policy.js';
 import { isRealOtp } from '@/utils/otp/otp-code.js';
 import type { Email } from '@/utils/types.js';
 import { loadNotificationIntelligence, normalizeDomain } from './storage.js';
@@ -67,8 +68,11 @@ export interface NotifyDecision {
  */
 export async function filterEmailsForNotification(
   emails: Email[],
-  opts?: { forceAllow?: boolean }
+  opts?: { forceAllow?: boolean; notifyIds?: ReadonlySet<string>; automationQuiet?: boolean }
 ): Promise<NotifyDecision> {
+  if (opts?.automationQuiet ?? (await isAutomationQuietNow())) {
+    return { allow: false, reason: 'quiet', emails: [], digest: false };
+  }
   const settings = await loadNotificationIntelligence();
   if (opts?.forceAllow) {
     return { allow: true, reason: 'ok', emails, digest: false };
@@ -84,7 +88,7 @@ export async function filterEmailsForNotification(
   }
 
   if (settings.otpAndMagicOnly) {
-    list = list.filter(isOtpOrMagic);
+    list = list.filter((email) => opts?.notifyIds?.has(email.id) || isOtpOrMagic(email));
     if (list.length === 0) {
       return { allow: false, reason: 'not_otp', emails: [], digest: false };
     }

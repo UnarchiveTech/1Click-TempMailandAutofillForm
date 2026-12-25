@@ -1,0 +1,432 @@
+{
+  "sourceInventorySha256": "1a0801c9005cc4961b47095fe2c2ad194601a2b36a80aebfc6f051bcae492602",
+  "scope": "Entire accepted repository read for source-byte identity; declaration/data checks below are explicit and finite, not a fresh semantic reread of every line.",
+  "sourceFiles": 1094,
+  "sourceBytes": 14086381,
+  "missingDataSupplied": [],
+  "checks": [
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/en.json",
+      "artifact": "02-interface/copy/en.json",
+      "equal": true,
+      "sourceSha256": "73843a69a2a67b4c43575324deba43377cb9c0247e877bb54bc09faeac87e279",
+      "artifactSha256": "73843a69a2a67b4c43575324deba43377cb9c0247e877bb54bc09faeac87e279"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/background/en.json",
+      "artifact": "02-interface/copy/background/en.json",
+      "equal": true,
+      "sourceSha256": "bd673b7838fc4a62b6e42dfcb8375aea6aea2f14f1bef85a93d32d3c3a188cf2",
+      "artifactSha256": "bd673b7838fc4a62b6e42dfcb8375aea6aea2f14f1bef85a93d32d3c3a188cf2"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "public/_locales/en/messages.json",
+      "artifact": "04-engineering/browser-metadata/en/messages.json",
+      "equal": true,
+      "sourceSha256": "eb57e0fbb3873f52caae654b094637c474e3647f0ccaa416f18833a8a11e17bf",
+      "artifactSha256": "2ecac21d85210c3fa0b3ccd89b391270a3d7b276d5351f3b100c48d70feb3234"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "store-listing/en.json",
+      "artifact": "04-engineering/store-metadata/en.json",
+      "equal": true,
+      "sourceSha256": "702736d46cb3d91f6391602757ee56e344e9eb8e824b6caa4a5a2f9bfabc8d3a",
+      "artifactSha256": "702736d46cb3d91f6391602757ee56e344e9eb8e824b6caa4a5a2f9bfabc8d3a"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/ar.json",
+      "artifact": "02-interface/copy/ar.json",
+      "equal": true,
+      "sourceSha256": "58ffb56a193b7e30a6fd0b89f96e7788775ab7f98e07044b5abc5dde30baa26a",
+      "artifactSha256": "58ffb56a193b7e30a6fd0b89f96e7788775ab7f98e07044b5abc5dde30baa26a"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/background/ar.json",
+      "artifact": "02-interface/copy/background/ar.json",
+      "equal": true,
+      "sourceSha256": "10b6863342945b296aaf449af24a8a84430b3e054802c0086e1c2fb13b421197",
+      "artifactSha256": "10b6863342945b296aaf449af24a8a84430b3e054802c0086e1c2fb13b421197"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "public/_locales/ar/messages.json",
+      "artifact": "04-engineering/browser-metadata/ar/messages.json",
+      "equal": true,
+      "sourceSha256": "c0333dfbdaa30eb80f24ddcdd9fcc7b0afe776392d2cce8d60cc21df149a10e2",
+      "artifactSha256": "5b5736d0272deb520f10203fa8357c692f47416863b798a64bc80c41830923e4"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "store-listing/ar.json",
+      "artifact": "04-engineering/store-metadata/ar.json",
+      "equal": true,
+      "sourceSha256": "514ef28fa83a3da685d95d75f60d2ff66c2aa4b529865ce8eef85827bada8849",
+      "artifactSha256": "514ef28fa83a3da685d95d75f60d2ff66c2aa4b529865ce8eef85827bada8849"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/de.json",
+      "artifact": "02-interface/copy/de.json",
+      "equal": true,
+      "sourceSha256": "b881b7fab43cbf74137468dc629604346b5f545b5aac7383a3d2960bab8565c9",
+      "artifactSha256": "b881b7fab43cbf74137468dc629604346b5f545b5aac7383a3d2960bab8565c9"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/background/de.json",
+      "artifact": "02-interface/copy/background/de.json",
+      "equal": true,
+      "sourceSha256": "1c1a84383ca3a364886d01d1d5424f621af419637f4d7447be31a75a4fc09976",
+      "artifactSha256": "1c1a84383ca3a364886d01d1d5424f621af419637f4d7447be31a75a4fc09976"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "public/_locales/de/messages.json",
+      "artifact": "04-engineering/browser-metadata/de/messages.json",
+      "equal": true,
+      "sourceSha256": "eab7cc6d1f0451a48493baee769ef701ad1888d60777778e285e4763f9d94993",
+      "artifactSha256": "543f902732bb8f3b2d466704f357e2d476c8a3315f45826737b35a7fa7a7bafc"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "store-listing/de.json",
+      "artifact": "04-engineering/store-metadata/de.json",
+      "equal": true,
+      "sourceSha256": "e3941aca14d27c3f74108d499840e0df8431053dcb1838bf6025c6d1d38f0e85",
+      "artifactSha256": "e3941aca14d27c3f74108d499840e0df8431053dcb1838bf6025c6d1d38f0e85"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/es.json",
+      "artifact": "02-interface/copy/es.json",
+      "equal": true,
+      "sourceSha256": "d8e6b822d36dee17638aaea7f0143fefbe61c29b1b0083a11c2957a0df918a86",
+      "artifactSha256": "d8e6b822d36dee17638aaea7f0143fefbe61c29b1b0083a11c2957a0df918a86"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/background/es.json",
+      "artifact": "02-interface/copy/background/es.json",
+      "equal": true,
+      "sourceSha256": "58f80224705c873aa7ccdba8432631487e99a97a6c3c8ace08bb7df6eae87c9e",
+      "artifactSha256": "58f80224705c873aa7ccdba8432631487e99a97a6c3c8ace08bb7df6eae87c9e"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "public/_locales/es/messages.json",
+      "artifact": "04-engineering/browser-metadata/es/messages.json",
+      "equal": true,
+      "sourceSha256": "ee34d4ac7e32e11594fe497d38a8a5fec1152103599a6c2b55a661fb65bf5b32",
+      "artifactSha256": "e903eb8162608beab3079690067365d8a60fc637a42c3bc0f8000d2505b335e4"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "store-listing/es.json",
+      "artifact": "04-engineering/store-metadata/es.json",
+      "equal": true,
+      "sourceSha256": "01646ae244f2e4baf45abc04d83af3bb40eaaa4e2ea1c8a80519dc5507806671",
+      "artifactSha256": "01646ae244f2e4baf45abc04d83af3bb40eaaa4e2ea1c8a80519dc5507806671"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/fr.json",
+      "artifact": "02-interface/copy/fr.json",
+      "equal": true,
+      "sourceSha256": "87b2a52b9023b0b81f4a23b58a16574578e3b35b182546142f59c2698d03d81a",
+      "artifactSha256": "87b2a52b9023b0b81f4a23b58a16574578e3b35b182546142f59c2698d03d81a"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/background/fr.json",
+      "artifact": "02-interface/copy/background/fr.json",
+      "equal": true,
+      "sourceSha256": "675215a7e2bb254f04514064f65318b1c0a013b3cdba0dfef07b26c26c354826",
+      "artifactSha256": "675215a7e2bb254f04514064f65318b1c0a013b3cdba0dfef07b26c26c354826"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "public/_locales/fr/messages.json",
+      "artifact": "04-engineering/browser-metadata/fr/messages.json",
+      "equal": true,
+      "sourceSha256": "4287bf5945f373d143dd5330fa73e8c1eb23719464e14d599ad30947a2d6c3f8",
+      "artifactSha256": "ddb2e53ca985fe78fa2fa0d7eadbdccce628160b9026f604cf1efbf8f2cb63ff"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "store-listing/fr.json",
+      "artifact": "04-engineering/store-metadata/fr.json",
+      "equal": true,
+      "sourceSha256": "18c3b8f3947be0243c4e577e19f5872cc4cf8e260cc37a185fe5068665e07ece",
+      "artifactSha256": "18c3b8f3947be0243c4e577e19f5872cc4cf8e260cc37a185fe5068665e07ece"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/ja.json",
+      "artifact": "02-interface/copy/ja.json",
+      "equal": true,
+      "sourceSha256": "64dbffa390706a0199a5c3554f61c2d3889bbc818a3c48addcf1025af033bca7",
+      "artifactSha256": "64dbffa390706a0199a5c3554f61c2d3889bbc818a3c48addcf1025af033bca7"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/background/ja.json",
+      "artifact": "02-interface/copy/background/ja.json",
+      "equal": true,
+      "sourceSha256": "322f66e7287b2122ce1141e48a455c36bd1f3a932fbb33fd6bcc95c4da10eab3",
+      "artifactSha256": "322f66e7287b2122ce1141e48a455c36bd1f3a932fbb33fd6bcc95c4da10eab3"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "public/_locales/ja/messages.json",
+      "artifact": "04-engineering/browser-metadata/ja/messages.json",
+      "equal": true,
+      "sourceSha256": "9618987dd2ebfb5243b72b90a341615f829355bf274159cd37857902b51f2841",
+      "artifactSha256": "47d43fc79b26dd6637423cc8cf4555ee49a3d27cb6f1584de3acaa8197956658"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "store-listing/ja.json",
+      "artifact": "04-engineering/store-metadata/ja.json",
+      "equal": true,
+      "sourceSha256": "91697dcdab16897e2d94dd22194da2740c6cfedd3a9da15cffc8a17ab7315529",
+      "artifactSha256": "91697dcdab16897e2d94dd22194da2740c6cfedd3a9da15cffc8a17ab7315529"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/th.json",
+      "artifact": "02-interface/copy/th.json",
+      "equal": true,
+      "sourceSha256": "2d21feb80cd5ff5c3ffba2b0693da4a30dae5a21229a8959abb7a7f78d14baad",
+      "artifactSha256": "2d21feb80cd5ff5c3ffba2b0693da4a30dae5a21229a8959abb7a7f78d14baad"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/background/th.json",
+      "artifact": "02-interface/copy/background/th.json",
+      "equal": true,
+      "sourceSha256": "80374f099896b1fe75a780374a5c585bedac34758c8affdea3f8acb57df9293d",
+      "artifactSha256": "80374f099896b1fe75a780374a5c585bedac34758c8affdea3f8acb57df9293d"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "public/_locales/th/messages.json",
+      "artifact": "04-engineering/browser-metadata/th/messages.json",
+      "equal": true,
+      "sourceSha256": "8c03cff7c98778c729491e4f459cf711774ef53b8d62d36aa38409e2ceb1c9c5",
+      "artifactSha256": "dda66f244f7cb1e49c6877affb8bb059424d7c526dd8b05d83ff32f8087c2dab"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "store-listing/th.json",
+      "artifact": "04-engineering/store-metadata/th.json",
+      "equal": true,
+      "sourceSha256": "9acaf292559ad4504a4b5963472b1eb9fabc4785657ddd630f0619b7007ac805",
+      "artifactSha256": "9acaf292559ad4504a4b5963472b1eb9fabc4785657ddd630f0619b7007ac805"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/zh.json",
+      "artifact": "02-interface/copy/zh.json",
+      "equal": true,
+      "sourceSha256": "602aea3929edf03fbac77ad078b225885cd5a774906c7dc3afec599f49c12d98",
+      "artifactSha256": "602aea3929edf03fbac77ad078b225885cd5a774906c7dc3afec599f49c12d98"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/locales/background/zh.json",
+      "artifact": "02-interface/copy/background/zh.json",
+      "equal": true,
+      "sourceSha256": "f25a7f20b601d51484f94dcc74388bf3e262101cc7dd210dbce9dfb2262ec4f6",
+      "artifactSha256": "f25a7f20b601d51484f94dcc74388bf3e262101cc7dd210dbce9dfb2262ec4f6"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "public/_locales/zh_CN/messages.json",
+      "artifact": "04-engineering/browser-metadata/zh_CN/messages.json",
+      "equal": true,
+      "sourceSha256": "c71935132e7dc597a8bdcdeb6ed5d81bac4f9403dc36a135a0e00733aebd7e40",
+      "artifactSha256": "56c87bd9c388508fbeab274c57d96c01f0435401099652481a6d8450282e7d54"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "store-listing/zh_CN.json",
+      "artifact": "04-engineering/store-metadata/zh_CN.json",
+      "equal": true,
+      "sourceSha256": "0618e37192b13bc4d6c46e6e197e1210dea3ff5a85fcd1bb66d6fb1bf1c9fac6",
+      "artifactSha256": "0618e37192b13bc4d6c46e6e197e1210dea3ff5a85fcd1bb66d6fb1bf1c9fac6"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/config/providers.jsonc",
+      "artifact": "03-architecture/configuration/providers.json",
+      "equal": true,
+      "sourceSha256": "69a91e37e10f1e2956605ab7a1de029c6b27e99947a3d632ce438bf9ea306406",
+      "artifactSha256": "0a936535435005571d52210745ed823a348cde72177771ad96849fa36811e4df"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/config/providers.schema.jsonc",
+      "artifact": "03-architecture/configuration/providers.schema.json",
+      "equal": true,
+      "sourceSha256": "13c19bd47d26264d337db9a749e943922d7009d52232d9f0a322870345456089",
+      "artifactSha256": "b23f910958f44e252431520106c42581c7d009fc5b492aead3dd925770795d6a"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/config/domain-policy.jsonc",
+      "artifact": "03-architecture/configuration/domain-policy.json",
+      "equal": true,
+      "sourceSha256": "adc55b8ee5017294a68bde51ac2492ee7987b992734ea199272d2e38cd2dc7d5",
+      "artifactSha256": "6a955005afd5fc28fba42e9b0d768c9a90c2c8c3f92ae63e410321e3bc0a01eb"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/config/identity-field-maps.jsonc",
+      "artifact": "03-architecture/configuration/identity-field-maps.json",
+      "equal": true,
+      "sourceSha256": "0f39c6d51c0c5d040d5f7c28535298a7968ac7e1891249aecdfddb218f32a93a",
+      "artifactSha256": "0a23415d94e873648071488bbcbcdc6353e3da3fbaad6dd0b7fae35ecdef602e"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/config/otp-detection-lexicon.json",
+      "artifact": "03-architecture/configuration/otp-detection-lexicon.json",
+      "equal": true,
+      "sourceSha256": "629e4f7ed8c0f28aa3afdd29d660de1d79f7908fc21ecafbbba936a5bd331ed7",
+      "artifactSha256": "7152ecd5b979b4f9700265970c80a0001f38198f04afc940c9f9632966d9ce89"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "src/config/providers-standard-example.json",
+      "artifact": "03-architecture/configuration/providers-standard-example.json",
+      "equal": true,
+      "sourceSha256": "270233c579dbba60987b00f74aaf9b944061413004123b9ac8d8fd98fa7ca436",
+      "artifactSha256": "270233c579dbba60987b00f74aaf9b944061413004123b9ac8d8fd98fa7ca436"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "package.json",
+      "artifact": "04-engineering/Package-Manifest.json",
+      "equal": true,
+      "sourceSha256": "821763299f68cf7aa49a6f2778ce4e2bf937a67424d464f60293083a93e75ba2",
+      "artifactSha256": "821763299f68cf7aa49a6f2778ce4e2bf937a67424d464f60293083a93e75ba2"
+    },
+    {
+      "kind": "parsed-data-equality",
+      "source": "bun.lock",
+      "artifact": "04-engineering/Dependency-Lock.json",
+      "equal": true,
+      "sourceSha256": "e05163247c804d3a435a80c6fb2ccbde9366a7831f67ef577c7e94c7fe4a6b01",
+      "artifactSha256": "c89e1284be24b257000d02203c4f070d4345e098328ac3cb32ebdf7002d78880"
+    },
+    {
+      "kind": "declared-runtime-message-shapes",
+      "equal": true,
+      "sourceMembers": 119,
+      "artifactMembers": 119,
+      "qualification": "Declaration equality under JSON serialization (undefined properties omitted), not runtime admission or response validation."
+    },
+    {
+      "kind": "registered-handler-name-set",
+      "equal": true,
+      "registered": 103,
+      "cataloged": 103,
+      "qualification": "Actual top-level dictionary versus recorded function-property names; semantic authorization remains in authored contracts."
+    },
+    {
+      "kind": "all-source-css-declarations",
+      "equal": true,
+      "sourceDeclarations": 1542,
+      "artifactDeclarations": 1542,
+      "qualification": "Raw CSS/style regions only; no generated Tailwind, computed styles, native layout or visual equivalence."
+    },
+    {
+      "kind": "browser-message-source-mapping",
+      "locale": "en",
+      "equal": true
+    },
+    {
+      "kind": "store-listing-source-mapping",
+      "locale": "en",
+      "equal": true
+    },
+    {
+      "kind": "browser-message-source-mapping",
+      "locale": "ar",
+      "equal": true
+    },
+    {
+      "kind": "store-listing-source-mapping",
+      "locale": "ar",
+      "equal": true
+    },
+    {
+      "kind": "browser-message-source-mapping",
+      "locale": "de",
+      "equal": true
+    },
+    {
+      "kind": "store-listing-source-mapping",
+      "locale": "de",
+      "equal": true
+    },
+    {
+      "kind": "browser-message-source-mapping",
+      "locale": "es",
+      "equal": true
+    },
+    {
+      "kind": "store-listing-source-mapping",
+      "locale": "es",
+      "equal": true
+    },
+    {
+      "kind": "browser-message-source-mapping",
+      "locale": "fr",
+      "equal": true
+    },
+    {
+      "kind": "store-listing-source-mapping",
+      "locale": "fr",
+      "equal": true
+    },
+    {
+      "kind": "browser-message-source-mapping",
+      "locale": "ja",
+      "equal": true
+    },
+    {
+      "kind": "store-listing-source-mapping",
+      "locale": "ja",
+      "equal": true
+    },
+    {
+      "kind": "browser-message-source-mapping",
+      "locale": "th",
+      "equal": true
+    },
+    {
+      "kind": "store-listing-source-mapping",
+      "locale": "th",
+      "equal": true
+    },
+    {
+      "kind": "browser-message-source-mapping",
+      "locale": "zh",
+      "equal": true
+    },
+    {
+      "kind": "store-listing-source-mapping",
+      "locale": "zh",
+      "equal": true
+    }
+  ],
+  "failures": [],
+  "qualification": "No application/test module imported or executed, no build/network/browser/native operation and no outside-docs write. JSONC/CSS/TypeScript parser libraries inspect text. Exact data and declaration parity are not independent behavioral or visual proof."
+}

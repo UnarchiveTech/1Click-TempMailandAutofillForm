@@ -1,0 +1,36 @@
+{
+  "sourceInventorySha256": "1a0801c9005cc4961b47095fe2c2ad194601a2b36a80aebfc6f051bcae492602",
+  "qualification": "Original local public test inputs/notice retained byte-for-byte; no fresh capture, font decode, upstream verification or passing visual comparison.",
+  "retained": [
+    {
+      "source": "tests/e2e/assets/roboto-latin-700-normal.woff2",
+      "destination": "04-engineering/reconstruction-fixtures/roboto-latin-700-normal.woff2",
+      "bytes": 20996,
+      "sha256": "cec2c772ade5fece795bb18eeeab86323471acbd93fe2639a40aba644f9f24db"
+    },
+    {
+      "source": "tests/unit/fixtures/material-symbols-codepoints.txt",
+      "destination": "04-engineering/reconstruction-fixtures/material-symbols-codepoints.txt",
+      "bytes": 79229,
+      "sha256": "ead49a56807cc6fcccfee59342e5c799febc6b0832df9038293646c8653009f5"
+    },
+    {
+      "source": "tests/visual/preview-responsive-button-layout-shot-chromium.png",
+      "destination": "04-engineering/reconstruction-fixtures/responsive-layout-chromium.png",
+      "bytes": 434752,
+      "sha256": "d9e1bcb78931cc3dbe47e725caa18a25718bb604201ed5118ff774009bc31662"
+    },
+    {
+      "source": "tests/visual/preview-responsive-button-layout-shot-webkit.png",
+      "destination": "04-engineering/reconstruction-fixtures/responsive-layout-webkit.png",
+      "bytes": 387883,
+      "sha256": "98eb1ed4b1ba6eabe1c99eb3a7b0b83e79f89755b081d4a2acac51083840ea0a"
+    },
+    {
+      "source": "LICENSE",
+      "destination": "04-engineering/reconstruction-fixtures/LICENSE-MIT.txt",
+      "bytes": 1070,
+      "sha256": "301fda274064730cd50ccbcb11cc9f8e639ace468b99cab7fbae49a7e3950676"
+    }
+  ]
+}

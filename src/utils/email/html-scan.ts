@@ -80,8 +80,9 @@ export function findTagEnd(html: string, start: number): number {
 }
 
 /**
- * Every FULLY CLOSED `<a>…</a>` span in `html`, in document order, in one
- * linear pass. An unterminated `<a` is not reported (the regexes this replaces
+ * Every closed `<a>…</a>` span in `html`, in document order, in one linear
+ * pass. `includeUnclosed` also reports a terminated opening tag whose closing
+ * tag is missing, ending that span at EOF. By default it is not reported (the regexes this replaces
  * only matched closed anchors too) - and because no `</a>` exists at or after
  * that point, no later `<a` can be closed either, so the walk stops instead of
  * re-scanning to end-of-input once per remaining anchor.
@@ -91,7 +92,10 @@ export function findTagEnd(html: string, start: number): number {
  *
  * Spans never overlap and `end` is exclusive.
  */
-export function parseAnchors(html: string): ParsedAnchor[] {
+export function parseAnchors(
+  html: string,
+  options: { includeUnclosed?: boolean } = {}
+): ParsedAnchor[] {
   const anchors: ParsedAnchor[] = [];
   if (!html) return anchors;
 
@@ -103,15 +107,17 @@ export function parseAnchors(html: string): ParsedAnchor[] {
     const tag = html.slice(tagStart, tagEnd + 1);
     ANCHOR_CLOSE_RE.lastIndex = tagEnd + 1;
     const close = ANCHOR_CLOSE_RE.exec(html);
-    if (close === null) break;
-    const end = close.index + close[0].length;
+    if (close === null && !options.includeUnclosed) break;
+    // An unclosed anchor still links its remaining text in the rendered email.
+    // OTP evidence opts in; navigation extraction keeps its closed-only default.
+    const end = close ? close.index + close[0].length : html.length;
     // Resume scanning after the consumed span so a nested `<a` is not revisited.
     ANCHOR_OPEN_RE.lastIndex = end;
     const hrefMatch = ANCHOR_HREF_RE.exec(tag);
     anchors.push({
       href: hrefMatch?.[1] ?? hrefMatch?.[2] ?? hrefMatch?.[3] ?? '',
       hasHref: hrefMatch !== null,
-      innerHtml: html.slice(tagEnd + 1, close.index),
+      innerHtml: html.slice(tagEnd + 1, close?.index ?? html.length),
       start: tagStart,
       end,
     });

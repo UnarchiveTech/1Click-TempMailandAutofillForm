@@ -26,6 +26,7 @@ let {
   onMarkSelectedRead,
   onMarkSelectedUnread,
   onTagSelected,
+  onOpenMailbox,
   onOpenAddressView,
   onArchiveAddress,
   onUnarchiveAddress,
@@ -73,6 +74,7 @@ const addressesView = loadLazyComponent(() => import('@/ui/views/addresses/Addre
     {onMarkSelectedRead}
     {onMarkSelectedUnread}
     {onTagSelected}
+    {onOpenMailbox}
     {onOpenAddressView}
     {onArchiveAddress}
     {onUnarchiveAddress}

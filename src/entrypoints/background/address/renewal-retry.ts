@@ -29,3 +29,10 @@ export function getRenewalFailureUpdates(
     nextRetryAt: failureNow + backoffMs,
   };
 }
+/** The provider may have acted before a transport or server failure arrived. */
+export function isAmbiguousRenewalFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return true;
+  if (['AbortError', 'TimeoutError', 'TypeError'].includes(error.name)) return true;
+  const status = (error as Error & { context?: { status?: number } }).context?.status;
+  return status === 408 || (typeof status === 'number' && status >= 500);
+}

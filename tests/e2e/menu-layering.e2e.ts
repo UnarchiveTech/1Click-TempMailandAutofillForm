@@ -69,7 +69,7 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
       })
     );
     await page.goto(extensionUrl(extensionId, `${shell}.html?view=mailbox`));
-    await page.locator('#button-filter').click();
+    await page.locator('#button-mailbox-filter').click();
     const root = page.locator('body > [data-anchored-flyout]').last();
     await usable(page, root);
     for (const name of ['From', 'Sort', 'Date range', 'Saved Filters']) {
@@ -91,19 +91,29 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
       animations: 'disabled',
     });
     await page.keyboard.press('Escape');
-    await page.locator('#button-account-notifications').click({ button: 'right' });
-    const snooze = page.locator('body > [data-anchored-flyout]').last();
-    await usable(page, snooze);
-    await page.keyboard.press('Escape');
+    const bell = page.locator('#button-account-notifications');
+    if (shell === 'app') {
+      await bell.click();
+      const notifications = page.getByRole('dialog', { name: 'Notifications', exact: true });
+      await usable(page, notifications);
+      await notifications.getByText('Snooze notifications for', { exact: true }).click();
+      await expect(
+        notifications.getByRole('button', { name: 'Custom', exact: true })
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+    } else {
+      await expect(bell).toHaveCount(0);
+    }
     await expect(page.locator('body > [data-anchored-flyout]')).toHaveCount(0);
-    await page.locator('#inbox-search-input').focus();
+    await page.locator('[data-mailbox-open-search]').click();
+    await expect(page.locator('#inbox-search-input')).toBeFocused();
     await page.locator('#button-filter-presets').click();
     await usable(page, page.locator('body > [data-anchored-flyout]').last());
     await page.keyboard.press('Escape');
     await expect(page.locator('body > [data-anchored-flyout]')).toHaveCount(0);
   });
 
-  test(`${shell}: address row, saved-login, activity and contrast menus are reachable`, async ({
+  test(`${shell}: address actions, saved-login, activity and contrast menus are reachable`, async ({
     extensionPage: page,
     extensionId,
   }, info) => {
@@ -130,13 +140,20 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await page.goto(extensionUrl(extensionId, `${shell}.html?view=addresses`));
     const row = page.locator('[data-address="user11@example.com"]');
     await row.scrollIntoViewIfNeeded();
-    await row.getByRole('button', { name: 'More actions', exact: true }).click();
-    await usable(page, page.locator('body > [data-anchored-flyout]').last());
+    const addressActions = row.getByRole('button', { name: 'More actions', exact: true });
+    await addressActions.click();
+    await expect(addressActions).toHaveAttribute('aria-expanded', 'true');
+    const addressGroup = row.getByRole('group', { name: 'More actions', exact: true });
+    const openMailbox = addressGroup.getByRole('button', { name: 'Open in Mailbox', exact: true });
+    await openMailbox.scrollIntoViewIfNeeded();
+    await openMailbox.click({ trial: true });
     await page.screenshot({
       path: info.outputPath('bottom-address-menu.png'),
       animations: 'disabled',
     });
-    await page.keyboard.press('Escape');
+    await addressActions.press('Enter');
+    await expect(addressActions).toHaveAttribute('aria-expanded', 'false');
+    await expect(addressGroup).toHaveCount(0);
     await page.goto(extensionUrl(extensionId, `${shell}.html?view=loginInfo`));
     await page.locator('#button-savedlogin-filter').click();
     await usable(page, page.locator('body > [data-anchored-flyout]').last());
@@ -145,9 +162,11 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     const activity = page.getByRole('combobox', { name: 'Filter by action type', exact: true });
     await activity.scrollIntoViewIfNeeded();
     await activity.click();
-    await usable(page, page.getByRole('listbox', { name: 'Filter by action type', exact: true }));
+    const activityMenu = page.getByRole('listbox', { name: 'Filter by action type', exact: true });
+    await usable(page, activityMenu);
     await page.screenshot({ path: info.outputPath('activity-menu.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
+    await expect(activityMenu).toBeHidden();
     await page.getByRole('group', { name: 'Theme mode', exact: true }).click({ button: 'right' });
     await usable(page, page.getByRole('menu', { name: 'Contrast', exact: true }));
     await page.getByRole('menuitemradio', { name: 'Medium', exact: true }).click();
@@ -176,7 +195,7 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
       await usable(page, page.locator('body > [data-anchored-flyout]').last());
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'More', exact: true }).hover();
-      const more = page.getByRole('menu', { name: 'More destinations', exact: true });
+      const more = page.getByRole('group', { name: 'More destinations', exact: true });
       await usable(page, more);
       // A body portal must retain the navbar's tokens without inheriting them
       // from its former footer parent (geometry/hit testing cannot prove this).
@@ -216,7 +235,7 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await page.goto(extensionUrl(extensionId, `${shell}.html?view=mailbox`));
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark-standard');
-    await page.locator('#button-filter').click();
+    await page.locator('#button-mailbox-filter').click();
     const root = page.locator('body > [data-anchored-flyout]').last();
     await usable(page, root);
     const from = root.getByRole('menuitem').first();

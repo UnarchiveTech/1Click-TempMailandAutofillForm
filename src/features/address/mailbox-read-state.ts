@@ -1,4 +1,9 @@
 import type { QueuedReadStateOp } from '@/features/address/address-actions.js';
+import {
+  FEATURE_MODE_KEY,
+  hasFeature,
+  parseFeatureMode,
+} from '@/features/settings/feature-mode.js';
 import { computeUnreadCounts } from '@/utils/email/email-mapper.js';
 import type { TranslateFn } from '@/utils/i18n/i18n-utils.js';
 import { logDebug, logError } from '@/utils/logger.js';
@@ -97,7 +102,11 @@ export async function persistEmailRead(deps: MailboxReadStateDeps, email: Email)
 
     if (wasUnread) {
       try {
-        const { automationRules } = (await deps.ext.storage.local.get(['automationRules'])) as {
+        const { automationRules, featureMode } = (await deps.ext.storage.local.get([
+          'automationRules',
+          FEATURE_MODE_KEY,
+        ])) as {
+          featureMode?: unknown;
           automationRules?: { autoArchiveOnRead?: boolean };
         };
         // Tally via the background's recordEmailRead handler, which increments
@@ -105,7 +114,11 @@ export async function persistEmailRead(deps: MailboxReadStateDeps, email: Email)
         // locked poll-time tally (processNewMessages) and clobber its deltas
         // with a stale copy of the analytics object.
         await deps.ext.runtime.sendMessage({ type: 'recordEmailRead' });
-        if (automationRules?.autoArchiveOnRead && deps.archiveOnRead) {
+        if (
+          hasFeature(parseFeatureMode(featureMode), 'automation') &&
+          automationRules?.autoArchiveOnRead &&
+          deps.archiveOnRead
+        ) {
           await deps.archiveOnRead(email);
         }
       } catch (error) {

@@ -341,23 +341,29 @@ function setNativeValue(input: HTMLInputElement, value: string): void {
   }
 }
 
-export async function fillOtp(otp: string): Promise<void> {
+export async function fillOtp(otp: string): Promise<boolean> {
   const code = normalizeOtpCode(otp);
-  if (!code) return;
+  if (!code) return false;
   const inputs = findOtpInputs();
   if (inputs.length === 0) {
     logDebug('No OTP input field found.');
-    return;
+    return false;
   }
 
   if (inputs.length === 1) {
     const input = inputs[0];
-    if (!input) return;
-    if (!isFillableField(input)) return;
+    if (
+      !input ||
+      !isFillableField(input) ||
+      (input.maxLength >= 0 && code.length > input.maxLength)
+    )
+      return false;
     input.focus();
     setNativeValue(input, code);
 
+    if (input.value !== code) return false;
     await showTooltip(input, await t('contentAutofill.otpFilled'), false);
+    return true;
   } else if (inputs.length > 1) {
     const last = inputs[inputs.length - 1];
     const remainder = code.slice(inputs.length - 1);
@@ -370,7 +376,7 @@ export async function fillOtp(otp: string): Promise<void> {
     ) {
       logDebug('OTP length does not match the detected input group.');
       if (last) await showTooltip(last, await t('contentAutofill.otpLengthMismatch'), true);
-      return;
+      return false;
     }
     // Clear every recognized box first so old trailing characters cannot remain.
     for (const input of inputs) {
@@ -390,6 +396,9 @@ export async function fillOtp(otp: string): Promise<void> {
       setNativeValue(last, remainder);
     }
 
+    if (inputs.map((input) => input.value).join('') !== code) return false;
     if (last) await showTooltip(last, await t('contentAutofill.otpFilled'), false);
+    return true;
   }
+  return false;
 }

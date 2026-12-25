@@ -11,9 +11,15 @@
 
 import otpDetectionLexicon from '@/config/otp-detection-lexicon.json';
 import { decodeHtmlEntities } from '@/utils/email/decode-html-entities.js';
-import { createOtpEvidenceChecker, stripTelephoneLinks } from '@/utils/otp/email-code-evidence.js';
+import { calendarMonthNameGroup, calendarRangePatterns } from '@/utils/otp/calendar-ranges.js';
+import {
+  createOtpEvidenceChecker,
+  NON_OTP_NUMBER_LABEL,
+  NON_OTP_NUMBER_LABEL_AT_END,
+  stripOtpLinks,
+  VERIFICATION_KEYWORD_GROUP,
+} from '@/utils/otp/email-code-evidence.js';
 
-const OTP_KEYWORDS_BY_LANG = otpDetectionLexicon.otpKeywords;
 const EXPIRY_LANGUAGE_BY_LANG = otpDetectionLexicon.expiryKeywords;
 
 function escapeRegex(s: string): string {
@@ -34,15 +40,8 @@ function buildKeywordAlternation(byLang: Record<string, readonly string[]>): str
 // Latin keywords must be whole words: "pin" inside "shipping" and "pass"
 // inside longer prose/base64 strings are not verification context. CJK words
 // still match adjacent localized text without Latin word boundaries.
-const KEYWORD_GROUP = `(?<![a-zA-Z])(?:${buildKeywordAlternation(OTP_KEYWORDS_BY_LANG)})(?![a-zA-Z])`;
+const KEYWORD_GROUP = VERIFICATION_KEYWORD_GROUP;
 const EXPIRY_GROUP = buildKeywordAlternation(EXPIRY_LANGUAGE_BY_LANG);
-const NON_OTP_NUMBER_GROUP = buildKeywordAlternation(otpDetectionLexicon.nonOtpNumberKeywords);
-const NON_OTP_NUMBER_SUFFIX =
-  '(?:\\s*[:#]|\\s+(?:number|no\\.?|id)(?:\\s+(?:is|was|are))?|\\s+(?:is|was|are)|[-_]+)?';
-const NON_OTP_NUMBER_LABEL_AT_END = new RegExp(
-  `(?:${NON_OTP_NUMBER_GROUP})${NON_OTP_NUMBER_SUFFIX}\\s*$`,
-  'iu'
-);
 
 const YOUR_POSSESSIVES =
   '(?:your|this|the|votre|tu|dein|deine|ihr|euer|sein|ihre|ihr|tu|su|su|sus|uw|jouw|je|mon|ma|mes|son|sa|tuo|tua|il|la|lo|i|gli|le)';
@@ -53,18 +52,18 @@ const YOUR_POSSESSIVES =
 // invoice / tracking / reference numbers are never surfaced as OTPs. Covers
 // the colon form ("Order: 123456"), the "number" form ("order number 123456"),
 // and the copula form ("your balance is 1234").
-const ORDER_INVOICE_GUARD = `(?<!(?:${NON_OTP_NUMBER_GROUP})${NON_OTP_NUMBER_SUFFIX}\\s*#?\\s*)`;
+const ORDER_INVOICE_GUARD = `(?<!${NON_OTP_NUMBER_LABEL}\\s*#?\\s*)`;
 
 // Code-shaped capture: 3-8 alphanumeric chars with OPTIONAL single dashes or
 // spaces between them, so "XY-4829" / "AB-12-34" / "123 456" are captured in
 // full and normalized ("XY4829" etc.) instead of truncating to their numeric
 // tail.
-const CODE_CAPTURE = '([a-zA-Z0-9](?:[- ]?[a-zA-Z0-9]){2,7})';
+const CODE_CAPTURE = '([a-zA-Z0-9](?:(?: *- *| ?)[a-zA-Z0-9]){2,7})';
 
 // Reject pure-letter tokens - including separated runs like "at https" or
 // "a-b-c" - so words are never captured as codes. Digits or a dash/spaces
 // adjacent to a digit break the letter-only run and let the capture through.
-const NOT_PURE_LETTERS = '(?![a-zA-Z](?:[- ]?[a-zA-Z]){2,7}\\b)';
+const NOT_PURE_LETTERS = '(?![a-zA-Z](?:(?: *- *| ?)[a-zA-Z]){2,7}\\b)';
 
 const PATTERNS: readonly RegExp[] = [
   // 1. Keyword : code
@@ -124,46 +123,24 @@ const BLOCK_KEYWORD_WINDOW = 600;
 // no nearby keyword text (e.g. <div class="otp-code">123456</div>).
 const BLOCK_CLASS_HINT = /(?:class|id)\s*=\s*["'][^"']*["']/i;
 
-function getLocalizedMonthNames(): string[] {
-  const names = new Set<string>();
-  const locales = new Set(['en-US', ...Object.keys(OTP_KEYWORDS_BY_LANG)]);
-
-  for (const locale of locales) {
-    for (let month = 0; month < 12; month++) {
-      const date = new Date(Date.UTC(2026, month, 17));
-      for (const options of [
-        { month: 'long' as const },
-        { month: 'short' as const },
-        { day: 'numeric' as const, month: 'long' as const, year: 'numeric' as const },
-      ]) {
-        try {
-          const formatted = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' });
-          const monthPart = options.day
-            ? formatted.formatToParts(date).find((part) => part.type === 'month')?.value
-            : formatted.format(date);
-          if (monthPart?.trim()) names.add(monthPart.trim());
-        } catch {
-          // Unsupported locale: the remaining locales still cover date names.
-        }
-      }
-    }
-  }
-
-  return [...names].sort((a, b) => b.length - a.length);
+let datePatterns: RegExp[] | undefined;
+function writtenDatePatterns(): RegExp[] {
+  const months = calendarMonthNameGroup();
+  datePatterns ??= [
+    ...calendarRangePatterns(),
+    new RegExp(`(?:${months})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?[,]?\\s+\\d{4}`, 'giu'),
+    new RegExp(
+      `\\d{1,2}(?:st|nd|rd|th)?[.]?\\s+(?:de\\s+)?(?:${months})(?:\\s+de)?[,]?\\s+\\d{4}`,
+      'giu'
+    ),
+    new RegExp(`\\d{4}\\s+(?:${months})\\s+\\d{1,2}`, 'giu'),
+  ];
+  return datePatterns;
 }
-
-const MONTH_NAME_GROUP = getLocalizedMonthNames().map(escapeRegex).join('|');
-const WRITTEN_DATE_PATTERNS = [
-  new RegExp(`(?:${MONTH_NAME_GROUP})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?[,]?\\s+\\d{4}`, 'giu'),
-  new RegExp(
-    `\\d{1,2}(?:st|nd|rd|th)?[.]?\\s+(?:de\\s+)?(?:${MONTH_NAME_GROUP})(?:\\s+de)?[,]?\\s+\\d{4}`,
-    'giu'
-  ),
-  new RegExp(`\\d{4}\\s+(?:${MONTH_NAME_GROUP})\\s+\\d{1,2}`, 'giu'),
-];
 const CJK_DATE_PATTERN =
   /(?<!\d)(?:19|20|21)\d{2}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日?(?!\d)|(?<!\d)(?:19|20|21)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일?(?!\d)/giu;
 const COMPACT_DATE_PATTERN = /\b(?:19|20|21)\d{6}\b/g;
+const YEAR_RANGE_PATTERN = /\b(?:19|20|21)\d{2}\s*[-–—]\s*(?:19|20|21)\d{2}\b/g;
 const OTP_LABEL_AT_END = new RegExp(
   `(?:${KEYWORD_GROUP})\\s*(?:(?:is|below)\\s*)?[:：=]?\\s*$`,
   'iu'
@@ -186,7 +163,7 @@ function isValidCompactDate(value: string): boolean {
 }
 
 function hasWrittenDate(text: string, containing?: string): boolean {
-  for (const pattern of WRITTEN_DATE_PATTERNS) {
+  for (const pattern of writtenDatePatterns()) {
     const matcher = new RegExp(pattern.source, pattern.flags);
     for (const match of text.matchAll(matcher)) {
       if (!containing || match[0].includes(containing)) return true;
@@ -197,11 +174,15 @@ function hasWrittenDate(text: string, containing?: string): boolean {
 
 function maskDateLikeText(text: string): string {
   let masked = text;
-  for (const pattern of WRITTEN_DATE_PATTERNS) {
+  for (const pattern of writtenDatePatterns()) {
     masked = masked.replace(pattern, ' ');
   }
   return masked
     .replace(CJK_DATE_PATTERN, ' ')
+    .replace(YEAR_RANGE_PATTERN, (range, offset, source) => {
+      const preceding = source.slice(Math.max(0, offset - 80), offset);
+      return OTP_LABEL_AT_END.test(preceding) ? range : ' ';
+    })
     .replace(COMPACT_DATE_PATTERN, (date, offset, source) => {
       if (!isValidCompactDate(date)) return date;
       const preceding = source.slice(Math.max(0, offset - 80), offset);
@@ -250,10 +231,15 @@ function hasNearbyNonOtpNumberLabel(html: string, index: number): boolean {
   return NON_OTP_NUMBER_LABEL_AT_END.test(precedingText);
 }
 
-function extractFromBlockTags(html: string, allowUnanchored = false): string | null {
+function extractFromBlockTags(
+  html: string,
+  allowUnanchored = false,
+  sender?: string,
+  subject?: string
+): string | null {
   const noComments = html.replace(/<!--[\s\S]*?-->/g, ' ');
-  const assessEvidence = createOtpEvidenceChecker('', html);
-  let best: { normalized: string; distance: number } | null = null;
+  const assessEvidence = createOtpEvidenceChecker(subject, html, sender);
+  let best: { normalized: string; distance: number; classHinted: boolean } | null = null;
   let firstUnanchored: string | null = null;
   for (const match of noComments.matchAll(BLOCK_PAIR_PATTERN)) {
     const inner = match[2]
@@ -285,7 +271,11 @@ function extractFromBlockTags(html: string, allowUnanchored = false): string | n
       const innerContextIndex = context.indexOf(inner);
       const hasExplicitOtpLabel =
         innerContextIndex >= 0 && OTP_LABEL_AT_END.test(context.slice(0, innerContextIndex));
-      if ((isValidCompactDate(inner) && !hasExplicitOtpLabel) || hasWrittenDate(context, inner)) {
+      if (
+        (isValidCompactDate(inner) && !hasExplicitOtpLabel) ||
+        hasWrittenDate(context, inner) ||
+        (new RegExp(YEAR_RANGE_PATTERN.source).test(inner) && !hasExplicitOtpLabel)
+      ) {
         continue;
       }
     }
@@ -304,9 +294,21 @@ function extractFromBlockTags(html: string, allowUnanchored = false): string | n
       if (!/^(?:19|20)\d{2}$/.test(normalized)) firstUnanchored ??= normalized;
       continue;
     }
-    if (!best || distance < best.distance) best = { normalized, distance };
+    if (
+      !best ||
+      (classHinted && !best.classHinted) ||
+      (classHinted === best.classHinted &&
+        (codeLengthPreference(normalized) > codeLengthPreference(best.normalized) ||
+          (codeLengthPreference(normalized) === codeLengthPreference(best.normalized) &&
+            distance < best.distance)))
+    )
+      best = { normalized, distance, classHinted };
   }
   return best?.normalized ?? (allowUnanchored ? firstUnanchored : null);
+}
+
+function codeLengthPreference(code: string): number {
+  return /^\d{6}$/.test(code) ? 12 : code.length === 6 ? 10 : code.length >= 7 ? 6 : 4;
 }
 
 function normalizeOtp(candidate: string): string | null {
@@ -408,14 +410,18 @@ function passesModeFilter(otp: string, mode: OtpDetectionMode): boolean {
 export function extractOTP(
   subject: string | undefined,
   body: string | undefined,
-  mode: OtpDetectionMode = activeOtpMode
+  mode: OtpDetectionMode = activeOtpMode,
+  sender?: string
 ): string | null {
   if (!otpDetectionEnabled) return null;
-  body = stripTelephoneLinks(body || '');
+  subject = stripOtpLinks((subject || '').normalize('NFC'));
+  body = stripOtpLinks((body || '').normalize('NFC'));
   if (
     /\b(?:off|discount|voucher|coupon|sale)\b/i.test(normalizeSubject(subject)) &&
     /\b(?:using|use|apply|enter)\s+(?:the\s+)?(?:promo\s+)?code\b/i.test(normalizeBody(body)) &&
-    !/verification|verify|one[- ]?time|login\s+code|sign[- ]?in\s+code|\botp\b/i.test(subject || '')
+    !/verification|verify|one[- ]?time|login\s+code|sign[- ]?in\s+code|\botp\b/i.test(
+      `${subject}\n${normalizeBody(body)}`
+    )
   )
     return null;
   // 1. Explicitly anchored block-level HTML detection. Runs on raw body before
@@ -423,34 +429,52 @@ export function extractOTP(
   //    are deferred until after keyword patterns so a footer year cannot beat
   //    a real code in the subject or body.
   if (body) {
-    const blockOtp = extractFromBlockTags(body);
+    const blockOtp = extractFromBlockTags(body, false, sender, subject);
     if (blockOtp && passesModeFilter(blockOtp, mode)) return blockOtp;
   }
 
   // 2. Subject-first keyword patterns on normalized subject.
   const normalizedSubject = collapseDigitSeparators(normalizeSubject(subject));
-  let otp = findOtpInText(normalizedSubject, true);
+  let otp = findOtpInText(normalizedSubject, true, sender);
   if (otp && passesModeFilter(otp, mode)) return otp;
 
   // 3. Body keyword patterns on normalized body.
   if (body) {
     const normalizedBody = collapseDigitSeparators(normalizeBody(body));
-    otp = findOtpInText(normalizedBody, false);
+    otp = findOtpInText(normalizedBody, false, sender, normalizedSubject);
     if (otp && passesModeFilter(otp, mode)) return otp;
 
     // Structural fallback runs only after subject and body keyword matches.
     // It preserves code-only HTML while letting a labelled code outrank an
     // unrelated earlier number block.
-    const blockFallback = extractFromBlockTags(body, true);
+    const blockFallback = extractFromBlockTags(body, true, sender, subject);
     if (blockFallback && passesModeFilter(blockFallback, mode)) return blockFallback;
   }
 
   return null;
 }
 
-export function findOtpInText(text: string, isSubject: boolean): string | null {
+export function findOtpInText(
+  text: string,
+  isSubject: boolean,
+  sender?: string,
+  subject = ''
+): string | null {
   if (!text) return null;
-  const assessEvidence = createOtpEvidenceChecker('', text);
+  const assessEvidence = createOtpEvidenceChecker(
+    isSubject ? text : subject,
+    isSubject ? '' : text,
+    sender
+  );
+  const candidates: Array<{ code: string; score: number }> = [];
+  const add = (code: string, keyword: boolean) => {
+    const evidence = assessEvidence(code);
+    if (evidence === 'rejected') return;
+    candidates.push({
+      code,
+      score: (evidence === 'supported' ? 100 : 0) + (keyword ? 20 : 0) + codeLengthPreference(code),
+    });
+  };
 
   const patterns = [...PATTERNS];
   if (isSubject) patterns.push(SUBJECT_FALLBACK);
@@ -488,7 +512,7 @@ export function findOtpInText(text: string, isSubject: boolean): string | null {
           !/^(?:19|20)\d{2}$/.test(normalized) &&
           assessEvidence(normalized) !== 'rejected'
         )
-          return normalized;
+          add(normalized, false);
       }
       continue;
     }
@@ -496,7 +520,7 @@ export function findOtpInText(text: string, isSubject: boolean): string | null {
       const captured = match[1];
       if (!captured) continue;
       const normalized = normalizeOtp(captured);
-      if (normalized && assessEvidence(normalized) !== 'rejected') return normalized;
+      if (normalized) add(normalized, index < 3);
     }
   }
 
@@ -505,9 +529,9 @@ export function findOtpInText(text: string, isSubject: boolean): string | null {
     const candidate = match?.[1];
     if (candidate) {
       const normalized = normalizeOtp(candidate);
-      if (normalized && assessEvidence(normalized) !== 'rejected') return normalized;
+      if (normalized) add(normalized, false);
     }
   }
 
-  return null;
+  return candidates.sort((a, b) => b.score - a.score)[0]?.code ?? null;
 }

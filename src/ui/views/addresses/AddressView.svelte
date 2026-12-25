@@ -2,9 +2,13 @@
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import { migrateEmailBags } from '@/features/address/address-actions.js';
-import { updateAddressColors } from '@/features/settings/address-color.js';
+import { hasFeature } from '@/features/settings/feature-mode.js';
+import { featureMode } from '@/features/settings/feature-mode-store.js';
+import AddressDependencies from '@/ui/blocks/accounts/AddressDependencies.svelte';
+import AddressLabelPill from '@/ui/blocks/addresses/AddressLabelPill.svelte';
 import { type ToastFn } from '@/ui/blocks/layout/use-toast.js';
 import CopyButton from '@/ui/components/composites/CopyButton.svelte';
+import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import AutoRenewToggle from '@/ui/components/primitives/AutoRenewToggle.svelte';
 import Avatar from '@/ui/components/primitives/Avatar.svelte';
@@ -205,6 +209,45 @@ $effect(() => {
     });
 });
 
+type DeliveryTraceSummary = import('@/features/diagnostics/delivery-trace.js').DeliveryTraceSummary;
+
+let deliveryTrace = $state<DeliveryTraceSummary | null>(null);
+
+/** "5m ago" / "Never" - the shared compact duration owns the unit tokens. */
+function deliveryAge(at: number | null): string {
+  if (!at) return $t('deliveryTrace.never');
+  return $t('deliveryTrace.ago', {
+    values: { time: formatCountdown(Math.max(0, currentTime - at)) },
+  });
+}
+
+/**
+ * A stored reason is either an error code (key-shaped) or prose from a third
+ * party. Only the code is rendered - the raw prose is never shown to a user,
+ * matching the rule that feature code returns codes and the UI renders keys.
+ */
+function deliveryErrorSuffix(reason: string | null): string {
+  if (!reason || !/^[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z0-9_]+)+$/.test(reason)) return '';
+  return ` · ${$t(reason)}`;
+}
+
+async function refreshDeliveryTrace(): Promise<void> {
+  const address = currentEmailDetail?.address;
+  if (!address) {
+    deliveryTrace = null;
+    return;
+  }
+  const { loadDeliveryTraceSummary } = await import('@/features/diagnostics/delivery-trace.js');
+  const summary = await loadDeliveryTraceSummary(browser, address);
+  // A slower read for the previous address must not overwrite this one.
+  if (currentEmailDetail?.address === address) deliveryTrace = summary;
+}
+
+$effect(() => {
+  void currentEmailDetail?.address;
+  void refreshDeliveryTrace();
+});
+
 const otpCount = $derived(emails.filter((e: Email) => !!e.otp).length);
 /** Prefer live email list length over stale `received` field */
 const receivedMailCount = $derived(emails.length || currentEmailDetail?.received || 0);
@@ -372,7 +415,7 @@ async function changeAddressDomain(domain: string) {
   const nextAddr = `${user}@${domain}`;
   if (nextAddr === currentEmailDetail.address) return;
   try {
-    const { prev, addressId, prevSnapshot } = await withAddressLock(async () => {
+    const { prev, addressId, prevSnapshot, undoRevision } = await withAddressLock(async () => {
       const { addresses = [] } = (await browser.storage.local.get(['addresses'])) as {
         addresses?: Address[];
       };
@@ -390,6 +433,7 @@ async function changeAddressDomain(domain: string) {
       const prev = addresses[idx].address;
       const addressId = addresses[idx].id;
       const prevSnapshot = { ...addresses[idx] };
+      const undoRevision = await markAddressMutation();
       addresses[idx] = { ...addresses[idx], address: nextAddr, emailUser: user };
       // Publish the renamed address, ID index, and migrated bags in the same
       // storage transaction so a bag failure cannot leave an empty mailbox.
@@ -397,30 +441,13 @@ async function changeAddressDomain(domain: string) {
         addresses,
         activeAddressId: addressId,
       });
-      return { prev, addressId, prevSnapshot };
+      return { prev, addressId, prevSnapshot, undoRevision };
     });
-    // Keep per-inbox accent color stable across domain rewrite (id-keyed).
-    // Serialized: the colour picker writes this same map, so a whole-map write
-    // of what this flow read would erase the colour it just gave another inbox.
-    try {
-      if (addressId) {
-        await updateAddressColors((current) => {
-          const color = current[addressId] || current[prev];
-          if (!color) return current;
-          const next = { ...current, [addressId]: color };
-          delete next[prev];
-          return next;
-        });
-      }
-    } catch {
-      /* ignore */
-    }
     onAddressDomainChanged(nextAddr);
     const msg = $t('addressView.domainChanged', { values: { from: prev, to: nextAddr } });
     // The record rewrite + bag migration LANDED: every undo offered before it
     // is stale, and the undo this toast carries is created under the new
     // revision (same shared counter the delete/archive/import flows mark).
-    const undoRevision = await markAddressMutation();
     showToast(msg, 'success', async () => {
       // A newer surface mutation landed while this toast was up: this undo
       // would write the captured pre-change record over it. Say so.
@@ -467,7 +494,7 @@ const recentEmails = $derived(
 const localPart = $derived((currentEmailDetail?.address || '').split('@')[0] || '');
 const domainPart = $derived((currentEmailDetail?.address || '').split('@')[1] || '');
 
-/** Read the per-inbox accent color (id-keyed, legacy address fallback) - read-only. */
+/** Read the per-inbox accent color by address ID. */
 async function refreshAddressAccentColor() {
   const id = currentEmailDetail?.id;
   const addr = currentEmailDetail?.address;
@@ -480,7 +507,7 @@ async function refreshAddressAccentColor() {
       addressColors?: Record<string, string>;
     };
     const map = r.addressColors || {};
-    addressAccentColor = (id && map[id]) || (addr && map[addr]) || '';
+    addressAccentColor = (id && map[id]) || '';
   } catch {
     /* ignore */
   }
@@ -491,7 +518,14 @@ $effect(() => {
   void currentEmailDetail?.address;
   void refreshAddressAccentColor();
 });
+let dependenciesOpen = $state(false);
 </script>
+
+{#if dependenciesOpen && currentEmailDetail}
+  <ModalDialog open title={$t('accountWorkspace.dependencies')} onClose={() => { dependenciesOpen = false; }}>
+    <AddressDependencies addressIds={[currentEmailDetail.id]} />
+  </ModalDialog>
+{/if}
 
 <div class="relative flex flex-col h-full min-h-0">
 {#if currentEmailDetail}
@@ -654,6 +688,7 @@ $effect(() => {
         provider={currentEmailDetail.provider}
         instanceUrl={currentEmailDetail.instanceUrl}
       />
+      <AddressLabelPill label={currentEmailDetail.addressLabel} />
       {#if isArchivedDetail}
         <Badge variant="outline" label={$t('common.archived')} />
       {:else if isAddressDeleted(currentEmailDetail)}
@@ -683,13 +718,65 @@ $effect(() => {
           }}
         />
       {/if}
+      {#if hasFeature($featureMode, 'organize')}
       {#each detailTags as tag (tag.name)}
         <TagPill tag={tag.name} tagColor={tagColorFor(tagColors, tag.name) ?? tag.color}
           usage={tagUsageInfo($t, tagUsage, tag.name)} onClick={onOpenTagDialog} />
       {:else}
         <TagPill onClick={onOpenTagDialog} />
       {/each}
+      {/if}
     </div>
+
+    <!-- Recent emails preview -->
+    {#if recentEmails.length > 0 || !loading}
+      <div class="space-y-1.5 pt-1">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-semibold text-md-on-surface/70">{$t('addressView.recentEmails')}</h2>
+          <button type="button" class="md-action min-h-8 rounded-full px-2 text-xs font-semibold text-md-primary"
+            onclick={(event) => { event.stopPropagation(); onNavigateToMailbox(); }}>{$t('addressView.viewAllEmails')}</button>
+        </div>
+        {#if recentEmails.length > 0}
+        <div class="rounded-xl border border-md-outline-variant/30 overflow-hidden divide-y divide-md-outline-variant/20">
+          {#each recentEmails as mail (mail.id)}
+            <button
+              type="button"
+              class="w-full text-start px-3 py-2 hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors"
+              onclick={() => onOpenMessageDetail([mail])}
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-label-sm font-semibold truncate text-md-on-surface">
+                  {mail.from_name || mail.from || $t('addressView.unknownSender')}
+                </span>
+                <span class="text-xs text-md-on-surface/45 shrink-0">
+                  {mail.time || timeAgo(mail.received_at)}
+                </span>
+              </div>
+              <div class="text-label-sm text-md-on-surface/60 truncate">
+                {mail.subject || $t('addressView.noSubject')}
+              </div>
+            </button>
+          {/each}
+        </div>
+        {:else}
+        <div class="rounded-xl border border-dashed border-md-outline-variant/40 bg-md-surface-container-low/40 px-4 py-5 flex flex-col items-center gap-2 text-center">
+          <Icon name="inbox" class="w-6 h-6 text-md-on-surface/25" />
+          <p class="text-xs text-md-on-surface/50">{$t('address.noMailYet')}</p>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-md-primary hover:text-md-primary/80 transition-colors border-0 bg-transparent"
+            onclick={(e) => {
+              e.stopPropagation();
+              onRefreshMessages();
+            }}
+          >
+            <Icon name="refresh" class="w-3 h-3" />
+            {$t('addressView.checkForMail')}
+          </button>
+        </div>
+        {/if}
+      </div>
+    {/if}
 
     <!-- Lifecycle -->
     <details class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-2" data-address-stats="lifecycle">
@@ -725,6 +812,52 @@ $effect(() => {
           <Icon name="person" class="w-3 h-3" />
           <span>{$t('addressView.defaultInIdentity')}</span>
         </div>
+      {/if}
+    </details>
+
+    <!-- Delivery trace: what this inbox's last checks actually did. -->
+    <details class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-2" data-address-trace="delivery">
+      <summary class="cursor-pointer ui-label text-md-on-surface">{$t('deliveryTrace.title')}</summary>
+      <div class="flex items-start justify-between gap-2 pt-2">
+        <p class="text-xs text-md-on-surface-variant">{$t('deliveryTrace.hint')}</p>
+        <button
+          type="button"
+          class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-md-on-surface/60 hover:text-md-primary hover:bg-md-primary/10 active:bg-md-primary/20 transition-colors"
+          aria-label={$t('deliveryTrace.refresh')}
+          title={$t('deliveryTrace.refresh')}
+          onclick={(e) => {
+            e.stopPropagation();
+            void refreshDeliveryTrace();
+          }}
+        >
+          <Icon name="refresh" class="w-3.5 h-3.5" />
+        </button>
+      </div>
+      {#if deliveryTrace && (deliveryTrace.lastCheckAt || deliveryTrace.lastSuccessAt || deliveryTrace.lastErrorAt || deliveryTrace.otpWaitActive)}
+        <div class="space-y-1.5 text-xs text-md-on-surface-variant">
+          <div class="flex items-center gap-2">
+            <Icon name="schedule" class="w-3 h-3 text-md-primary/60" />
+            <span>{$t('deliveryTrace.lastCheck')}: {deliveryAge(deliveryTrace.lastCheckAt)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <Icon name="mail" class="w-3 h-3 text-md-primary/60" />
+            <span>{$t('deliveryTrace.lastSuccess')}: {deliveryAge(deliveryTrace.lastSuccessAt)}</span>
+          </div>
+          {#if deliveryTrace.lastErrorAt}
+            <div class="flex items-center gap-2 text-md-warning">
+              <Icon name="warning" class="w-3 h-3" />
+              <span>{$t('deliveryTrace.lastError')}: {deliveryAge(deliveryTrace.lastErrorAt)}{deliveryErrorSuffix(deliveryTrace.lastErrorReason)}</span>
+            </div>
+          {/if}
+          {#if deliveryTrace.otpWaitActive}
+            <div class="flex items-center gap-2 text-md-tertiary">
+              <Icon name="lock" class="w-3 h-3" />
+              <span>{$t('deliveryTrace.otpWaiting')}</span>
+            </div>
+          {/if}
+        </div>
+      {:else}
+        <p class="text-xs text-md-on-surface-variant">{$t('deliveryTrace.empty')}</p>
       {/if}
     </details>
 
@@ -764,6 +897,7 @@ $effect(() => {
     {/if}
 
     <!-- Credentials & usage -->
+    <Btn variant="tonal" label={$t('accountWorkspace.dependencies')} onclick={() => { dependenciesOpen = true; }} />
     <div class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-1.5">
       <h3 class="ui-label text-md-on-surface">{$t('addressView.statsCredentials')}</h3>
 
@@ -852,6 +986,7 @@ $effect(() => {
         {/if}
       {/if}
 
+      {#if hasFeature($featureMode, 'autofill')}
       <!-- Unified logins & identities actions -->
       <div
         class="flex flex-nowrap items-center gap-3 pt-2 mt-0.5 border-t border-md-outline-variant/20"
@@ -885,70 +1020,12 @@ $effect(() => {
           <span class="truncate">{$t('inbox.emailActions.openIdentities')}</span>
         </button>
       </div>
+      {/if}
     </div>
 
 
 
-    <!-- Recent emails preview -->
-    {#if recentEmails.length > 0}
-      <div class="space-y-1.5 pt-1">
-        <div class="text-xs font-semibold text-md-on-surface/70">{$t('addressView.recentEmails')}</div>
-        <div class="rounded-xl border border-md-outline-variant/30 overflow-hidden divide-y divide-md-outline-variant/20">
-          {#each recentEmails as mail (mail.id)}
-            <button
-              type="button"
-              class="w-full text-start px-3 py-2 hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors"
-              onclick={() => onOpenMessageDetail([mail])}
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-label-sm font-semibold truncate text-md-on-surface">
-                  {mail.from_name || mail.from || $t('addressView.unknownSender')}
-                </span>
-                <span class="text-xs text-md-on-surface/45 shrink-0">
-                  {mail.time || timeAgo(mail.received_at)}
-                </span>
-              </div>
-              <div class="text-label-sm text-md-on-surface/60 truncate">
-                {mail.subject || $t('addressView.noSubject')}
-              </div>
-            </button>
-          {/each}
-        </div>
-      </div>
-    {:else if !loading}
-      <div class="space-y-1.5 pt-1">
-        <div class="text-xs font-semibold text-md-on-surface/70">{$t('addressView.recentEmails')}</div>
-        <div class="rounded-xl border border-dashed border-md-outline-variant/40 bg-md-surface-container-low/40 px-4 py-5 flex flex-col items-center gap-2 text-center">
-          <Icon name="inbox" class="w-6 h-6 text-md-on-surface/25" />
-          <p class="text-xs text-md-on-surface/50">{$t('address.noMailYet')}</p>
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 text-xs font-semibold text-md-primary hover:text-md-primary/80 transition-colors border-0 bg-transparent"
-            onclick={(e) => {
-              e.stopPropagation();
-              onRefreshMessages();
-            }}
-          >
-            <Icon name="refresh" class="w-3 h-3" />
-            {$t('addressView.checkForMail')}
-          </button>
-        </div>
-      </div>
-    {/if}
 
-    <!-- View Mailbox button -->
-    <div class="pt-2">
-      <Btn
-        variant="tonal"
-        size="md"
-        class="w-full"
-        onclick={onNavigateToMailbox}
-        aria-label={$t('addressView.viewInMailbox')}
-      >
-        <Icon name="mail" class="w-4 h-4" />
-        {$t('addressView.viewInMailbox')}
-      </Btn>
-    </div>
 
   </div>
 {/if}

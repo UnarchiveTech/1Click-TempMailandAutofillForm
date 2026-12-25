@@ -19,12 +19,16 @@ type Context = 'popup' | 'sidepanel' | 'app';
 type FaviconCaching = 'direct' | 'local';
 
 type SecondaryViewsProps = {
+  active?: boolean;
+  titleInShell?: boolean;
   currentView: View;
   context: Context;
   version: string;
   selectedThread: Email[];
   hasPrevMessage: boolean;
   hasNextMessage: boolean;
+  prevMessage?: Email;
+  nextMessage?: Email;
   selectedEmail: string;
   analytics: Analytics;
   analyticsLoading: boolean;
@@ -35,6 +39,8 @@ type SecondaryViewsProps = {
   organizeTabSignal: number;
   tagCreateSignal: number;
   labelCreateSignal: number;
+  filterCreateSignal: number;
+  onFilterCreateHandled: () => void;
   selectedProvider: string;
   autoRenew: boolean;
   notificationsEnabled: boolean;
@@ -78,7 +84,11 @@ type SecondaryViewsProps = {
   onSetAutoRefreshInterval: (value: number) => void;
   onSetEmailPreviewMode: (value: EmailPreviewMode) => void;
   onSetProviderInstance: (value: string) => void;
-  onAddCustomInstance: (name: string, url: string) => void;
+  onAddCustomInstance: (
+    name: string,
+    url: string,
+    edit?: { provider: string; instanceId: string }
+  ) => undefined | Promise<boolean | undefined>;
   onLoadProviderInstances: () => void | Promise<void>;
   onSetDefaultDomain: (value: string) => void;
   onSetFaviconCaching: (value: FaviconCaching) => void;
@@ -87,7 +97,6 @@ type SecondaryViewsProps = {
   onMailBack: () => void;
   onPrevMessage: () => void;
   onNextMessage: () => void;
-  onCreateRuleFromMessage: (from?: string) => void;
   onMarkUnread: () => void;
   onArchiveMessage: () => void;
   onDeleteMessage: () => void;
@@ -96,17 +105,24 @@ type SecondaryViewsProps = {
   showToast: (message: string) => void;
   onStartProductTour: () => void | Promise<void>;
   onOpenKeyboardShortcuts: () => void;
-  onOpenDiagnostics: () => void;
+  onOpenDiagnostics?: () => void;
   automationInitialSender: string;
+  directEditor?: boolean;
+  initialRuleRecipient?: string;
+  onCreateMessageRule?: (from?: string, recipient?: string) => void;
 };
 
 let {
+  active = true,
+  titleInShell = false,
   currentView,
   context,
   version,
   selectedThread,
   hasPrevMessage,
   hasNextMessage,
+  prevMessage,
+  nextMessage,
   selectedEmail,
   analytics,
   analyticsLoading,
@@ -117,6 +133,8 @@ let {
   organizeTabSignal,
   tagCreateSignal,
   labelCreateSignal,
+  filterCreateSignal,
+  onFilterCreateHandled,
   selectedProvider,
   autoRenew,
   notificationsEnabled,
@@ -161,7 +179,6 @@ let {
   onMailBack,
   onPrevMessage,
   onNextMessage,
-  onCreateRuleFromMessage,
   onMarkUnread,
   onArchiveMessage,
   onDeleteMessage,
@@ -172,6 +189,9 @@ let {
   onOpenKeyboardShortcuts,
   onOpenDiagnostics,
   automationInitialSender,
+  directEditor = false,
+  initialRuleRecipient = '',
+  onCreateMessageRule,
 }: SecondaryViewsProps = $props();
 
 // Each view loads its own chunk on first visit - these are the "more menu"
@@ -206,6 +226,8 @@ const addressAccentColorsView = loadLazyComponent(
   {#if activityView.component}
     {@const ActivityViewCmp = activityView.component}
     <ActivityViewCmp
+      {active}
+      {titleInShell}
       {context}
       onBack={onBackToMailbox}
       {analytics}
@@ -248,6 +270,8 @@ const addressAccentColorsView = loadLazyComponent(
       {showConfirm}
       {tagCreateSignal}
       {labelCreateSignal}
+      {filterCreateSignal}
+      {onFilterCreateHandled}
       tabSignal={organizeTabSignal}
       tabSignalValue={organizeTabValue}
       {onTabChange}
@@ -330,24 +354,28 @@ const addressAccentColorsView = loadLazyComponent(
     {selectedThread}
     hasPrev={hasPrevMessage}
     hasNext={hasNextMessage}
+    {prevMessage}
+    {nextMessage}
     mailboxAddress={selectedEmail}
+    {allAddresses}
     onBack={onMailBack}
     onPrev={onPrevMessage}
     onNext={onNextMessage}
-    onCreateRule={onCreateRuleFromMessage}
     onMarkUnread={onMarkUnread}
     onArchive={onArchiveMessage}
     onDelete={onDeleteMessage}
     onSearchText={onSearchText}
     onManageLabels={onManageLabels}
+    onCreateRule={onCreateMessageRule}
     {showToast}
   />
 {:else if currentView === 'automation'}
   {#if automationView.component}
     {@const AutomationViewCmp = automationView.component}
     <AutomationViewCmp
-      initialRecipient={selectedEmail}
+      initialRecipient={initialRuleRecipient || selectedEmail}
       initialSender={automationInitialSender}
+      {directEditor}
     />
   {:else}
     <ViewFallback failed={automationView.failed} />

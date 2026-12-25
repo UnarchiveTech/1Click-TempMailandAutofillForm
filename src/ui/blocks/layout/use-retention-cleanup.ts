@@ -3,10 +3,11 @@
 // the settings graph, so dynamic imports here cannot defer loading - they
 // only emit INEFFECTIVE_DYNAMIC_IMPORT build warnings.
 import { showToast } from '@/ui/blocks/layout/use-toast.js';
+import { cleanupEmail, parseMailCleanupSettings } from '@/utils/email/mail-cleanup.js';
 import { logError } from '@/utils/logger.js';
 import { getStoredEmailsMap } from '@/utils/storage/storage-keys.js';
+import { removeAreaOf, removeWithRetry } from '@/utils/storage/storage-write.js';
 import { requestUnlimitedStorage } from '@/utils/storage/storageMonitor.js';
-import { toMs } from '@/utils/time/time.js';
 import type { Email } from '@/utils/types.js';
 import { toastStore } from '@/utils/ui/toastStore.js';
 
@@ -25,19 +26,27 @@ export function createRetentionCleanup(
     storedEmailsOverride?: Record<string, Email[]>
   ): Promise<void> {
     try {
-      const { emailRetentionDays = 30 } = (await ext.storage.local.get(['emailRetentionDays'])) as {
+      const { emailRetentionDays = 30, mailCleanupSettings } = (await ext.storage.local.get([
+        'emailRetentionDays',
+        'mailCleanupSettings',
+      ])) as {
         emailRetentionDays?: number;
+        mailCleanupSettings?: unknown;
       };
       const storedEmails = storedEmailsOverride ?? (await getStoredEmailsMap());
-      if (emailRetentionDays <= 0) return;
+      if (!(emailRetentionDays > 0) || !Number.isFinite(emailRetentionDays)) {
+        onStateChange({ oldEmailCount: 0 });
+        return;
+      }
       const threshold = Date.now() - emailRetentionDays * 24 * 60 * 60 * 1000;
+      const settings = parseMailCleanupSettings(mailCleanupSettings);
       let count = 0;
       for (const msgs of Object.values(storedEmails ?? {})) {
         // A malformed bag (legacy import / partial write) must not crash the UI.
         if (!Array.isArray(msgs)) continue;
         for (const m of msgs) {
-          const ts = m?.stored_at || toMs(m?.received_at);
-          if (ts < threshold) count++;
+          if (m && !m.local_deleted && cleanupEmail(m, threshold, settings, Date.now()) !== m)
+            count++;
         }
       }
       onStateChange({ oldEmailCount: count });
@@ -85,7 +94,7 @@ export function createRetentionCleanup(
       if (granted) {
         toastStore.success(getTranslation('settings.unlimitedStorageGranted'));
         // showQuotaBanner handled by caller
-        await ext.storage.local.remove('storageQuotaWarning');
+        await removeWithRetry('storageQuotaWarning', removeAreaOf(ext));
       } else {
         toastStore.error(getTranslation('settings.unlimitedStorageDenied'));
       }
@@ -97,7 +106,7 @@ export function createRetentionCleanup(
 
   function dismissQuotaBanner() {
     // showQuotaBanner handled by caller
-    void ext.storage.local.remove('storageQuotaWarning');
+    void removeWithRetry('storageQuotaWarning', removeAreaOf(ext));
   }
 
   return {

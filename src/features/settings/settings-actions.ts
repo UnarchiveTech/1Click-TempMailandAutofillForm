@@ -1,5 +1,4 @@
 import type { browser } from 'wxt/browser';
-
 import disallowedDomains from '@/config/domain-policy.jsonc';
 import { normalizeKeybindings } from '@/features/keyboard-shortcuts/shortcuts.js';
 import { DEFAULT_PROVIDER, loadProviderConfig } from '@/utils/email/email-service.js';
@@ -24,6 +23,7 @@ import type {
   Keybindings,
   ProviderInstance,
 } from '@/utils/types.js';
+import { DEFAULT_FEATURES, FEATURE_MODE_KEY } from './feature-mode.js';
 
 export interface SettingsState {
   autoCopy: boolean;
@@ -481,7 +481,8 @@ export async function addCustomInstance(
   ext: typeof browser,
   name: string,
   url: string,
-  setters: SettingsSetters
+  setters: SettingsSetters,
+  edit?: { provider: string; instanceId: string }
 ) {
   try {
     validateCustomInstanceName(name);
@@ -552,18 +553,28 @@ export async function addCustomInstance(
   // Note: We removed the synchronous confirm() here because it is disallowed in background scripts/MV3.
   // The user explicitly adds this domain through the UI, so we proceed directly.
 
-  const response = await ext.runtime.sendMessage({
-    type: 'addCustomInstance',
-    instance: {
-      name: name.toLowerCase().replace(/\s+/g, '-'),
-      displayName: name,
-      apiUrl: url,
-    },
-  });
+  const instance = {
+    name: name.toLowerCase().replace(/\s+/g, '-'),
+    displayName: name,
+    apiUrl: url,
+  };
+  const response = edit
+    ? await ext.runtime.sendMessage({
+        action: 'updateCustomInstance',
+        provider: edit.provider,
+        instanceId: edit.instanceId,
+        instance,
+      })
+    : await ext.runtime.sendMessage({ action: 'addCustomInstance', instance });
   if (response?.success) {
-    setters.setShowToast(await t('toasts.customInstanceAdded'), 'success');
+    if (!edit) setters.setShowToast(await t('toasts.customInstanceAdded'), 'success');
     await loadProviderInstances(ext, setters);
-  } else setters.setShowToast(await t('toasts.customInstanceAddFailed'), 'error');
+    return true;
+  } else
+    setters.setShowToast(
+      await t(edit ? 'toasts.operationFailed' : 'toasts.customInstanceAddFailed'),
+      'error'
+    );
 }
 
 export async function hardReset(ext: typeof browser, setters: SettingsSetters) {
@@ -586,6 +597,7 @@ export async function hardReset(ext: typeof browser, setters: SettingsSetters) {
       lastHardReset:
         typeof response.lastHardReset === 'number' ? response.lastHardReset : Date.now(),
       forceNewSessions: true,
+      [FEATURE_MODE_KEY]: { mode: 'minimal', features: DEFAULT_FEATURES },
     });
 
     setters.setShowToast(await t('toasts.hardResetCompleted'), 'success');

@@ -1,11 +1,11 @@
 <script lang="ts">
 /**
  * Wide-layout sidebar (≥800px):
- *   App logo (full wordmark) → Create CTA → primary nav (+ nested) → theme + collapse control (bottom)
+ *   App logo → Create CTA → primary nav → utilities → language + theme → collapse
  *
- * Collapsed rail mode (collapsed=true, or density='minimised'): single-column strip (~w-14) showing
+ * Collapsed rail mode (collapsed=true, or density='minimised'): compact icon strip showing
  * only the app mark, a create/CTA icon button, primary nav icons, and a
- * vertically oriented theme toggle followed by the expand control. Labels
+ * language above the vertically oriented theme toggle. Labels
  * become title/aria tooltips. Nested tabs, address pickers and
  * drag targets are intentionally dropped in rail mode - the rail is a compact
  * navigator, not a substitute for the pane.
@@ -13,21 +13,19 @@
 import { onDestroy, tick } from 'svelte';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
-import type { ContrastLevel } from '@/features/theme/theme-actions.js';
 import type { View } from '@/features/types/view-types.js';
+import LazyOverlayFallback from '@/ui/blocks/layout/LazyOverlayFallback.svelte';
 import { layoutStore } from '@/ui/blocks/layout/layout-store.svelte.js';
+import { loadLazyComponent } from '@/ui/blocks/layout/lazy-view.svelte.js';
 import SidebarAddressPicker from '@/ui/blocks/layout/SidebarAddressPicker.svelte';
 import { activeFabActionStore } from '@/ui/components/composites/fab-action-store.js';
-import ProviderCreateMenu from '@/ui/components/composites/ProviderCreateMenu.svelte';
 import {
   sidebarActiveTabsStore,
   sidebarTabsVisible,
 } from '@/ui/components/composites/tabs-sidebar-store.js';
-import AppLogo from '@/ui/components/icons/AppLogo.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import NavIconIndicator from '@/ui/components/primitives/NavIconIndicator.svelte';
-import ThemeToggle from '@/ui/components/primitives/ThemeToggle.svelte';
 import { isSettingsSplitView } from '@/ui/views/view-registry.js';
 import { logError } from '@/utils/logger.js';
 import {
@@ -36,6 +34,7 @@ import {
   type UiDensity,
 } from '@/utils/storage/storage-keys.js';
 import type { Address, ProviderInstance } from '@/utils/types.js';
+import { navKeyForView, normalizeNavOrder } from '@/utils/ui/nav-layout.js';
 import { rowSurface } from '@/utils/ui/row-surface.js';
 import {
   fabIconForKind,
@@ -55,24 +54,21 @@ type NestedItem = {
   label?: string;
   count?: number;
   subtitle?: string;
+  description?: string;
+  icon?: KnownIconName;
 };
 
 let {
   currentView = 'mailbox' as View,
+  activeUtilityRoute = undefined,
   context = 'popup' as 'popup' | 'sidepanel' | 'app',
   collapsed = false,
   position = DEFAULT_SIDEBAR_POSITION,
   onToggleCollapse = () => {},
-  themeMode = 'auto' as 'light' | 'auto' | 'dark',
-  onThemeChange = (_m: 'light' | 'auto' | 'dark') => {},
-  contrastLevel = 'standard' as ContrastLevel,
-  onContrastChange = (_c: ContrastLevel) => {},
   onNavigate = (_v: View) => {},
-  onLogoClick = () => {},
   organizeTab = 'tags' as 'tags' | 'labels' | 'filters',
   autofillTab = 'profiles' as 'profiles' | 'credentials' | 'sites',
   mgmtTab = 'active',
-  onOrganizeTab = (_t: 'tags' | 'labels' | 'filters') => {},
   onAutofillTab = (_t: 'profiles' | 'credentials' | 'sites') => {},
   onMgmtTab = (_t: string) => {},
   totalUnread = 0,
@@ -91,6 +87,7 @@ let {
   mailboxLabelCounts = {} as Record<string, number>,
   activeMailboxLabel = null as string | null,
   onMailboxLabel = (_label: string | null) => {},
+  onEditMailboxLabel = (_label: string) => {},
   onMailboxFolderDrop = (_tab: string) => {},
   onMailboxLabelDrop = (_label: string) => {},
   selectedEmail = '',
@@ -103,31 +100,23 @@ let {
   >,
   liveCount = 0,
   inactiveCount = 0,
-  tagCount = 0,
-  labelCount = 0,
-  filterCount = 0,
   profileCount = 0,
   credentialCount = 0,
   onExpandApp = undefined as (() => void) | undefined,
 }: {
   currentView?: View;
+  activeUtilityRoute?: View;
   context?: 'popup' | 'sidepanel' | 'app';
   /** Icon-only rail (single column) instead of the full labeled sidebar. */
   collapsed?: boolean;
   position?: SidebarPosition;
   /** Expand/collapse request (expansion state is owned by the parent shell). */
   onToggleCollapse?: () => void;
-  themeMode?: 'light' | 'auto' | 'dark';
-  onThemeChange?: (mode: 'light' | 'auto' | 'dark') => void;
-  contrastLevel?: ContrastLevel;
-  onContrastChange?: (level: ContrastLevel) => void;
   onNavigate?: (view: View) => void;
-  onLogoClick?: () => void;
   onExpandApp?: () => void;
   organizeTab?: 'tags' | 'labels' | 'filters';
   autofillTab?: 'profiles' | 'credentials' | 'sites';
   mgmtTab?: string;
-  onOrganizeTab?: (t: 'tags' | 'labels' | 'filters') => void;
   onAutofillTab?: (t: 'profiles' | 'credentials' | 'sites') => void;
   onMgmtTab?: (t: string) => void;
   totalUnread?: number;
@@ -147,6 +136,7 @@ let {
   mailboxLabelCounts?: Record<string, number>;
   activeMailboxLabel?: string | null;
   onMailboxLabel?: (label: string | null) => void;
+  onEditMailboxLabel?: (label: string) => void;
   onMailboxFolderDrop?: (tab: string) => void;
   onMailboxLabelDrop?: (label: string) => void;
   selectedEmail?: string;
@@ -156,20 +146,25 @@ let {
   mailboxFolderCounts?: Record<string, number>;
   liveCount?: number;
   inactiveCount?: number;
-  tagCount?: number;
-  labelCount?: number;
-  filterCount?: number;
   profileCount?: number;
   credentialCount?: number;
 } = $props();
 
 let providerMenuOpen = $state(false);
+const providerMenu = loadLazyComponent(
+  () => import('@/ui/components/composites/ProviderCreateMenu.svelte')
+);
 let providerMenuPos = $state({ x: 0, y: 0 });
 let addressPickerOpen = $state(false);
 let addressPickerTrigger = $state<HTMLButtonElement>();
 // Explicit choices survive navigation and rail toggles for this mounted sidebar.
 let expandedSections = $state<Partial<Record<View, boolean>>>({});
-let activePageTabs = $derived($sidebarActiveTabsStore);
+let activePageTabs = $derived(
+  $sidebarActiveTabsStore &&
+    (!$sidebarActiveTabsStore.view || isActive($sidebarActiveTabsStore.view))
+    ? $sidebarActiveTabsStore
+    : null
+);
 
 /**
  * Mirror the Footer's nav configuration: same ordered items, including
@@ -178,28 +173,54 @@ let activePageTabs = $derived($sidebarActiveTabsStore);
  * customNavOrder reordering applies here too, and any future hide setting in
  * computeNavLayout is reflected automatically.
  */
-const PRIMARY = $derived(
+const destinations = $derived(
   [...layoutStore.navLayout.primaryNav, ...layoutStore.navLayout.moreItems].filter(
     (item): item is NavItem => item.view !== 'more'
   )
 );
+const utilityDestinations: View[] = ['analytics', 'settings', 'about', 'automation', 'organize'];
+const utilities = $derived.by(() => {
+  const byKey = new Map(
+    destinations
+      .filter(({ view }) => utilityDestinations.includes(view))
+      .map((item) => [navKeyForView(item.view), item])
+  );
+  return normalizeNavOrder(layoutStore.customNavOrder).flatMap((key) => {
+    const item = byKey.get(key);
+    return item ? [item] : [];
+  });
+});
+const utilityViews = $derived(new Set(utilities.map((item) => item.view)));
+const primary = $derived(destinations.filter((item) => !utilityViews.has(item.view)));
 
 let dynamicFab = $derived($activeFabActionStore);
 
 /** Icon-only rail when manually collapsed OR density is minimised. */
-let iconRail = $derived(collapsed || density === 'minimised');
+let hoverExpanded = $state(false);
+let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+function endHoverPreview() {
+  clearTimeout(hoverTimer);
+  hoverExpanded = false;
+}
+
+onDestroy(() => clearTimeout(hoverTimer));
+let collapsedByPreference = $derived(collapsed || density === 'minimised');
+let iconRail = $derived(collapsedByPreference && !hoverExpanded);
 
 let fabKind = $derived(
-  dynamicFab?.kind ??
-    fabKindForView(currentView, {
-      organizeTab:
-        currentView === 'organize' ||
-        currentView === 'tagManagement' ||
-        currentView === 'labelManagement' ||
-        currentView === 'filtersManagement'
-          ? organizeTab
-          : undefined,
-    })
+  activeUtilityRoute || utilities.some((item) => isActive(item.view))
+    ? 'none'
+    : (dynamicFab?.kind ??
+        fabKindForView(currentView, {
+          organizeTab:
+            currentView === 'organize' ||
+            currentView === 'tagManagement' ||
+            currentView === 'labelManagement' ||
+            currentView === 'filtersManagement'
+              ? organizeTab
+              : undefined,
+        }))
 );
 let fabIcon = $derived(dynamicFab?.icon ?? fabIconForKind(fabKind));
 let fabLabel = $derived(
@@ -210,21 +231,20 @@ let fabLabel = $derived(
 );
 
 function isActive(view: View): boolean {
-  if (view === 'settings') return currentView === 'settings' || isSettingsSplitView(currentView);
-  if (view === 'mailbox') return currentView === 'mailbox' || currentView === 'mailView';
-  if (view === 'addresses') return currentView === 'addresses' || currentView === 'addressView';
+  const activeView = activeUtilityRoute ?? currentView;
+  if (view === 'settings') return activeView === 'settings' || isSettingsSplitView(activeView);
+  if (view === 'mailbox') return activeView === 'mailbox' || activeView === 'mailView';
+  if (view === 'addresses') return activeView === 'addresses' || activeView === 'addressView';
   if (view === 'autofill')
-    return (
-      currentView === 'autofill' || currentView === 'loginInfo' || currentView === 'identities'
-    );
+    return activeView === 'autofill' || activeView === 'loginInfo' || activeView === 'identities';
   if (view === 'organize')
     return (
-      currentView === 'organize' ||
-      currentView === 'tagManagement' ||
-      currentView === 'labelManagement' ||
-      currentView === 'filtersManagement'
+      activeView === 'organize' ||
+      activeView === 'tagManagement' ||
+      activeView === 'labelManagement' ||
+      activeView === 'filtersManagement'
     );
-  return currentView === view;
+  return activeView === view;
 }
 
 function nestedFor(view: View): NestedItem[] {
@@ -234,24 +254,28 @@ function nestedFor(view: View): NestedItem[] {
         id: 'all',
         labelKey: 'inbox.listTabs.allShort',
         tab: 'all',
+        icon: 'allInbox',
         count: mailboxFolderCounts.all ?? 0,
       },
       {
         id: 'inbox',
         labelKey: 'inbox.listTabs.inboxShort',
         tab: 'inbox',
+        icon: 'inbox',
         count: mailboxFolderCounts.inbox ?? 0,
       },
       {
         id: 'archived',
         labelKey: 'inbox.listTabs.archivedShort',
         tab: 'archived',
+        icon: 'archive',
         count: mailboxFolderCounts.archived ?? 0,
       },
       {
         id: 'deleted',
         labelKey: 'inbox.listTabs.deletedShort',
         tab: 'deleted',
+        icon: 'delete',
         count: mailboxFolderCounts.deleted ?? 0,
       },
     ];
@@ -260,6 +284,7 @@ function nestedFor(view: View): NestedItem[] {
         id: 'storedLocally',
         labelKey: 'inbox.listTabs.storedLocallyShort',
         tab: 'storedLocally',
+        icon: 'cloudOff',
         count: mailboxFolderCounts.storedLocally ?? 0,
       });
     }
@@ -269,6 +294,7 @@ function nestedFor(view: View): NestedItem[] {
         labelKey: '',
         label: lab,
         tab: `label:${lab}`,
+        icon: 'label',
         count: mailboxLabelCounts[lab] ?? 0,
       });
     }
@@ -284,6 +310,8 @@ function nestedFor(view: View): NestedItem[] {
       labelKey: '',
       label: tab.label,
       subtitle: tab.subheading,
+      description: tab.description,
+      icon: tab.icon,
       tab: tab.id,
       view: view,
       count: typeof tab.badge === 'number' ? tab.badge : undefined,
@@ -298,6 +326,7 @@ function nestedFor(view: View): NestedItem[] {
         id: 'live',
         labelKey: 'address.live',
         tab: 'live',
+        icon: 'mail',
         count: liveCount,
         subtitle: $t('address.activeSubtitle'),
       },
@@ -305,6 +334,7 @@ function nestedFor(view: View): NestedItem[] {
         id: 'inactive',
         labelKey: 'address.inactive',
         tab: 'inactive',
+        icon: 'archive',
         count: inactiveCount,
         subtitle: $t('address.inactiveSubtitle'),
       },
@@ -312,22 +342,22 @@ function nestedFor(view: View): NestedItem[] {
   }
   if (view === 'autofill') {
     return [
-      { id: 'profiles', labelKey: 'nav.profiles', tab: 'profiles', count: profileCount },
+      {
+        id: 'profiles',
+        labelKey: 'nav.profiles',
+        tab: 'profiles',
+        count: profileCount,
+        icon: 'person',
+      },
       {
         id: 'credentials',
         labelKey: 'nav.credentials',
         tab: 'credentials',
         count: credentialCount,
         subtitle: $t('nav.credentialsSubtitle'),
+        icon: 'lock',
       },
-      { id: 'sites', labelKey: 'nav.sites', tab: 'sites' },
-    ];
-  }
-  if (view === 'organize') {
-    return [
-      { id: 'tags', labelKey: 'nav.tagManagement', tab: 'tags', count: tagCount },
-      { id: 'labels', labelKey: 'nav.labelManagement', tab: 'labels', count: labelCount },
-      { id: 'filters', labelKey: 'nav.savedSearches', tab: 'filters', count: filterCount },
+      { id: 'sites', labelKey: 'nav.sites', tab: 'sites', icon: 'globe' },
     ];
   }
 
@@ -347,7 +377,6 @@ function isNestedActive(parent: View, item: NestedItem): boolean {
   }
   if (parent === 'addresses') return (mgmtTab === 'active' ? 'live' : 'inactive') === item.tab;
   if (parent === 'autofill') return autofillTab === item.tab;
-  if (parent === 'organize') return organizeTab === item.tab;
   return false;
 }
 
@@ -372,11 +401,6 @@ function handleNested(parent: View, item: NestedItem) {
     onNavigate(parent);
     return;
   }
-  if (parent === 'organize' && item.tab) {
-    onOrganizeTab(item.tab as 'tags' | 'labels' | 'filters');
-    onNavigate(parent);
-    return;
-  }
   if (item.tab && isActive(parent) && activePageTabs) {
     activePageTabs.onchange(item.tab);
     onNavigate(parent);
@@ -384,13 +408,13 @@ function handleNested(parent: View, item: NestedItem) {
 }
 
 const nestedByView = $derived.by(
-  () => new Map(PRIMARY.map((item) => [item.view, nestedFor(item.view)]))
+  () => new Map(primary.map((item) => [item.view, nestedFor(item.view)]))
 );
 
 $effect(() => {
   sidebarTabsVisible.set(
     !iconRail &&
-      PRIMARY.some(
+      primary.some(
         (item) =>
           isActive(item.view) &&
           (expandedSections[item.view] ?? true) &&
@@ -466,8 +490,14 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
 </script>
 
 <aside
-  class="sidebar-nav flex flex-col shrink-0 h-full min-h-0 {position === 'left' ? 'border-r' : 'border-l'} border-md-outline-variant/30 bg-md-surface-container-low/80
-    {iconRail ? 'w-14' : 'w-[220px]'}"
+  class="sidebar-nav flex flex-col shrink-0 h-full min-h-0 pt-2 {position === 'left' ? 'border-r' : 'border-l'} border-md-outline-variant/30 bg-md-surface-container-low/80
+    {iconRail ? 'w-[60px]' : 'w-[228px]'}"
+  onpointerenter={(event) => {
+    if (collapsedByPreference && event.pointerType === 'mouse') {
+      hoverTimer = setTimeout(() => { hoverExpanded = true; }, 140);
+    }
+  }}
+  onpointerleave={endHoverPreview}
   data-density={density}
   data-icon-rail={iconRail}
   aria-label={$t('nav.mainNav')}
@@ -490,18 +520,6 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
   {/if}
 
   {#if iconRail}
-    <!-- Icon-only rail: logo → create → nav icons → theme + expand -->
-    <div class="px-1.5 {showBack ? 'pt-1.5' : 'pt-3'} pb-2">
-      <button
-        type="button"
-        class="sidebar-control w-full min-h-10 flex items-center justify-center rounded-xl px-1.5 py-1.5 hover:bg-[color-mix(in_srgb,var(--md-on-surface-variant)_8%,transparent)] active:bg-[color-mix(in_srgb,var(--md-on-surface-variant)_12%,transparent)] transition-colors focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2"
-        aria-label={$t('nav.about')}
-        onclick={() => onLogoClick()}
-      >
-        <AppLogo compact showTitle={false} />
-      </button>
-    </div>
-
     {#if fabKind !== 'none'}
       <div class="px-1.5 pb-2">
         <button
@@ -538,12 +556,13 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
       </div>
     {/if}
 
-    <nav class="flex-1 min-h-0 overflow-y-auto px-1.5 pb-2 space-y-0.5" aria-label={$t('nav.mainNav')}>
-      {#each PRIMARY as item (item.view)}
+    <nav class="sidebar-destinations flex-1 min-h-0 overflow-y-auto px-1.5 pb-2" aria-label={$t('nav.mainNav')}>
+      {#each primary as item (item.view)}
         {@const active = isActive(item.view)}
+        <div role="group" aria-label={$t(item.labelKey)}>
         <button
           type="button"
-          data-sidebar-destination
+          data-sidebar-destination={item.view}
           class="sidebar-control w-full h-10 flex items-center justify-center rounded-xl {rowSurface({ selected: active })} {active
             ? 'text-md-on-secondary-container'
             : 'text-md-on-surface-variant'}"
@@ -560,10 +579,12 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
             {/if}
           </span>
         </button>
+        </div>
       {/each}
+      {@render utilityLinks()}
     </nav>
 
-    <div class="mt-auto shrink-0 border-t border-md-outline-variant/25 px-1.5 py-2.5 flex flex-col items-center gap-1.5">
+    <div class="mt-auto shrink-0 px-1.5 py-2.5 flex flex-col items-center gap-1.5">
       {#if context !== 'app'}
         <button
           type="button"
@@ -578,53 +599,9 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
           <Icon name="expand" class="w-4 h-4 shrink-0" />
         </button>
       {/if}
-      <ThemeToggle
-        {themeMode}
-        {onThemeChange}
-        {contrastLevel}
-        {onContrastChange}
-        menuPlacement="top"
-        orientation="vertical"
-      />
-      <button
-        type="button"
-        class="sidebar-control w-full h-10 flex items-center justify-center rounded-xl text-md-on-surface-variant
-         hover:bg-[color-mix(in_srgb,var(--md-on-surface-variant)_8%,transparent)] active:bg-[color-mix(in_srgb,var(--md-on-surface-variant)_12%,transparent)] hover:text-md-on-surface transition-colors
-          focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2"
-        aria-label={$t('common.expandSidebar')}
-        aria-expanded={false}
-        title={$t('common.expandSidebar')}
-        onclick={(e) => {
-          e.stopPropagation();
-          if (density === 'minimised') {
-            // Minimised density alone keeps the rail up even after clearing a
-            // manual collapse, so switch to expanded to restore the full
-            // sidebar in a single click regardless of persisted state.
-            onDensityChange('expanded');
-            if (collapsed) onToggleCollapse();
-          } else {
-            onToggleCollapse();
-          }
-        }}
-      >
-        <Icon name={position === 'left' ? 'chevronRight' : 'chevronLeft'} class="w-4 h-4" />
-      </button>
+      {@render sidebarCollapseControl()}
     </div>
   {:else}
-  <!-- Full labeled sidebar: logo → create CTA → primary nav (+ nested) → theme -->
-
-  <!-- App logo at top (full wordmark like popup) -->
-  <div class="px-2 {showBack ? 'pt-1.5' : 'pt-3'} pb-2">
-    <button
-      type="button"
-      class="sidebar-control w-full min-h-10 flex items-center justify-start rounded-xl px-1.5 py-1.5 hover:bg-[color-mix(in_srgb,var(--md-on-surface-variant)_8%,transparent)] active:bg-[color-mix(in_srgb,var(--md-on-surface-variant)_12%,transparent)] transition-colors focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2"
-      aria-label={$t('nav.about')}
-      onclick={() => onLogoClick()}
-    >
-      <AppLogo compact={false} showTitle={false} />
-    </button>
-  </div>
-
   <!-- Primary action CTA (create address / identity / etc.) -->
   {#if fabKind !== 'none'}
     <div class="px-2 pb-2">
@@ -664,9 +641,9 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
   {/if}
 
   <nav
-    class="flex-1 min-h-0 overflow-y-auto px-2 pb-2 space-y-0.5"
+    class="sidebar-destinations flex-1 min-h-0 overflow-y-auto px-2 pb-2"
   >
-    {#each PRIMARY as item (item.view)}
+    {#each primary as item (item.view)}
       {@const active = isActive(item.view)}
       {@const nested = nestedByView.get(item.view) ?? []}
       {@const sectionOpen = expandedSections[item.view] ?? active}
@@ -678,7 +655,7 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
         <div class="flex items-center min-w-0">
         <button
           type="button"
-          data-sidebar-destination
+          data-sidebar-destination={item.view}
           class="sidebar-control flex-1 min-w-0 min-h-10 flex items-center gap-2.5 px-2.5 py-2 rounded-xl ui-row-primary text-start {rowSurface({ selected: active })}
             {active ? 'text-md-on-secondary-container' : 'text-md-on-surface-variant hover:text-md-on-surface'}"
           aria-current={active ? 'page' : undefined}
@@ -730,10 +707,12 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
             }}
           >
             <bdi dir="ltr" class="truncate flex-1">{selectedEmail}</bdi>
-            <Icon name={addressPickerOpen ? 'chevronUp' : 'chevronDown'} class="w-4 h-4 shrink-0" />
+            <Icon name="chevronRight" class="w-4 h-4 shrink-0" />
           </button>
           {#if addressPickerOpen}
             <SidebarAddressPicker
+              anchor={addressPickerTrigger}
+              placement={position === 'right' ? 'inline-start' : 'inline-end'}
               {allAddresses}
               {selectedEmail}
               {unreadByAddress}
@@ -766,7 +745,15 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
                   event.stopPropagation();
                   handleNested(item.view, child);
                 }}
-                title={nestedLabelBase(child)}
+                oncontextmenu={(event) => {
+                  if (item.view !== 'mailbox' || !child.tab?.startsWith('label:')) return;
+                  event.preventDefault(); event.stopPropagation();
+                  onEditMailboxLabel(child.tab.slice(6));
+                }}
+                title={child.description || child.subtitle || nestedLabelBase(child)}
+                data-drag-target={item.view === 'mailbox' && child.tab ? nestedLabelBase(child) : undefined}
+                data-drag-mode={child.tab?.startsWith('label:') ? 'action' : 'move'}
+                data-drag-surface="mailbox"
                 ondragover={(e) => {
                   if (item.view !== 'mailbox' || !child.tab) return;
                   e.preventDefault();
@@ -786,25 +773,26 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
                 }}
               >
                 <div class="flex items-center justify-between gap-1 w-full min-w-0">
-                  <span class="truncate">{nestedLabelBase(child)}</span>
+                  <span class="flex items-center gap-2 min-w-0">
+                    {#if child.icon}<Icon name={child.icon} class="w-4 h-4 shrink-0" />{/if}
+                    <span class="truncate">{nestedLabelBase(child)}</span>
+                  </span>
                   {#if typeof child.count === 'number'}
                     <span class="shrink-0 px-1.5 py-0.5 rounded-full text-label-sm font-bold bg-md-primary/15 text-md-primary tabular-nums min-w-[18px] text-center">{child.count}</span>
                   {/if}
                 </div>
-                  {#if child.subtitle}
-                    <span class="block ui-support font-normal text-md-on-surface-variant truncate">{child.subtitle}</span>
-                {/if}
               </button>
             {/each}
           </div>
         {/if}
       </div>
     {/each}
+    {@render utilityLinks()}
   </nav>
 
-  <!-- Far bottom: Open Full Page + theme -->
+  <!-- Far bottom: Open Full Page and collapse -->
   <div
-    class="mt-auto shrink-0 border-t border-md-outline-variant/25 px-2 py-2.5 flex flex-col gap-1.5"
+    class="mt-auto shrink-0 px-2 py-2.5 flex flex-col gap-1.5"
   >
     {#if context !== 'app'}
       <button
@@ -820,30 +808,12 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
         <span class="truncate">{$t('navigation.openFullApp')}</span>
       </button>
     {/if}
-    <div class="flex items-center justify-end gap-1">
-      <ThemeToggle
-        {themeMode}
-        {onThemeChange}
-        {contrastLevel}
-        {onContrastChange}
-        menuPlacement="top"
-      />
-      <button
-        type="button"
-        class="sidebar-control w-10 h-10 shrink-0 flex items-center justify-center rounded-full text-md-on-surface-variant hover:text-md-on-surface hover:bg-[color-mix(in_srgb,var(--md-on-surface-variant)_8%,transparent)] active:bg-[color-mix(in_srgb,var(--md-on-surface-variant)_12%,transparent)] transition-colors focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2"
-        aria-label={$t('common.collapseSidebar')}
-        aria-expanded={true}
-        title={$t('common.collapseSidebar')}
-        onclick={(e) => {
-          e.stopPropagation();
-          onToggleCollapse();
-        }}
-      >
-        <Icon name={position === 'left' ? 'chevronLeft' : 'chevronRight'} class="w-4 h-4" />
-      </button>
-    </div>
+    {@render sidebarCollapseControl()}
   </div>
 {/if}
+  {#if (providerMenuOpen && fabKind === 'createAddress') || providerMenu.resolved}
+  {#if providerMenu.component}
+  {@const ProviderCreateMenu = providerMenu.component}
   <ProviderCreateMenu
     open={providerMenuOpen && fabKind === 'createAddress'}
     x={providerMenuPos.x}
@@ -859,9 +829,70 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
       onOpenProviderSettings();
     }}
   />
+  {:else if providerMenuOpen && fabKind === 'createAddress'}<LazyOverlayFallback failed={providerMenu.failed} onClose={() => (providerMenuOpen = false)} />{/if}
+  {/if}
 </aside>
 
+{#snippet utilityLinks()}
+  {#if utilities.length}
+    <div class="sidebar-utilities" data-sidebar-utilities>
+      {#each utilities as item (item.view)}
+        {@const active = isActive(item.view)}
+        <div data-sidebar-nav-item={item.view} data-sidebar-utility="true">
+        <button
+          type="button"
+          data-sidebar-destination={item.view}
+          class="sidebar-control w-full min-w-0 min-h-10 flex items-center gap-1 px-1.5 rounded-xl ui-label {iconRail ? 'justify-center' : ''} {rowSurface({ selected: active })}"
+          aria-current={active ? 'page' : undefined}
+          aria-label={$t(item.labelKey)}
+          title={$t(item.labelKey)}
+          onclick={(event) => { event.stopPropagation(); onNavigate(item.view); }}
+        >
+          <Icon name={item.iconName} class="size-4 shrink-0" filled={active} />
+          {#if !iconRail}<span class="truncate">{$t(item.labelKey)}</span>{/if}
+        </button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet sidebarCollapseControl()}
+  <button
+    type="button"
+    data-sidebar-collapse
+    class="sidebar-control w-10 justify-center min-h-10 shrink-0 flex items-center rounded-xl ui-label text-md-on-surface-variant md-action focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2"
+    aria-label={$t(collapsedByPreference ? 'common.expandSidebar' : 'common.collapseSidebar')}
+    title={$t(collapsedByPreference ? 'common.expandSidebar' : 'common.collapseSidebar')}
+    aria-expanded={!collapsedByPreference}
+    onclick={(event) => {
+      event.stopPropagation();
+      endHoverPreview();
+      if (density === 'minimised') {
+        onDensityChange('expanded');
+        if (collapsed) onToggleCollapse();
+      } else onToggleCollapse();
+    }}
+  >
+    <Icon name="sideNavigation" class="w-5 h-5" rotate={position === 'right' ? 180 : 0} />
+  </button>
+{/snippet}
+
 <style>
+  .sidebar-destinations { display: flex; flex-direction: column; gap: 2px; }
+  .sidebar-destinations > div { flex-shrink: 0; }
+  .sidebar-utilities {
+    display: grid;
+    direction: ltr;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 95px), 1fr));
+    gap: 2px;
+    margin-top: auto;
+    padding-block: 8px;
+    border-block: 1px solid color-mix(in srgb, var(--md-outline-variant) 40%, transparent);
+  }
+  :global(html[dir="rtl"]) .sidebar-utilities > div { direction: rtl; }
+  .sidebar-utilities button { text-align: start; }
   .sidebar-nav :global(button:focus-visible) {
     outline: 2px solid var(--md-primary);
     outline-offset: -2px;

@@ -18,7 +18,7 @@ import {
 } from '@/utils/notifications/notification-permission.js';
 import { aggregateCoalescerStats } from '@/utils/perf/coalescer-stats.js';
 import { PERF_ENABLED } from '@/utils/perf/perf-marks.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 import {
   LAYOUT_SPLIT_MIN,
   LAYOUT_WIDE_MIN,
@@ -605,7 +605,7 @@ async function runDiagnostics() {
   try {
     const key = `_diag_${Date.now()}`;
     await writeWithRetry({ [key]: 1 });
-    await browser.storage.local.remove(key);
+    await removeWithRetry(key);
     try {
       await browser.storage.session?.set?.({ [key]: 1 });
       await browser.storage.session?.remove?.(key);

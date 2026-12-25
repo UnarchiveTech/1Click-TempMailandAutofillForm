@@ -1,4 +1,5 @@
 <script lang="ts">
+// Exercise the QR logo area and image export readiness.
 import type { Writable } from 'svelte/store';
 import QrDialog from '@/ui/blocks/dialogs/QrDialog.svelte';
 

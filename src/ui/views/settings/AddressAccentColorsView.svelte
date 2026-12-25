@@ -8,6 +8,7 @@ import { Toggle } from '@/ui/components/primitives';
 import { logError } from '@/utils/logger.js';
 import { parseStringRecord } from '@/utils/storage/rmw.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { DEFAULT_PRIMARY_COLOR } from '@/utils/theme/color-utils.js';
 import type { Address } from '@/utils/types.js';
 import { toastStore } from '@/utils/ui/toastStore.js';
 
@@ -32,8 +33,8 @@ function sanitizedColors(value: unknown): Record<string, string> {
 }
 
 function colorFor(address: Address): string {
-  const stored = addressColors[address.id] || addressColors[address.address];
-  return stored && HEX_COLOR.test(stored) ? stored : '#4c662b';
+  const stored = addressColors[address.id];
+  return stored && HEX_COLOR.test(stored) ? stored : DEFAULT_PRIMARY_COLOR;
 }
 
 onMount(() => {
@@ -63,12 +64,11 @@ onMount(() => {
 
 async function saveColor(address: Address, color: string) {
   if (!HEX_COLOR.test(color)) return;
-  const key = address.id || address.address;
+  const key = address.id;
   savingIds = new Set(savingIds).add(key);
   try {
     addressColors = await updateAddressColors((current) => {
       const next = { ...current, [key]: color };
-      if (address.id) delete next[address.address];
       return next;
     });
   } catch (error) {
@@ -110,7 +110,6 @@ async function toggleColors(enabled: boolean) {
         </button>
       {/if}
       <div class="space-y-1">
-        <h1 class="text-xl font-semibold text-md-on-surface">{$t('preferences.perAddressAccent')}</h1>
         <p class="text-sm text-md-on-surface/65">{$t('preferences.perAddressAccentDescription')}</p>
       </div>
     </header>

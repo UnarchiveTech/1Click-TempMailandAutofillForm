@@ -1,6 +1,12 @@
+import { withMailPurgeReviews, withMailStateJournal } from '@/features/automation/read-journal.js';
 import { getCachedLocale, t } from '@/utils/i18n/i18n-utils.js';
 import { logError } from '@/utils/logger.js';
-import { getEmailMaps, resolveBagKey, setLogicalEmailMaps } from '@/utils/storage/storage-keys.js';
+import { withLock } from '@/utils/mutex.js';
+import {
+  getEmailMaps,
+  resolveBagKey,
+  setLogicalEmailMapsUnlockedForLockedCaller,
+} from '@/utils/storage/storage-keys.js';
 import { timeAgo } from '@/utils/time/time-format.js';
 import type { Address, Email } from '@/utils/types.js';
 
@@ -90,42 +96,46 @@ export async function restoreArchivedAddress(
       }
     }
 
-    // 2. Move email from archivedEmails map back to storedEmails map in storage
-    const { storedEmails = {}, archivedEmails = {} } = await getEmailMaps();
+    // Move and enqueue the restore against one locked snapshot.
+    await withMailStateJournal((journalPatch) =>
+      withLock('emails_storage_lock', async () => {
+        const { storedEmails = {}, archivedEmails = {} } = await getEmailMaps();
+        const archivedKey = resolveBagKey(archivedEmails, address);
+        const storedKey = resolveBagKey(storedEmails, address);
+        const archivedList = archivedEmails[archivedKey] || [];
+        const storedList = storedEmails[storedKey] || [];
+        const found = archivedList.find((item) => item.id === rawId);
+        if (!found) return;
 
-    // Resolve case-insensitively: a casing drift must not split the mailbox
-    // across two keys (restoring under a second key would orphan the original).
-    const archivedKey = resolveBagKey(archivedEmails, address);
-    const storedKey = resolveBagKey(storedEmails, address);
-    const archivedList = archivedEmails[archivedKey] || [];
-    const storedList = storedEmails[storedKey] || [];
+        const remaining = archivedList.filter((item) => item.id !== rawId);
+        if (remaining.length) archivedEmails[archivedKey] = remaining;
+        else delete archivedEmails[archivedKey];
 
-    // Filter from archived list using raw storage ID
-    const updatedArchived = archivedList.filter((e) => e.id !== rawId);
-    archivedEmails[archivedKey] = updatedArchived;
-    if (updatedArchived.length === 0) {
-      delete archivedEmails[archivedKey];
-    }
-
-    // Add to stored list
-    const foundEmail = archivedList.find((e) => e.id === rawId);
-    if (foundEmail) {
-      const restoredEmail: Email = {
-        ...foundEmail,
-        archived: false,
-        local_archived: false,
-      };
-      // Delete archived metadata
-      delete restoredEmail.archived_at;
-      delete restoredEmail.local_archived_at;
-
-      if (!storedList.some((e) => e.id === rawId)) {
-        storedList.push(restoredEmail);
-        storedEmails[storedKey] = storedList;
-      }
-    }
-
-    await setLogicalEmailMaps(storedEmails, archivedEmails);
+        const stateAt = crypto.randomUUID();
+        const shouldMove = !storedList.some((item) => item.id === rawId);
+        if (shouldMove) {
+          const restored: Email = {
+            ...found,
+            archived: false,
+            local_archived: false,
+            local_automation_state: stateAt,
+          };
+          delete restored.archived_at;
+          delete restored.local_archived_at;
+          storedEmails[storedKey] = [...storedList, restored];
+        }
+        await setLogicalEmailMapsUnlockedForLockedCaller(
+          storedEmails,
+          archivedEmails,
+          undefined,
+          journalPatch(
+            shouldMove && !found.local_deleted
+              ? [{ address, emailId: rawId, trigger: 'mail.restored', stateAt }]
+              : []
+          )
+        );
+      })
+    );
 
     // 3. Update UI state - filter by the compound UI key
     setters.setArchivedEmails(state.archivedEmails.filter((e) => e.id !== email.id));
@@ -160,20 +170,24 @@ export async function deleteArchivedEmail(
       return;
     }
 
-    const { archivedEmails = {}, storedEmails = {} } = await getEmailMaps();
-
-    const archivedKey = resolveBagKey(archivedEmails, address);
-    const archivedList = archivedEmails[archivedKey] || [];
-    const updatedArchived = archivedList.filter((e) => e.id !== rawId);
-    archivedEmails[archivedKey] = updatedArchived;
-    if (updatedArchived.length === 0) {
-      delete archivedEmails[archivedKey];
-    }
-
-    // One read of both maps: a second getEmailMaps() between the archive
-    // mutation and the write could re-read a bag another flow just changed
-    // and drop this delete on the floor (or resurrect a concurrent edit).
-    await setLogicalEmailMaps(storedEmails, archivedEmails);
+    await withMailPurgeReviews((reviewPatch) =>
+      withLock('emails_storage_lock', async () => {
+        const { archivedEmails = {}, storedEmails = {} } = await getEmailMaps();
+        const archivedKey = resolveBagKey(archivedEmails, address);
+        const archivedList = archivedEmails[archivedKey] || [];
+        const removed = archivedList.filter((item) => item.id === rawId);
+        if (!removed.length) return;
+        const remaining = archivedList.filter((item) => item.id !== rawId);
+        if (remaining.length) archivedEmails[archivedKey] = remaining;
+        else delete archivedEmails[archivedKey];
+        await setLogicalEmailMapsUnlockedForLockedCaller(
+          storedEmails,
+          archivedEmails,
+          undefined,
+          reviewPatch([{ address, emails: removed }])
+        );
+      })
+    );
     // Filter UI state by the compound key
     setters.setArchivedEmails(state.archivedEmails.filter((e) => e.id !== email.id));
     setters.setShowToast(await t('toasts.archivedEmailDeleted'));

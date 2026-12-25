@@ -3,14 +3,14 @@
 # week - review majors carefully (see the Actions-bump conventions in AGENTS.md).
 version: 2
 updates:
-  - package-ecosystem: 'github-actions'
-    directory: '/'
+  - package-ecosystem: "github-actions"
+    directory: "/"
     schedule:
-      interval: 'weekly'
-      day: 'sunday'
+      interval: "weekly"
+      day: "sunday"
     groups:
       github-actions:
         patterns:
-          - '*'
+          - "*"
     labels:
-      - 'ci'
+      - "ci"

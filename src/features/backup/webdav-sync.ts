@@ -457,8 +457,7 @@ export interface WebDAVSettings {
   /**
    * Master on/off for the WebDAV backup feature. Turning it off disables the
    * scheduled alarm (autoBackup is force-cleared) while KEEPING the connection
-   * details so re-enabling is one toggle away. Legacy records without this
-   * field default to enabled when a server URL is present.
+   * details so re-enabling is one toggle away.
    */
   enabled?: boolean;
   /** Scheduled auto-backup via browser.alarms. */
@@ -467,9 +466,9 @@ export interface WebDAVSettings {
   autoBackupIntervalDays?: number;
 }
 
-/** Whether the master feature toggle is on (legacy records: on when URL set). */
+/** Whether the master feature toggle is on. */
 export function isWebDAVEnabled(settings: WebDAVSettings): boolean {
-  return settings.enabled === true || (settings.enabled === undefined && !!settings.url);
+  return settings.enabled === true;
 }
 
 /** Settings as they should be re-persisted when the feature is toggled off. */
@@ -492,8 +491,7 @@ export async function loadWebDAVSettings(): Promise<WebDAVSettings> {
       passwordEnc: typeof s.passwordEnc === 'string' ? s.passwordEnc : undefined,
       backupPasswordEnc: typeof s.backupPasswordEnc === 'string' ? s.backupPasswordEnc : undefined,
       allowInsecureHttp: s.allowInsecureHttp === true,
-      // Legacy records never wrote `enabled`; treat a configured URL as enabled.
-      enabled: s.enabled === undefined ? !!s.url : s.enabled === true,
+      enabled: s.enabled === true,
       autoBackup: s.autoBackup === true,
       autoBackupIntervalDays:
         typeof s.autoBackupIntervalDays === 'number' && s.autoBackupIntervalDays > 0
@@ -514,10 +512,8 @@ export async function loadWebDAVSettings(): Promise<WebDAVSettings> {
 export async function saveWebDAVSettings(
   settings: WebDAVSettings & { password?: string; backupPassword?: string }
 ): Promise<WebDAVSettings> {
-  // The master toggle defaults to "enabled when a URL is present" when the
-  // caller does not pass it explicitly - that mirrors pre-`enabled` behaviour
-  // (any saved URL meant the feature was on). The settings UI always passes an
-  // explicit value when the user flips the master switch.
+  // A new connection defaults to enabled when a URL is supplied. Persist the
+  // explicit flag so reads never infer a setting from older stored data.
   const hasUrl = !!(settings.url || '').trim();
   const next: WebDAVSettings = {
     url: (settings.url || '').trim(),

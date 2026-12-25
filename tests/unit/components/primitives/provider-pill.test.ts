@@ -40,17 +40,22 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 
 const { renderComponent, cleanupDom } = await import('../../helpers/svelte-harness.js');
+const { __resetFaviconMemoryMirrorForTests } = await import('@/utils/ui/favicon.js');
 
 describe('ProviderPill (DOM)', () => {
   beforeEach(() => {
     cleanupDom();
+    // A failed earlier mount now intentionally persists the negative-cache backoff.
+    // Each request-routing case needs an independent browser storage fixture.
+    for (const key of Object.keys(storage)) delete storage[key];
+    __resetFaviconMemoryMirrorForTests();
     faviconRequests.length = 0;
   });
 
   test('renders the provider name with the instance display name in brackets', async () => {
     const { target } = await renderComponent('src/ui/components/primitives/ProviderPill.svelte', {
       provider: 'burner',
-      instanceUrl: 'https://alphac.qzz.io/api/v2',
+      instanceUrl: 'https://alphac.qd.je/api/v2',
     });
 
     expect(target.textContent).toContain('Burner.kiwi');
@@ -77,11 +82,11 @@ describe('ProviderPill (DOM)', () => {
   test('favicon fetch uses the instance host and keeps the fallback when fetch fails', async () => {
     const { target } = await renderComponent('src/ui/components/primitives/ProviderPill.svelte', {
       provider: 'burner',
-      instanceUrl: 'https://alphac.qzz.io/api/v2',
+      instanceUrl: 'https://alphac.qd.je/api/v2',
     });
 
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(faviconRequests).toContain('https://alphac.qzz.io/favicon.ico');
+    expect(faviconRequests).toContain('https://alphac.qd.je/favicon.ico');
     expect(target.querySelector('img')).toBeNull();
     expect(target.textContent).toContain('Burner.kiwi');
   });

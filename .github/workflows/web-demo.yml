@@ -1,10 +1,10 @@
 name: Build and deploy interactive demo
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
   workflow_dispatch:
 
 permissions:
@@ -18,17 +18,47 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      SITE_SLUG: ${{ vars.SITE_SLUG || 'temp-mail' }}
+      SITE_PREVIOUS_SLUGS: ${{ vars.SITE_PREVIOUS_SLUGS }}
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run audit
+      - name: Restore audit verdict cache
+        if: github.event_name == 'workflow_dispatch'
+        # Exact-commit key: only a re-run of this commit can hit (new commits
+        # miss). Entries are validated against the tree fingerprint inside the
+        # runner, so even a restored stale cache is a miss, never a skipped gate.
+        uses: actions/cache@v6
+        with:
+          path: .cache/audit
+          key: audit-${{ runner.os }}-${{ github.sha }}
+      # PR and main-push callers already require validation of this checkout.
+      - name: Type check manual deployment
+        if: github.event_name == 'workflow_dispatch'
+        run: bun run typecheck
+      - name: Size the audit pool to the runner
+        if: github.event_name == 'workflow_dispatch'
+        # Audit gates are independent Bun processes; overlap them, but never
+        # past the runner's own cores (the runner defaults to min(4, cores)
+        # when this is unset - the step makes the value explicit and logged).
+        run: |
+          cores="$(nproc)"
+          if [ "$cores" -gt 4 ]; then cores=4; fi
+          echo "AUDIT_CONCURRENCY=$cores" >> "$GITHUB_ENV"
+      - name: Audit manual deployment
+        if: github.event_name == 'workflow_dispatch'
+        run: bun run audit
       - run: bun run build:web-demo
       - run: bun x playwright install --with-deps chromium firefox webkit
       - run: bun run test:web-demo
+      - name: Test offline demo mail
+        run: bun run test:web-demo offline-mail.e2e.ts
+        env:
+          DEMO_OFFLINE: "1"
       - uses: actions/upload-artifact@v7
         with:
           name: web-demo

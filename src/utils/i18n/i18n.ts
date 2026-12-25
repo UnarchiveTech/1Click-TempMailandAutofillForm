@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
-import { getLocaleFromNavigator, init, locale, register } from 'svelte-i18n';
+import { getLocaleFromNavigator, init, locale, register, waitLocale } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import { preloadTranslations as preloadTimeTranslations } from '@/utils/i18n/i18n-background.js';
 import { persistLocale, preloadTranslations, setCachedLocale } from '@/utils/i18n/i18n-utils.js';
 
 export { getLocaleFromNavigator };
@@ -21,6 +22,9 @@ const LOCALE_LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   th: () => import('../../locales/th.json'),
 };
 
+/** Language pickers derive availability from the actual registered loaders. */
+export const SUPPORTED_LOCALE_CODES = Object.keys(LOCALE_LOADERS);
+
 // Track which locales have been registered to avoid duplicate register() calls
 const registeredLocales = new Set<string>();
 
@@ -34,11 +38,10 @@ function ensureLocaleRegistered(code: string): void {
 
 // Map full browser locale codes to our supported language codes
 function mapLocale(browserLocale: string): string {
-  const supportedLocales = ['en', 'es', 'fr', 'de', 'ja', 'zh', 'ar', 'th'];
   const langCode = browserLocale.split(/[-_]/)[0].toLowerCase();
 
   // Direct match
-  if (supportedLocales.includes(langCode)) {
+  if (SUPPORTED_LOCALE_CODES.includes(langCode)) {
     return langCode;
   }
 
@@ -87,72 +90,48 @@ init({
   initialLocale: initialLocale,
 });
 
-// Asynchronously apply the stored preferred locale on startup so returning
-// users don't see a flash of the wrong text direction / language.
-// Reads BOTH `preferredLanguage` (LanguageSwitcher legacy) and `locale`.
-if (browser?.storage?.local) {
-  void (async () => {
-    try {
-      const result = (await browser.storage.local.get(['locale', 'preferredLanguage'])) as {
-        locale?: string;
-        preferredLanguage?: string;
-      };
-      const stored = result.preferredLanguage || result.locale;
-      if (typeof stored === 'string' && stored) {
-        const mapped = mapLocale(stored);
-        if (mapped !== initialLocale) {
-          await setLanguage(mapped);
-        } else {
-          // Still sync storage keys + content-script cache even if codes match
-          try {
-            setCachedLocale(mapped);
-            await persistLocale(mapped);
-            await preloadTranslations(mapped);
-          } catch {
-            /* non-critical */
-          }
-        }
-      }
-    } catch {
-      // Storage not available yet (e.g. early service-worker startup) - the
-      // navigator-based default remains in place.
+let localeRevision = 0;
+
+async function applyStoredLanguage(): Promise<void> {
+  const revision = ++localeRevision;
+  try {
+    const stored = await browser.storage.local.get(['locale', 'preferredLanguage']);
+    const value = stored.preferredLanguage || stored.locale;
+    const code = mapLocale(typeof value === 'string' ? value : initialLocale);
+    if (revision !== localeRevision) return;
+    await loadLocale(code);
+    if (revision !== localeRevision) return;
+    setCachedLocale(code);
+    locale.set(code);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dir = isRTL(code) ? 'rtl' : 'ltr';
+      document.documentElement.lang = code;
     }
-  })();
+  } catch {
+    // Keep the current language if storage or a locale chunk is unavailable.
+  }
+}
+
+if (browser?.storage?.local) {
+  browser.storage.onChanged?.addListener((changes, area) => {
+    if (area === 'local' && (changes.preferredLanguage || changes.locale))
+      void applyStoredLanguage();
+  });
+  void applyStoredLanguage();
 }
 
 export { locale };
 
-/**
- * Load a specific locale on-demand. Registers the locale with svelte-i18n
- * if not already registered, then reinitializes.
- */
 export async function loadLocale(newLocale: string): Promise<void> {
-  const mapped = mapLocale(newLocale);
-  ensureLocaleRegistered(mapped);
-  await init({
-    fallbackLocale: 'en',
-    initialLocale: mapped,
-  });
+  const code = mapLocale(newLocale);
+  ensureLocaleRegistered(code);
+  await Promise.all([waitLocale(code), preloadTranslations(code), preloadTimeTranslations(code)]);
 }
 
-export async function setLanguage(newLocale: string) {
-  const mapped = mapLocale(newLocale);
-  await loadLocale(mapped);
-  // Set after init so the store reflects the new locale regardless of what
-  // svelte-i18n's internal resolution picked.
-  locale.set(mapped);
-  if (typeof document !== 'undefined') {
-    document.documentElement.dir = isRTL(mapped) ? 'rtl' : 'ltr';
-    document.documentElement.lang = mapped;
-  }
-  // Persist BOTH keys so content scripts, background, and UI stay in sync.
-  try {
-    setCachedLocale(mapped);
-    await persistLocale(mapped);
-    await preloadTranslations(mapped);
-  } catch {
-    /* non-critical */
-  }
+export async function setLanguage(newLocale: string): Promise<void> {
+  const code = mapLocale(newLocale);
+  await persistLocale(code);
+  await applyStoredLanguage();
 }
 
 export function getCurrentLocale(): string {

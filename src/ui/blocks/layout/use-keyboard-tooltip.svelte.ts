@@ -1,6 +1,8 @@
 import { createShortcutDiscovery } from '@/features/keyboard-shortcuts/shortcut-discovery.js';
 import {
   handleKeydown as handleKeydownAction,
+  matchesKeybinding,
+  normalizeKeybindings,
   type ShortcutsCallbacks,
 } from '@/features/keyboard-shortcuts/shortcuts.js';
 import type { View } from '@/features/types/view-types.js';
@@ -94,6 +96,13 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
         return true;
       }
     }
+    const mailboxSearchButton = document.querySelector<HTMLButtonElement>(
+      '[data-mailbox-open-search]'
+    );
+    if (mailboxSearchButton && !mailboxSearchButton.disabled) {
+      mailboxSearchButton.click();
+      return true;
+    }
     return false;
   }
 
@@ -151,15 +160,20 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
       // shell's boolean list. Their rendered modal semantics cover them too.
       document.querySelector('[aria-modal="true"]:not([hidden])') !== null;
 
-    if (event.key !== '?' && event.key !== 'Shift') discovery.cancel();
+    const bindings = normalizeKeybindings(get.keybindings());
+    if (
+      !matchesKeybinding(event, bindings.shortcutHelp) &&
+      event.key !== 'Shift' &&
+      event.key !== 'Control' &&
+      event.key !== 'Alt' &&
+      event.key !== 'Meta'
+    )
+      discovery.cancel();
     if (
       !isInput &&
       !modalOpen &&
       !event.isComposing &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      event.key === '?'
+      matchesKeybinding(event, bindings.shortcutHelp)
     ) {
       event.preventDefault();
       discovery.press(event.code);
@@ -170,10 +184,8 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
     if (
       !isInput &&
       !modalOpen &&
-      event.key === '/' &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
+      !event.isComposing &&
+      matchesKeybinding(event, bindings.searchShortcut)
     ) {
       event.preventDefault();
       if (!focusAppSearch()) {
@@ -195,9 +207,8 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
     if (
       !isInput &&
       !modalOpen &&
-      (event.key === 'k' || event.key === 'K') &&
-      (event.ctrlKey || event.metaKey) &&
-      !event.altKey
+      !event.isComposing &&
+      matchesKeybinding(event, bindings.commandPalette)
     ) {
       event.preventDefault();
       set.setCommandPaletteOpen(!get.commandPaletteOpen());
@@ -210,10 +221,7 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
       !isInput &&
       !modalOpen &&
       !event.isComposing &&
-      (event.key === 'p' || event.key === 'P') &&
-      (event.ctrlKey || event.metaKey) &&
-      event.shiftKey &&
-      !event.altKey
+      matchesKeybinding(event, bindings.commandPaletteAlt)
     ) {
       event.preventDefault();
       set.setCommandPaletteOpen(!get.commandPaletteOpen());
@@ -225,10 +233,7 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
       !isInput &&
       !modalOpen &&
       !event.isComposing &&
-      (event.key === 's' || event.key === 'S') &&
-      (event.ctrlKey || event.metaKey) &&
-      event.shiftKey &&
-      !event.altKey &&
+      matchesKeybinding(event, bindings.toggleSplitPane) &&
       deps.toggleSplitPane
     ) {
       event.preventDefault();
@@ -243,10 +248,7 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
       !isInput &&
       !modalOpen &&
       !event.isComposing &&
-      (event.key === 'a' || event.key === 'A') &&
-      (event.ctrlKey || event.metaKey) &&
-      !event.shiftKey &&
-      !event.altKey
+      matchesKeybinding(event, bindings.selectAll)
     ) {
       const target = chooseKeyboardTarget(publishedSelections(), {
         fallback: selectionKeyboardTarget(),
@@ -264,10 +266,8 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
       !isInput &&
       !modalOpen &&
       !event.isComposing &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      (event.key === 'Delete' || event.key === 'Backspace')
+      (matchesKeybinding(event, bindings.deleteSelection) ||
+        matchesKeybinding(event, bindings.deleteSelectionAlt))
     ) {
       const target = chooseKeyboardTarget(publishedSelections(), {
         fallback: selectionKeyboardTarget(),
@@ -304,13 +304,14 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
         },
         navigateMessageList,
       },
-      get.keybindings()
+      bindings
     );
   }
 
   // --- Global tooltip logic ---
   let tooltipTimeout: ReturnType<typeof setTimeout> | null = null;
   let hoveredElement: HTMLElement | null = null;
+  let tooltipObserver: MutationObserver | null = null;
 
   function handleMouseOver(e: MouseEvent) {
     const target = (e.target as HTMLElement).closest('[title], [data-tooltip]') as HTMLElement;
@@ -329,10 +330,14 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
 
     if (!text) return;
 
-    const isMultiline = text.includes('\n');
-    const align: 'center' | 'start' = isMultiline ? 'start' : 'center';
-
-    tooltipTimeout = setTimeout(() => {
+    const update = () => {
+      if (hoveredElement !== target || !target.isConnected) return;
+      const text = target.getAttribute('data-tooltip') || '';
+      if (!text) {
+        clearTooltip();
+        return;
+      }
+      const align: 'center' | 'start' = text.includes('\n') ? 'start' : 'center';
       const rect = target.getBoundingClientRect();
       const isRtl =
         typeof window !== 'undefined' && window.getComputedStyle(target).direction === 'rtl';
@@ -348,6 +353,13 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
         y: rect.bottom + 6,
         align,
       });
+    };
+    tooltipTimeout = setTimeout(() => {
+      update();
+      if (hoveredElement !== target) return;
+      // Timestamps/countdowns can change while the pointer remains still.
+      tooltipObserver = new MutationObserver(update);
+      tooltipObserver.observe(target, { attributes: true, attributeFilter: ['data-tooltip'] });
     }, 400);
   }
 
@@ -358,6 +370,8 @@ export function createKeyboardTooltipController(deps: KeyboardTooltipDeps) {
   }
 
   function clearTooltip() {
+    tooltipObserver?.disconnect();
+    tooltipObserver = null;
     if (tooltipTimeout) {
       clearTimeout(tooltipTimeout);
       tooltipTimeout = null;

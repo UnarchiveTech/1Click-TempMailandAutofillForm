@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo · Sign up - Commerce</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #140f12;
+        --card: #22181c;
+        --text: #f6ecef;
+        --muted: #b49aa3;
+        --primary: #ff7a9a;
+        --primary-ink: #3a0d1a;
+        --border: #3a2a30;
+        --input: #120d10;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #faf4f6;
+          --card: #fff;
+          --text: #2a151c;
+          --muted: #7a5a64;
+          --primary: #c2185b;
+          --primary-ink: #fff;
+          --border: #ecd5dc;
+          --input: #fff8fa;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        justify-content: center;
+        padding: 32px 16px;
+      }
+      .panel {
+        width: min(520px, 100%);
+      }
+      header h1 {
+        margin: 0 0 6px;
+        font-size: 1.55rem;
+      }
+      header p {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      form {
+        display: grid;
+        gap: 4px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 20px;
+      }
+      label {
+        font-size: 0.75rem;
+        font-weight: 650;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+      input,
+      select {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--input);
+        color: var(--text);
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      button {
+        margin-top: 14px;
+        padding: 12px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--primary);
+        color: var(--primary-ink);
+        font-weight: 750;
+        cursor: pointer;
+      }
+      .foot {
+        margin-top: 12px;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="panel">
+      <header>
+        <h1>Sign up to continue</h1>
+        <p>Commerce-style form with phone + country - good for full identity Autofill.</p>
+      </header>
+      <form id="shop" autocomplete="off">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" required />
+        <div class="grid2">
+          <div>
+            <label for="fn">First name</label>
+            <input id="fn" name="firstName" type="text" />
+          </div>
+          <div>
+            <label for="ln">Last name</label>
+            <input id="ln" name="lastName" type="text" />
+          </div>
+        </div>
+        <label for="phone">Phone</label>
+        <input id="phone" name="phone" type="tel" placeholder="+1 …" />
+        <label for="country">Country</label>
+        <select id="country" name="country">
+          <option value="">Select…</option>
+          <option value="US">United States</option>
+          <option value="DE">Germany</option>
+          <option value="IN">India</option>
+          <option value="JP">Japan</option>
+        </select>
+        <label for="pw">Password</label>
+        <input id="pw" name="password" type="password" autocomplete="new-password" required />
+        <label for="pw2">Confirm password</label>
+        <input id="pw2" name="passwordConfirm" type="password" autocomplete="new-password" required />
+        <button type="submit">Create free account</button>
+      </form>
+      <p class="foot">Extension demo - Autofill All should sit near the “Sign up” heading, not this button.</p>
+    </div>
+    <script>
+      document.getElementById('shop').addEventListener('submit', (e) => {
+        e.preventDefault();
+        console.log('[1Click demo] signup-checkout', Object.fromEntries(new FormData(e.target)));
+        alert('Demo only - checkout signup not sent.');
+      });
+    </script>
+  </body>
+</html>

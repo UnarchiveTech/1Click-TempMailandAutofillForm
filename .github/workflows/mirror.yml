@@ -1,0 +1,51 @@
+name: Mirror GitHub repository
+
+on:
+  push:
+    branches: [main]
+    tags: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    if: >-
+      github.ref_protected &&
+      ((github.event_name == 'push' && !github.event.deleted) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - host: gitlab.com
+            repo_var: GITLAB_REPO
+            token_secret: GITLAB_TOKEN
+          - host: codeberg.org
+            repo_var: CODEBERG_REPO
+            token_secret: CODEBERG_TOKEN
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sync to ${{ matrix.target.host }}
+        env:
+          MIRROR_SOURCE_HOST: github.com
+          MIRROR_SOURCE_REPO: github.com/${{ github.repository }}.git
+          MIRROR_SOURCE_USER: x-access-token
+          MIRROR_SOURCE_TOKEN: ${{ github.token }}
+          MIRROR_TARGET_HOST: ${{ matrix.target.host }}
+          MIRROR_TARGET_REPO: ${{ vars[matrix.target.repo_var] }}
+          MIRROR_TARGET_USER: ${{ matrix.target.host == 'gitlab.com' && 'oauth2' || vars.CODEBERG_USERNAME }}
+          MIRROR_TARGET_TOKEN: ${{ secrets[matrix.target.token_secret] }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            node scripts/mirror-repository.mjs outbound --reconcile
+          else
+            node scripts/mirror-repository.mjs outbound "$GITHUB_REF" "$GITHUB_SHA"
+          fi

@@ -4,7 +4,8 @@
  */
 import { copyToClipboardFromBackground } from '@/utils/clipboard/clipboard.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
-import { withLock } from '@/utils/mutex.js';
+import { logWarn } from '@/utils/logger.js';
+import { withAddressLock, withLock } from '@/utils/mutex.js';
 import { createBrowserNotification } from '@/utils/notifications/notification-permission.js';
 import { playNotificationSoundIfEnabled } from '@/utils/notifications/notification-sound.js';
 import { maybeAutoCopyOtp } from '@/utils/otp/otp-auto-copy.js';
@@ -12,13 +13,13 @@ import { updateStoredObject } from '@/utils/storage/rmw.js';
 import {
   getEmailMaps,
   getStoredEmailsForAddress,
-  setLogicalEmailMaps,
   setLogicalEmailMapsUnlockedForLockedCaller,
   setStoredEmailsForAddress,
   updateAddresses,
 } from '@/utils/storage/storage-keys.js';
 import { arrayOrEmpty } from '@/utils/storage/storage-shape-guards.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeAreaOf, removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
+import { markAddressMutation } from '@/utils/storage/undo-generation.js';
 import type { Address, Email } from '@/utils/types.js';
 
 export const DEMO_INBOX_ID = 'demo-inbox-1';
@@ -27,6 +28,7 @@ export const MAX_DEMO_INBOXES = 8;
 
 const SNAPSHOT_KEY = 'realModeSnapshot_v1';
 const USER_DATA_SNAPSHOT_KEY = 'realModeUserDataSnapshot_v1';
+const DEMO_ENTRY_PENDING_KEY = 'demoModeEntryPending_v1';
 const DEMO_SHOWCASE_TAB_IDS_KEY = 'demoShowcaseTabIds';
 
 /**
@@ -194,8 +196,6 @@ function buildDemoBag(index: number, username?: string): Address {
     autoExtend: index % 2 === 0,
     createdAt: now - (index + 1) * 3600_000,
     expiresAt: now + (24 - index) * 3600_000,
-    sidToken: `demo-token-${index + 1}`,
-    token: `demo-token-${index + 1}`,
     renewalCount: index === 0 ? 2 : 0,
   };
 }
@@ -230,6 +230,21 @@ export async function setDemoMode(ext: Browser, enabled: boolean): Promise<void>
 }
 
 export async function enterDemoMode(ext: Browser): Promise<void> {
+  await withAddressLock(() =>
+    withLock('vault_rekey_lock', () =>
+      withLock('emails_storage_lock', () => enterDemoModeUnlocked(ext))
+    )
+  );
+}
+
+async function enterDemoModeUnlocked(ext: Browser): Promise<void> {
+  const state = await ext.storage.local.get(['demoMode', DEMO_ENTRY_PENDING_KEY]);
+  if (state.demoMode === true && state[DEMO_ENTRY_PENDING_KEY] !== true) return;
+  await markAddressMutation(ext.storage.local);
+  await writeWithRetry(
+    { demoModeSession_v1: crypto.randomUUID(), [DEMO_ENTRY_PENDING_KEY]: true },
+    { area: ext.storage.local }
+  );
   const existing = (await ext.storage.local.get([
     'demoMode',
     SNAPSHOT_KEY,
@@ -258,7 +273,7 @@ export async function enterDemoMode(ext: Browser): Promise<void> {
 
   // Only snapshot real data if we are not already in demo (avoid overwriting real snapshot)
   if (!existing.demoMode) {
-    if (!existing[USER_DATA_SNAPSHOT_KEY]) {
+    if (!existing[USER_DATA_SNAPSHOT_KEY] || state[DEMO_ENTRY_PENDING_KEY] === true) {
       await writeWithRetry({
         [USER_DATA_SNAPSHOT_KEY]: {
           identities: existing.identities || [],
@@ -321,7 +336,9 @@ export async function enterDemoMode(ext: Browser): Promise<void> {
       : null,
     demoReceiveIndex: 0,
   });
-  await setLogicalEmailMaps(storedEmails, {});
+  await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, {}, undefined, {
+    [DEMO_ENTRY_PENDING_KEY]: false,
+  });
 
   // Open in-extension signup showcase pages so Autofill can be demonstrated
   try {
@@ -396,6 +413,36 @@ export async function openDemoSignupShowcase(ext: Browser): Promise<void> {
 
 /** Exit demo: restore real snapshot if present. */
 export async function exitDemoMode(ext: Browser): Promise<void> {
+  await withAddressLock(() =>
+    withLock('vault_rekey_lock', () =>
+      withLock('emails_storage_lock', () => exitDemoModeUnlocked(ext))
+    )
+  );
+}
+
+async function exitDemoModeUnlocked(ext: Browser): Promise<void> {
+  const state = await ext.storage.local.get([
+    'demoMode',
+    DEMO_ENTRY_PENDING_KEY,
+    SNAPSHOT_KEY,
+    USER_DATA_SNAPSHOT_KEY,
+  ]);
+  if (state.demoMode !== true && state[DEMO_ENTRY_PENDING_KEY] === true) {
+    await removeWithRetry(
+      [DEMO_ENTRY_PENDING_KEY, SNAPSHOT_KEY, USER_DATA_SNAPSHOT_KEY],
+      removeAreaOf(ext)
+    );
+    return;
+  }
+  if (
+    state.demoMode === false &&
+    !state[DEMO_ENTRY_PENDING_KEY] &&
+    !state[SNAPSHOT_KEY] &&
+    !state[USER_DATA_SNAPSHOT_KEY]
+  )
+    return;
+  await markAddressMutation(ext.storage.local);
+  await writeWithRetry({ demoModeSession_v1: crypto.randomUUID() }, { area: ext.storage.local });
   try {
     const tabsApi = (
       ext as unknown as {
@@ -441,10 +488,11 @@ export async function exitDemoMode(ext: Browser): Promise<void> {
       latestOtp: snapshot.latestOtp ?? null,
       selectedEmail: snapshot.selectedEmail,
     });
-    await setLogicalEmailMaps(snapshot.storedEmails || {}, snapshot.archivedEmails || {});
+    await setLogicalEmailMapsUnlockedForLockedCaller(
+      snapshot.storedEmails || {},
+      snapshot.archivedEmails || {}
+    );
     await restoreDemoUserData(ext);
-    await writeWithRetry({ demoMode: false });
-    await ext.storage.local.remove([SNAPSHOT_KEY, USER_DATA_SNAPSHOT_KEY]);
   } else {
     // No snapshot (edge case): clear demo bag only. Demo bags are keyed by
     // ADDRESS, and createDemoAddress derives the address from the caller's
@@ -467,23 +515,41 @@ export async function exitDemoMode(ext: Browser): Promise<void> {
     });
     const isDemoBagKey = (k: string): boolean =>
       demoAddresses.has(k) || (k.endsWith('@example.com') && k.startsWith('demo.'));
-    await setLogicalEmailMaps(
+    await setLogicalEmailMapsUnlockedForLockedCaller(
       Object.fromEntries(Object.entries(storedEmails || {}).filter(([k]) => !isDemoBagKey(k))),
       Object.fromEntries(
         Object.entries(logical.archivedEmails || {}).filter(([k]) => !isDemoBagKey(k))
       )
     );
     await restoreDemoUserData(ext);
-    // The demo flag flips LAST: while it is still on the UI is a playground
-    // (which tolerates an empty inbox list), where the reverse order would list
-    // playground inboxes as if they were live mailboxes for a moment.
-    await writeWithRetry({ demoMode: false, latestOtp: null });
-    await ext.storage.local.remove(USER_DATA_SNAPSHOT_KEY);
+  }
+  // Retire the snapshots in the same commit as the mode change, so a queued
+  // duplicate exit cannot restore them again if later cleanup fails.
+  await writeWithRetry({
+    demoMode: false,
+    ...(!snapshot ? { latestOtp: null } : {}),
+    [SNAPSHOT_KEY]: null,
+    [USER_DATA_SNAPSHOT_KEY]: null,
+    [DEMO_ENTRY_PENDING_KEY]: false,
+  });
+  try {
+    await removeWithRetry(
+      [SNAPSHOT_KEY, USER_DATA_SNAPSHOT_KEY, DEMO_ENTRY_PENDING_KEY],
+      removeAreaOf(ext)
+    );
+  } catch (error) {
+    logWarn('Demo snapshot cleanup deferred', { error });
   }
 }
 
 /** Create a new demo inbox (max MAX_DEMO_INBOXES). Returns address or null if at cap. */
 export async function createDemoAddress(ext: Browser, emailUser?: string): Promise<string | null> {
+  return withAddressLock(() =>
+    withLock('vault_rekey_lock', () => createDemoAddressUnlocked(ext, emailUser))
+  );
+}
+
+async function createDemoAddressUnlocked(ext: Browser, emailUser?: string): Promise<string | null> {
   if (!(await isDemoMode(ext))) return null;
 
   // The cap, the bag index and the address-uniqueness walk are all decided
@@ -551,6 +617,10 @@ function parseDemoReceiveIndex(raw: unknown): number {
 }
 
 export async function simulateDemoReceive(ext: Browser): Promise<DemoSimulateResult | null> {
+  return withLock('vault_rekey_lock', () => simulateDemoReceiveUnlocked(ext));
+}
+
+async function simulateDemoReceiveUnlocked(ext: Browser): Promise<DemoSimulateResult | null> {
   const {
     demoMode,
     activeAddressId,

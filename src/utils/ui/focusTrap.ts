@@ -46,20 +46,23 @@ export function setupFocusTrap(
       return;
     }
 
-    if (e.shiftKey) {
-      if (activeElement === firstFocusable) {
-        e.preventDefault();
-        lastFocusable.focus();
-      }
-    } else {
-      if (activeElement === lastFocusable) {
-        e.preventDefault();
-        firstFocusable.focus();
-      }
-    }
+    // Safari can skip buttons in its native Tab sequence depending on the
+    // system keyboard setting. Move through the same visible controls in
+    // every engine so native traversal cannot escape before the last one.
+    const index = focusables.indexOf(activeElement as HTMLElement);
+    const next = (index + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length;
+    e.preventDefault();
+    focusables[next].focus();
   }
 
   element.addEventListener('keydown', trapFocus);
+  // Initial focus must not override a user who already reached a control,
+  // including an opener that immediately launches another portaled dialog.
+  let focusClaimed = element.contains(document.activeElement);
+  const claimFocus = () => {
+    focusClaimed = true;
+  };
+  element.addEventListener('focusin', claimFocus);
 
   // Focus the requested element (or the first focusable) on setup. Callers
   // that leave this default land focus on whatever comes first in DOM order -
@@ -69,6 +72,7 @@ export function setupFocusTrap(
   // some engine/AT combinations. The id is cleared alongside the keydown
   // listener in the single teardown below.
   const focusTimer = setTimeout(() => {
+    if (focusClaimed || element.contains(document.activeElement)) return;
     const target =
       options?.initialFocus && element.contains(options.initialFocus)
         ? options.initialFocus
@@ -79,5 +83,6 @@ export function setupFocusTrap(
   return () => {
     clearTimeout(focusTimer);
     element.removeEventListener('keydown', trapFocus);
+    element.removeEventListener('focusin', claimFocus);
   };
 }

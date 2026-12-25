@@ -3,7 +3,9 @@
  * Provides reactive email filtering with memoization for performance
  */
 
-import { emailLabelKeyForEmail } from '@/utils/email/email-label-key.js';
+import { emailBodyPreview } from '@/utils/email/body-preview.js';
+import { emailDisplayEvidence } from '@/utils/email/display-evidence.js';
+import { visibleEmailLabels } from '@/utils/email/virtual-email-labels.js';
 import { isRealOtp } from '@/utils/otp/otp-code.js';
 import { toMs } from '@/utils/time/time.js';
 import type { Email } from '@/utils/types.js';
@@ -63,6 +65,7 @@ export interface EmailFilterOptions {
   sortBy?: string;
   /** Message labels keyed by email id (mailbox search) */
   emailLabelsById?: Record<string, string[]>;
+  virtualLabelsByInbox?: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** Fallback inbox for a bag searched outside the currently selected mailbox. */
   defaultRecipient?: string;
 }
@@ -73,6 +76,9 @@ interface IndexedEmailText {
   fromNameSource: string;
   bodyPlainSource: string;
   bodySource: string;
+  htmlSource: string;
+  rawSource: string;
+  decodedSource: string;
   receivedAtSource: Email['received_at'];
   normalized: Partial<Record<'subject' | 'from' | 'fromName' | 'bodyPlain' | 'body', string>>;
   receivedAtMs: number;
@@ -98,6 +104,9 @@ function indexedEmailText(email: Email): IndexedEmailText | undefined {
   const fromNameSource = readTextField(email.from_name);
   const bodyPlainSource = readTextField(email.body_plain);
   const bodySource = readTextField(email.body);
+  const htmlSource = readTextField(email.body_html);
+  const rawSource = readTextField(email.raw_source);
+  const decodedSource = JSON.stringify(email.decodedTextFields ?? []);
   const receivedAtSource = email.received_at;
   const existing = emailTextIndex.get(email);
   if (
@@ -107,6 +116,9 @@ function indexedEmailText(email: Email): IndexedEmailText | undefined {
     existing.fromNameSource === fromNameSource &&
     existing.bodyPlainSource === bodyPlainSource &&
     existing.bodySource === bodySource &&
+    existing.htmlSource === htmlSource &&
+    existing.rawSource === rawSource &&
+    existing.decodedSource === decodedSource &&
     existing.receivedAtSource === receivedAtSource
   ) {
     return existing;
@@ -123,6 +135,9 @@ function indexedEmailText(email: Email): IndexedEmailText | undefined {
     fromNameSource,
     bodyPlainSource,
     bodySource,
+    htmlSource,
+    rawSource,
+    decodedSource,
     receivedAtSource,
     normalized: {},
     receivedAtMs: toMs(receivedAtSource),
@@ -135,17 +150,28 @@ function indexedEmailText(email: Email): IndexedEmailText | undefined {
 function normalizedField(
   entry: IndexedEmailText,
   field: 'subject' | 'from' | 'fromName' | 'bodyPlain' | 'body',
-  source: string
+  source: string | (() => string)
 ): string {
   const cached = entry.normalized[field];
   if (cached !== undefined) return cached;
-  const normalized = source.toLowerCase();
+  const normalized = (typeof source === 'function' ? source() : source).toLowerCase();
   if (emailTextIndexCodeUnits + normalized.length <= MAX_EMAIL_TEXT_INDEX_CODE_UNITS) {
     entry.normalized[field] = normalized;
     entry.codeUnits += normalized.length;
     emailTextIndexCodeUnits += normalized.length;
   }
   return normalized;
+}
+
+/** Cross-mailbox search receives raw storage records rather than display rows.
+ * Preserve body/plain matching and include complete decoded HTML/MIME when the
+ * raw record lacks its display body. Derive lazily, once per index entry.
+ */
+function searchBody(email: Email): string {
+  return (
+    readTextField(email.body) ||
+    (email.displayEvidence ? emailDisplayEvidence(email).body : emailBodyPreview(email))
+  );
 }
 
 /**
@@ -173,6 +199,7 @@ export function filterEmails(emails: Email[], options: EmailFilterOptions): Emai
     dateTo = '',
     sortBy = 'newest',
     emailLabelsById = {},
+    virtualLabelsByInbox,
     defaultRecipient = '',
   } = options;
 
@@ -206,21 +233,6 @@ export function filterEmails(emails: Email[], options: EmailFilterOptions): Emai
     // blob when there is no search query at all.
     let matchesSearch = true;
     if (normalizedSearchQuery) {
-      const labelEntry = emailLabelsById[emailLabelKeyForEmail(email, defaultRecipient)];
-      const storedLabels = (Array.isArray(labelEntry) ? labelEntry : []).join(' ');
-      const labelsField = (email as { labels?: unknown }).labels;
-      const tagsField = (email as { tags?: unknown }).tags;
-      const labelBlob = [
-        storedLabels,
-        (email as { label?: string }).label,
-        Array.isArray(labelsField) ? labelsField.join(' ') : '',
-        (email as { tag?: string }).tag,
-        Array.isArray(tagsField) ? tagsField.join(' ') : '',
-        (email as { emailLabel?: string }).emailLabel,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
       matchesSearch =
         (indexedText
           ? normalizedField(indexedText, 'subject', readTextField(email.subject))
@@ -239,10 +251,32 @@ export function filterEmails(emails: Email[], options: EmailFilterOptions): Emai
           : readTextField(email.body_plain).toLowerCase()
         ).includes(normalizedSearchQuery) ||
         (indexedText
-          ? normalizedField(indexedText, 'body', readTextField(email.body))
-          : readTextField(email.body).toLowerCase()
-        ).includes(normalizedSearchQuery) ||
-        (labelBlob.length > 0 && labelBlob.includes(normalizedSearchQuery));
+          ? normalizedField(indexedText, 'body', () => searchBody(email))
+          : searchBody(email).toLowerCase()
+        ).includes(normalizedSearchQuery);
+      if (!matchesSearch) {
+        const labelEntry = visibleEmailLabels(
+          email,
+          defaultRecipient,
+          emailLabelsById,
+          virtualLabelsByInbox
+        );
+        const storedLabels = (Array.isArray(labelEntry) ? labelEntry : []).join(' ');
+        const labelsField = (email as { labels?: unknown }).labels;
+        const tagsField = (email as { tags?: unknown }).tags;
+        const labelBlob = [
+          storedLabels,
+          (email as { label?: string }).label,
+          Array.isArray(labelsField) ? labelsField.join(' ') : '',
+          (email as { tag?: string }).tag,
+          Array.isArray(tagsField) ? tagsField.join(' ') : '',
+          (email as { emailLabel?: string }).emailLabel,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        matchesSearch = labelBlob.length > 0 && labelBlob.includes(normalizedSearchQuery);
+      }
     }
 
     // OTP-only filter (exclude the '------' placeholder that means "no code")
@@ -295,10 +329,13 @@ export function filterEmails(emails: Email[], options: EmailFilterOptions): Emai
       normalizedSelectedSenders.some((sender) => normalizedFrom.includes(sender));
 
     // Date range filter
-    const receivedAtMs = indexedText?.receivedAtMs ?? toMs(email.received_at);
-    const matchesDateRange =
-      (fromDateMs === undefined || receivedAtMs >= fromDateMs) &&
-      (toDateMs === undefined || receivedAtMs <= toDateMs);
+    let matchesDateRange = true;
+    if (fromDateMs !== undefined || toDateMs !== undefined) {
+      const receivedAtMs = indexedText?.receivedAtMs ?? toMs(email.received_at);
+      matchesDateRange =
+        (fromDateMs === undefined || receivedAtMs >= fromDateMs) &&
+        (toDateMs === undefined || receivedAtMs <= toDateMs);
+    }
 
     return (
       matchesSearch &&
@@ -318,8 +355,8 @@ export function filterEmails(emails: Email[], options: EmailFilterOptions): Emai
     );
   });
 
-  // Always copy before sort so we never mutate a shared array reference
-  const sorted = [...filtered];
+  // filter() already created a new array, leaving the input untouched.
+  const sorted = filtered;
   let sortKeys: Map<Email, string> | undefined;
   let sortTimestamps: Map<Email, number> | undefined;
   if (sortBy === 'newest' || sortBy === 'oldest' || !sortBy) {

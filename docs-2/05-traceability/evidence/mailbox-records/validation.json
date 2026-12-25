@@ -1,0 +1,41 @@
+{
+  "recordedAt": "2026-10-26T18:50:45.7009219Z",
+  "typecheck": {
+    "typescriptFiles": 940,
+    "errors": 0,
+    "warnings": 0
+  },
+  "unit": {
+    "files": 373,
+    "passed": 4112,
+    "assertions": 24217,
+    "failed": 0
+  },
+  "audit": {
+    "remoteBranchProtection": "not configured; existing skip",
+    "passed": 28
+  },
+  "builds": ["chrome", "firefox", "safari"],
+  "nativeBrowser": {
+    "engine": "Chromium",
+    "passed": 12,
+    "failed": 0
+  },
+  "enginePreviews": {
+    "failed": 0,
+    "passed": 24,
+    "installedExtensionCertification": false,
+    "engines": ["Firefox", "WebKit"]
+  },
+  "preservation": {
+    "reservedResponsiveLayoutUnchanged": true,
+    "applicationFilesDeleted": 0,
+    "stagedDiffEmpty": true,
+    "untrackedInputFixtureAbsent": 1
+  },
+  "notes": [
+    "Synthetic data and separate test profiles only",
+    "Native profiling measures storage operations, not whole-browser Brave CPU",
+    "Physical message records are never exported as backup message representation"
+  ]
+}

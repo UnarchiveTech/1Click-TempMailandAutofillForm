@@ -1,6 +1,7 @@
-import { afterAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as cssTree from 'css-tree';
 import {
   DEFAULT_HTML_RENDERING_SETTINGS,
   escapeHtmlText,
@@ -55,6 +56,48 @@ describe('sanitizeHtml', () => {
   describe('with DOMPurify loaded', () => {
     test('preloads DOMPurify successfully', async () => {
       await initSanitize();
+    });
+
+    test('reuses repeated CSS only within one message and reparses for a new theme', () => {
+      const parse = spyOn(cssTree, 'parse');
+      try {
+        const style =
+          'color:black;background:white;padding:12px;background-image:url(https://evil.example/pixel)';
+        const raw = `<p style="${style}">こんにちは 🌍</p>`.repeat(100);
+        const light = sanitizeHtml(raw);
+        expect(
+          parse.mock.calls.filter(([, options]) => options?.context === 'declarationList')
+        ).toHaveLength(1);
+        expect(light.match(/<p/g) || []).toHaveLength(100);
+        expect(light).toContain('color: black');
+        expect(light).not.toContain('evil.example');
+        const dark = sanitizeHtml(raw, { darkMode: true });
+        expect(
+          parse.mock.calls.filter(([, options]) => options?.context === 'declarationList')
+        ).toHaveLength(2);
+        expect(dark).not.toContain('color: black');
+        expect(dark).toContain('こんにちは 🌍');
+        const rejected = sanitizeHtml('<p style="position:fixed">Unsafe</p>'.repeat(100));
+        expect(rejected).not.toContain('style=');
+        expect(
+          parse.mock.calls.filter(([, options]) => options?.context === 'declarationList')
+        ).toHaveLength(3);
+      } finally {
+        parse.mockRestore();
+      }
+    });
+
+    test('bounded CSS reuse does not truncate unique styles or skip later security checks', () => {
+      const raw = Array.from(
+        { length: 520 },
+        (_, i) =>
+          `<p style="padding:${i}px;position:fixed;background-image:image-set('https://evil.example/${i}' 1x)">${i}</p>`
+      ).join('');
+      const safe = sanitizeHtml(raw);
+      expect(safe.match(/<p/g) || []).toHaveLength(520);
+      expect(safe).toContain('padding: 519px;');
+      expect(safe).not.toContain('evil.example');
+      expect(safe).not.toContain('position:');
     });
 
     test('decodes and unblocks Guerrilla Mail proxy image resources', () => {
@@ -261,6 +304,18 @@ describe('sanitizeHtml', () => {
       expect(sanitized).not.toContain('id=');
       expect(sanitized).not.toContain('class=');
       expect(sanitized).toContain('<p>Content</p>');
+    });
+
+    test('isolated responsive styles retain class targets without retaining unsafe CSS or images', () => {
+      const raw =
+        '<style>@media(max-width:480px){.m-shell{width:100%!important;background-image:url(https://tracking.example/pixel);position:fixed}}</style><table class="m-shell" width="600"><tr><td>Readable</td></tr></table><img src="https://tracking.example/image">';
+      const sanitized = sanitizeHtml(raw, { allowStyleBlocks: true, allowImages: false });
+      expect(sanitized).toContain('class="m-shell"');
+      expect(sanitized).toContain('.m-shell');
+      expect(sanitized).toContain('width: 100% !important');
+      expect(sanitized).not.toContain('tracking.example');
+      expect(sanitized).not.toContain('position:');
+      expect(sanitized).not.toContain('<img');
     });
 
     test('forces rel="noopener noreferrer" and target="_blank" on links', () => {

@@ -1,6 +1,24 @@
 {
+  "mailActions": {
+    "renewNow": "Renew now",
+    "extendNow": "Extend now",
+    "openInbox": "Open inbox"
+  },
   "automation": {
+    "fleetStopToast": "The address limit was reached. The rule has stopped.",
+    "quotaProtection": "Provider quota protection",
+    "quotaAlert": "The remaining quota for {address} is {remaining}. New-mail alerts are paused.",
+    "inactiveInboxNotice": "No mail arrived during the configured inactivity window for {address}.",
+    "ruleStoppedBudget": "Stopped after reaching the automation action limit",
+    "summaryTitle": "Automation summary",
+    "summaryMessage": "{name} · matches {count}",
+    "switchProvider": "Switch default provider",
+    "ruleTriggerOtpDetected": "Verification code detected",
+    "runActionsFailed": "Actions failed",
     "ruleLimit": "You can save up to 40 rules per tab. Remove a rule before adding another."
+  },
+  "backup": {
+    "vaultLockedWarning": "Vault is locked. Unlock it, or enable “Exclude secrets”, before exporting protected data."
   },
   "common": {
     "cancel": "Cancel",
@@ -106,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · Signup form detected - open popup or Autofill this page",
-    "tempMailAndAutofill": "1Click: Temp Mail & Autofill Form",
+    "tempMailAndAutofill": "Temp Mail & Autofill Form by 1Click",
     "contentReloadRequired": "Reload this page to reconnect 1Click"
   },
   "omnibox": {
@@ -289,5 +307,8 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "never": "Never"
+  },
+  "toasts": {
+    "operationFailed": "Operation failed"
   }
 }

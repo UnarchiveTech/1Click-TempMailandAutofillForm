@@ -1,3 +1,7 @@
+import {
+  allowsBareKeybinding,
+  hasSameDispatchBinding,
+} from '@/features/keyboard-shortcuts/shortcuts.js';
 import type { Keybinding, Keybindings } from '@/utils/types.js';
 import { DEFAULT_KEYBINDINGS } from '@/utils/types.js';
 
@@ -37,17 +41,6 @@ export function isReservedShortcut(
   return primary && !event.altKey && (RESERVED_PRIMARY_KEYS as readonly string[]).includes(key);
 }
 
-function hasSameDispatchBinding(a: Keybinding, b: Keybinding): boolean {
-  // The dispatcher treats Ctrl and Meta as one platform-primary modifier, so
-  // the conflict check must compare the same effective combination.
-  return (
-    a.key.toLowerCase() === b.key.toLowerCase() &&
-    Boolean(a.ctrlKey || a.metaKey) === Boolean(b.ctrlKey || b.metaKey) &&
-    Boolean(a.shiftKey) === Boolean(b.shiftKey) &&
-    Boolean(a.altKey) === Boolean(b.altKey)
-  );
-}
-
 function isModifierKey(key: string): boolean {
   return key === 'Control' || key === 'Meta' || key === 'Shift' || key === 'Alt';
 }
@@ -57,7 +50,8 @@ export function isInvalidShortcut(
   event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>
 ): boolean {
   const isModifier = ['Control', 'Meta', 'Shift', 'Alt'].includes(event.key);
-  const hasModifier = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+  const hasModifier =
+    event.ctrlKey || event.metaKey || (event.shiftKey && event.key !== '?') || event.altKey;
   return isModifier || (!hasModifier && Array.from(event.key).length === 1);
 }
 
@@ -174,7 +168,9 @@ export function createKeybindingRecorder(opts: KeybindingRecorderOptions) {
 
     // Unmodified printable keys fire during ordinary page use and are too
     // disruptive for global actions such as Copy OTP.
-    if (isInvalidShortcut(event)) {
+    const allowsPrintable =
+      state.editingKeybinding && allowsBareKeybinding(state.editingKeybinding);
+    if (isInvalidShortcut(event) && !allowsPrintable) {
       state.recordedKeys = event.key.toUpperCase();
       state.recordingError = opts.tr('keyboardShortcuts.modifierRequired');
       return;
@@ -191,7 +187,10 @@ export function createKeybindingRecorder(opts: KeybindingRecorderOptions) {
       // Reject browser/OS-reserved shortcuts (e.g. Ctrl+W closes the tab, Ctrl+N
       // opens a new window, Ctrl+T a new tab) so a saved binding can't hijack
       // them or get prevented by the browser before our handler runs.
-      if (isReservedShortcut(event)) {
+      const existingAppChord = Object.values(DEFAULT_KEYBINDINGS).some((binding) =>
+        hasSameDispatchBinding(binding, event)
+      );
+      if (isReservedShortcut(event) && !existingAppChord) {
         // Rejected - clear the preview; the combo simply won't be saved.
         cancelRecording();
         return;

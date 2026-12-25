@@ -1,14 +1,20 @@
 import { browser } from 'wxt/browser';
 import { displayLabels } from '@/features/address/display-labels.js';
+import { commitReadOperations } from '@/features/automation/read-journal.js';
 import { saveLastGoodSnapshot } from '@/utils/activity/action-history.js';
-import { getLifecycleStatus, isLive } from '@/utils/address/address-status.js';
+import { getLifecycleStatus, isLive, pickInitialAddress } from '@/utils/address/address-status.js';
 import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';
-import { extractLatestOtp, mapEmailsForDisplay } from '@/utils/email/email-mapper.js';
+import {
+  createAsyncEmailDisplayMapper,
+  extractLatestOtp,
+  mapEmailsForDisplayAsync,
+} from '@/utils/email/email-mapper.js';
+import { emailPollRevisions, shouldUseEmailPollDelta } from '@/utils/email/email-poll-delta.js';
 import { ApiError } from '@/utils/errors.js';
 import { t } from '@/utils/i18n/i18n-utils.js';
 import { logError } from '@/utils/logger.js';
 import { LOCKS, withLock } from '@/utils/mutex.js';
-import { isOtpCacheFresh } from '@/utils/otp/otp-cache.js';
+import { hasUnavailableOtpSource, isOtpCacheFresh } from '@/utils/otp/otp-cache.js';
 import { parseSearchShortcuts } from '@/utils/search/search-shortcuts.js';
 import {
   awaitStoredObjectChain,
@@ -23,13 +29,13 @@ import {
   getStoredEmailsMap,
   parseNotificationSettings,
   resolveBagKey,
-  setEmailReadState,
   setLogicalEmailMapsUnlockedForLockedCaller,
 } from '@/utils/storage/storage-keys.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import { toMs } from '@/utils/time/time.js';
 import { formatDate, formatDurationLeft } from '@/utils/time/time-format.js';
 import type { Address, Email } from '@/utils/types.js';
+import { type EmailLocalAction, updateEmailLocalState } from './email-local-action.js';
 import { findAddressByEmail } from './mailbox-read-state.js';
 
 export interface AddressState {
@@ -139,7 +145,6 @@ export async function loadAddresses(
           received: storedEmailsMap
             ? (storedEmailsMap[resolveBagKey(storedEmailsMap, record.address)] || []).length
             : 0,
-          tag: record.tag || '',
           accountStatus: record.accountStatus || 'active',
         };
       })
@@ -166,22 +171,14 @@ export async function loadAddresses(
     }
 
     if (!skipEmailSelection) {
-      const activeById = allAddresses.find((a) => a.id === activeId);
-      if (activeById) {
-        setters.setSelectedEmail(activeById.address);
-      } else {
-        // Fallback after import / missing activeAddressId - prefer first live address.
-        // isLive() checks accountStatus (excludes archived/deleted) AND expiresAt (excludes expired).
-        const firstLive = allAddresses.find((a) => isLive(a));
-        const fallback = firstLive || allAddresses[0];
-        if (fallback?.address) {
-          setters.setSelectedEmail(fallback.address);
-          if (fallback.id) {
-            try {
-              await writeWithRetry({ activeAddressId: fallback.id });
-            } catch {
-              /* ignore */
-            }
+      const initial = pickInitialAddress(allAddresses, activeId);
+      if (initial?.address) {
+        setters.setSelectedEmail(initial.address);
+        if (initial.id && initial.id !== activeId) {
+          try {
+            await writeWithRetry({ activeAddressId: initial.id });
+          } catch {
+            /* ignore */
           }
         }
       }
@@ -212,6 +209,7 @@ async function isStillActiveAddress(ext: typeof browser, addressId: string): Pro
 
 /** Monotonic token so stale prev/next checkMessages cannot apply after a newer switch. */
 let checkMessagesGeneration = 0;
+let selectAddressGeneration = 0;
 const activeMailboxCache = new Map<
   string,
   { address: string; messages: Email[]; savedAt: number }
@@ -255,14 +253,7 @@ function drainReadStateOps(): Promise<void> {
   const ops = pendingReadOps;
   pendingReadOps = [];
   if (ops.length === 0) return Promise.resolve();
-  return updateStoredObject(
-    'readEmails',
-    (current) => {
-      for (const op of ops) setEmailReadState(current, op.emailId, op.casings, op.read);
-      return current;
-    },
-    parseBooleanRecord
-  ).then(
+  return commitReadOperations(ops).then(
     () => undefined,
     (error: unknown) => {
       pendingReadOps = [...ops, ...pendingReadOps];
@@ -577,7 +568,10 @@ export async function checkMessages(
   addressId: string,
   searchQuery: string,
   otpOnly: boolean,
-  setters: AddressSetters
+  setters: AddressSetters,
+  mapDisplay: (
+    ...args: Parameters<typeof mapEmailsForDisplayAsync>
+  ) => Email[] | Promise<Email[]> = mapEmailsForDisplayAsync
 ) {
   const generation = ++checkMessagesGeneration;
   // Soft loading only - never blank an already-visible list during prev/next
@@ -602,7 +596,7 @@ export async function checkMessages(
       demoMode?: boolean;
     };
     if (generation !== checkMessagesGeneration) return;
-    if (!(await isStillActiveAddress(ext, addressId))) {
+    if (!(await isStillActiveAddress(ext, addressId)) || generation !== checkMessagesGeneration) {
       return;
     }
 
@@ -618,13 +612,23 @@ export async function checkMessages(
     if (demoMode || record?.provider === 'demo') {
       response = { success: true, messages: stored };
     } else {
-      const refreshKey = `${addressId}:${searchQuery}:${otpOnly ? 'otp' : 'all'}`;
+      let knownMessages: Record<string, string> | undefined;
+      try {
+        if (shouldUseEmailPollDelta(stored)) knownMessages = await emailPollRevisions(stored);
+      } catch {
+        /* Optional delta unavailable: request the normal full response. */
+      }
+      if (generation !== checkMessagesGeneration) return;
+      // Coalesce only identical baselines: a delta cannot be applied to another
+      // caller's newer or older snapshot, even when its inbox ID matches.
+      const refreshKey = JSON.stringify([addressId, searchQuery, otpOnly, knownMessages]);
       const existingRefresh = providerRefreshes.get(refreshKey);
       const refreshRequest =
         existingRefresh ||
         ext.runtime.sendMessage({
           type: 'checkEmails',
           addressId,
+          knownMessages,
           // Strip shortcut tokens (is:otp, !from:x, …) - the background filter
           // only understands free-text + hasOTP.
           filters: { searchQuery: parseSearchShortcuts(searchQuery).searchQuery, hasOTP: otpOnly },
@@ -642,7 +646,7 @@ export async function checkMessages(
       };
       // Drop stale responses when user already switched accounts (prev/next spam)
       if (generation !== checkMessagesGeneration) return;
-      if (!(await isStillActiveAddress(ext, addressId))) {
+      if (!(await isStillActiveAddress(ext, addressId)) || generation !== checkMessagesGeneration) {
         return;
       }
     }
@@ -696,17 +700,23 @@ export async function checkMessages(
     }
 
     if (generation !== checkMessagesGeneration) return;
-    if (!(await isStillActiveAddress(ext, addressId))) return;
+    if (!(await isStillActiveAddress(ext, addressId)) || generation !== checkMessagesGeneration)
+      return;
 
-    const emails = mapEmailsForDisplay(msgs, readEmails, addr, { labels: await displayLabels() });
+    const emails = await mapDisplay(msgs, readEmails, addr, { labels: await displayLabels() });
+    if (!(await isStillActiveAddress(ext, addressId)) || generation !== checkMessagesGeneration)
+      return;
     // Force a new array reference to trigger Svelte reactivity
     setters.setEmails([...emails]);
 
     const latestRecipient = latestOtp?.recipient?.trim().toLowerCase();
     const otpResult =
-      latestOtp?.otp && latestRecipient === addrLower && isOtpCacheFresh(latestOtp)
+      latestOtp?.otp &&
+      latestRecipient === addrLower &&
+      isOtpCacheFresh(latestOtp) &&
+      !hasUnavailableOtpSource(latestOtp, msgs)
         ? latestOtp
-        : extractLatestOtp({ [addr || addressId]: msgs }, 'address-actions');
+        : extractLatestOtp({ [addr || addressId]: msgs });
     if (otpResult) {
       setters.setLatestOtp(otpResult.otp);
       setters.setLatestOtpSender(otpResult.sender);
@@ -723,7 +733,8 @@ export async function checkMessages(
     // Fallback: show stored mails so prev/next never blank the list after a network error
     try {
       if (generation !== checkMessagesGeneration) return;
-      if (!(await isStillActiveAddress(ext, addressId))) return;
+      if (!(await isStillActiveAddress(ext, addressId)) || generation !== checkMessagesGeneration)
+        return;
       const { addresses = [], readEmails = {} } = (await ext.storage.local.get([
         'addresses',
         'readEmails',
@@ -736,7 +747,7 @@ export async function checkMessages(
         const msgs =
           cachedMailbox(addressId, record.address) ||
           (await getStoredEmailsForAddress(addressId, record.address));
-        const emails = mapEmailsForDisplay(msgs, readEmails, record.address, {
+        const emails = await mapDisplay(msgs, readEmails, record.address, {
           labels: await displayLabels(),
         });
         if (generation !== checkMessagesGeneration) return;
@@ -759,6 +770,9 @@ export async function selectAddress(
   state: AddressState,
   setters: AddressSetters
 ) {
+  const selection = ++selectAddressGeneration;
+  ++checkMessagesGeneration;
+  setters.setLoadingEmails(false);
   const addrNorm = (address || '').trim();
   setters.setSelectedEmail(addrNorm);
 
@@ -766,6 +780,7 @@ export async function selectAddress(
   const acct = findAddressByEmail(state.accounts, state.allAddresses, addrNorm);
 
   if (acct) {
+    const mapDisplay = createAsyncEmailDisplayMapper();
     // Commit active id FIRST so concurrent checkMessages race guards work correctly
     await writeWithRetry({ activeAddressId: acct.id });
 
@@ -779,9 +794,15 @@ export async function selectAddress(
       const bag =
         cachedMailbox(acct.id, accountAddress) ||
         (await getStoredEmailsForAddress(acct.id, accountAddress));
-      setters.setEmails([
-        ...mapEmailsForDisplay(bag, readEmails, accountAddress, { labels: await displayLabels() }),
-      ]);
+      const mapped = await mapDisplay(
+        bag.map((m) => ({ ...m, original_inbox: accountAddress })),
+        readEmails,
+        accountAddress,
+        { labels: await displayLabels() }
+      );
+      if (!(await isStillActiveAddress(ext, acct.id)) || selection !== selectAddressGeneration)
+        return;
+      setters.setEmails([...mapped]);
       if (bag.length === 0) {
         setters.setLatestOtp('------');
         setters.setLatestOtpSender('');
@@ -793,8 +814,9 @@ export async function selectAddress(
     }
 
     // Soft load - avoid full-page loading flag that can fight list paint
+    if (selection !== selectAddressGeneration) return;
     try {
-      await checkMessages(ext, acct.id, '', false, setters);
+      await checkMessages(ext, acct.id, '', false, setters, mapDisplay);
     } catch (e) {
       logError('selectAddress checkMessages failed', e);
       // Last resort: re-paint storage bag so list never stays blank after a failed fetch
@@ -807,11 +829,11 @@ export async function selectAddress(
           cachedMailbox(acct.id, accountAddress) ||
           (await getStoredEmailsForAddress(acct.id, accountAddress));
         if (bag.length > 0) {
-          setters.setEmails([
-            ...mapEmailsForDisplay(bag, readEmails, acct.address || addrNorm, {
-              labels: await displayLabels(),
-            }),
-          ]);
+          const mapped = await mapDisplay(bag, readEmails, acct.address || addrNorm, {
+            labels: await displayLabels(),
+          });
+          if (selection !== selectAddressGeneration) return;
+          setters.setEmails([...mapped]);
         }
       } catch {
         /* ignore */
@@ -824,12 +846,14 @@ export async function selectAddress(
         readEmails?: Record<string, boolean>;
       };
       const bag = await getStoredEmailsForAddress(undefined, addrNorm);
-      setters.setEmails([
-        ...mapEmailsForDisplay(bag, readEmails, addrNorm, { labels: await displayLabels() }),
-      ]);
+      const mapped = await mapEmailsForDisplayAsync(bag, readEmails, addrNorm, {
+        labels: await displayLabels(),
+      });
+      if (selection !== selectAddressGeneration) return;
+      setters.setEmails([...mapped]);
     } catch {
       /* ignore */
-      setters.setEmails([]);
+      if (selection === selectAddressGeneration) setters.setEmails([]);
     }
     setters.setLatestOtp('------');
     setters.setOtpContext('');
@@ -1072,7 +1096,6 @@ export async function copyOtp(latestOtp: string, showToast: (message: string) =>
 
 export async function toggleNotifications(currentEnabled: boolean, setters: AddressSetters) {
   const newEnabled = !currentEnabled;
-  setters.setNotificationsEnabled(newEnabled);
   // Serialized RMW: the whole-key write this replaces rebuilt the record from a
   // read taken before it, so a sound preference (or the expiry warning
   // threshold) changed in the settings view in that window was reverted. The
@@ -1083,6 +1106,7 @@ export async function toggleNotifications(currentEnabled: boolean, setters: Addr
     (current) => ({ ...current, enabled: newEnabled }),
     parseNotificationSettings
   );
+  setters.setNotificationsEnabled(newEnabled);
   setters.setShowToast(
     await t('toasts.notificationsToggled', { state: newEnabled ? 'enabled' : 'disabled' }),
     'success'
@@ -1130,95 +1154,12 @@ export async function autofillForm(
   }
 }
 
-type EmailLocalAction = 'archive' | 'delete' | 'restore';
-
 export async function applyEmailLocalAction(
   _ext: typeof browser,
   emails: Email[],
   action: EmailLocalAction
 ): Promise<{ updated: number; notFound: number; updatedKeys: string[] }> {
-  if (emails.length === 0) return { updated: 0, notFound: 0, updatedKeys: [] };
-  return withLock('emails_storage_lock', async () => {
-    const { storedEmails = {}, archivedEmails = {} } = await getEmailMaps();
-    const now = Date.now();
-    let updated = 0;
-    let notFound = 0;
-    const updatedKeys = new Set<string>();
-
-    for (const email of emails) {
-      const rawAddr = email.original_inbox || (email as Email & { address?: string }).address || '';
-      const normAddr = rawAddr.toLowerCase();
-
-      const mutateInMap = (map: Record<string, Email[]>): string | null => {
-        for (const [key, list] of Object.entries(map)) {
-          if (normAddr && key.toLowerCase() !== normAddr) continue;
-          if (!Array.isArray(list)) continue;
-          const idx = list.findIndex((e) => e.id === email.id);
-          if (idx !== -1) {
-            const target = { ...list[idx] } as Email & Record<string, unknown>;
-            if (action === 'archive') {
-              target.local_archived = true;
-              target.local_archived_at = now;
-            } else if (action === 'delete') {
-              target.local_deleted = true;
-              target.local_deleted_at = now;
-            } else {
-              delete target.local_archived;
-              delete target.local_archived_at;
-              delete target.local_deleted;
-              delete target.local_deleted_at;
-            }
-            list[idx] = target as Email;
-            return `${key.toLowerCase()}\u0000${email.id}`;
-          }
-        }
-        // Search across other keys only when the row carried no address. If
-        // it named an address and that bag no longer contains this ID, a
-        // same-ID message from another inbox must not be mutated by accident.
-        if (normAddr) return null;
-        for (const [key, list] of Object.entries(map)) {
-          if (!Array.isArray(list)) continue;
-          const idx = list.findIndex((e) => e.id === email.id);
-          if (idx !== -1) {
-            const target = { ...list[idx], original_inbox: key } as Email & Record<string, unknown>;
-            if (action === 'archive') {
-              target.local_archived = true;
-              target.local_archived_at = now;
-            } else if (action === 'delete') {
-              target.local_deleted = true;
-              target.local_deleted_at = now;
-            } else {
-              delete target.local_archived;
-              delete target.local_archived_at;
-              delete target.local_deleted;
-              delete target.local_deleted_at;
-            }
-            list[idx] = target as Email;
-            return `${key.toLowerCase()}\u0000${email.id}`;
-          }
-        }
-        return null;
-      };
-
-      const foundInStored = mutateInMap(storedEmails);
-      const foundInArchived = !foundInStored ? mutateInMap(archivedEmails) : null;
-
-      if (foundInStored || foundInArchived) {
-        updated++;
-        updatedKeys.add(foundInStored || foundInArchived || '');
-        // Include the caller's row key as well as the actual storage key. A
-        // stale address alias can resolve through a bag key and should still
-        // update the row the user acted on.
-        if (normAddr) updatedKeys.add(`${normAddr}\u0000${email.id}`);
-      } else {
-        notFound++;
-      }
-    }
-
-    if (updated > 0) {
-      await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
-      invalidateMailboxCache();
-    }
-    return { updated, notFound, updatedKeys: [...updatedKeys] };
-  });
+  const result = await updateEmailLocalState(emails, action);
+  if (result.updated) invalidateMailboxCache();
+  return result;
 }

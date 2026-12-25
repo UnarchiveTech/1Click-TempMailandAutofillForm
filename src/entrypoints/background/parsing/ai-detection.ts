@@ -25,9 +25,10 @@ import {
   ValidationError,
 } from '@/utils/errors.js';
 import { log, logError, logWarn } from '@/utils/logger.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 import {
   extractMagicLinks,
+  isMagicLinkActionLength,
   type MagicLink,
   magicLinkIsStale,
   magicLinkRejectionReason,
@@ -106,31 +107,22 @@ interface AiCacheBlob {
 }
 
 /**
- * Fast content fingerprint (FNV-1a) - not cryptographic; collisions are harmless.
+ * Collision-resistant fingerprint of the complete, framed email content.
  * Includes the sender: since magic links are validated against the From domain,
  * identical content from different senders must not share a cached verdict.
  */
-export function contentHash(
+export async function contentHash(
   subject: string,
   bodyHtml: string,
   bodyPlain: string,
   from: string = ''
-): string {
-  const text = `${subject}\u0000${bodyHtml}\u0000${bodyPlain}\u0000${from}`;
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(36);
+): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify([subject, bodyHtml, bodyPlain, from]));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function configSig(): string {
-  // FNV-1a fingerprint of the config - the raw API key must never be persisted
-  // in the cache blob (storage.local is plaintext on disk). Changing any part
-  // of the config yields a different signature and invalidates the cache
-  // automatically. Non-cryptographic by design: a collision only means a
-  // spurious reuse/invalidation, and the cache is best-effort anyway.
+function configSig(): Promise<string> {
   return contentHash(aiBaseUrl, aiApiKey, aiModel);
 }
 
@@ -140,7 +132,12 @@ async function loadAiCache(): Promise<Record<string, AiCacheEntry>> {
     const blob = (await browser.storage.local.get(AI_CACHE_KEY))[AI_CACHE_KEY] as
       | AiCacheBlob
       | undefined;
-    if (blob && blob.sig === configSig() && blob.entries && typeof blob.entries === 'object') {
+    if (
+      blob &&
+      blob.sig === (await configSig()) &&
+      blob.entries &&
+      typeof blob.entries === 'object'
+    ) {
       return blob.entries;
     }
   } catch {
@@ -158,7 +155,7 @@ export async function clearAiDetectionCache(): Promise<boolean> {
     const { browser } = await import('wxt/browser');
     const existing = (await browser.storage.local.get(AI_CACHE_KEY))[AI_CACHE_KEY];
     if (existing === undefined) return false;
-    await browser.storage.local.remove(AI_CACHE_KEY);
+    await removeWithRetry(AI_CACHE_KEY);
     return true;
   } catch {
     /* ignore: best-effort cache clear */
@@ -181,7 +178,7 @@ async function saveAiCache(
           delete cache[k];
         });
     }
-    const blob: AiCacheBlob = { sig: configSig(), entries: cache };
+    const blob: AiCacheBlob = { sig: await configSig(), entries: cache };
     await writeWithRetry({ [AI_CACHE_KEY]: blob });
   } catch {
     /* cache is best-effort - never fail detection over it */
@@ -261,11 +258,15 @@ async function chatCompletion(
   messages: Array<{ role: 'system' | 'user'; content: string }>,
   extraBody: Record<string, unknown> = {}
 ): Promise<string> {
+  if (!config.baseUrl || !config.apiKey || !config.model) {
+    throw new ValidationError('Missing base URL, API key, or model');
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
   try {
     const res = await fetch(buildEndpoint(config.baseUrl), {
       method: 'POST',
+      redirect: 'error', // A 307 or 308 could forward the email body to another origin.
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.apiKey}`,
@@ -417,6 +418,7 @@ export function sanitizeMagicLink(
   context?: { receivedAt?: number; from?: string }
 ): MagicLink | undefined {
   if (typeof value !== 'string') return undefined;
+  if (typeof label === 'string' && !isMagicLinkActionLength(label)) return undefined;
   const raw = value.trim();
   if (raw.length > 2048) return undefined;
   let parsed: URL;
@@ -509,12 +511,13 @@ export interface DetectOtpAndMagicResult {
 /** Local algorithm fallback shared by the single + batch orchestrators. */
 function detectLocal(opts: DetectOtpAndMagicOptions): DetectOtpAndMagicResult {
   const body = opts.bodyHtml || opts.bodyPlain;
-  const otp = extractOTP(opts.subject, body) || undefined;
+  const otp = extractOTP(opts.subject, body, undefined, opts.from) || undefined;
   const magicLinks = extractMagicLinks(
     opts.subject,
     opts.bodyHtml,
     opts.bodyPlain,
-    opts.receivedAt
+    opts.receivedAt,
+    opts.from
   );
   return {
     otp,
@@ -574,6 +577,48 @@ export function parseBatchAiReply(
 }
 
 /** Ask the model to detect OTPs / magic links for several emails at once. */
+/**
+ * In-flight bound for hashing, measured in body bytes rather than item count.
+ * Native SHA-256 is fast, but each digest is a thread hop: too shallow a pool
+ * serializes the batch behind that latency, while hashing every body at once
+ * holds all of their copies in memory. 2 MB keeps enough digests in flight to
+ * amortize the hop and caps the transient copies a rescan can create.
+ */
+const HASH_CHUNK_BYTES = 2 * 1024 * 1024;
+
+function mailHashSize(email: DetectOtpAndMagicOptions): number {
+  return (
+    (email.subject?.length ?? 0) +
+    (email.bodyHtml?.length ?? 0) +
+    (email.bodyPlain?.length ?? 0) +
+    (email.from?.length ?? 0)
+  );
+}
+
+async function hashEmails(emails: readonly DetectOtpAndMagicOptions[]): Promise<string[]> {
+  const hashes = new Array<string>(emails.length);
+  let start = 0;
+  while (start < emails.length) {
+    let end = start;
+    let bytes = 0;
+    while (end < emails.length) {
+      const size = mailHashSize(emails[end] as DetectOtpAndMagicOptions);
+      if (end > start && bytes + size > HASH_CHUNK_BYTES) break;
+      bytes += size;
+      end += 1;
+    }
+    const group = emails.slice(start, end);
+    const groupHashes = await Promise.all(
+      group.map((email) => contentHash(email.subject, email.bodyHtml, email.bodyPlain, email.from))
+    );
+    for (let i = 0; i < groupHashes.length; i++) {
+      hashes[start + i] = groupHashes[i] as string;
+    }
+    start = end;
+  }
+  return hashes;
+}
+
 async function detectWithAiBatch(
   emails: DetectOtpAndMagicOptions[],
   bypassCache: boolean,
@@ -583,17 +628,21 @@ async function detectWithAiBatch(
   const pending: { index: number; email: DetectOtpAndMagicOptions; hash: string }[] = [];
   const cache = await loadAiCache();
 
-  emails.forEach((email, index) => {
-    const hash = contentHash(email.subject, email.bodyHtml, email.bodyPlain, email.from);
+  // Every hash is needed before the cache lookup can skip an email, so the
+  // batch is hashed up front - in byte-budgeted groups (see hashEmails).
+  const hashes = await hashEmails(emails);
+
+  for (const [index, email] of emails.entries()) {
+    const hash = hashes[index] ?? '';
     if (!bypassCache) {
       const hit = cachedResult(cache[hash], email.receivedAt);
       if (hit) {
         results[index] = hit;
-        return;
+        continue;
       }
     }
     pending.push({ index, email, hash });
-  });
+  }
 
   if (pending.length > 0) {
     const newEntries: Record<string, AiCacheEntry> = {};
@@ -658,7 +707,7 @@ export async function detectOtpAndMagicLinks(
     if (!isAiConfigured()) {
       log('[ai-detection] AI provider selected but not configured - using local algorithm');
     } else {
-      const hash = contentHash(opts.subject, opts.bodyHtml, opts.bodyPlain, opts.from);
+      const hash = await contentHash(opts.subject, opts.bodyHtml, opts.bodyPlain, opts.from);
       const cache = await loadAiCache();
       const hit = cachedResult(cache[hash], opts.receivedAt);
       if (hit) return hit;

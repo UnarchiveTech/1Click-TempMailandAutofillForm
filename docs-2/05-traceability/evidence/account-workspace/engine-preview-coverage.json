@@ -1,0 +1,283 @@
+{
+  "lane": "engine-preview",
+  "nativeExtensionCoverage": false,
+  "status": "passed",
+  "projects": ["mirror-chrome", "mirror-firefox", "mirror-safari-webkit"],
+  "summary": {
+    "mirror-chrome": {
+      "scheduled": 6,
+      "passed": 6,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "mirror-firefox": {
+      "scheduled": 6,
+      "passed": 6,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "mirror-safari-webkit": {
+      "scheduled": 6,
+      "passed": 6,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "scenarios": [
+    {
+      "project": "mirror-chrome",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > account health, recovery and explicit email changes preserve the original until confirmation",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-chrome",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > message facts support keyboard editing, persistent corrections and resetting to source evidence",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-chrome",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > workflow editor is keyboard usable and runs only the explicitly selected step",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-chrome",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > private notes and a portable encrypted account archive round-trip through the real UI",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-chrome",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > address details and deletion confirmation show local dependencies without deleting on cancel",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-chrome",
+      "file": "autofill.e2e.ts",
+      "title": "autofill.e2e.ts > account workflow review remains mandatory with ordinary preview disabled and never submits",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > account health, recovery and explicit email changes preserve the original until confirmation",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > message facts support keyboard editing, persistent corrections and resetting to source evidence",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > workflow editor is keyboard usable and runs only the explicitly selected step",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > private notes and a portable encrypted account archive round-trip through the real UI",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > address details and deletion confirmation show local dependencies without deleting on cancel",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "autofill.e2e.ts",
+      "title": "autofill.e2e.ts > account workflow review remains mandatory with ordinary preview disabled and never submits",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > account health, recovery and explicit email changes preserve the original until confirmation",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > message facts support keyboard editing, persistent corrections and resetting to source evidence",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > workflow editor is keyboard usable and runs only the explicitly selected step",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > private notes and a portable encrypted account archive round-trip through the real UI",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "account-workspace.e2e.ts",
+      "title": "account-workspace.e2e.ts > address details and deletion confirmation show local dependencies without deleting on cancel",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "autofill.e2e.ts",
+      "title": "autofill.e2e.ts > account workflow review remains mandatory with ordinary preview disabled and never submits",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    }
+  ]
+}

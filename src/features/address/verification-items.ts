@@ -1,3 +1,4 @@
+import { restoreMagicLinkLabels } from '@/utils/email/magic-link-label.js';
 import { verificationExpiresAt } from '@/utils/otp/verification-policy.js';
 import { getRootDomain } from '@/utils/security/root-domain.js';
 import { toMs } from '@/utils/time/time.js';
@@ -7,11 +8,14 @@ export interface VerificationItem {
   id: string;
   kind: 'otp' | 'link';
   value: string;
+  label?: string;
   address: string;
   website: string;
   email: Email;
   receivedAt: number;
   expiresAt: number;
+  /** Missing when only the extension's display-age limit is known. */
+  detectedExpiresAt?: number;
   status: 'current' | 'earlier' | 'expired';
 }
 
@@ -46,7 +50,8 @@ export function collectVerificationItems(
         kind: VerificationItem['kind'],
         value: string,
         website: string,
-        expiry?: number
+        expiry?: number,
+        label?: string
       ) => {
         const id = JSON.stringify([inbox.address.toLowerCase(), email.id, kind, value]);
         if (seen.has(id)) return;
@@ -56,18 +61,23 @@ export function collectVerificationItems(
           id,
           kind,
           value,
+          label,
           address: inbox.address,
           website,
           email: { ...email, original_inbox: email.original_inbox || inbox.address },
           receivedAt: toMs(email.received_at),
           expiresAt,
+          detectedExpiresAt:
+            typeof expiry === 'number' && Number.isFinite(expiry) && expiry > 0
+              ? toMs(expiry)
+              : undefined,
           status: expiresAt > now ? 'current' : 'expired',
         });
       };
       if (email.otp?.trim() && email.otp !== '------') {
         appendItem('otp', email.otp, senderWebsite(email), email.otpExpiresAt);
       }
-      for (const link of email.magicLinks || []) {
+      for (const link of restoreMagicLinkLabels(email, email.magicLinks || [])) {
         try {
           const url = new URL(link.url);
           if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
@@ -75,7 +85,8 @@ export function collectVerificationItems(
             'link',
             link.url,
             getRootDomain(url.hostname),
-            link.expiresAt || email.otpExpiresAt
+            link.expiresAt || email.otpExpiresAt,
+            link.label
           );
         } catch {
           // Invalid provider URLs are not actionable verification links.
@@ -157,7 +168,7 @@ export function collectVerificationMagicLinks(emails: Email[]): VerificationMagi
 
   for (const email of Array.isArray(emails) ? emails : []) {
     if (email.local_archived || email.local_deleted) continue;
-    for (const link of email.magicLinks || []) {
+    for (const link of restoreMagicLinkLabels(email, email.magicLinks || [])) {
       const candidate: VerificationMagicLink = {
         url: link.url,
         label: link.label,
@@ -167,8 +178,8 @@ export function collectVerificationMagicLinks(emails: Email[]): VerificationMagi
         expiresAt: link.expiresAt || email.otpExpiresAt || null,
       };
       const existing = byUrl.get(candidate.url);
-      const candidateReceivedAt = email.received_at || 0;
-      const existingReceivedAt = existing?.email.received_at || 0;
+      const candidateReceivedAt = toMs(email.received_at || 0);
+      const existingReceivedAt = toMs(existing?.email.received_at || 0);
       if (
         !existing ||
         candidateReceivedAt > existingReceivedAt ||
@@ -180,6 +191,6 @@ export function collectVerificationMagicLinks(emails: Email[]): VerificationMagi
   }
 
   return [...byUrl.values()].sort(
-    (a, b) => (b.email.received_at || 0) - (a.email.received_at || 0) || b.score - a.score
+    (a, b) => toMs(b.email.received_at || 0) - toMs(a.email.received_at || 0) || b.score - a.score
   );
 }

@@ -492,9 +492,11 @@ describe('getStorageViaBg coalescing', () => {
   test('extension and content senders never share - redaction is per audience', async () => {
     seedTokens();
 
-    const ext = await readStorage(['addresses', 'identities'], EXT_SENDER);
-    const contentAddr = await readStorage(['addresses'], contentSender());
-    const contentId = await readStorage(['identities'], contentSender());
+    const keys = ['addresses', 'identities'];
+    const [ext, content] = await Promise.all([
+      readStorage(keys, EXT_SENDER),
+      readStorage(keys, contentSender()),
+    ]);
 
     // Extension pages retain the complete internal shapes…
     const extAddresses = (ext.data as { addresses?: Array<{ token?: string }> }).addresses || [];
@@ -506,38 +508,39 @@ describe('getStorageViaBg coalescing', () => {
     // …content scripts get token/customPassword stripped, with the
     // hasCustomPassword boolean kept so the UI still learns the fact.
     const contentAddresses =
-      (contentAddr.data as { addresses?: Array<{ token?: string }> }).addresses || [];
+      (content.data as { addresses?: Array<{ token?: string }> }).addresses || [];
     expect(contentAddresses[0]?.token).toBeUndefined();
     const contentIdentities =
       (
-        contentId.data as {
+        content.data as {
           identities?: Array<{ customPassword?: string; hasCustomPassword?: boolean }>;
         }
       ).identities || [];
     expect(contentIdentities[0]?.customPassword).toBeUndefined();
     expect(contentIdentities[0]?.hasCustomPassword).toBe(true);
 
-    // Three distinct audience/key-set reads, plus the exact-site exclusion
-    // lookup. Count their keys so auxiliary authorization reads cannot hide
-    // an accidental merge of privileged and redacted storage payloads.
+    // Identical key sets still need a separate read for each audience.
     expect(
       localReadKeys.filter((keys) => Array.isArray(keys) && keys.includes('addresses'))
-    ).toEqual([['addresses', 'identities'], ['addresses']]);
-    expect(
-      localReadKeys.filter(
-        (keys) => Array.isArray(keys) && keys.length === 1 && keys[0] === 'identities'
-      )
-    ).toHaveLength(1);
-    expect(localGetCount).toBe(4);
+    ).toEqual([keys, keys]);
+    expect(localReadKeys).toContain('selectedIdentityId');
+    expect(localReadKeys).toContain('featureMode');
+    expect(localReadKeys).toContainEqual(['siteRules', 'automationRules_v1']);
+    expect(localReadKeys).toContainEqual(['identityStickyByDomain']);
+    expect(localReadKeys).toContainEqual(['siteProfiles']);
   });
+
+  const otpPolicyReads = [
+    ['featureMode', 'autofillFeatureEnabled'],
+    ['otpOptInList', 'siteRules', 'featureMode', 'automationRules_v1'],
+  ];
 
   test('a denied latestOtp read (no opt-in) is rejected before any coalescing', async () => {
     const res = await readStorage(['latestOtp'], contentSender('mail.example.com'));
 
     expect(res.success).toBe(false);
     expect(res.error).toBe('errors.otpAccessNotEnabled');
-    // The gate's own opt-in walk runs, but no read is retained for the key.
-    expect(localGetCount).toBe(1);
+    expect(localReadKeys).toEqual(otpPolicyReads);
   });
 
   test('an opted-in content sender reads latestOtp like any other key', async () => {
@@ -548,8 +551,24 @@ describe('getStorageViaBg coalescing', () => {
 
     expect(res.success).toBe(true);
     expect((res.data as { latestOtp?: { code?: string } }).latestOtp?.code).toBe('123456');
-    // One opt-in walk + one coalesced storage read.
-    expect(localGetCount).toBe(2);
+    expect(localReadKeys).toEqual([...otpPolicyReads, ['latestOtp']]);
+  });
+
+  test('a site rule can block OTP reads for a host with existing consent', async () => {
+    store.otpOptInList = ['example.com'];
+    store.latestOtp = { otp: '123456', received_at: Date.now() };
+    store.siteRules = [
+      {
+        id: 'off',
+        enabled: true,
+        domainPattern: 'mail.example.com',
+        includeSubdomains: false,
+        otpAutofill: 'off',
+      },
+    ];
+    const res = await readStorage(['latestOtp'], contentSender('mail.example.com'));
+    expect(res).toMatchObject({ success: false, error: 'errors.otpAccessNotEnabled' });
+    expect(localReadKeys).toEqual(otpPolicyReads);
   });
 
   test('setStorageViaBg drops only retained reads intersecting the written keys', async () => {
@@ -750,6 +769,32 @@ const recordOutcome = (domain: string, success: boolean) =>
   );
 
 describe('shouldPreferReplay coalescing', () => {
+  const replayReads = () =>
+    localReadKeys.filter((keys) => Array.isArray(keys) && keys.includes('siteRules')).length;
+
+  test('site rule updates refresh the cached address reuse preference', async () => {
+    expect(await readReplay('example.com')).toMatchObject({
+      result: true,
+      preferNewAddress: false,
+    });
+    store.siteRules = [
+      { id: 'fresh', enabled: true, domainPattern: 'example.com', addressReuse: 'generate' },
+    ];
+    fireStorageChanged('local', { siteRules: { newValue: store.siteRules } });
+    expect(await readReplay('example.com')).toMatchObject({
+      result: false,
+      preferNewAddress: true,
+    });
+    expect(replayReads()).toBe(2);
+
+    store.featureMode = { mode: 'minimal' };
+    fireStorageChanged('local', { featureMode: { newValue: store.featureMode } });
+    expect(await readReplay('example.com')).toMatchObject({
+      result: true,
+      preferNewAddress: false,
+    });
+    expect(replayReads()).toBe(3);
+  });
   test('concurrent reads for one domain share one site-profile read', async () => {
     const [a, b, c] = await Promise.all([
       readReplay('example.com'),
@@ -760,47 +805,122 @@ describe('shouldPreferReplay coalescing', () => {
     expect(a.result).toBe(true);
     expect(b.result).toBe(true);
     expect(c.result).toBe(true);
-    expect(localGetCount).toBe(1);
+    expect(replayReads()).toBe(1);
   });
 
   test('casing variants of one domain share one entry (normalized key)', async () => {
     await readReplay('Example.com');
     await readReplay('example.com');
-    expect(localGetCount).toBe(1);
+    expect(replayReads()).toBe(1);
   });
 
   test('recordAutofillOutcome write-through invalidates that domain', async () => {
     expect((await readReplay('example.com')).result).toBe(true); // default
-    expect(localGetCount).toBe(1);
+    expect(replayReads()).toBe(1);
 
     // A failed fill flips the answer on a profile-less domain (0 ≥ 1 fails).
-    // The outcome itself does 2 gets: getSiteProfile + saveSiteProfile's
-    // load→mutate→set reload.
     await recordOutcome('example.com', false);
     expect((await readReplay('example.com')).result).toBe(false); // invalidated → fresh
-    expect(localGetCount).toBe(4);
+    expect(replayReads()).toBe(2);
   });
 
   test('other domains keep their retained entries after an outcome write', async () => {
     await readReplay('example.com');
     await readReplay('other.com');
-    expect(localGetCount).toBe(2);
+    expect(replayReads()).toBe(2);
 
     await recordOutcome('example.com', false); // only example.com's entry dies
 
     await readReplay('other.com'); // retained - no new read
-    expect(localGetCount).toBe(4); // 2 + outcome's own 2 gets
+    expect(replayReads()).toBe(2);
   });
 
   test('a siteProfiles change (backup import) drops every retained entry', async () => {
     await readReplay('example.com');
     await readReplay('other.com');
-    expect(localGetCount).toBe(2);
+    expect(replayReads()).toBe(2);
 
     fireStorageChanged('local', { siteProfiles: { newValue: {} } });
 
     await readReplay('example.com');
     await readReplay('other.com');
-    expect(localGetCount).toBe(4);
+    expect(replayReads()).toBe(4);
+  });
+});
+
+test('site identity overrides apply only to the matching sender and respect the manual blocklist', async () => {
+  store.featureMode = { mode: 'extended' };
+  store.siteRules = [
+    {
+      id: 'public-name',
+      enabled: true,
+      domainPattern: 'example.com',
+      identityOverrides: { firstNames: 'Site name' },
+    },
+  ];
+  const preference = (senderHost: string, frameUrl?: string) =>
+    callHandler(
+      'resolveDomainFieldOverrides',
+      { identity: { id: 'profile', firstNames: 'Default' }, domain: 'example.com' },
+      { ...contentSender(senderHost), id: fakeBrowser.runtime.id, url: frameUrl }
+    );
+  expect(await preference('example.com')).toMatchObject({
+    success: true,
+    result: { firstNames: 'Site name' },
+  });
+  expect(await preference('other.example')).toEqual({ success: true, result: {} });
+  expect(await preference('example.com', 'https://other.example/frame')).toEqual({
+    success: true,
+    result: {},
+  });
+  store.autofillFeatureEnabled = false;
+  expect(await preference('example.com')).toEqual({ success: true, result: {} });
+  store.autofillFeatureEnabled = true;
+  store.autofillBlocklist = ['example.com'];
+  expect(await preference('example.com')).toEqual({ success: true, result: {} });
+});
+
+test('site automation disables form scanning only in the matched site scope', async () => {
+  store.siteRules = [
+    {
+      id: 'privacy',
+      enabled: true,
+      domainPattern: 'example.com',
+      includeSubdomains: false,
+      formScanning: 'off',
+    },
+  ];
+  const preference = (host: string) =>
+    callHandler(
+      'getSitePrivacySettings',
+      {},
+      {
+        ...contentSender(host),
+        id: fakeBrowser.runtime.id,
+      }
+    );
+  expect(await preference('example.com')).toMatchObject({
+    success: true,
+    settings: { formScanning: false, otpDetection: true },
+  });
+  expect(await preference('child.example.com')).toMatchObject({
+    success: true,
+    settings: { formScanning: true, otpDetection: true },
+  });
+  store.siteRules = [
+    { id: 'autofill', enabled: true, domainPattern: 'example.com', autofill: 'off' },
+  ];
+  expect(await preference('example.com')).toMatchObject({
+    success: true,
+    settings: { formScanning: false, otpDetection: false },
+  });
+  expect(await preference('other.com')).toMatchObject({
+    success: true,
+    settings: { formScanning: true, otpDetection: true },
+  });
+  store.featureMode = { mode: 'extended', features: { automation: false } };
+  expect(await preference('example.com')).toMatchObject({
+    success: true,
+    settings: { formScanning: true },
   });
 });

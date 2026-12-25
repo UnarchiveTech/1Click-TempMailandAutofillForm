@@ -21,11 +21,14 @@ interface Draft {
   owner: string;
   expiresAt: number;
   record: Address;
+  instanceId?: string;
 }
 interface Session {
   active: boolean;
   expiresAt: number;
-  jobs: Map<string, Promise<Address | undefined>[]>;
+  mode: 'onboarding' | 'picker';
+  adopted?: boolean;
+  jobs: Map<string, { instanceId?: string; result: Promise<Address | undefined> }[]>;
 }
 // Port-owned sessions expire after ten minutes and are removed on disconnect.
 const sessions = new Map<string, Session>();
@@ -71,62 +74,55 @@ async function forgetDraft(record: Address): Promise<void> {
   }
 }
 async function cleanDrafts(): Promise<void> {
-  await withLock(LOCK, async () => {
+  const discarded = await withLock(LOCK, async () => {
     const drafts = await readDrafts();
-    const keep: Draft[] = [];
-    for (const draft of drafts) {
-      if (sessions.get(draft.owner)?.active && draft.expiresAt > Date.now()) keep.push(draft);
-      else await forgetDraft(draft.record);
-    }
-    await saveDrafts(keep);
+    const keep = drafts.filter(
+      (draft) => sessions.get(draft.owner)?.active && draft.expiresAt > Date.now()
+    );
+    if (keep.length !== drafts.length) await saveDrafts(keep);
+    return drafts.filter((draft) => !keep.includes(draft));
   });
   await scheduleCleanup();
+  await Promise.all(discarded.map((draft) => forgetDraft(draft.record)));
 }
 
 /** Adopt one chosen-provider draft, or leave normal creation available. */
 export async function adoptOnboardingAddress(
   owner: string,
-  provider: string
+  provider: string,
+  instanceId?: string
 ): Promise<Address | null> {
   const session = sessions.get(owner);
-  if (!session?.active || session.expiresAt <= Date.now()) return null;
-  try {
-    const jobs = session.jobs.get(provider) || [];
-    await new Promise<void>((resolve, reject) => {
-      let remaining = jobs.length;
-      if (!remaining) {
-        reject(new Error('No prepared inbox'));
-        return;
-      }
-      for (const job of jobs) {
-        void job.then(
-          (record) => {
-            if (record) resolve();
-            else if (--remaining === 0) reject(new Error('No prepared inbox'));
-          },
-          () => {
-            if (--remaining === 0) reject(new Error('No prepared inbox'));
-          }
-        );
-      }
-    });
-  } catch {
-    return null; /* All instances failed; use normal creation. */
-  }
+  if (!session?.active || session.adopted || session.expiresAt <= Date.now()) return null;
+  const jobs = (session.jobs.get(provider) ?? []).filter(
+    (job) => !instanceId || job.instanceId === instanceId
+  );
+  if (jobs.length === 0) return null;
+  const available = await new Promise<boolean>((resolve) => {
+    let remaining = jobs.length;
+    const finish = (record?: Address) => {
+      if (record) resolve(true);
+      else if (--remaining === 0) resolve(false);
+    };
+    for (const job of jobs) void job.result.then(finish, () => finish());
+  });
+  if (!available) return null;
   return withLock(LOCK, async () => {
-    if (!session.active) return null;
+    if (!session.active || session.adopted) return null;
     const drafts = await readDrafts();
     const draft = drafts.find(
       (item) =>
         item.owner === owner &&
         item.record.provider === provider &&
+        (!instanceId || item.instanceId === instanceId) &&
         item.expiresAt > Date.now() &&
         (!item.record.expiresAt || item.record.expiresAt > Date.now())
     );
     if (!draft) return null;
     const { demoMode } = await browser.storage.local.get('demoMode');
-    if (demoMode || (await getAddresses()).length) return null;
+    if (demoMode || (session.mode === 'onboarding' && (await getAddresses()).length)) return null;
     await adoptPreparedAddress(draft.record);
+    session.adopted = true;
     try {
       await saveDrafts(drafts.filter((item) => item !== draft));
     } catch (error) {
@@ -141,7 +137,7 @@ export async function adoptOnboardingAddress(
 export function setupOnboardingPreparation(): void {
   browser.runtime.onConnect.addListener((port) => {
     if (
-      port.name !== 'onboarding-preparation' ||
+      !['onboarding-preparation', 'mailbox-address-preparation'].includes(port.name) ||
       port.sender?.id !== browser.runtime.id ||
       !/^(?:chrome-extension|moz-extension|safari-web-extension|extension):\/\//.test(
         port.sender.url || ''
@@ -149,7 +145,8 @@ export function setupOnboardingPreparation(): void {
     )
       return;
     const owner = crypto.randomUUID();
-    const session: Session = { active: true, expiresAt: Date.now() + TTL, jobs: new Map() };
+    const mode = port.name === 'onboarding-preparation' ? 'onboarding' : 'picker';
+    const session: Session = { active: true, mode, expiresAt: Date.now() + TTL, jobs: new Map() };
     sessions.set(owner, session);
     port.onDisconnect.addListener(() => {
       session.active = false;
@@ -157,13 +154,19 @@ export function setupOnboardingPreparation(): void {
       void cleanDrafts().catch((error) => logError('Onboarding draft cleanup failed', error));
     });
     void (async () => {
-      await cleanDrafts();
+      void cleanDrafts().catch((error) => logError('Onboarding draft cleanup failed', error));
       const { demoMode, onboardingComplete } = await browser.storage.local.get([
         'demoMode',
         'onboardingComplete',
       ]);
-      if (!session.active || demoMode || onboardingComplete || (await getAddresses()).length)
+      if (
+        !session.active ||
+        demoMode ||
+        (mode === 'onboarding' && (onboardingComplete || (await getAddresses()).length))
+      ) {
+        if (session.active) port.postMessage({});
         return;
+      }
       await loadProviderOverridesFromStorage(browser);
       await scheduleCleanup();
       for (const provider of getAllProviderConfigs()) {
@@ -171,28 +174,37 @@ export function setupOnboardingPreparation(): void {
           ? await getEnabledInstances(provider.id)
           : [undefined];
         if (!session.active) break;
-        const jobs = instances.map((instance) =>
-          (async () => {
+        const jobs = instances.map((instance) => ({
+          instanceId: instance?.id,
+          result: (async () => {
             let record: Address | undefined;
             try {
               record = await createAddress(provider.id, instance?.id, undefined, [], {
-                cancelled: () => !session.active || session.expiresAt <= Date.now(),
+                cancelled: () =>
+                  !session.active || session.adopted || session.expiresAt <= Date.now(),
               });
               const prepared = record;
-              return await withLock(LOCK, async () => {
+              const stored = await withLock(LOCK, async () => {
                 if (
                   !session.active ||
+                  session.adopted ||
                   session.expiresAt <= Date.now() ||
-                  (await getAddresses()).length
+                  (mode === 'onboarding' && (await getAddresses()).length)
                 ) {
-                  await forgetDraft(prepared);
-                  return undefined;
+                  return false;
                 }
                 const drafts = await readDrafts();
-                drafts.push({ owner, expiresAt: session.expiresAt, record: prepared });
+                drafts.push({
+                  owner,
+                  expiresAt: session.expiresAt,
+                  instanceId: instance?.id,
+                  record: prepared,
+                });
                 await saveDrafts(drafts);
-                return prepared;
+                return true;
               });
+              if (stored) return prepared;
+              await forgetDraft(prepared);
             } catch (error) {
               if (record) await forgetDraft(record);
               if (session.active)
@@ -202,8 +214,8 @@ export function setupOnboardingPreparation(): void {
                 });
               return undefined;
             }
-          })()
-        );
+          })(),
+        }));
         session.jobs.set(provider.id, jobs);
       }
       if (session.active) port.postMessage({ sessionId: owner });

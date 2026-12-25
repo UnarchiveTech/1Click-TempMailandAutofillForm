@@ -12,6 +12,13 @@ import { describe, expect, test } from 'bun:test';
 import { decodeHtmlEntities } from '@/utils/email/decode-html-entities';
 
 describe('decodeHtmlEntities', () => {
+  test('decodes the HTML5 named set without recursively decoding escaped references', () => {
+    expect(decodeHtmlEntities('&euro;4 &pound;5 Don&rsquo;t &mdash; &copy; &hellip;')).toBe(
+      '€4 £5 Don’t — © …'
+    );
+    expect(decodeHtmlEntities('&NotEqualTilde;')).toBe('≂̸');
+    expect(decodeHtmlEntities('&amp;euro; &unknown;')).toBe('&euro; &unknown;');
+  });
   test('decodes named entities', () => {
     expect(decodeHtmlEntities('a&amp;b&lt;c&gt;d&quot;e&#39;f&apos;g&#x27;h')).toBe(
       `a&b<c>d"e'f'g'h`
@@ -20,6 +27,10 @@ describe('decodeHtmlEntities', () => {
 
   test('decodes &nbsp; to a space', () => {
     expect(decodeHtmlEntities('a&nbsp;b')).toBe('a b');
+  });
+
+  test('uses HTML numeric compatibility mappings for legacy currency and quotes', () => {
+    expect(decodeHtmlEntities('&#128; &#x80; &#146; &#160;')).toBe('€ € ’  ');
   });
 
   test('regression: astral-plane decimal entities decode (no fromCharCode truncation)', () => {

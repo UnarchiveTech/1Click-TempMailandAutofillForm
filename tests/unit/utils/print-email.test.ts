@@ -120,6 +120,14 @@ describe('prepareEmailPrintFromStorage', () => {
 });
 
 describe('buildEmailPrintHtml', () => {
+  test('removes remote image URLs before printing', () => {
+    const html = buildEmailPrintHtml(
+      hostileMessage as Email,
+      '<img src="https://tracker.example/image?id=123"><img src="data:image/png;base64,AA==">'
+    );
+    expect(html).not.toContain('https://tracker.example');
+    expect(html).toContain('data:image/png;base64,AA==');
+  });
   test('embeds the pre-sanitized body as-is and escapes every header field', () => {
     const msg = {
       id: 'x',

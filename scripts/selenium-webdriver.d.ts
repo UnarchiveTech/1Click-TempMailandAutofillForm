@@ -41,7 +41,7 @@ declare module 'selenium-webdriver' {
   export interface WebDriver {
     getCapabilities(): Promise<{ get(name: string): unknown }>;
     get(url: string): Promise<void>;
-    executeScript(script: string): Promise<unknown>;
+    executeScript(script: string, ...args: unknown[]): Promise<unknown>;
     wait(condition: unknown, timeout: number): Promise<unknown>;
     actions(): Actions;
     takeScreenshot(): Promise<string>;

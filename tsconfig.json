@@ -41,6 +41,6 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["bun-types"]
   },
-  "include": ["src/**/*", "tests/**/*", "*.config.ts", "scripts/**/*"],
+  "include": ["src/**/*", "demo/**/*", "tests/**/*", "*.config.ts", "scripts/**/*"],
   "exclude": ["node_modules", ".output"]
 }

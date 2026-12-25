@@ -1,38 +1,94 @@
+import {
+  type AddressTagRule,
+  addressRuleIdentity,
+  isAddressTagRule,
+  parseAddressTagRules,
+} from '@/features/address/address-automation.js';
+import {
+  readAutomationStorage,
+  writeAutomationStorage,
+} from '@/features/automation/rule-storage.js';
+import {
+  validSiteActionGuards,
+  validSiteEventPreferences,
+  validSiteMatchConditions,
+} from '@/features/intelligence/site-rules.js';
 /**
  * Backup export / import with multi-category selection, expiry policy,
  * merge/replace, optional password encryption, and dry-run preview.
  */
 
+import {
+  mergeAccountWorkspaces,
+  normalizeWorkspace,
+} from '@/features/accounts/account-workspace.js';
+import { normalizeMessageFactCorrections } from '@/features/accounts/message-facts.js';
 import { LAST_BACKUP_AT_KEY } from '@/features/backup/backup-export-status.js';
-import { normalizeRuleDomain, validArchiveDays } from '@/features/intelligence/rule-validation.js';
+import {
+  hasPositiveMailboxCondition,
+  isAutomationActivityType,
+  isDeferredMailboxTrigger,
+  isReviewOnlyMailboxTrigger,
+  isUnconditionalReceiptChain,
+  isUnconditionalScheduledCleanup,
+  MAILBOX_MESSAGE_TYPES,
+  MAILBOX_TEXT_FIELDS,
+  normalizeRuleDomain,
+  validAdditionalLabels,
+  validArchiveDays,
+  validAutomationQuietHours,
+  validDeferredRuleActions,
+  validMailboxActiveWindow,
+  validMailboxCondition,
+  validMailboxConditionTree,
+  validMailboxSchedule,
+  validRuleTiming,
+  validSiteIdentityOverrides,
+  verificationSiteUrl,
+  withinRuleRegexBudget,
+} from '@/features/intelligence/rule-validation.js';
 import {
   type ArchiveScheduleEntry,
   reconcileArchiveScheduleMap,
+  validSiteBlocklistAction,
+  validSiteWorkflowReference,
+  validSiteWorkflowTrigger,
 } from '@/features/intelligence/site-rules.js';
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
+import { validAddressLabel } from '@/utils/address/address-label.js';
 import { canonicalJson } from '@/utils/canonical-json.js';
 import { CONSTANTS } from '@/utils/constants.js';
+import {
+  type AddressTagDefinition,
+  addressTagDefinitions,
+  normalizeEmailLabelCatalog,
+  normalizeOrganizationCatalog,
+  withAddressTagDefinitions,
+} from '@/utils/email/email-label-catalog.js';
 import { loadProviderConfig } from '@/utils/email/email-service.js';
 import { BaseExtensionError, ErrorCode, ErrorSeverity } from '@/utils/errors.js';
 import { logError } from '@/utils/logger.js';
-import { withLock } from '@/utils/mutex.js';
+import { withAddressLock, withLock } from '@/utils/mutex.js';
+import { MIN_PROTECTION_PASSWORD_LENGTH } from '@/utils/security/password-policy.js';
+import {
+  commitMailboxPatch,
+  readMailboxBags,
+  removeMailboxBags,
+} from '@/utils/storage/mailbox-record-storage.js';
 import type { EmailStorageMetadata } from '@/utils/storage/storage-keys.js';
 import {
   archivedEmailsByAddressKey,
+  EMAIL_STORAGE_SCHEMA_VERSION,
   recomputeEmailStorageMetadata,
   storedEmailsByAddressKey,
 } from '@/utils/storage/storage-keys.js';
 import { hasLiveExpiry } from '@/utils/storage/storage-shape-guards.js';
 import { captureImportUndoSnapshot, IMPORT_UNDO_KEY } from '@/utils/storage/storage-snapshot.js';
-import {
-  areaOf,
-  removeAreaOf,
-  removeWithRetry,
-  writeWithRetry,
-} from '@/utils/storage/storage-write.js';
+import { areaOf, writeWithRetry } from '@/utils/storage/storage-write.js';
 import { markAddressMutation } from '@/utils/storage/undo-generation.js';
 import { localDateStamp } from '@/utils/time/time-format.js';
 import type { Address, Email } from '@/utils/types.js';
+import { validateEmail } from '@/utils/validation.js';
 
 /**
  * Build a backup error carrying a stable `errors.*` translationKey (via the
@@ -56,19 +112,12 @@ function backupError(
 }
 
 // Backups accept only the supported, bounded Argon2id profile.
-export const MIN_BACKUP_PASSWORD_LENGTH = 12;
+export const MIN_BACKUP_PASSWORD_LENGTH = MIN_PROTECTION_PASSWORD_LENGTH;
 
 /** Imported rules are data only: require explicit review before enabling actions. */
 function sanitizeImportedMailboxRules(value: unknown, now: number): Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
-  const validFields = new Set([
-    'sender',
-    'senderOrRecipient',
-    'recipient',
-    'subject',
-    'body',
-    'anywhere',
-  ]);
+  const validFields = new Set<string>(MAILBOX_TEXT_FIELDS);
   const sanitizeStringList = (input: unknown): string[] | undefined => {
     if (!Array.isArray(input)) return undefined;
     const items = input
@@ -82,16 +131,172 @@ function sanitizeImportedMailboxRules(value: unknown, now: number): Record<strin
   return value.flatMap((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
     const rule = item as Record<string, unknown>;
+    const readTrigger =
+      isDeferredMailboxTrigger(rule.trigger) || isReviewOnlyMailboxTrigger(rule.trigger);
+    const savedSearchForward =
+      rule.trigger === 'savedSearch.matched' &&
+      typeof rule.forwardTo === 'string' &&
+      !/[\r\n,;]/.test(rule.forwardTo) &&
+      validateEmail(rule.forwardTo)
+        ? rule.forwardTo
+        : undefined;
+    const runActions = {
+      disableAfterRun: rule.disableAfterRun,
+      snoozeAfterMinutes: rule.snoozeAfterMinutes,
+      nextRuleId: rule.nextRuleId,
+      scheduledReport: rule.scheduledReport,
+      scheduledSummary: rule.scheduledSummary,
+      scheduledBackup: rule.scheduledBackup,
+      scheduledCleanup: rule.scheduledCleanup,
+      scheduledPromoCleanup: rule.scheduledPromoCleanup,
+      scheduledBinCleanup: rule.scheduledBinCleanup,
+      inboxProfile: rule.inboxProfile,
+      messageState: rule.messageState,
+      readState: rule.readState,
+      starred: rule.starred,
+      digestMinutes: rule.digestMinutes,
+      digestWeekly: rule.digestWeekly,
+      exportFolder: rule.exportFolder,
+      openSavedSearchId: rule.openSavedSearchId,
+      openVerificationSite:
+        rule.trigger === 'otp.detected'
+          ? verificationSiteUrl(rule.openVerificationSite)?.href
+          : undefined,
+      workspaceNote: rule.workspaceNote,
+      activityText: rule.activityText,
+      toastText: rule.toastText,
+      toastMode: rule.toastMode,
+      effectOrder: rule.effectOrder,
+      stopOnError: rule.stopOnError,
+      actionGuards: rule.actionGuards,
+    } as Parameters<typeof validDeferredRuleActions>[0];
     if (
+      (rule.trigger !== undefined && rule.trigger !== 'mail.received' && !readTrigger) ||
+      !validDeferredRuleActions(runActions) ||
+      !validAdditionalLabels(rule.additionalLabels, rule.label) ||
+      ((runActions.scheduledReport ||
+        runActions.scheduledSummary ||
+        runActions.scheduledBackup ||
+        runActions.scheduledCleanup ||
+        runActions.scheduledPromoCleanup ||
+        runActions.scheduledBinCleanup) &&
+        rule.trigger !== 'schedule.cron') ||
+      (runActions.scheduledBinCleanup !== undefined &&
+        ((typeof rule.contains === 'string' && !!rule.contains.trim()) ||
+          rule.messageType ||
+          rule.conditionTree ||
+          (Array.isArray(rule.conditions) && rule.conditions.length) ||
+          (Array.isArray(rule.senderAllowlist) && rule.senderAllowlist.length))) ||
+      ((rule.trigger === 'mail.deleted' || isReviewOnlyMailboxTrigger(rule.trigger)) &&
+        (runActions.inboxProfile ||
+          runActions.messageState ||
+          runActions.readState ||
+          runActions.starred ||
+          runActions.digestMinutes ||
+          runActions.digestWeekly ||
+          runActions.exportFolder ||
+          runActions.workspaceNote ||
+          runActions.activityText ||
+          runActions.toastText ||
+          runActions.openSavedSearchId)) ||
+      (!isDeferredMailboxTrigger(rule.trigger) &&
+        (runActions.disableAfterRun ||
+          runActions.snoozeAfterMinutes ||
+          (runActions.nextRuleId &&
+            !isUnconditionalReceiptChain(rule.trigger, runActions.nextRuleId)) ||
+          runActions.messageState === 'delete' ||
+          runActions.readState)) ||
+      (readTrigger &&
+        (typeof rule.label !== 'string' || !rule.label.trim()) &&
+        (typeof rule.workflowId !== 'string' ||
+          !rule.workflowId.trim() ||
+          rule.workflowId.length > 128) &&
+        (typeof rule.addressTag !== 'string' ||
+          !rule.addressTag.trim() ||
+          rule.addressTag.length > 64) &&
+        !savedSearchForward &&
+        !(rule.trigger === 'otp.copied' && rule.notificationMode === 'silence') &&
+        !(
+          (rule.trigger === 'otp.copied' || rule.trigger === 'otp.filled') &&
+          validArchiveDays(rule.autoArchiveDays) &&
+          rule.autoArchiveDays
+        ) &&
+        !Object.entries(runActions).some(
+          ([key, value]) => !['actionGuards', 'effectOrder', 'stopOnError'].includes(key) && !!value
+        )) ||
+      (rule.trigger === 'schedule.cron' && !validMailboxSchedule(rule.schedule)) ||
+      (isReviewOnlyMailboxTrigger(rule.trigger) &&
+        (!rule.workflowId || rule.label || rule.addressTag)) ||
+      (rule.trigger === 'savedSearch.matched' &&
+        (typeof rule.savedSearchId !== 'string' ||
+          !rule.savedSearchId.trim() ||
+          rule.savedSearchId.length > 128)) ||
+      ((rule.trigger === 'counter.threshold' || rule.trigger === 'activity.threshold') &&
+        (typeof rule.threshold !== 'number' ||
+          !Number.isInteger(rule.threshold) ||
+          rule.threshold < 2 ||
+          rule.threshold > 100)) ||
+      (rule.activeWindow !== undefined && !validMailboxActiveWindow(rule.activeWindow)) ||
+      (rule.trigger === 'mail.deleted' &&
+        typeof rule.label === 'string' &&
+        rule.label.trim() &&
+        rule.labelOperation !== 'remove') ||
+      (rule.conditionTree !== undefined && !validMailboxConditionTree(rule.conditionTree)) ||
       typeof rule.id !== 'string' ||
       !rule.id.trim() ||
       rule.id.length > 128 ||
       typeof rule.contains !== 'string' ||
-      !rule.contains.trim() ||
-      rule.contains.length > 200
+      rule.contains.length > 200 ||
+      (rule.conditionJoin !== undefined && rule.conditionJoin !== 'any') ||
+      (rule.labelOperation !== undefined && rule.labelOperation !== 'remove') ||
+      (rule.conditions !== undefined &&
+        (!Array.isArray(rule.conditions) ||
+          rule.conditions.length > 8 ||
+          !rule.conditions.every(validMailboxCondition)))
     ) {
       return [];
     }
+    const messageType = MAILBOX_MESSAGE_TYPES.find((type) => type === rule.messageType);
+    const conditions = Array.isArray(rule.conditions)
+      ? rule.conditions.filter(validMailboxCondition)
+      : undefined;
+    if (
+      !withinRuleRegexBudget({
+        conditions,
+        conditionTree: validMailboxConditionTree(rule.conditionTree)
+          ? rule.conditionTree
+          : undefined,
+      })
+    )
+      return [];
+    if (rule.messageType !== undefined && !messageType) return [];
+    if (
+      validMailboxSchedule(rule.schedule) &&
+      rule.schedule.failuresOnly &&
+      !runActions.scheduledReport
+    )
+      return [];
+    if (
+      !rule.contains.trim() &&
+      !isUnconditionalReceiptChain(rule.trigger, runActions.nextRuleId) &&
+      !isUnconditionalScheduledCleanup({ ...rule, ...runActions }) &&
+      !(
+        rule.trigger === 'schedule.cron' &&
+        validMailboxSchedule(rule.schedule) &&
+        ((rule.schedule.inactivity && runActions.scheduledSummary) ||
+          (rule.schedule.failuresOnly && runActions.scheduledReport))
+      ) &&
+      !messageType &&
+      rule.trigger !== 'savedSearch.matched' &&
+      rule.trigger !== 'activity.threshold' &&
+      rule.trigger !== 'address.deleted' &&
+      !(
+        validMailboxConditionTree(rule.conditionTree) &&
+        hasPositiveMailboxCondition(rule.conditionTree)
+      ) &&
+      !conditions?.some((condition) => !condition.exclude)
+    )
+      return [];
     const autoArchiveDays = rule.autoArchiveDays;
     const safeArchiveDays =
       typeof autoArchiveDays === 'number' &&
@@ -106,6 +311,114 @@ function sanitizeImportedMailboxRules(value: unknown, now: number): Record<strin
         name: typeof rule.name === 'string' ? rule.name.slice(0, 120) : rule.contains.slice(0, 120),
         // Imported automation stays inert until the user reviews and enables it.
         enabled: false,
+        effectOrder: runActions.effectOrder,
+        stopOnError: runActions.stopOnError,
+        ...(!readTrigger
+          ? {
+              workspaceNote: runActions.workspaceNote,
+              activityText: runActions.activityText,
+              toastText: runActions.toastText,
+              toastMode: runActions.toastMode,
+              digestMinutes: runActions.digestMinutes,
+              digestWeekly: runActions.digestWeekly,
+              exportFolder: runActions.exportFolder,
+              openSavedSearchId: runActions.openSavedSearchId,
+              openVerificationSite: verificationSiteUrl(rule.openVerificationSite)?.href,
+              messageState: runActions.messageState,
+              starred: runActions.starred,
+              inboxProfile: runActions.inboxProfile,
+              ...(typeof rule.workflowId === 'string' &&
+              rule.workflowId.trim() &&
+              rule.workflowId.length <= 128
+                ? { workflowId: rule.workflowId }
+                : {}),
+              actionGuards: runActions.actionGuards,
+              ...(typeof rule.addressTag === 'string' &&
+              rule.addressTag.trim() &&
+              rule.addressTag.length <= 64
+                ? {
+                    addressTag: rule.addressTag.trim(),
+                    addressTagOperation:
+                      rule.addressTagOperation === 'remove' ? 'remove' : undefined,
+                  }
+                : {}),
+            }
+          : {}),
+        ...(readTrigger
+          ? {
+              ...(isDeferredMailboxTrigger(rule.trigger) ? runActions : {}),
+              digestMinutes: runActions.digestMinutes,
+              exportFolder: runActions.exportFolder,
+              openSavedSearchId: runActions.openSavedSearchId,
+              actionGuards: runActions.actionGuards,
+              trigger: rule.trigger,
+              ...(rule.trigger === 'activity.threshold' &&
+              isAutomationActivityType(rule.activityType)
+                ? { activityType: rule.activityType }
+                : {}),
+              ...(rule.trigger === 'savedSearch.matched'
+                ? { savedSearchId: rule.savedSearchId }
+                : {}),
+              ...(rule.trigger === 'counter.threshold' || rule.trigger === 'activity.threshold'
+                ? { threshold: rule.threshold }
+                : {}),
+              ...(isDeferredMailboxTrigger(rule.trigger) &&
+              (rule.oncePer === 'message' ||
+                rule.oncePer === 'inbox-day' ||
+                rule.oncePer === 'sender-day' ||
+                rule.oncePer === 'sender' ||
+                rule.oncePer === 'inbox' ||
+                rule.oncePer === 'day')
+                ? { oncePer: rule.oncePer }
+                : {}),
+              ...(rule.trigger === 'schedule.cron' ? { schedule: rule.schedule } : {}),
+              ...(validMailboxActiveWindow(rule.activeWindow)
+                ? { activeWindow: rule.activeWindow }
+                : {}),
+              ...(typeof rule.cooldownMinutes === 'number' &&
+              Number.isInteger(rule.cooldownMinutes) &&
+              rule.cooldownMinutes >= 1 &&
+              rule.cooldownMinutes <= 1440
+                ? { cooldownMinutes: rule.cooldownMinutes }
+                : {}),
+              ...(typeof rule.maxPerHour === 'number' &&
+              Number.isInteger(rule.maxPerHour) &&
+              rule.maxPerHour >= 1 &&
+              rule.maxPerHour <= 120
+                ? { maxPerHour: rule.maxPerHour }
+                : {}),
+              ...(typeof rule.labelExpiryDays === 'number' &&
+              Number.isInteger(rule.labelExpiryDays) &&
+              rule.labelExpiryDays >= 1 &&
+              rule.labelExpiryDays <= 365 &&
+              typeof rule.label === 'string' &&
+              rule.label.trim() &&
+              rule.labelOperation !== 'remove'
+                ? { labelExpiryDays: rule.labelExpiryDays }
+                : {}),
+              ...(typeof rule.addressTag === 'string' &&
+              rule.addressTag.trim() &&
+              rule.addressTag.length <= 64
+                ? {
+                    addressTag: rule.addressTag.trim(),
+                    ...(rule.addressTagOperation === 'remove'
+                      ? { addressTagOperation: 'remove' }
+                      : {}),
+                  }
+                : {}),
+              ...(typeof rule.workflowId === 'string' &&
+              rule.workflowId.trim() &&
+              rule.workflowId.length <= 128
+                ? { workflowId: rule.workflowId }
+                : {}),
+              ...(typeof rule.readDelayMinutes === 'number' &&
+              Number.isInteger(rule.readDelayMinutes) &&
+              rule.readDelayMinutes >= 0 &&
+              rule.readDelayMinutes <= 1440
+                ? { readDelayMinutes: rule.readDelayMinutes }
+                : {}),
+            }
+          : {}),
         field:
           rule.field === 'sender' && rule.matchingVersion !== 2
             ? 'senderOrRecipient'
@@ -113,15 +426,76 @@ function sanitizeImportedMailboxRules(value: unknown, now: number): Record<strin
               ? rule.field
               : 'sender',
         matchingVersion: 2,
+        ...(!readTrigger && rule.oncePer === 'day' ? { oncePer: 'day' as const } : {}),
+        ...(typeof rule.nextRuleId === 'string' ? { nextRuleId: rule.nextRuleId } : {}),
         contains: rule.contains.trim(),
+        ...(rule.matchAnyTerm === true ? { matchAnyTerm: true } : {}),
+        ...(conditions?.length ? { conditions } : {}),
+        ...(rule.conditionTree ? { conditionTree: rule.conditionTree } : {}),
+        ...(rule.conditionJoin === 'any' ? { conditionJoin: 'any' } : {}),
+        ...(messageType ? { messageType } : {}),
+        ...(rule.continueMatching === true ? { continueMatching: true } : {}),
+        ...(!readTrigger &&
+        (rule.verificationCleanup === 'keep' ||
+          rule.verificationCleanup === 'message' ||
+          (rule.verificationCleanup === 'mailbox' && safeArchiveDays))
+          ? { verificationCleanup: rule.verificationCleanup }
+          : {}),
         senderAllowlist: sanitizeStringList(rule.senderAllowlist),
         recipientAllowlist: sanitizeStringList(rule.recipientAllowlist),
         label:
           typeof rule.label === 'string' ? rule.label.trim().slice(0, 64) || undefined : undefined,
-        autoArchiveDays: safeArchiveDays,
-        silenceNotifications: rule.silenceNotifications === true,
-        // Never import actions that copy secrets or initiate outbound mail.
+        additionalLabels: rule.additionalLabels,
+        ...(rule.labelOperation === 'remove' ? { labelOperation: 'remove' } : {}),
+        ...(typeof rule.replacesLabel === 'string' &&
+        rule.replacesLabel.trim() &&
+        rule.replacesLabel.length <= 64 &&
+        rule.labelOperation !== 'remove' &&
+        typeof rule.label === 'string' &&
+        rule.label.trim().toLowerCase() !== rule.replacesLabel.trim().toLowerCase()
+          ? { replacesLabel: rule.replacesLabel.trim() }
+          : {}),
+        autoArchiveDays:
+          !readTrigger || rule.trigger === 'otp.copied' || rule.trigger === 'otp.filled'
+            ? safeArchiveDays
+            : null,
+        silenceNotifications: !readTrigger && rule.silenceNotifications === true,
+        notificationMode:
+          (!readTrigger ||
+            rule.trigger === 'otp.detected' ||
+            (rule.trigger === 'otp.copied' && rule.notificationMode === 'silence')) &&
+          ['inherit', 'notify', 'silence'].includes(String(rule.notificationMode))
+            ? rule.notificationMode
+            : undefined,
+        notificationSound:
+          (!readTrigger || rule.trigger === 'otp.detected') && rule.notificationSound === 'silent'
+            ? 'silent'
+            : 'inherit',
+        notificationGrouping:
+          !readTrigger && rule.notificationGrouping === 'separate' ? 'separate' : 'inherit',
+        ...(savedSearchForward
+          ? {
+              forwardTo: savedSearchForward,
+              forwardTemplate:
+                typeof rule.forwardTemplate === 'string'
+                  ? rule.forwardTemplate.slice(0, 500)
+                  : undefined,
+            }
+          : {}),
+        // Never import actions that copy secrets automatically.
         autoCopyOtp: false,
+        ...(!readTrigger &&
+        validRuleTiming({
+          activeWindow: rule.activeWindow,
+          cooldownMinutes: rule.cooldownMinutes,
+          maxPerHour: rule.maxPerHour,
+        })
+          ? {
+              activeWindow: rule.activeWindow,
+              cooldownMinutes: rule.cooldownMinutes,
+              maxPerHour: rule.maxPerHour,
+            }
+          : {}),
         createdAt:
           typeof rule.createdAt === 'number' && Number.isFinite(rule.createdAt)
             ? rule.createdAt
@@ -145,16 +519,51 @@ function sanitizeImportedSiteRules(value: unknown, now: number): Record<string, 
     )
       return [];
     const domainPattern = normalizeRuleDomain(rule.domainPattern);
-    if (!domainPattern) return [];
+    if (
+      !domainPattern ||
+      !validSiteActionGuards(rule.actionGuards) ||
+      !validSiteMatchConditions(rule.conditionTree) ||
+      !validSiteEventPreferences(rule) ||
+      !validSiteBlocklistAction(rule.blocklist) ||
+      !validSiteWorkflowReference(rule.workflowId) ||
+      !validSiteWorkflowTrigger(rule.workflowTrigger, rule.workflowId) ||
+      !validRuleTiming(rule.executionTiming, !!rule.workflowId) ||
+      !validSiteIdentityOverrides(rule.identityOverrides)
+    )
+      return [];
     return [
       {
         id: rule.id.trim(),
         name: typeof rule.name === 'string' ? rule.name.slice(0, 120) : domainPattern,
         domainPattern,
+        ...(rule.conditionTree ? { conditionTree: rule.conditionTree } : {}),
         includeSubdomains: rule.includeSubdomains !== false,
+        ...(rule.matchRootDomain === true ? { matchRootDomain: true } : {}),
         enabled: false,
+        executionTiming: rule.executionTiming,
+        ...(rule.actionGuards ? { actionGuards: rule.actionGuards } : {}),
         identityId: typeof rule.identityId === 'string' ? rule.identityId : null,
         providerId: typeof rule.providerId === 'string' ? rule.providerId : null,
+        ...(rule.otpAutofill === 'off' || rule.otpAutofill === 'off-checkout'
+          ? { otpAutofill: rule.otpAutofill }
+          : {}),
+        ...(rule.autofill === 'off' ? { autofill: 'off' } : {}),
+        ...(rule.formScanning === 'off' ? { formScanning: 'off' } : {}),
+        ...(rule.identityOverrides ? { identityOverrides: rule.identityOverrides } : {}),
+        ...(rule.blocklist ? { blocklist: rule.blocklist } : {}),
+        ...(rule.workflowId ? { workflowId: rule.workflowId } : {}),
+        ...(rule.workflowTrigger ? { workflowTrigger: rule.workflowTrigger } : {}),
+        ...(rule.notifications === 'silence' || rule.notifications === 'notify'
+          ? { notifications: rule.notifications }
+          : {}),
+        ...(rule.addressReuse === 'replay' || rule.addressReuse === 'generate'
+          ? {
+              addressReuse: rule.addressReuse,
+              addressReuseAfterSignup: rule.addressReuseAfterSignup,
+            }
+          : {}),
+        ...(rule.manualSubmitAfterLogin ? { manualSubmitAfterLogin: true as const } : {}),
+        ...(rule.continueMatching === true ? { continueMatching: true } : {}),
         autoArchiveDays: validArchiveDays(rule.autoArchiveDays)
           ? (rule.autoArchiveDays ?? null)
           : null,
@@ -166,6 +575,52 @@ function sanitizeImportedSiteRules(value: unknown, now: number): Record<string, 
       },
     ];
   });
+}
+
+function sanitizeImportedAddressRules(value: unknown): AddressTagRule[] {
+  const rules = new Map<string, AddressTagRule>();
+  for (const item of parseAddressTagRules(value)) {
+    const rule: AddressTagRule = {
+      tag: item.tag.trim(),
+      terms: item.terms.trim(),
+      enabled: false,
+      color: /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : '#6750a4',
+      trigger: item.trigger,
+      provider: item.provider,
+      field: item.field,
+      metric: item.metric,
+      conditionTree: item.conditionTree,
+      operation: item.operation,
+      nickname: item.nickname,
+      addressLabel: item.addressLabel,
+      autoRenew: item.autoRenew,
+      pinned: item.pinned,
+      pollBackoffMinutes: item.pollBackoffMinutes,
+      pollSoonMinutes: item.pollSoonMinutes,
+      reviewAction: item.reviewAction,
+      reviewDelayDays: item.reviewDelayDays,
+      noteCipher: item.noteCipher,
+      reviewBatch: item.reviewBatch,
+      backupEvery: item.backupEvery,
+      fleetStop: item.fleetStop,
+      reviewProvider: item.reviewProvider,
+      notifyOnProviderReview: item.notifyOnProviderReview,
+      reviewEmptyOnly: item.reviewEmptyOnly,
+      workflowId: item.workflowId,
+      actionGuards: item.actionGuards,
+      actionOrder: item.actionOrder,
+      executionTiming: item.executionTiming,
+    };
+    if (
+      rule.tag.length > 64 ||
+      (!rule.terms && !rule.metric && !rule.conditionTree && !rule.backupEvery) ||
+      !isAddressTagRule(rule)
+    )
+      continue;
+    const key = addressRuleIdentity(rule);
+    if (!rules.has(key)) rules.set(key, rule);
+  }
+  return [...rules.values()];
 }
 
 async function deriveBackupKey(
@@ -186,7 +641,8 @@ export type BackupCategory =
   | 'addresses'
   | 'filters'
   | 'mailboxRules'
-  | 'siteRules';
+  | 'siteRules'
+  | 'addressTagRules';
 
 /** How to treat expired inbox sessions on import. */
 export type ExpiredAddressMode = 'skip' | 'renewableOnly' | 'all';
@@ -202,6 +658,7 @@ export const ALL_BACKUP_CATEGORIES: BackupCategory[] = [
   'filters',
   'mailboxRules',
   'siteRules',
+  'addressTagRules',
 ];
 
 export const BACKUP_CATEGORY_META: Record<BackupCategory, { icon: KnownIconName }> = {
@@ -212,11 +669,16 @@ export const BACKUP_CATEGORY_META: Record<BackupCategory, { icon: KnownIconName 
   filters: { icon: 'filter' },
   mailboxRules: { icon: 'threads' },
   siteRules: { icon: 'filter' },
+  addressTagRules: { icon: 'tag' },
 };
 
 export const BACKUP_CATEGORY_KEYS: Record<BackupCategory, readonly string[]> = {
   settings: [
+    'emailLabelCatalog',
+    'mailboxTagCatalog',
+    'automationQuietHours',
     'verificationPreferences',
+    'mailTimeFormat',
     'themeMode',
     'contrastLevel',
     'customColor',
@@ -229,6 +691,7 @@ export const BACKUP_CATEGORY_KEYS: Record<BackupCategory, readonly string[]> = {
     'nameSettings',
     'developerSettings',
     'emailRetentionDays',
+    'mailCleanupSettings',
     'faviconCaching',
     'providerInstances',
     'toastsEnabled',
@@ -241,15 +704,20 @@ export const BACKUP_CATEGORY_KEYS: Record<BackupCategory, readonly string[]> = {
     'customEmailSettings',
   ],
   identities: ['identities', 'selectedIdentityId'],
-  savedLogins: ['loginInfo', 'emailHistory'],
-  addresses: ['addresses', 'activeAddressId', 'storedEmails', 'archivedEmails'],
+  savedLogins: ['loginInfo', 'emailHistory', 'accountWorkspace_v1'],
+  addresses: ['addresses', 'activeAddressId', 'storedEmails', 'archivedEmails', 'messageFacts_v1'],
   filters: ['savedSearchFilters'],
   mailboxRules: ['mailboxRules'],
   siteRules: ['siteRules'],
+  addressTagRules: ['addressTagRules'],
 };
 
 const SETTINGS_IMPORT_KEYS = [
+  'emailLabelCatalog',
+  'mailboxTagCatalog',
+  'automationQuietHours',
   'verificationPreferences',
+  'mailTimeFormat',
   'themeMode',
   'contrastLevel',
   'customColor',
@@ -261,6 +729,7 @@ const SETTINGS_IMPORT_KEYS = [
   'nameSettings',
   'developerSettings',
   'emailRetentionDays',
+  'mailCleanupSettings',
   'faviconCaching',
   'providerInstances',
   'toastsEnabled',
@@ -284,14 +753,14 @@ export interface BackupSelection {
    * - all: import every expired (non-renewable → archived)
    */
   expiredMode?: ExpiredAddressMode;
-  /** @deprecated prefer expiredMode - true maps to 'all', false to 'skip' */
-  includeExpiredAddresses?: boolean;
   /** Import: merge (default) or replace selected categories. */
   conflictPolicy?: ConflictPolicy;
   /** Export: strip passwords/tokens for a shareable config-only backup. */
   excludeSecrets?: boolean;
   /** Optional password to encrypt (export) or decrypt (handled at parse). */
   password?: string;
+  /** ZIP adds explorable copies and supports AES-256 entry encryption. */
+  format?: 'json' | 'zip';
 }
 
 export interface BackupFileV3 {
@@ -355,6 +824,7 @@ export interface BackupInspection {
     filters: number;
     mailboxRules: number;
     siteRules: number;
+    addressTagRules: number;
     storedEmailBags: number;
   };
 }
@@ -457,7 +927,6 @@ export function isAddressExpired(account: Pick<Address, 'expiresAt'>, now = Date
 
 export function resolveExpiredMode(selection: BackupSelection): ExpiredAddressMode {
   if (selection.expiredMode) return selection.expiredMode;
-  if (selection.includeExpiredAddresses === true) return 'all';
   return 'skip';
 }
 
@@ -466,6 +935,35 @@ export function resolveExpiredMode(selection: BackupSelection): ExpiredAddressMo
  * Non-renewable expired active addresses become archived (history only).
  */
 export function normalizeImportedAddress(account: Address, now = Date.now()): Address {
+  if (account.addressLabel !== undefined && !validAddressLabel(account.addressLabel))
+    account = { ...account, addressLabel: undefined };
+  if (
+    'providerQuota' in account ||
+    'providerPollFailures' in account ||
+    'providerPollBackoffUntil' in account ||
+    'providerPollSoonAt' in account
+  ) {
+    const {
+      providerQuota: _quota,
+      providerPollFailures: _failures,
+      providerPollBackoffUntil: _pause,
+      providerPollSoonAt: _soon,
+      ...rest
+    } = account;
+    account = rest;
+  }
+  if (account.automationAddressReview) {
+    account = { ...account };
+    delete account.automationAddressReview;
+  }
+  if (
+    account.automationNote !== undefined &&
+    (typeof account.automationNote !== 'string' ||
+      !account.automationNote.startsWith('_enc_:') ||
+      account.automationNote.length > 4096)
+  ) {
+    account = { ...account, automationNote: undefined };
+  }
   const expired = isAddressExpired(account, now);
   if (!expired) return account;
 
@@ -553,7 +1051,7 @@ async function hydrateEmailMapsForBackup(
     storedEmailsByAddressKey(id),
     archivedEmailsByAddressKey(id),
   ]);
-  const per = await ext.storage.local.get(keys);
+  const per = await readMailboxBags(ext.storage.local, keys);
   const stored =
     data.storedEmails && typeof data.storedEmails === 'object'
       ? { ...(data.storedEmails as Record<string, unknown>) }
@@ -580,14 +1078,74 @@ async function persistImportedEmailBags(
   additionalPatch: Record<string, unknown> = {},
   policy: ConflictPolicy = 'replace'
 ): Promise<void> {
+  await withLock('emails_storage_lock', () =>
+    persistImportedEmailBagsUnlocked(ext, data, writeBags, additionalPatch, policy)
+  );
+}
+
+async function persistImportedEmailBagsUnlocked(
+  ext: BackupStorage,
+  data: Record<string, unknown>,
+  writeBags: boolean,
+  additionalPatch: Record<string, unknown>,
+  policy: ConflictPolicy
+): Promise<void> {
   if (!Array.isArray(data.addresses) || !ext.storage.local.set) return;
   const addresses = data.addresses as Array<{ id?: string; address?: string }>;
-  const stored = (data.storedEmails || {}) as Record<string, unknown>;
-  const archived = (data.archivedEmails || {}) as Record<string, unknown>;
+  // Classifier stamps are disposable local cache hints, not authenticated
+  // backup claims. Imported bodies/results must be validated by this build.
+  const withoutClassificationStamps = (value: unknown): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries((value || {}) as Record<string, unknown>).map(([address, bag]) => [
+        address,
+        Array.isArray(bag)
+          ? bag.map((message) => {
+              if (!message || typeof message !== 'object') return message;
+              const copy = { ...message };
+              delete copy.classificationVersion;
+              delete copy.classificationFingerprint;
+              delete copy.local_automation_state;
+              delete copy.local_automation_content;
+              delete copy.local_automation_otp;
+              delete copy.local_automation_verification;
+              delete copy.displayEvidence;
+              return copy;
+            })
+          : bag,
+      ])
+    );
+  let stored = withoutClassificationStamps(data.storedEmails);
+  let archived = withoutClassificationStamps(data.archivedEmails);
   // Snapshot the pre-import index so a replace import can later remove the
   // now-orphaned per-address bags instead of leaking them for good.
   const previousIndex = (await ext.storage.local.get(['emailStorageAddressIndex']))
     .emailStorageAddressIndex as Record<string, string> | undefined;
+  if (writeBags && policy === 'merge' && previousIndex) {
+    // Preparation/preview can predate a provider poll. Rebase the merge on
+    // live mail while holding the same lock as ingestion and record GC.
+    const liveIds = Object.keys(previousIndex);
+    const live = await readMailboxBags(
+      ext.storage.local,
+      liveIds.flatMap((id) => [storedEmailsByAddressKey(id), archivedEmailsByAddressKey(id)])
+    );
+    let liveStored: Record<string, unknown> = {};
+    let liveArchived: Record<string, unknown> = {};
+    for (const id of liveIds) {
+      const address = previousIndex[id];
+      liveStored = mergeEmailBags(
+        liveStored,
+        { [address]: live[storedEmailsByAddressKey(id)] || [] },
+        true
+      );
+      liveArchived = mergeEmailBags(
+        liveArchived,
+        { [address]: live[archivedEmailsByAddressKey(id)] || [] },
+        true
+      );
+    }
+    stored = mergeEmailBags(liveStored, stored, true);
+    archived = mergeEmailBags(liveArchived, archived, true);
+  }
   const index: Record<string, string> =
     writeBags && policy === 'replace' ? {} : { ...(previousIndex || {}) };
   const patch: Record<string, unknown> = {};
@@ -661,7 +1219,8 @@ async function persistImportedEmailBags(
     if (!indexedIds.has(id)) delete metadata[id];
   }
 
-  await writeWithRetry(
+  await commitMailboxPatch(
+    { ...ext.storage.local, set: (values) => writeAutomationStorage(values, ext.storage.local) },
     {
       ...additionalPatch,
       ...patch,
@@ -669,14 +1228,11 @@ async function persistImportedEmailBags(
       // replace import with emails intentionally rebuilds the index; a replace
       // import without emails leaves all mail bags and their index untouched.
       emailStorageAddressIndex: index,
-      emailStorageSchemaVersion: 1,
+      emailStorageSchemaVersion: EMAIL_STORAGE_SCHEMA_VERSION,
       // Only write metadata when bags were rewritten - otherwise the object
       // above is empty and must not clobber live metadata.
       ...(writeBags ? { emailStorageMetadata: metadata } : {}),
-    },
-    // The read above went through the caller's `ext` - the write must land in
-    // the same area (see `areaOf`).
-    areaOf(ext)
+    }
   );
 
   // H-3: prune bag keys for mailboxes that left the index. A replace import
@@ -697,7 +1253,7 @@ async function persistImportedEmailBags(
         // that ever deletes these keys, so a transient failure would orphan
         // them for good. Still best-effort: the import itself already
         // succeeded, so a final failure must not surface as an import error.
-        await removeWithRetry(orphanKeys, removeAreaOf(ext));
+        await removeMailboxBags(ext.storage.local, orphanKeys);
       } catch {
         // best-effort sweep; import itself already succeeded
       }
@@ -758,6 +1314,7 @@ function countFromData(data: Record<string, unknown>, now = Date.now()) {
     filters: Array.isArray(data.savedSearchFilters) ? data.savedSearchFilters.length : 0,
     mailboxRules: Array.isArray(data.mailboxRules) ? data.mailboxRules.length : 0,
     siteRules: Array.isArray(data.siteRules) ? data.siteRules.length : 0,
+    addressTagRules: parseAddressTagRules(data.addressTagRules).length,
     storedEmailBags: stored + archived,
   };
 }
@@ -791,7 +1348,7 @@ export async function inspectLocalForExport(
   now = Date.now()
 ): Promise<BackupInspection> {
   const keys = keysForCategories(categories.length ? categories : ALL_BACKUP_CATEGORIES);
-  const raw = await ext.storage.local.get(keys);
+  const raw = await readAutomationStorage(keys, ext.storage.local);
   const data = (categories.length ? categories : ALL_BACKUP_CATEGORIES).includes('addresses')
     ? await hydrateEmailMapsForBackup(ext, { ...raw })
     : raw;
@@ -801,6 +1358,20 @@ export async function inspectLocalForExport(
     data,
   };
   return inspectBackup(payload, now);
+}
+
+function withoutAddressRuleNotes(value: unknown[]): unknown[] {
+  return value.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const { noteCipher: _note, ...rule } = item as AddressTagRule;
+    return rule;
+  });
+}
+
+function addressRuleNoteCount(value: unknown): number {
+  return Array.isArray(value)
+    ? value.filter((item) => item && typeof item.noteCipher === 'string').length
+    : 0;
 }
 
 function stripSensitiveFields(data: Record<string, unknown>): Record<string, unknown> {
@@ -826,6 +1397,10 @@ function stripSensitiveFields(data: Record<string, unknown>): Record<string, unk
 /** Stronger strip for “export without secrets” / shareable config. */
 export function stripSecretsFromData(data: Record<string, unknown>): Record<string, unknown> {
   const out = stripSensitiveFields(data);
+  if (out.accountWorkspace_v1)
+    out.accountWorkspace_v1 = { ...normalizeWorkspace(out.accountWorkspace_v1), notes: {} };
+  if (Array.isArray(out.addressTagRules))
+    out.addressTagRules = withoutAddressRuleNotes(out.addressTagRules);
 
   if (Array.isArray(out.loginInfo)) {
     out.loginInfo = (out.loginInfo as Record<string, unknown>[]).map((item) => {
@@ -850,6 +1425,7 @@ export function stripSecretsFromData(data: Record<string, unknown>): Record<stri
       const copy = { ...item };
       delete copy.token;
       delete copy.sidToken;
+      delete copy.automationNote;
       return copy;
     });
   }
@@ -934,6 +1510,10 @@ export async function encryptBackupPayload(
     } catch {
       /* wrapping is best-effort - an unwrapped backup is still importable on the same device */
     }
+    if (!wrappedMasterKey && addressRuleNoteCount(payload.data?.addressTagRules))
+      throw backupError(ErrorCode.VALIDATION_ERROR, 'backup-key-unavailable', {
+        translationKey: 'backup.vaultLockedWarning',
+      });
   }
 
   return {
@@ -971,7 +1551,13 @@ export async function decryptBackupPayload(
       hexToBytes(dataHex) as BufferSource
     );
     const parsed = JSON.parse(new TextDecoder().decode(decrypted)) as BackupFileV3;
-    if (parsed?.data && typeof parsed.data === 'object') return parsed;
+    if (
+      typeof parsed?.version === 'string' &&
+      /^3\.\d+(?:\.\d+)?$/.test(parsed.version) &&
+      parsed.data &&
+      typeof parsed.data === 'object'
+    )
+      return parsed;
   } catch {
     /* fall through to the decryption-failed error */
   }
@@ -1036,6 +1622,8 @@ export async function getMasterKeyFingerprint(): Promise<string | null> {
  * settings custom password). Only such backups need a wrapped master key.
  */
 export function dataContainsSecrets(data: Record<string, unknown>): boolean {
+  if (addressRuleNoteCount(data.addressTagRules)) return true;
+  if (Object.keys(normalizeWorkspace(data.accountWorkspace_v1).notes).length > 0) return true;
   if (Array.isArray(data.loginInfo) && data.loginInfo.length > 0) return true;
   if (
     Array.isArray(data.identities) &&
@@ -1067,6 +1655,10 @@ interface DroppedSecrets {
 
 function dropSecretFields(data: Record<string, unknown>): DroppedSecrets {
   const out = { ...data };
+  if (out.accountWorkspace_v1)
+    out.accountWorkspace_v1 = { ...normalizeWorkspace(out.accountWorkspace_v1), notes: {} };
+  if (Array.isArray(out.addressTagRules))
+    out.addressTagRules = withoutAddressRuleNotes(out.addressTagRules);
   const affectedAddresses: Array<{
     id: string;
     address: string;
@@ -1102,6 +1694,7 @@ function dropSecretFields(data: Record<string, unknown>): DroppedSecrets {
       }
       delete copy.token;
       delete copy.sidToken;
+      delete copy.automationNote;
       return copy;
     });
   }
@@ -1146,6 +1739,8 @@ function buildSelectedSecretBag(
   categories: BackupCategory[]
 ): Record<string, unknown> {
   const bag: Record<string, unknown> = {};
+  if (categories.includes('savedLogins') && data.accountWorkspace_v1)
+    bag.accountWorkspace_v1 = data.accountWorkspace_v1;
   if (categories.includes('savedLogins') && data.loginInfo) {
     bag.loginInfo = data.loginInfo;
   }
@@ -1155,6 +1750,8 @@ function buildSelectedSecretBag(
   if (categories.includes('addresses') && data.addresses) {
     bag.addresses = data.addresses;
   }
+  if (categories.includes('addressTagRules') && data.addressTagRules)
+    bag.addressTagRules = data.addressTagRules;
   if (categories.includes('settings') && data.passwordSettings) {
     bag.passwordSettings = data.passwordSettings;
   }
@@ -1168,7 +1765,9 @@ function buildSelectedSecretBag(
  * `inspectCiphertextStores`, so an inbox with both token and sidToken counts 2.
  */
 function countSecretValues(data: Record<string, unknown>): number {
-  let n = 0;
+  let n =
+    Object.keys(normalizeWorkspace(data.accountWorkspace_v1).notes).length +
+    addressRuleNoteCount(data.addressTagRules);
   if (Array.isArray(data.loginInfo)) {
     for (const item of data.loginInfo as Array<Record<string, unknown>>) {
       if (item && typeof item === 'object') {
@@ -1187,6 +1786,7 @@ function countSecretValues(data: Record<string, unknown>): number {
       if (!item || typeof item !== 'object') continue;
       if (typeof item.token === 'string') n++;
       if (typeof item.sidToken === 'string') n++;
+      if (typeof item.automationNote === 'string') n++;
     }
   }
   const ps = data.passwordSettings as { customPassword?: unknown } | undefined;
@@ -1209,7 +1809,7 @@ export async function buildBackupPayload(
   const categories =
     selection.categories.length > 0 ? selection.categories : [...ALL_BACKUP_CATEGORIES];
   const keys = keysForCategories(categories);
-  const result = await ext.storage.local.get(keys);
+  const result = await readAutomationStorage(keys, ext.storage.local);
   const hydrated = categories.includes('addresses')
     ? await hydrateEmailMapsForBackup(ext, { ...result })
     : result;
@@ -1247,6 +1847,10 @@ export async function buildBackupPayload(
 export function downloadJson(obj: unknown, filename: string): void {
   const json = JSON.stringify(obj, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  downloadBlob(blob, filename);
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
 
   const triggerDomDownload = () => {
@@ -1316,7 +1920,12 @@ export {
   LAST_BACKUP_AT_KEY,
 } from '@/features/backup/backup-export-status.js';
 
-export async function exportBackup(
+export interface PreparedBackupDownload {
+  blob: Blob;
+  filename: string;
+}
+
+export async function prepareBackupDownload(
   ext: {
     storage: {
       local: {
@@ -1326,17 +1935,58 @@ export async function exportBackup(
     };
   },
   selection: BackupSelection
-): Promise<void> {
+): Promise<PreparedBackupDownload> {
   if (!selection.categories.length) {
     throw backupError(ErrorCode.BACKUP_NO_CATEGORIES, 'No categories selected');
   }
   const payload = await buildBackupPayload(ext, selection);
-  if (selection.password) {
-    const encrypted = await encryptBackupPayload(payload, selection.password);
-    downloadBackup(encrypted);
-  } else {
-    downloadBackup(payload);
+  if (selection.format === 'zip') {
+    const { explorableArchive, encryptedExplorableArchive } = await import(
+      '@/features/backup/explorable-archive.js'
+    );
+    const bytes = selection.password
+      ? await encryptedExplorableArchive(
+          payload,
+          BACKUP_CATEGORY_KEYS.settings,
+          await encryptBackupPayload(payload, selection.password),
+          selection.password
+        )
+      : explorableArchive(payload, BACKUP_CATEGORY_KEYS.settings);
+    return {
+      blob: new Blob([new Uint8Array(bytes)], { type: 'application/zip' }),
+      filename: `1click-backup${selection.password ? '-encrypted' : ''}-${localDateStamp()}.zip`,
+    };
   }
+  const output = selection.password
+    ? await encryptBackupPayload(payload, selection.password)
+    : payload;
+  const prefix = selection.password
+    ? '1click-backup-encrypted'
+    : payload.categories === 'all'
+      ? '1click-backup'
+      : '1click-partial';
+  return {
+    blob: new Blob([JSON.stringify(output, null, 2)], { type: 'application/json;charset=utf-8' }),
+    filename: `${prefix}-${localDateStamp()}.json`,
+  };
+}
+
+export async function exportBackup(
+  ext: {
+    storage: {
+      local: {
+        get: (keys: string[] | null) => Promise<Record<string, unknown>>;
+        set?: (items: Record<string, unknown>) => Promise<void>;
+      };
+    };
+  },
+  selection: BackupSelection,
+  prepared?: Promise<PreparedBackupDownload>
+): Promise<void> {
+  if (!selection.categories.length)
+    throw backupError(ErrorCode.BACKUP_NO_CATEGORIES, 'No categories selected');
+  const file = await (prepared || prepareBackupDownload(ext, selection));
+  downloadBlob(file.blob, file.filename);
   // Record last successful export time for Settings chip
   try {
     await ext.storage.local.set?.({ [LAST_BACKUP_AT_KEY]: Date.now() });
@@ -1354,26 +2004,6 @@ export type ParseBackupResult =
 /** Clone the current 3.0 export data without accepting pre-release aliases. */
 function cloneImportDataRoot(obj: Record<string, unknown>): Record<string, unknown> {
   return { ...obj };
-}
-
-function looksLikeImportableData(obj: Record<string, unknown>): boolean {
-  return (
-    Array.isArray(obj.addresses) ||
-    Array.isArray(obj.identities) ||
-    Array.isArray(obj.loginInfo) ||
-    Array.isArray(obj.emailHistory) ||
-    Array.isArray(obj.savedSearchFilters) ||
-    Array.isArray(obj.mailboxRules) ||
-    Array.isArray(obj.siteRules) ||
-    obj.selectedProvider != null ||
-    obj.storedEmails != null ||
-    obj.archivedEmails != null ||
-    obj.themeMode != null ||
-    obj.autoCopy != null ||
-    obj.autoRenew != null ||
-    obj.toastsEnabled != null ||
-    obj.analytics != null
-  );
 }
 
 /**
@@ -1464,16 +2094,22 @@ export async function parseBackupText(text: string): Promise<ParseBackupResult> 
     );
   }
   const bytes = new TextEncoder().encode(trimmed).length;
+  const obj = parsed as Record<string, unknown>;
+  if (typeof obj.version !== 'string' || !/^3\.\d+(?:\.\d+)?$/.test(obj.version)) {
+    throw backupError(
+      ErrorCode.BACKUP_MISSING_FIELDS,
+      'Missing required format fields (version/data)'
+    );
+  }
   if (isEncryptedBackup(parsed)) {
     return { kind: 'encrypted', encrypted: parsed, bytes };
   }
-  const obj = parsed as Record<string, unknown>;
 
   // Standard export shape: { version, data: { ... } }
   if (obj.data && typeof obj.data === 'object' && obj.data !== null) {
     // Integrity check (plain backups only - encrypted ones are verified by
     // AES-GCM auth during decryption). Verified against the RAW data before
-    // legacy normalization so a v3 export round-trips byte-for-byte.
+    // cloning so a v3 export round-trips byte-for-byte.
     if (typeof obj.integrityHash === 'string') {
       const calc = await sha256Hex(canonicalJson(obj.data));
       if (calc !== obj.integrityHash) {
@@ -1487,52 +2123,13 @@ export async function parseBackupText(text: string): Promise<ParseBackupResult> 
     return {
       kind: 'plain',
       payload: {
-        version: String(obj.version || '3.0.0'),
+        version: obj.version,
         exportDate: typeof obj.exportDate === 'string' ? obj.exportDate : '',
         categories: obj.categories as BackupCategory[] | 'all' | undefined,
         secretsExcluded: obj.secretsExcluded === true,
         integrityHash: typeof obj.integrityHash === 'string' ? obj.integrityHash : undefined,
         keyFingerprint: typeof obj.keyFingerprint === 'string' ? obj.keyFingerprint : undefined,
         data,
-      },
-      bytes,
-    };
-  }
-
-  // Nested { backup: { data } } or { export: { ... } }
-  for (const wrap of ['backup', 'export', 'payload', 'content']) {
-    const nested = obj[wrap];
-    if (nested && typeof nested === 'object' && nested !== null) {
-      const n = nested as Record<string, unknown>;
-      if (n.data && typeof n.data === 'object') {
-        return parseBackupText(JSON.stringify(n));
-      }
-      if (looksLikeImportableData(n)) {
-        return {
-          kind: 'plain',
-          payload: {
-            version: '3.0.0',
-            exportDate: new Date().toISOString(),
-            categories: 'all',
-            secretsExcluded: false,
-            data: cloneImportDataRoot(n),
-          },
-          bytes,
-        };
-      }
-    }
-  }
-
-  // Accept raw storage dumps / older exports that put keys at the root
-  if (looksLikeImportableData(obj)) {
-    return {
-      kind: 'plain',
-      payload: {
-        version: '3.0.0',
-        exportDate: typeof obj.exportDate === 'string' ? obj.exportDate : new Date().toISOString(),
-        categories: 'all',
-        secretsExcluded: false,
-        data: cloneImportDataRoot(obj),
       },
       bytes,
     };
@@ -1801,18 +2398,23 @@ function mergeEmailLists(existingEmails: unknown[], incomingEmails: unknown[]): 
  */
 function mergeEmailBags(
   existing: Record<string, unknown>,
-  incoming: Record<string, unknown>
+  incoming: Record<string, unknown>,
+  caseInsensitive = false
 ): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...existing };
   for (const [addr, emails] of Object.entries(incoming)) {
-    const existingEmails = merged[addr];
+    const key = caseInsensitive
+      ? (Object.keys(merged).find((candidate) => candidate.toLowerCase() === addr.toLowerCase()) ??
+        addr)
+      : addr;
+    const existingEmails = merged[key];
     if (Array.isArray(existingEmails) && Array.isArray(emails)) {
-      merged[addr] = mergeEmailLists(existingEmails, emails);
+      merged[key] = mergeEmailLists(existingEmails, emails);
     } else if (Array.isArray(existingEmails)) {
       // Incoming value for an existing address is malformed - keep what we have.
     } else {
       // New address, or both sides malformed - take the imported value.
-      merged[addr] = emails;
+      merged[key] = emails;
     }
   }
   return merged;
@@ -1884,16 +2486,22 @@ export async function previewImport(
   const policy = selection.conflictPolicy ?? 'merge';
   const mode = resolveExpiredMode(selection);
   const data = payload.data || {};
-  const existing = await ext.storage.local.get([
-    'addresses',
-    'emailHistory',
-    'loginInfo',
-    'identities',
-    'savedSearchFilters',
-    'mailboxRules',
-    'siteRules',
-    'passwordSettings',
-  ]);
+  const existing = await readAutomationStorage(
+    [
+      'addresses',
+      'emailHistory',
+      'loginInfo',
+      'identities',
+      'savedSearchFilters',
+      'mailboxRules',
+      'siteRules',
+      'addressTagRules',
+      'passwordSettings',
+      'accountWorkspace_v1',
+      'messageFacts_v1',
+    ],
+    ext.storage.local
+  );
 
   const preview: ImportPreview = {
     newIdentities: 0,
@@ -1978,6 +2586,16 @@ export async function previewImport(
     }
   }
 
+  if (selection.categories.includes('addressTagRules')) {
+    const existingKeys = new Set(
+      parseAddressTagRules(existing.addressTagRules).map(addressRuleIdentity)
+    );
+    for (const rule of sanitizeImportedAddressRules(data.addressTagRules)) {
+      if (policy === 'replace' || !existingKeys.has(addressRuleIdentity(rule))) preview.newRules++;
+      else preview.skippedExistingRules++;
+    }
+  }
+
   if (selection.categories.includes('addresses')) {
     const raw = Array.isArray(data.addresses) ? (data.addresses as Address[]) : [];
     const { accepted, skippedExpired, renewableExpired, nonRenewableExpired } =
@@ -2006,19 +2624,22 @@ export async function previewImport(
           c === 'savedLogins' ||
           c === 'identities' ||
           c === 'addresses' ||
+          (c === 'addressTagRules' && addressRuleNoteCount(data.addressTagRules) > 0) ||
           (c === 'settings' &&
             !!(data.passwordSettings as { customPassword?: string } | undefined)?.customPassword)
       );
       if (importingSecrets) {
         const hasExistingSecrets =
-          Array.isArray(existing.loginInfo) && existing.loginInfo.length > 0
+          addressRuleNoteCount(existing.addressTagRules) > 0 ||
+          Object.keys(normalizeWorkspace(existing.accountWorkspace_v1).notes).length > 0 ||
+          (Array.isArray(existing.loginInfo) && existing.loginInfo.length > 0
             ? true
             : Array.isArray(existing.identities) && existing.identities.length > 0
               ? true
               : Array.isArray(existing.addresses) && existing.addresses.length > 0
                 ? true
                 : !!(existing.passwordSettings as { customPassword?: string } | undefined)
-                    ?.customPassword;
+                    ?.customPassword);
         if (hasExistingSecrets) {
           preview.secretsImportBlocked = true;
         } else {
@@ -2032,6 +2653,16 @@ export async function previewImport(
     }
   }
 
+  if (
+    selection.categories.includes('addressTagRules') &&
+    !preview.secretsImportBlocked &&
+    !preview.secretsDroppable
+  ) {
+    const rules = sanitizeImportedAddressRules(data.addressTagRules);
+    const notes = addressRuleNoteCount(rules);
+    if (notes && !(await verifySecretsDecryptWithLocalKey({ addressTagRules: rules })))
+      preview.secretsDroppable = notes;
+  }
   return preview;
 }
 
@@ -2076,19 +2707,22 @@ export async function importBackup(
     provider: string;
   }> = [];
 
-  const existingRaw = await ext.storage.local.get([
-    'addresses',
-    'emailHistory',
-    'loginInfo',
-    'identities',
-    'savedSearchFilters',
-    'mailboxRules',
-    'siteRules',
-    'activeAddressId',
-    'passwordSettings',
-    'emailStorageAddressIndex',
-  ]);
-  const existing = await hydrateEmailMapsForBackup(ext, existingRaw);
+  const existing = await readAutomationStorage(
+    [
+      'addresses',
+      'emailHistory',
+      'loginInfo',
+      'identities',
+      'savedSearchFilters',
+      'mailboxRules',
+      'siteRules',
+      'addressTagRules',
+      'passwordSettings',
+      'accountWorkspace_v1',
+      'messageFacts_v1',
+    ],
+    ext.storage.local
+  );
 
   // ── Device-key compatibility ───────────────────────────────────────────
   // Secrets inside a backup are encrypted with the EXPORTING device's master
@@ -2110,19 +2744,22 @@ export async function importBackup(
           c === 'savedLogins' ||
           c === 'identities' ||
           c === 'addresses' ||
+          (c === 'addressTagRules' && addressRuleNoteCount(importedDict.addressTagRules) > 0) ||
           (c === 'settings' &&
             !!(importedDict.passwordSettings as { customPassword?: string } | undefined)
               ?.customPassword)
       );
       const hasExistingSecrets =
-        Array.isArray(existing.loginInfo) && existing.loginInfo.length > 0
+        addressRuleNoteCount(existing.addressTagRules) > 0 ||
+        Object.keys(normalizeWorkspace(existing.accountWorkspace_v1).notes).length > 0 ||
+        (Array.isArray(existing.loginInfo) && existing.loginInfo.length > 0
           ? true
           : Array.isArray(existing.identities) && existing.identities.length > 0
             ? true
             : Array.isArray(existing.addresses) && existing.addresses.length > 0
               ? true
               : !!(existing.passwordSettings as { customPassword?: string } | undefined)
-                  ?.customPassword;
+                  ?.customPassword);
       summary.keyFingerprintMismatch = true;
       if (importingSecrets && hasExistingSecrets) {
         throw backupError(
@@ -2148,30 +2785,20 @@ export async function importBackup(
   }
 
   const toSet: Record<string, unknown> = {};
-
-  // ── Replace-mode address import undo ────────────────────────────────────
-  // A replace import rebuilds emailStorageAddressIndex from ONLY the imported
-  // addresses, permanently dropping the index entries AND the ID-keyed bags
-  // of every mailbox that leaves it - including evicted archived-overflow
-  // mailboxes, whose Offline Saved mail would otherwise vanish for good with
-  // no way back. Snapshot the affected surface BEFORE any write so the UI can
-  // offer a true one-shot undo. Merge imports never prune, so they get none.
-  if (policy === 'replace' && selection.categories.includes('addresses')) {
-    try {
-      const undo = await captureImportUndoSnapshot(ext);
-      await writeWithRetry({ [IMPORT_UNDO_KEY]: undo }, areaOf(ext));
-      summary.undoAvailable = true;
-    } catch (e) {
-      // Best-effort: undo is a convenience, never a hard requirement.
-      logError('Failed to capture import undo snapshot', e);
-    }
-  }
+  let acceptedAddresses: Address[] | undefined;
 
   if (selection.categories.includes('settings')) {
     let count = 0;
     for (const key of SETTINGS_IMPORT_KEYS) {
       if (key in importedDict) {
-        toSet[key] = importedDict[key];
+        toSet[key] =
+          key === 'emailLabelCatalog'
+            ? normalizeEmailLabelCatalog(importedDict[key])
+            : key === 'automationQuietHours'
+              ? validAutomationQuietHours(importedDict[key])
+                ? importedDict[key]
+                : null
+              : importedDict[key];
         count++;
       }
     }
@@ -2207,6 +2834,12 @@ export async function importBackup(
   }
 
   if (selection.categories.includes('savedLogins')) {
+    if (importedDict.accountWorkspace_v1) {
+      const incoming = normalizeWorkspace(importedDict.accountWorkspace_v1);
+      const current = normalizeWorkspace(existing.accountWorkspace_v1);
+      toSet.accountWorkspace_v1 =
+        policy === 'replace' ? incoming : mergeAccountWorkspaces(current, incoming);
+    }
     if (Array.isArray(importedDict.emailHistory)) {
       toSet.emailHistory =
         policy === 'replace'
@@ -2252,6 +2885,8 @@ export async function importBackup(
       summary.imported.mailboxRules = incoming.length;
     }
   }
+  const importAddressRules =
+    selection.categories.includes('addressTagRules') && Array.isArray(importedDict.addressTagRules);
   if (selection.categories.includes('siteRules') && Array.isArray(importedDict.siteRules)) {
     const incoming = sanitizeImportedSiteRules(importedDict.siteRules, now) as { id: string }[];
     toSet.siteRules =
@@ -2265,6 +2900,16 @@ export async function importBackup(
     const rawAddresses = Array.isArray(importedDict.addresses)
       ? (importedDict.addresses as Address[])
       : [];
+    if (importedDict.messageFacts_v1) {
+      toSet.messageFacts_v1 = normalizeMessageFactCorrections(
+        policy === 'replace'
+          ? importedDict.messageFacts_v1
+          : {
+              ...normalizeMessageFactCorrections(existing.messageFacts_v1),
+              ...normalizeMessageFactCorrections(importedDict.messageFacts_v1),
+            }
+      );
+    }
     const { accepted, skippedExpired, renewableExpired } = filterAddressesForImport(
       rawAddresses,
       mode,
@@ -2289,63 +2934,23 @@ export async function importBackup(
       });
     }
 
-    if (policy === 'replace') {
-      toSet.addresses = accepted;
-    } else {
-      toSet.addresses = mergeById((existing.addresses as Address[]) || [], accepted);
-    }
+    acceptedAddresses = accepted;
     summary.importedAddresses = accepted.length;
     summary.imported.addresses = accepted.length;
-
-    // Always resolve a usable activeAddressId so post-hard-reset import isn't stuck on onboarding
-    {
-      const list = toSet.addresses as Address[];
-      const candidateId =
-        typeof importedDict.activeAddressId === 'string' ? importedDict.activeAddressId : '';
-      const candidate = candidateId ? list.find((i) => i.id === candidateId) : undefined;
-      const existingActive =
-        typeof existing.activeAddressId === 'string' ? existing.activeAddressId : '';
-      const existingStillValid =
-        policy !== 'replace' &&
-        existingActive &&
-        list.some((i) => i.id === existingActive && !isAddressExpired(i, now));
-
-      if (candidate && !isAddressExpired(candidate, now)) {
-        toSet.activeAddressId = candidate.id;
-      } else if (existingStillValid) {
-        // keep existing live selection on merge when import candidate is invalid
-        toSet.activeAddressId = existingActive;
-      } else {
-        const firstLive = list.find((i) => !isAddressExpired(i, now));
-        const firstAny = list[0];
-        const pick = firstLive || firstAny;
-        if (pick) toSet.activeAddressId = pick.id;
-      }
-    }
 
     if (includeEmails) {
       const allowedAddresses = new Set(
         accepted.map((a) => a.address).filter((a): a is string => typeof a === 'string' && !!a)
       );
       const allowedLower = new Map([...allowedAddresses].map((a) => [a.toLowerCase(), a] as const));
-      // Multi-domain: bags may be under user@other.domain while inbox is user@canonical
-      const byLocalPart = new Map<string, string>();
-      for (const a of allowedAddresses) {
-        const local = a.split('@')[0]?.toLowerCase();
-        if (local && !byLocalPart.has(local)) byLocalPart.set(local, a);
-      }
-
       const filterBags = (bags: Record<string, unknown>) => {
         const filtered: Record<string, unknown> = {};
         for (const [addr, emails] of Object.entries(bags)) {
-          const canon = allowedAddresses.has(addr)
-            ? addr
-            : allowedLower.get(addr.toLowerCase()) ||
-              byLocalPart.get(addr.split('@')[0]?.toLowerCase() || '');
+          const canon = allowedAddresses.has(addr) ? addr : allowedLower.get(addr.toLowerCase());
           if (!canon) continue;
           const existing = filtered[canon];
           if (Array.isArray(existing) && Array.isArray(emails)) {
-            // Case-variant / multi-domain keys can collide on one canonical
+            // Case-variant keys can collide on one canonical
             // address - dedup by email id exactly like mergeEmailBags so
             // replace mode can't duplicate mail (inflating unreads and
             // re-triggering notifications).
@@ -2362,25 +2967,15 @@ export async function importBackup(
         typeof importedDict.storedEmails === 'object' &&
         importedDict.storedEmails !== null
       ) {
-        const filtered = filterBags(importedDict.storedEmails as Record<string, unknown>);
-        toSet.storedEmails =
-          policy === 'replace'
-            ? filtered
-            : mergeEmailBags((existing.storedEmails as Record<string, unknown>) || {}, filtered);
+        toSet.storedEmails = filterBags(importedDict.storedEmails as Record<string, unknown>);
       }
       if (
         importedDict.archivedEmails &&
         typeof importedDict.archivedEmails === 'object' &&
         importedDict.archivedEmails !== null
       ) {
-        const filtered = filterBags(importedDict.archivedEmails as Record<string, unknown>);
-        toSet.archivedEmails =
-          policy === 'replace'
-            ? filtered
-            : mergeEmailBags((existing.archivedEmails as Record<string, unknown>) || {}, filtered);
+        toSet.archivedEmails = filterBags(importedDict.archivedEmails as Record<string, unknown>);
       }
-    } else if (policy === 'replace') {
-      // replace mode without emails: leave email bags alone (don't wipe)
     }
   }
 
@@ -2392,14 +2987,78 @@ export async function importBackup(
   delete toSet.archivedEmails;
 
   const commitImport = async () => {
+    let restoredTags: AddressTagDefinition[] = [];
+    if (importAddressRules) {
+      let incoming = sanitizeImportedAddressRules(importedDict.addressTagRules);
+      // The address lock also excludes vault rekey. Validate ciphertext even
+      // when a plain backup lacks a fingerprint or claims the local one.
+      if (
+        addressRuleNoteCount(incoming) &&
+        !(await verifySecretsDecryptWithLocalKey({ addressTagRules: incoming }))
+      ) {
+        incoming = sanitizeImportedAddressRules(withoutAddressRuleNotes(incoming));
+        summary.secretsDropped = true;
+      }
+      const latest = await readAutomationStorage(['addressTagRules'], ext.storage.local);
+      const previous = policy === 'replace' ? [] : parseAddressTagRules(latest.addressTagRules);
+      const keys = new Set(previous.map(addressRuleIdentity));
+      const additions = incoming.filter((rule) => !keys.has(addressRuleIdentity(rule)));
+      const next = [...previous, ...additions];
+      if (next.length > 40) {
+        throw backupError(ErrorCode.VALIDATION_ERROR, 'rule-limit-exceeded', {
+          translationKey: 'automation.ruleLimit',
+        });
+      }
+      // Give restored rules a card to edit even for tags with no assigned address.
+      restoredTags = additions.map(({ tag, color }) => ({ tag, color, createdAt: now }));
+      toSet.addressTagRules = next;
+      summary.imported.addressTagRules = additions.length;
+    }
+    if ('emailLabelCatalog' in toSet || 'mailboxTagCatalog' in toSet || restoredTags.length) {
+      const local = await ext.storage.local.get(['emailLabelCatalog', 'mailboxTagCatalog']);
+      const currentCatalog = normalizeOrganizationCatalog(
+        local.emailLabelCatalog,
+        local.mailboxTagCatalog
+      );
+      const incomingCatalog = normalizeOrganizationCatalog(
+        toSet.emailLabelCatalog,
+        toSet.mailboxTagCatalog
+      );
+      toSet.emailLabelCatalog = withAddressTagDefinitions(
+        'emailLabelCatalog' in toSet ? incomingCatalog : currentCatalog,
+        [
+          ...addressTagDefinitions(incomingCatalog),
+          ...addressTagDefinitions(currentCatalog),
+          ...restoredTags,
+        ]
+      );
+      toSet.mailboxTagCatalog = null;
+    }
+
+    if ('accountWorkspace_v1' in toSet || 'messageFacts_v1' in toSet) {
+      const latest = await ext.storage.local.get(['accountWorkspace_v1', 'messageFacts_v1']);
+      if ('accountWorkspace_v1' in toSet)
+        toSet.accountWorkspace_v1 =
+          policy === 'replace'
+            ? normalizeWorkspace(importedDict.accountWorkspace_v1)
+            : mergeAccountWorkspaces(latest.accountWorkspace_v1, importedDict.accountWorkspace_v1);
+      if ('messageFacts_v1' in toSet)
+        toSet.messageFacts_v1 = normalizeMessageFactCorrections(
+          policy === 'replace'
+            ? importedDict.messageFacts_v1
+            : {
+                ...normalizeMessageFactCorrections(latest.messageFacts_v1),
+                ...normalizeMessageFactCorrections(importedDict.messageFacts_v1),
+              }
+        );
+    }
     if ('mailboxRules' in toSet || 'siteRules' in toSet) {
       // Re-read inside the rule/schedule locks: an edit in another extension
       // window during the import preview must not be overwritten by a stale merge.
-      const latest = await ext.storage.local.get([
-        'mailboxRules',
-        'siteRules',
-        'siteRuleArchiveSchedule',
-      ]);
+      const latest = await readAutomationStorage(
+        ['mailboxRules', 'siteRules', 'siteRuleArchiveSchedule'],
+        ext.storage.local
+      );
       let schedule = (latest.siteRuleArchiveSchedule || {}) as Record<string, ArchiveScheduleEntry>;
       for (const kind of ['mailbox', 'site'] as const) {
         const key = kind === 'mailbox' ? 'mailboxRules' : 'siteRules';
@@ -2421,8 +3080,39 @@ export async function importBackup(
       }
       toSet.siteRuleArchiveSchedule = schedule;
     }
-    let emailBagsPersisted = false;
-    if (selection.categories.includes('addresses')) {
+    if (acceptedAddresses) {
+      // Hold the address lock from the live read through the mailbox commit
+      // so edits made during backup preparation survive.
+      const current =
+        policy === 'merge' ? await ext.storage.local.get(['addresses', 'activeAddressId']) : {};
+      const currentAddresses = Array.isArray(current.addresses)
+        ? (current.addresses as Address[])
+        : [];
+      const list =
+        policy === 'replace' ? acceptedAddresses : mergeById(currentAddresses, acceptedAddresses);
+      toSet.addresses = list;
+
+      const preferredId = importedDict.activeAddressId;
+      const currentId = current.activeAddressId;
+      const live = list.filter((address) => !isAddressExpired(address, now));
+      const active =
+        live.find((address) => address.id === preferredId) ??
+        live.find((address) => address.id === currentId) ??
+        live[0] ??
+        list[0];
+      if (active) toSet.activeAddressId = active.id;
+
+      if (policy === 'replace') {
+        try {
+          const undo = await captureImportUndoSnapshot(ext);
+          await writeWithRetry({ [IMPORT_UNDO_KEY]: undo }, areaOf(ext));
+          summary.undoAvailable = true;
+        } catch (error) {
+          // Best-effort: undo is a convenience, never a hard requirement.
+          logError('Failed to capture import undo snapshot', error);
+        }
+      }
+
       // Only touch the ID-keyed email surface when email bags were included.
       // Settings/address-only replace imports must not prune or rewrite mail.
       if (includeEmails) {
@@ -2434,26 +3124,38 @@ export async function importBackup(
           toSet,
           policy
         );
-        emailBagsPersisted = true;
+        return;
       }
     }
-    if (!emailBagsPersisted && Object.keys(toSet).length > 0) {
-      await writeWithRetry(toSet, areaOf(ext));
+    if (Object.keys(toSet).length > 0) {
+      await writeAutomationStorage(toSet, ext.storage.local);
     }
   };
-  if ('mailboxRules' in toSet || 'siteRules' in toSet) {
-    await withLock('site_rules_lock', () =>
-      withLock('mailbox_rules_lock', () => withLock('archive_schedule_lock', commitImport))
-    );
-  } else await commitImport();
-  // The import landed: this is a surface-level mutation, so every undo offered
-  // before it (a delete-undo still counting down, a domain-switch undo) is now
-  // stale - its snapshot describes the pre-import surface, and running it
-  // would walk the imported state back. The same single revision is what the
-  // undo THIS import offered carries (summary.undoRevision), mirroring the
-  // delete flow: one mark at landing kills the older undos and stamps the new
-  // one as current.
-  summary.undoRevision = await markAddressMutation(areaOf(ext).area);
+  const commitWithLabels = (commit: () => Promise<void>) =>
+    'emailLabelCatalog' in toSet || 'mailboxTagCatalog' in toSet || importAddressRules
+      ? withLock('email_labels_lock', commit)
+      : commit();
+  // Mailbox rule execution and preview take the rules lock before the label lock.
+  const commitAddressRules = () =>
+    importAddressRules ? withLock('address_tag_rules_lock', commitImport) : commitImport();
+  const commitWithRules = () =>
+    'mailboxRules' in toSet || 'siteRules' in toSet
+      ? withLock('site_rules_lock', () =>
+          withLock('mailbox_rules_lock', () =>
+            commitWithLabels(() => withLock('archive_schedule_lock', commitAddressRules))
+          )
+        )
+      : commitWithLabels(commitAddressRules);
+  const commit = async () => {
+    if ('accountWorkspace_v1' in toSet || 'messageFacts_v1' in toSet) {
+      await withLock('vault_rekey_lock', () =>
+        withLock('account_workspace_lock', () => withLock('message_facts_lock', commitWithRules))
+      );
+    } else await commitWithRules();
+    summary.undoRevision = await markAddressMutation(areaOf(ext).area);
+  };
+  if (acceptedAddresses || importAddressRules) await withAddressLock(commit);
+  else await commit();
   await loadAddresses();
   return summary;
 }

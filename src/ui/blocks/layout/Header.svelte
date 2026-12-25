@@ -96,7 +96,7 @@ let effectivePageIcon = $derived(dynamicHeader?.icon ?? pageIcon);
           <AppLogo compact={false} showTitle={true} />
         </button>
       </div>
-      <div class="flex items-center justify-end gap-1.5 pe-0.5">
+      <div class="flex items-center justify-end gap-1.5 pe-0.5 min-w-0">
         <ThemeToggle
           {themeMode}
           {onThemeChange}
@@ -105,7 +105,7 @@ let effectivePageIcon = $derived(dynamicHeader?.icon ?? pageIcon);
           menuPlacement="bottom"
         />
         <button
-          class="w-7 h-7 flex items-center justify-center rounded-full bg-md-surface-container-high text-md-on-surface-variant hover:text-md-on-surface hover:bg-md-outline-variant/30 active:bg-md-outline-variant/50 transition-all duration-200 active:scale-95"
+          class="w-7 h-7 shrink-0 flex items-center justify-center rounded-full bg-md-surface-container-high text-md-on-surface-variant hover:text-md-on-surface hover:bg-md-outline-variant/30 active:bg-md-outline-variant/50 transition-all duration-200 active:scale-95"
           title={$t('header.expandView')}
           aria-label={$t('header.expandView')}
           onclick={(e) => {
@@ -144,7 +144,7 @@ let effectivePageIcon = $derived(dynamicHeader?.icon ?? pageIcon);
         menuPlacement="bottom"
       />
       <button
-        class="w-7 h-7 flex items-center justify-center rounded-full bg-md-surface-container-high text-md-on-surface-variant hover:text-md-on-surface hover:bg-md-outline-variant/30 active:bg-md-outline-variant/50 transition-all duration-200 active:scale-95"
+        class="w-7 h-7 shrink-0 flex items-center justify-center rounded-full bg-md-surface-container-high text-md-on-surface-variant hover:text-md-on-surface hover:bg-md-outline-variant/30 active:bg-md-outline-variant/50 transition-all duration-200 active:scale-95"
         title={$t('header.expandView')}
         aria-label={$t('header.expandView')}
         onclick={(e) => {

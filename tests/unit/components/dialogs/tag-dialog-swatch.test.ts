@@ -124,6 +124,21 @@ describe('TagDialog palette (DOM)', () => {
     cleanupDom();
   });
 
+  test('the settings button closes the dialog and opens tag management', async () => {
+    const close = mock(() => {});
+    const manage = mock(() => {});
+    const { instance } = await openDialog({ onClose: close, onManageTags: manage });
+    try {
+      const button = document.body.querySelector<HTMLButtonElement>('button[aria-label="Tags"]');
+      expect(button).not.toBeNull();
+      button?.click();
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(manage).toHaveBeenCalledTimes(1);
+    } finally {
+      await unmountComponent(instance);
+    }
+  });
+
   test('pending saves run once, freeze the draft, and block dismissal until completion', async () => {
     let complete: ((value: boolean) => void) | undefined;
     const pending = new Promise<boolean>((resolve) => {
@@ -132,8 +147,7 @@ describe('TagDialog palette (DOM)', () => {
     const save = mock(() => pending);
     const close = mock(() => {});
     const { instance } = await openDialog({
-      currentTag: 'Banking',
-      currentTagColor: INDIGO,
+      currentTags: [{ name: 'Banking', color: INDIGO }],
       onSaveTags: save,
       onClose: close,
     });
@@ -163,8 +177,7 @@ describe('TagDialog palette (DOM)', () => {
 
   test('comma adds each completed tag once and Backspace removes the last chip', async () => {
     const { instance } = await openDialog({
-      currentTag: null,
-      currentTagColor: null,
+      currentTags: [],
       existingTags: [],
       tagColors: {},
     });
@@ -200,8 +213,7 @@ describe('TagDialog palette (DOM)', () => {
 
   test('a comma-separated paste adds completed names and keeps the unfinished name editable', async () => {
     const { instance } = await openDialog({
-      currentTag: null,
-      currentTagColor: null,
+      currentTags: [],
       existingTags: [],
       tagColors: {},
     });
@@ -228,8 +240,6 @@ describe('TagDialog palette (DOM)', () => {
 
   test('selected tags appear once below the palette and can be removed there', async () => {
     const { instance } = await openDialog({
-      currentTag: 'Banking',
-      currentTagColor: INDIGO,
       currentTags: [{ name: 'Banking', color: INDIGO }],
     });
 
@@ -255,8 +265,7 @@ describe('TagDialog palette (DOM)', () => {
 
   test('the tick sits on the swatch equal to the tag’s current color', async () => {
     const { instance } = await openDialog({
-      currentTag: 'Banking',
-      currentTagColor: INDIGO,
+      currentTags: [{ name: 'Banking', color: INDIGO }],
       tagColors: { banking: INDIGO },
     });
 
@@ -272,8 +281,7 @@ describe('TagDialog palette (DOM)', () => {
     // The chip behind the dialog paints `buildTagColors`'s answer, so the palette
     // has to tick that color - not the one row the dialog was opened from.
     const { instance } = await openDialog({
-      currentTag: 'Banking',
-      currentTagColor: '#EC4899',
+      currentTags: [{ name: 'Banking', color: '#EC4899' }],
       tagColors: { banking: INDIGO },
     });
 
@@ -283,8 +291,7 @@ describe('TagDialog palette (DOM)', () => {
 
   test('a color outside the palette ticks NOTHING - picking nothing reads as choosing nothing', async () => {
     const { instance } = await openDialog({
-      currentTag: 'Banking',
-      currentTagColor: CUSTOM,
+      currentTags: [{ name: 'Banking', color: CUSTOM }],
       tagColors: { banking: CUSTOM },
     });
 
@@ -299,8 +306,7 @@ describe('TagDialog palette (DOM)', () => {
     // A tag stored as `#6366f1` is the swatch `#6366F1`: one tag, one color - and
     // the palette has to recognize it instead of falling back to "custom color".
     const { instance } = await openDialog({
-      currentTag: 'Banking',
-      currentTagColor: '#6366f1',
+      currentTags: [{ name: 'Banking', color: '#6366f1' }],
       tagColors: { banking: '#6366f1' },
     });
 
@@ -310,8 +316,7 @@ describe('TagDialog palette (DOM)', () => {
 
   test('a brand-new tag starts unmarked, and a pick ticks that swatch', async () => {
     const { instance } = await openDialog({
-      currentTag: null,
-      currentTagColor: null,
+      currentTags: [],
       tagColors: {},
     });
 
@@ -329,8 +334,7 @@ describe('TagDialog palette (DOM)', () => {
 
   test('a pick on an existing tag MOVES the tick to the picked swatch', async () => {
     const { instance } = await openDialog({
-      currentTag: 'Banking',
-      currentTagColor: INDIGO,
+      currentTags: [{ name: 'Banking', color: INDIGO }],
       tagColors: { banking: INDIGO },
     });
 
@@ -346,8 +350,7 @@ describe('TagDialog palette (DOM)', () => {
 
   test('the tick is legible on the swatch’s own color', async () => {
     const { instance } = await openDialog({
-      currentTag: 'Banking',
-      currentTagColor: EMERALD,
+      currentTags: [{ name: 'Banking', color: EMERALD }],
       tagColors: { banking: EMERALD },
     });
 

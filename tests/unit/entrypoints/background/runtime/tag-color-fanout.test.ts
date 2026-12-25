@@ -22,9 +22,9 @@ function address(overrides: Partial<Address> & { address: string }): Address {
 
 const tag = (name: string, color: string) => ({ name, color });
 
-/** An address that already carries `name` in `color`, both schemas in step. */
+/** An address that already carries `name` in `color`. */
 function carrier(email: string, name: string, color: string): Address {
-  return address({ address: email, tags: [tag(name, color)], tag: name, tagColor: color });
+  return address({ address: email, tags: [tag(name, color)] });
 }
 
 describe('applyTagEditToAddresses', () => {
@@ -36,8 +36,7 @@ describe('applyTagEditToAddresses', () => {
       color: '#6366F1',
     });
     expect(next[0]?.tags).toEqual([tag('banking', '#6366F1')]);
-    expect(next[0]?.tag).toBe('banking');
-    expect(next[0]?.tagColor).toBe('#6366F1');
+    expect(next[0]).not.toHaveProperty('tag');
   });
 
   test('writes the chosen color to EVERY address carrying the tag', () => {
@@ -51,8 +50,7 @@ describe('applyTagEditToAddresses', () => {
     expect(next[0]?.tags).toEqual([tag('banking', '#6366F1')]);
     // The address the message never named follows: the pick is the tag's color.
     expect(next[1]?.tags).toEqual([tag('banking', '#6366F1')]);
-    expect(next[1]?.tag).toBe('banking');
-    expect(next[1]?.tagColor).toBe('#6366F1');
+    expect(next[1]).not.toHaveProperty('tagColor');
   });
 
   test('reaches a carrier that spells the tag differently, and leaves its spelling alone', () => {
@@ -120,7 +118,6 @@ describe('applyTagEditToAddresses', () => {
       tag: '',
     });
     expect(next[0]?.tags).toEqual([]);
-    expect(next[0]?.tag).toBeUndefined();
     expect(next[1]).toBe(other);
   });
 

@@ -6,8 +6,12 @@ import {
   isQuotaStorageError,
   removeAreaOf,
   removeWithRetry,
+  resetStorageRetryTelemetry,
+  STORAGE_RETRY_TELEMETRY_MAX_KEYS,
+  STORAGE_RETRY_TELEMETRY_TTL_MS,
   STORAGE_WRITE_RETRY,
   type StorageWriteArea,
+  storageRetrySnapshot,
   writeWithRetry,
 } from '@/utils/storage/storage-write.js';
 
@@ -65,6 +69,7 @@ test('injected native storage methods retain their StorageArea receiver', async 
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
+  resetStorageRetryTelemetry();
   mock.restore();
 });
 
@@ -353,4 +358,152 @@ describe('removeWithRetry - the same policy for a removal', () => {
 
     expect(area.store).toEqual({});
   });
+
+  test('an injected area keeps its removal out of the live area', async () => {
+    const local = {
+      items: { restored: true } as Record<string, unknown>,
+      async remove(keys: string | string[]) {
+        for (const key of Array.isArray(keys) ? keys : [keys]) delete this.items[key];
+      },
+    };
+    liveArea = fakeArea();
+    liveArea.store = { restored: true };
+
+    await removeWithRetry('restored', removeAreaOf({ storage: { local } }));
+
+    expect(local.items).toEqual({});
+    // The bug `areaOf` shipped with: the operation landing in the live store the
+    // caller's test never looked at.
+    expect(liveArea.store).toEqual({ restored: true });
+  });
+
+  test('an area with no remove yields no override, like the write twin', () => {
+    // `remove` is declared but absent, which is the real fallback shape: an area
+    // that can write but has no removal method of its own.
+    const areaWithoutRemove = { storage: { local: { set: async () => {}, remove: undefined } } };
+
+    expect(removeAreaOf(areaWithoutRemove)).toEqual({});
+  });
+});
+
+describe('retry telemetry', () => {
+  test('counts each retry per label and key, and sums the backoff it scheduled', async () => {
+    resetStorageRetryTelemetry();
+    const delays: number[] = [];
+
+    await writeWithRetry({ a: 1 }, { area: fakeArea([HICCUP, HICCUP]), ...seams(delays) });
+
+    const [observation] = storageRetrySnapshot();
+    expect(observation).toMatchObject({
+      label: 'storageWrite',
+      key: 'a',
+      retries: 2,
+      lastKind: 'transient',
+    });
+    expect(observation?.totalDelayMs).toBe(delays.reduce((sum, ms) => sum + ms, 0));
+  });
+
+  test('a removal and a write of the same key are separate observations', async () => {
+    resetStorageRetryTelemetry();
+    const remove = {
+      calls: 0,
+      failures: [HICCUP] as unknown[],
+      async remove() {
+        this.calls += 1;
+        if (this.failures.length > 0) throw this.failures.shift();
+      },
+    };
+
+    await writeWithRetry({ k: 1 }, { area: fakeArea([HICCUP]), ...seams([]) });
+    await removeWithRetry('k', { area: remove, ...seams([]) });
+
+    expect(
+      storageRetrySnapshot()
+        .map((observation) => observation.label)
+        .sort()
+    ).toEqual(['storageRemove', 'storageWrite']);
+  });
+
+  test('an observation older than the TTL is dropped', async () => {
+    resetStorageRetryTelemetry();
+    const realNow = Date.now;
+    const base = realNow();
+    let clock = base;
+    Date.now = () => clock;
+    try {
+      await writeWithRetry({ stale: 1 }, { area: fakeArea([HICCUP]), ...seams([]) });
+      expect(storageRetrySnapshot()).toHaveLength(1);
+
+      clock = base + STORAGE_RETRY_TELEMETRY_TTL_MS + 1;
+      expect(storageRetrySnapshot()).toHaveLength(0);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  test('one write with more keys than the cap cannot grow the summary past it', async () => {
+    resetStorageRetryTelemetry();
+    const items = Object.fromEntries(
+      Array.from({ length: 51 }, (_, index) => [`k${index}`, index])
+    );
+
+    await writeWithRetry(items, { area: fakeArea([HICCUP]), ...seams([]) });
+
+    expect(storageRetrySnapshot()).toHaveLength(STORAGE_RETRY_TELEMETRY_MAX_KEYS);
+  });
+});
+
+/**
+ * The budget as a MEASUREMENT, not a derivation.
+ *
+ * Every other test in this file replaces `sleep`, which proves the numbers the
+ * policy schedules and nothing about the wall clock they add up to. These run
+ * the real `setTimeout` seam so the claim the module header makes - "the sum of
+ * sleeps can never cross the budget, which is what keeps a lock hold bounded" -
+ * is observed under contention rather than reasoned from the constants.
+ */
+describe('the backoff budget under contention', () => {
+  /** An area that never succeeds, so every attempt spends the whole policy. */
+  const neverLands: StorageWriteArea = {
+    set: async () => {
+      throw HICCUP;
+    },
+  };
+
+  test('eight concurrent writes give up inside one budget of wall clock', async () => {
+    resetStorageRetryTelemetry();
+    const concurrency = 8;
+
+    const started = performance.now();
+    const outcomes = await Promise.allSettled(
+      Array.from({ length: concurrency }, (_, index) =>
+        writeWithRetry({ [`contended${index}`]: index }, { area: neverLands })
+      )
+    );
+    const elapsed = performance.now() - started;
+
+    for (const outcome of outcomes) {
+      expect(outcome.status).toBe('rejected');
+      if (outcome.status === 'rejected') {
+        expect(outcome.reason).toBeInstanceOf(StorageWriteError);
+        expect(outcome.reason.context?.attempts).toBe(STORAGE_WRITE_RETRY.attempts);
+      }
+    }
+
+    // Real sleeps fired (so this is not a degenerate instant failure)...
+    expect(elapsed).toBeGreaterThan(100);
+    // ...and the eight calls shared one event loop without stacking budgets:
+    // each holds its own cap, so the wall clock is one budget plus slack, not
+    // one per call. The slack covers timer granularity on a loaded CI box.
+    expect(elapsed).toBeLessThanOrEqual(STORAGE_WRITE_RETRY.maxTotalDelayMs + 300);
+
+    const observations = storageRetrySnapshot();
+    expect(observations).toHaveLength(concurrency);
+    for (const observation of observations) {
+      // The per-key cost the telemetry records is the same number the
+      // constants promise, and no key borrowed a neighbour's budget.
+      expect(observation.retries).toBe(STORAGE_WRITE_RETRY.attempts - 1);
+      expect(observation.totalDelayMs).toBeLessThanOrEqual(STORAGE_WRITE_RETRY.maxTotalDelayMs);
+    }
+  }, 20_000);
 });

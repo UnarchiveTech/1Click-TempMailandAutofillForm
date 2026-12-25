@@ -19,6 +19,7 @@ import {
   reauthenticateAddressCoreForLockedCaller,
   runReauthBatch,
 } from '@/features/address/reauthenticate-address.js';
+import { AUTOMATION_RULES_KEY, readAutomationStorage } from '@/features/automation/rule-storage.js';
 import { getActiveAddressMeta } from '@/features/intelligence/active-inbox-meta.js';
 import {
   recordAutofillFailure,
@@ -42,6 +43,7 @@ import {
   beginSignupAttempt,
   getSignupAttempt,
   openSignupVerificationLink,
+  recordSignupVerificationFill,
   reportSignupProgress,
   type SignupCaller,
 } from '@/features/intelligence/signup-attempts.js';
@@ -51,7 +53,10 @@ import {
   getSiteRejectedEmailDomains,
   recordSiteEmailRejection,
 } from '@/features/intelligence/site-email-rejections.js';
-import { recordAutofillOutcome, shouldPreferReplay } from '@/features/intelligence/site-memory.js';
+import {
+  getSiteAutofillPreference,
+  recordAutofillOutcome,
+} from '@/features/intelligence/site-memory.js';
 import { loadSmartAutofillSettings } from '@/features/intelligence/smart-settings.js';
 import { normalizeDomain } from '@/features/intelligence/storage.js';
 import type { WizardSession, WizardStep } from '@/features/intelligence/wizard-session.js';
@@ -65,6 +70,13 @@ import {
   domainMatchesHost,
   findSiteReplayForDomain,
 } from '@/features/login-info/saved-login-credentials.js';
+import {
+  FEATURE_MODE_KEY,
+  hasFeature,
+  isWebsiteAutofillEnabled,
+  parseFeatureMode,
+  websiteAutofillEnabled,
+} from '@/features/settings/feature-mode.js';
 import { isActivityViewId, type View } from '@/features/types/view-types.js';
 import type { IconSvgName } from '@/ui/components/icons/icon-svg.js';
 import { getIconSvg } from '@/ui/components/icons/icon-svg.js';
@@ -81,6 +93,7 @@ import {
   SITE_PRIVACY_SETTINGS_KEY,
   sanitizeSitePrivacySettingsMap,
 } from '@/utils/content/site-privacy-settings.js';
+import { emailPollDelta } from '@/utils/email/email-poll-delta.js';
 import {
   DEFAULT_PROVIDER,
   EmailService,
@@ -92,7 +105,7 @@ import { allowsSiteEmail } from '@/utils/provider/site-email-domains.js';
 import { decrypt, encrypt, looksLikeCiphertext } from '@/utils/security/crypto.js';
 import { normalizeSavedLoginCredential } from '@/utils/security/login-credential-normalization.js';
 import { normalizeFaviconContentType } from '@/utils/ui/favicon-content-type.js';
-import { hostMatchesDomainScope } from '@/utils/validation.js';
+import { domainsShareSiteBoundary, hostMatchesDomainScope } from '@/utils/validation.js';
 
 export { normalizeSavedLoginCredential };
 
@@ -116,6 +129,7 @@ import {
   removeCustomProviderInstance,
   setDisabledInstances,
   setProviderInstance,
+  updateCustomProviderInstance,
 } from '@/utils/provider/instance-manager.js';
 import {
   isSafeFetchUrl,
@@ -123,16 +137,19 @@ import {
   validateCustomInstanceName,
   validateCustomInstanceUrl,
 } from '@/utils/provider/instance-validation.js';
-import { deriveAddressTiming } from '@/utils/provider/provider-expiry.js';
+import { deriveAddressTiming, smoothProviderLatencyMs } from '@/utils/provider/provider-expiry.js';
 import {
   filterPersistedAddresses,
   filterPersistedIdentities,
   getAddresses,
+  getRawAddresses,
+  getRetainedEmailsForAddress,
   getSelectedProvider,
   getStoredEmailsForAddress,
   setAddresses,
 } from '@/utils/storage/storage-keys.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
+import { markAddressMutation } from '@/utils/storage/undo-generation.js';
 import type {
   Address,
   CredentialsHistoryItem,
@@ -439,7 +456,7 @@ const CONTENT_SCRIPT_WRITABLE_STORAGE_KEYS = new Set<string>([
 
 function isReadableStorageKeyForContentScript(key: string): boolean {
   if (CONTENT_SCRIPT_READABLE_STORAGE_KEYS.has(key)) return true;
-  if (key.startsWith('selectedInstance_') || key.startsWith('defaultDomain_')) return true;
+  if (key.startsWith('defaultDomain_')) return true;
   return false;
 }
 
@@ -447,15 +464,26 @@ async function isOtpOptedInForContentSender(sender: RuntimeMessageSender): Promi
   const host = senderTabHostname(sender)
     ?.toLowerCase()
     .replace(/^www\./, '');
-  if (!host) return false;
-  const { otpOptInList } = (await browser.storage.local.get(['otpOptInList'])) as {
+  if (!host || !(await websiteAutofillEnabled())) return false;
+  const { matchStoredSiteRules } = await import('@/features/intelligence/site-rules.js');
+  const { otpOptInList, siteRules, featureMode } = (await readAutomationStorage([
+    'otpOptInList',
+    'siteRules',
+    FEATURE_MODE_KEY,
+  ])) as {
+    featureMode?: unknown;
     otpOptInList?: unknown;
+    siteRules?: unknown;
   };
   return (
     Array.isArray(otpOptInList) &&
     otpOptInList.some((entry): entry is string => {
       return typeof entry === 'string' && hostMatchesDomainScope(host, entry);
-    })
+    }) &&
+    (!hasFeature(parseFeatureMode(featureMode), 'automation') ||
+      !matchStoredSiteRules(host, siteRules).some(
+        ({ rule }) => rule.otpAutofill === 'off' || rule.autofill === 'off'
+      ))
   );
 }
 
@@ -512,7 +540,8 @@ export function isWritableStorageKeyForContentScript(key: string): boolean {
  */
 async function createAddressInternal(
   message: RuntimeMessage,
-  sendResponse: (response: unknown) => void
+  sendResponse: (response: unknown) => void,
+  operationKey?: string
 ): Promise<void> {
   const allIds = getAllProviderConfigs().map((p) => p.id);
   const selected = await getSelectedProvider();
@@ -524,6 +553,25 @@ async function createAddressInternal(
     skipHealthPick?: boolean;
   };
   const rejectedDomains = msg.domain ? await getSiteRejectedEmailDomains(msg.domain) : [];
+  const identityId =
+    'type' in message &&
+    message.type === 'createAddressWithGesture' &&
+    typeof message.identityId === 'string'
+      ? message.identityId
+      : undefined;
+  const { identities } = identityId
+    ? await browser.storage.local.get('identities').catch((error) => {
+        logWarn('Could not resolve the identity for address creation', error);
+        return { identities: undefined };
+      })
+    : { identities: undefined };
+  const creationContext = {
+    website: msg.domain,
+    identityId:
+      Array.isArray(identities) && identities.some((identity) => identity?.id === identityId)
+        ? identityId
+        : undefined,
+  };
 
   // Healthy provider auto-pick (+ site rule) when user didn't pin a provider
   let provider = msg.provider || selected || DEFAULT_PROVIDER;
@@ -555,7 +603,15 @@ async function createAddressInternal(
         tried.add(pid);
         const t0 = Date.now();
         try {
-          const record = await createAddress(pid, msg.instanceId, msg.emailUser, rejectedDomains);
+          const record = await createAddress(
+            pid,
+            msg.instanceId,
+            msg.emailUser,
+            rejectedDomains,
+            undefined,
+            operationKey,
+            creationContext
+          );
           void recordProviderCreate(pid, true, Date.now() - t0);
           // Surface provider-level auto-failover to the user: either the health
           // pick deviated from the user's default provider, or the first pick
@@ -564,18 +620,16 @@ async function createAddressInternal(
           if (pid !== requestedBase) {
             const down = pid !== provider ? provider : requestedBase;
             const reason = pid !== provider ? 'retry' : 'health';
-            await browser.storage.local
-              .set({
-                lastProviderFailover: {
-                  requested: down,
-                  used: pid,
-                  at: Date.now(),
-                  reason,
-                },
-              })
-              .catch(() => {
-                /* ignore */
-              });
+            await writeWithRetry({
+              lastProviderFailover: {
+                requested: down,
+                used: pid,
+                at: Date.now(),
+                reason,
+              },
+            }).catch(() => {
+              /* ignore */
+            });
           }
           sendResponse({
             success: true,
@@ -602,7 +656,7 @@ async function createAddressInternal(
             throw err;
           }
           // Explicit provider: no failover
-          if (msg.provider) throw err;
+          if (msg.provider || operationKey) throw err;
         }
       }
       throw lastError || new Error('All providers failed');
@@ -623,7 +677,15 @@ async function createAddressInternal(
     }
   }
 
-  const record = await createAddress(provider, msg.instanceId, msg.emailUser, rejectedDomains);
+  const record = await createAddress(
+    provider,
+    msg.instanceId,
+    msg.emailUser,
+    rejectedDomains,
+    undefined,
+    operationKey,
+    creationContext
+  );
   sendResponse({ success: true, inbox: record, providerId: provider, pickReason });
 }
 
@@ -907,28 +969,21 @@ function applyTagUpdateToRecord(record: Address, message: TagUpdateMessage): Add
   // Prefer full multi-tag list when provided; otherwise set/clear a single primary tag.
   if (Array.isArray(message.tags)) {
     const cleaned = messageTagList(message);
-    const first = cleaned[0];
-    return { ...record, tags: cleaned, tag: first?.name, tagColor: first?.color };
+    return { ...record, tags: cleaned };
   }
   const hasTagField = 'tag' in message;
   const name = message.tag == null ? '' : String(message.tag).trim();
   if (hasTagField && !name) {
-    return { ...record, tags: [], tag: undefined, tagColor: undefined };
+    return { ...record, tags: [] };
   }
   if (!name) return record;
-  const color = (message.color as string | undefined) || record.tagColor || '#6750a4';
+  const color = (message.color as string | undefined) || record.tags?.[0]?.color || '#6750a4';
   // Merge into existing multi-tag list (add/update color by name)
-  const prev =
-    Array.isArray(record.tags) && record.tags.length > 0
-      ? [...record.tags]
-      : record.tag
-        ? [{ name: record.tag, color: record.tagColor || '#6750a4' }]
-        : [];
+  const prev = Array.isArray(record.tags) ? [...record.tags] : [];
   const idx = prev.findIndex((t) => t.name.toLowerCase() === name.toLowerCase());
   const next =
     idx >= 0 ? prev.map((t, j) => (j === idx ? { name, color } : t)) : [...prev, { name, color }];
-  const first = next[0];
-  return { ...record, tags: next, tag: first?.name, tagColor: first?.color };
+  return { ...record, tags: next };
 }
 
 /**
@@ -962,6 +1017,45 @@ function messageTagList(message: TagUpdateMessage): AddressTagEntry[] {
  * the tag stored in two colors - and because the chips resolve a tag to ONE
  * color, the user watched their pick get ignored.
  */
+async function commitTagEdit(
+  addresses: Address[],
+  targets: Set<string>,
+  message: TagUpdateMessage
+) {
+  const next = applyTagEditToAddresses(addresses, targets, message);
+  const writtenTags = messageTagList(message);
+  const { commitAddressRuleChanges, loadAddressTagRules, manualTagChangeFacts } = await import(
+    '@/features/address/address-automation.js'
+  );
+  const rules = (await loadAddressTagRules()).filter(
+    (rule) => rule.trigger === 'address.tagChanged'
+  );
+  await commitAddressRuleChanges((apply) => {
+    const updated = next.map((record, index) => {
+      if (!targets.has(record.id)) return record;
+      const facts = manualTagChangeFacts(addresses[index], record);
+      return facts.tagsAdded || facts.tagsRemoved
+        ? apply(record, 'address.tagChanged', undefined, facts)
+        : record;
+    });
+    return {
+      value: undefined,
+      write: async (patch) => {
+        const persist = async (fields: Record<string, unknown>) => {
+          if (updated.some((record, index) => record !== addresses[index]))
+            await setAddresses(updated, fields);
+          else if (Object.keys(fields).length) await writeWithRetry(fields);
+        };
+        if (!writtenTags.length) return persist(patch);
+        await withLock('email_labels_lock', async () => {
+          const { registerAddressTagsPatch } = await import('@/utils/email/email-label-catalog.js');
+          await persist({ ...patch, ...(await registerAddressTagsPatch(writtenTags, true)) });
+        });
+      },
+    };
+  }, rules);
+}
+
 export function applyTagEditToAddresses(
   addresses: Address[],
   targets: Set<string>,
@@ -1198,7 +1292,28 @@ export function installReadInvalidation(): void {
       if (changes.siteFieldMaps_v1) fieldMapCoalescer.invalidateAll();
       if (changes.selectedProvider) providerCoalescer.invalidateAll();
       if (changes.providerConfigOverrides) providerDisplayNameCoalescer.invalidateAll();
-      if (changes.siteProfiles) replayCoalescer.invalidateAll();
+      if (
+        changes.siteProfiles ||
+        changes.automationRuleControls ||
+        changes.siteRules ||
+        changes[AUTOMATION_RULES_KEY] ||
+        changes[FEATURE_MODE_KEY]
+      )
+        replayCoalescer.invalidateAll();
+      if (changes.siteRules || changes[AUTOMATION_RULES_KEY] || changes[FEATURE_MODE_KEY]) {
+        void browser.tabs
+          ?.query({})
+          .then((tabs) =>
+            Promise.allSettled(
+              tabs.flatMap((tab) =>
+                typeof tab.id === 'number'
+                  ? [browser.tabs.sendMessage(tab.id, { type: 'sitePrivacySettingsChanged' })]
+                  : []
+              )
+            )
+          )
+          .catch((error) => logError('Failed to refresh site rule settings in tabs', error));
+      }
       invalidateStorageReads(Object.keys(changes));
     });
   } catch {
@@ -1251,8 +1366,66 @@ async function checkEmailsForBatch(
   );
 }
 
-/** The original per-address body, now the coalescer's miss path. */
+/**
+ * Record one delivery-trace event for a finished per-inbox check. Diagnostics
+ * only: the lookup and the write are isolated so they can never delay or fail
+ * the check they observe.
+ */
+async function recordInboxCheckTrace(
+  addressId: string,
+  startedAt: number,
+  result: CheckEmailsBulkResult
+): Promise<void> {
+  try {
+    const { addresses = [] } = (await browser.storage.local.get('addresses')) as {
+      addresses?: Array<{ id?: string; address?: string }>;
+    };
+    const address = addresses.find((entry) => entry.id === addressId)?.address;
+    if (!address) return;
+    // Queue only: the handler that owns the sweep commits every inbox's event
+    // in one read-modify-write (see flushQueuedDeliveryTrace).
+    const { queueDeliveryEvent } = await import('@/features/diagnostics/delivery-trace.js');
+    queueDeliveryEvent(address, {
+      kind: 'fetch',
+      startedAt,
+      at: Date.now(),
+      ok: result.success === true,
+      ...(result.success
+        ? { newMessages: result.messages?.length ?? 0 }
+        : { reason: typeof result.error === 'string' ? result.error : undefined }),
+    });
+  } catch {
+    /* a diagnostic record must never affect the check it observes */
+  }
+}
+
+/** Commit a sweep's queued delivery-trace events in one storage write. */
+async function flushQueuedDeliveryTrace(): Promise<void> {
+  try {
+    const { flushDeliveryTrace } = await import('@/features/diagnostics/delivery-trace.js');
+    await flushDeliveryTrace(browser);
+  } catch {
+    /* diagnostics must never affect the check they observe */
+  }
+}
+
+/**
+ * The coalescer's miss path: run the check, then trace its outcome. Recording
+ * here - rather than in each handler - covers single, bulk and content-script
+ * refreshes exactly once, including runs shared by coalescing.
+ */
 async function checkEmailsForBatchUncoalesced(
+  addressId: string,
+  filters: EmailFilters | undefined
+): Promise<CheckEmailsBulkResult> {
+  const startedAt = Date.now();
+  const result = await runCheckEmailsForBatch(addressId, filters);
+  await recordInboxCheckTrace(addressId, startedAt, result);
+  return result;
+}
+
+/** The original per-address body, now the coalescer's miss path. */
+async function runCheckEmailsForBatch(
   addressId: string,
   filters: EmailFilters | undefined
 ): Promise<CheckEmailsBulkResult> {
@@ -1293,6 +1466,16 @@ async function checkEmailsForBatchUncoalesced(
 }
 
 export const handlers: Partial<HandlerMap> = {
+  getEmailWebsiteName: async (message, sender, sendResponse) => {
+    try {
+      if (!isExtensionSender(sender)) throw new ValidationError('Extension page required');
+      const { resolveEmailWebsiteName } = await import('../parsing/website-name.js');
+      const name = await resolveEmailWebsiteName(requireString(message, 'domain').toLowerCase());
+      sendResponse({ success: true, name });
+    } catch (error) {
+      sendResponse(errorPayload(error));
+    }
+  },
   ensureContentRuntime: async (_message, sender, sendResponse) => {
     const tabId = sender.tab?.id;
     const frameId = sender.frameId;
@@ -1325,7 +1508,7 @@ export const handlers: Partial<HandlerMap> = {
     }
   },
 
-  getSitePrivacySettings: async (_message, sender, sendResponse) => {
+  getSitePrivacySettings: async (message, sender, sendResponse) => {
     const host = senderTabHostname(sender);
     if (sender.id !== browser.runtime.id || sender.tab?.id == null || !host) {
       sendResponse({ success: false });
@@ -1333,16 +1516,32 @@ export const handlers: Partial<HandlerMap> = {
     }
     try {
       const normalizedHost = normalizeSitePrivacyHost(host);
-      const stored = (await browser.storage.local.get(SITE_PRIVACY_SETTINGS_KEY))[
-        SITE_PRIVACY_SETTINGS_KEY
-      ];
-      const settingsMap = sanitizeSitePrivacySettingsMap(stored);
+      const stored = await readAutomationStorage([
+        SITE_PRIVACY_SETTINGS_KEY,
+        'siteRules',
+        FEATURE_MODE_KEY,
+      ]);
+      const autofillEnabled = hasFeature(parseFeatureMode(stored[FEATURE_MODE_KEY]), 'autofill');
+      const settingsMap = sanitizeSitePrivacySettingsMap(stored[SITE_PRIVACY_SETTINGS_KEY]);
       const settings = settingsMap[normalizedHost] || {};
+      const { matchStoredSiteRules } = await import('@/features/intelligence/site-rules.js');
+      const matched = hasFeature(parseFeatureMode(stored[FEATURE_MODE_KEY]), 'automation')
+        ? matchStoredSiteRules(host, stored.siteRules)
+        : [];
+      const otpDisabled = matched.some(
+        ({ rule }) =>
+          rule.otpAutofill === 'off' ||
+          rule.autofill === 'off' ||
+          (rule.otpAutofill === 'off-checkout' && message.checkout === true)
+      );
+      const scanningDisabled = matched.some(
+        ({ rule }) => rule.formScanning === 'off' || rule.autofill === 'off'
+      );
       sendResponse({
         success: true,
         settings: {
-          otpDetection: settings.otpDetection !== false,
-          formScanning: settings.formScanning !== false,
+          otpDetection: autofillEnabled && settings.otpDetection !== false && !otpDisabled,
+          formScanning: autofillEnabled && settings.formScanning !== false && !scanningDisabled,
         },
       });
     } catch (error: unknown) {
@@ -1461,7 +1660,7 @@ export const handlers: Partial<HandlerMap> = {
     sendResponse({ success: await applyUserAgentSpoofToTab(tabId) });
   },
 
-  createAddress: async (message, _sender, sendResponse) => {
+  createAddress: async (message, sender, sendResponse) => {
     try {
       // Demo mode is fully client-side - refuse real provider creates
       const { demoMode } = (await browser.storage.local.get(['demoMode'])) as {
@@ -1475,17 +1674,31 @@ export const handlers: Partial<HandlerMap> = {
         return;
       }
 
-      await createAddressInternal(message, sendResponse);
+      const attempt = (message as Extract<RuntimeMessage, { type: 'createAddress' }>)
+        .automationAttemptId;
+      if (
+        attempt !== undefined &&
+        (!isExtensionSender(sender) ||
+          typeof attempt !== 'string' ||
+          !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(attempt))
+      )
+        throw new ValidationError('Invalid automation creation attempt');
+      await createAddressInternal(
+        message,
+        sendResponse,
+        attempt && JSON.stringify(['playbook', attempt])
+      );
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
     }
   },
 
-  adoptOnboardingAddress: async (message, _sender, sendResponse) => {
+  adoptOnboardingAddress: async (message, sender, sendResponse) => {
     try {
+      if (!isExtensionSender(sender)) throw new ValidationError('Extension page required');
       const msg = message as Extract<RuntimeMessage, { type: 'adoptOnboardingAddress' }>;
       const { adoptOnboardingAddress } = await import('../address/onboarding-preparation.js');
-      const record = await adoptOnboardingAddress(msg.sessionId, msg.provider);
+      const record = await adoptOnboardingAddress(msg.sessionId, msg.provider, msg.instanceId);
       sendResponse(
         record ? { success: true, address: record.address } : { success: false, unavailable: true }
       );
@@ -1662,6 +1875,42 @@ export const handlers: Partial<HandlerMap> = {
       // Filter a fresh copy AFTER coalescing: retained reads are shared between
       // sites, but exclusions are exact-host scoped and must never leak across them.
       const scopedData = { ...data };
+      if (!isExt) {
+        if (requestedKeys.includes('autofillFeatureEnabled'))
+          scopedData.autofillFeatureEnabled = await websiteAutofillEnabled();
+        // Scope after coalescing: the cache is shared across page origins.
+        const host = siteEmailHost(sender);
+        if (Array.isArray(data.loginInfo))
+          scopedData.loginInfo = data.loginInfo.filter((entry) => {
+            if (!entry || typeof entry !== 'object') return false;
+            return (
+              typeof entry.domain === 'string' && !!host && domainMatchesHost(entry.domain, host)
+            );
+          });
+        if (Array.isArray(data.identities)) {
+          const identities = data.identities as Identity[];
+          const selected =
+            typeof data.selectedIdentityId === 'string'
+              ? data.selectedIdentityId
+              : (await browser.storage.local.get('selectedIdentityId')).selectedIdentityId;
+          const routed = host
+            ? await routeIdentityForDomain(
+                host,
+                identities,
+                typeof selected === 'string' ? selected : null
+              )
+            : null;
+          const requestedIdentityId = (message as { identityId?: unknown }).identityId;
+          scopedData.identities = identities.map((identity) =>
+            host &&
+            (identity.id === selected ||
+              identity.id === routed?.identityId ||
+              identity.id === requestedIdentityId)
+              ? identity
+              : { id: identity.id, name: identity.name, isDefault: identity.isDefault }
+          );
+        }
+      }
       if (!isExt && Array.isArray(data.addresses)) {
         const rejected = await getSiteRejectedEmailDomains(siteEmailHost(sender));
         if (rejected.length) {
@@ -1835,6 +2084,103 @@ export const handlers: Partial<HandlerMap> = {
   },
 
   /** Content scripts: remove the cached latestOtp after a wait-OTP panel applies it. */
+  completeOtpUse: async (message, sender, sendResponse) => {
+    try {
+      const host = siteEmailHost(sender);
+      const tabHost = senderTabHostname(sender);
+      if (
+        !host ||
+        !tabHost ||
+        !domainsShareSiteBoundary(host, tabHost) ||
+        !(await isOtpOptedInForContentSender(sender))
+      ) {
+        sendResponse({ success: false });
+        return;
+      }
+      const recipient = requireString(message, 'recipient').trim().toLowerCase();
+      const otp = requireString(message, 'otp');
+      const { isRealOtp } = await import('@/utils/otp/otp-code.js');
+      if (!recipient || !isRealOtp(otp)) {
+        sendResponse({ success: false });
+        return;
+      }
+      const { normalizeVerificationPreferences, verificationExpiresAt } = await import(
+        '@/utils/otp/verification-policy.js'
+      );
+      const { verificationPreferences } =
+        await browser.storage.local.get('verificationPreferences');
+      const { maxAgeMinutes } = normalizeVerificationPreferences(verificationPreferences);
+      const {
+        completeMailboxVerification,
+        parseSenderAddress,
+        readVerificationWorkspaceStatus,
+        senderDomain,
+      } = await import('@/features/address/mailbox-rules.js');
+      const now = Date.now();
+      const inboxes = (await getRawAddresses()).filter(
+        (address) =>
+          address.accountStatus !== 'deleted' && address.address.toLowerCase() === recipient
+      );
+      if (inboxes.length !== 1) {
+        sendResponse({ success: true });
+        return;
+      }
+      const inbox = inboxes[0];
+      const candidates = (await getRetainedEmailsForAddress(inbox.id)).filter(
+        (email) =>
+          email.otp === otp &&
+          !email.local_deleted &&
+          domainsShareSiteBoundary(host, senderDomain(parseSenderAddress(email.from))) &&
+          verificationExpiresAt(email.received_at, email.otpExpiresAt, maxAgeMinutes, now) > now
+      );
+      if (candidates.length === 1) {
+        const payload = message as { source?: unknown; formType?: unknown };
+        if (payload.source === 'otp.copied') {
+          await completeMailboxVerification(candidates[0], recipient, 'otp.copied');
+        } else if (payload.source === undefined || payload.source === 'otp.filled') {
+          const { FORM_PAGE_TYPES } = await import('@/features/automation/fields.js');
+          const formType = FORM_PAGE_TYPES.find(
+            (type) => type !== 'unknown' && type === payload.formType
+          );
+          await recordSignupVerificationFill(candidates[0], recipient, signupCaller(sender)).catch(
+            (error) => logError('Could not associate the verification code with its signup', error)
+          );
+          await completeMailboxVerification(candidates[0], recipient, 'otp.filled', host, formType);
+          const { addressRuleUsesField, applyAddressAutomationEvent, loadAddressTagRules } =
+            await import('@/features/address/address-automation.js');
+          try {
+            const rules = (await loadAddressTagRules()).filter(
+              (rule) => rule.trigger === 'otp.filled' && rule.enabled !== false
+            );
+            if (rules.length) {
+              const workspace = rules.some((rule) => addressRuleUsesField(rule, 'workspaceStatus'))
+                ? await readVerificationWorkspaceStatus(inboxes)
+                : undefined;
+              await applyAddressAutomationEvent(
+                'otp.filled',
+                new Set([inbox.id]),
+                host,
+                undefined,
+                recipient,
+                { formType, workspaceStatus: workspace?.(candidates[0], recipient, inbox.id) },
+                inbox.createdAt
+              );
+            }
+          } catch (error) {
+            logError('Could not apply address rules for the verification fill', error);
+          }
+          const { queueSiteWorkflow } = await import('@/features/intelligence/site-rules.js');
+          await queueSiteWorkflow(host, 'otp.filled').catch((error) =>
+            logError('Could not queue the verification fill review', error)
+          );
+        }
+      }
+      sendResponse({ success: true });
+    } catch (error) {
+      sendResponse(errorPayload(error));
+    }
+  },
+
   removeLatestOtp: async (message, sender, sendResponse) => {
     try {
       if (!isExtensionSender(sender) && !(await isOtpOptedInForContentSender(sender))) {
@@ -1855,7 +2201,7 @@ export const handlers: Partial<HandlerMap> = {
           current.latestOtp?.otp === otp &&
           current.latestOtp.recipient?.trim().toLowerCase() === recipient
         ) {
-          await browser.storage.local.remove('latestOtp');
+          await removeWithRetry('latestOtp');
           removed = true;
         }
       });
@@ -1921,7 +2267,7 @@ export const handlers: Partial<HandlerMap> = {
       if (demoMode || demoAddress?.provider === 'demo') {
         const addr = demoAddress?.address || '';
         const bag = await getStoredEmailsForAddress(addressId, addr);
-        sendResponse({ success: true, messages: bag });
+        sendResponse({ success: true, messages: await emailPollDelta(bag, message.knownMessages) });
         return;
       }
 
@@ -1936,10 +2282,13 @@ export const handlers: Partial<HandlerMap> = {
         }
       }
 
+      const responseMessages = await emailPollDelta(messages, message.knownMessages);
+      // Delta hashing yields: the inbox may have been deleted meanwhile.
+      // Keep existence validation immediately before publishing the response.
       const stillExists = (await getAddresses()).some((item) => item.id === addressId);
       sendResponse(
         stillExists
-          ? { success: true, messages }
+          ? { success: true, messages: responseMessages }
           : errorPayload(undefined, 'errors.addressNotFound')
       );
     } catch (error: unknown) {
@@ -2006,6 +2355,8 @@ export const handlers: Partial<HandlerMap> = {
       });
     } catch (error: unknown) {
       sendResponse({ newMessages: 0, ...errorPayload(error) });
+    } finally {
+      await flushQueuedDeliveryTrace();
     }
   },
   checkEmailsBulk: async (message, _sender, sendResponse) => {
@@ -2029,6 +2380,8 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse({
         results: addressIds.map((addressId) => ({ addressId, ...payload })),
       });
+    } finally {
+      await flushQueuedDeliveryTrace();
     }
   },
 
@@ -2036,7 +2389,8 @@ export const handlers: Partial<HandlerMap> = {
     try {
       const result = await deleteAddress(
         requireString(message, 'addressId'),
-        message.preserveEmails ?? false
+        message.preserveEmails ?? false,
+        message.captureUndo === true
       );
       sendResponse(result);
     } catch (error: unknown) {
@@ -2053,7 +2407,11 @@ export const handlers: Partial<HandlerMap> = {
       const addressIds = Array.isArray(message.addressIds)
         ? message.addressIds.filter((id: unknown): id is string => typeof id === 'string')
         : [];
-      const result = await deleteAddresses(addressIds, message.preserveEmails ?? false);
+      const result = await deleteAddresses(
+        addressIds,
+        message.preserveEmails ?? false,
+        message.captureUndo === true
+      );
       sendResponse(result);
     } catch (error: unknown) {
       sendResponse({ results: [errorPayload(error)] });
@@ -2111,6 +2469,7 @@ export const handlers: Partial<HandlerMap> = {
           sendResponse({ success: false, error: 'errors.addressNotFound' });
           return;
         }
+        await markAddressMutation(browser.storage.local);
         await restoreArchivedEmailsToStored(record.address);
         await setAddresses(
           addresses.map((i) => {
@@ -2176,9 +2535,7 @@ export const handlers: Partial<HandlerMap> = {
           sendResponse({ success: false, error: 'errors.addressNotFound' });
           return;
         }
-        await setAddresses(
-          applyTagEditToAddresses(addresses, new Set([String(message.addressId)]), message)
-        );
+        await commitTagEdit(addresses, new Set([String(message.addressId)]), message);
         sendResponse({ success: true });
       });
     } catch (error: unknown) {
@@ -2201,11 +2558,7 @@ export const handlers: Partial<HandlerMap> = {
         const present = new Set(addresses.map((i) => i.id));
         const missing = addressIds.filter((id) => !present.has(id));
         const targets = new Set(addressIds);
-        const next = applyTagEditToAddresses(addresses, targets, message);
-        // The fan-out can change addresses the message never named, so the write is
-        // guarded by comparing the whole list rather than only the targets.
-        const changed = next.some((record, index) => record !== addresses[index]);
-        if (changed) await setAddresses(next);
+        await commitTagEdit(addresses, targets, message);
         if (missing.length > 0) {
           sendResponse({ success: false, error: 'errors.addressNotFound', missing });
           return;
@@ -2226,22 +2579,41 @@ export const handlers: Partial<HandlerMap> = {
           sendResponse({ success: false, error: 'errors.addressNotFound' });
           return;
         }
+        const undoRevision = await markAddressMutation(browser.storage.local);
         await clearStoredEmails(record.address);
-        await setAddresses(
-          addresses.map((i) =>
-            i.id === message.addressId
-              ? {
-                  ...i,
-                  accountStatus: 'archived' as const,
-                  archiveReason: 'manual' as const,
-                  archivedAt: Math.max(Date.now(), (i.archivedAt ?? 0) + 1),
-                  autoExtend: false,
-                  unarchiveAfterRenewal: undefined,
-                }
-              : i
-          )
+        const { commitAddressRuleChanges, loadAddressTagRules } = await import(
+          '@/features/address/address-automation.js'
         );
-        sendResponse({ success: true, previousAutoExtend: record.autoExtend === true });
+        const rules =
+          record.accountStatus === 'archived'
+            ? []
+            : (await loadAddressTagRules()).filter((rule) => rule.trigger === 'address.archived');
+        await commitAddressRuleChanges((apply) => {
+          const archived = apply(
+            {
+              ...record,
+              accountStatus: 'archived',
+              archiveReason: 'manual',
+              archivedAt: Math.max(Date.now(), (record.archivedAt ?? 0) + 1),
+              autoExtend: false,
+              unarchiveAfterRenewal: undefined,
+            },
+            'address.archived'
+          );
+          return {
+            value: undefined,
+            write: (patch) =>
+              setAddresses(
+                addresses.map((entry) => (entry.id === record.id ? archived : entry)),
+                patch
+              ),
+          };
+        }, rules);
+        sendResponse({
+          success: true,
+          previousAutoExtend: record.autoExtend === true,
+          undoRevision,
+        });
       });
     } catch (e) {
       logError('archiveAddress error:', e);
@@ -2259,23 +2631,36 @@ export const handlers: Partial<HandlerMap> = {
           return;
         }
         // Bring Offline Saved history back into the live bag before marking active
+        await markAddressMutation(browser.storage.local);
         await restoreArchivedEmailsToStored(record.address);
-        await setAddresses(
-          addresses.map((i) => {
-            if (i.id !== message.addressId) return i;
-            const address = {
-              ...i,
-              accountStatus: 'active' as const,
-              ...(typeof message.restoreAutoExtend === 'boolean'
-                ? { autoExtend: message.restoreAutoExtend }
-                : {}),
-            };
-            delete address.archiveReason;
-            delete address.archivedAt;
-            delete address.unarchiveAfterRenewal;
-            return address;
-          })
+        const { commitAddressRuleChanges, loadAddressTagRules } = await import(
+          '@/features/address/address-automation.js'
         );
+        const rules =
+          record.accountStatus === 'archived'
+            ? (await loadAddressTagRules()).filter((rule) => rule.trigger === 'address.restored')
+            : [];
+        const address = {
+          ...record,
+          accountStatus: 'active' as const,
+          ...(typeof message.restoreAutoExtend === 'boolean'
+            ? { autoExtend: message.restoreAutoExtend }
+            : {}),
+        };
+        delete address.archiveReason;
+        delete address.archivedAt;
+        delete address.unarchiveAfterRenewal;
+        await commitAddressRuleChanges((apply) => {
+          const restored = apply(address, 'address.restored');
+          return {
+            value: undefined,
+            write: (patch) =>
+              setAddresses(
+                addresses.map((entry) => (entry.id === record.id ? restored : entry)),
+                patch
+              ),
+          };
+        }, rules);
         sendResponse({ success: true });
       });
     } catch (e) {
@@ -2595,7 +2980,7 @@ export const handlers: Partial<HandlerMap> = {
           // window short. The second reset's own timer (snapshotting ITS
           // lastHardReset) is the only one allowed to clear the flag.
           if (!(await isLatestHardReset(hardResetAt))) return;
-          await browser.storage.local.remove('forceNewSessions');
+          await removeWithRetry('forceNewSessions');
         } catch {
           // Ignore clear errors (e.g. storage closed).
           // The consumer-side expiry guard (address-manager checkNewEmails
@@ -2850,7 +3235,10 @@ export const handlers: Partial<HandlerMap> = {
             expiringSoonNotified: false,
             expiredNotified: false,
             renewalCount: prevCount + 1,
-            renewalLatencyMs: measuredLatencyMs,
+            renewalLatencyMs: smoothProviderLatencyMs(
+              currentAddresses[addressIndex].renewalLatencyMs,
+              measuredLatencyMs
+            ),
             lastRenewalAt: Date.now(),
             renewalFailCount: 0,
             lastFailureAt: undefined,
@@ -2906,11 +3294,31 @@ export const handlers: Partial<HandlerMap> = {
     }
   },
 
-  removeCustomInstance: async (message, _sender, sendResponse) => {
+  updateCustomInstance: async (message, sender, sendResponse) => {
     try {
-      const provider = await getSelectedProvider();
-      await removeCustomProviderInstance(provider, message.instanceId as string);
+      if (!isExtensionSender(sender)) throw new ValidationError('Extension page required');
+      const instance = message.instance as Omit<ProviderInstance, 'id' | 'isCustom'>;
+      validateCustomInstanceName(instance.displayName);
+      await validateCustomInstanceUrl(instance.apiUrl);
+      await updateCustomProviderInstance(
+        message.provider as string,
+        message.instanceId as string,
+        instance
+      );
       sendResponse({ success: true });
+    } catch (error) {
+      sendResponse(errorPayload(error));
+    }
+  },
+
+  removeCustomInstance: async (message, sender, sendResponse) => {
+    try {
+      if (!isExtensionSender(sender)) throw new ValidationError('Extension page required');
+      const provider = (message.provider as string | undefined) ?? (await getSelectedProvider());
+      const removed = await removeCustomProviderInstance(provider, message.instanceId as string);
+      sendResponse(
+        removed ? { success: true } : { success: false, error: 'mailProvider.minOneInstance' }
+      );
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
     }
@@ -2981,12 +3389,50 @@ export const handlers: Partial<HandlerMap> = {
     }
   },
 
+  fetchEmailImage: async (message, _sender, sendResponse) => {
+    try {
+      const { fetchEmailImage } = await import('../parsing/email-image.js');
+      const dataUrl = await fetchEmailImage(requireString(message, 'url'));
+      sendResponse({ success: true, dataUrl });
+    } catch {
+      // An email-controlled URL may contain private tokens. Never log it or
+      // an engine error that embeds it; the reader shows the localized refusal.
+      logWarn('Remote email image request failed or was blocked');
+      sendResponse({ success: false, error: 'errors.networkErrorGeneric' });
+    }
+  },
+
+  checkAttachmentReputation: async (message, sender, sendResponse) => {
+    if (!isExtensionSender(sender)) {
+      sendResponse({ success: false, error: 'errors.invalidRequestFormat' });
+      return;
+    }
+    try {
+      const { checkAttachmentReputation } = await import('@/features/attachments/virus-total.js');
+      const result = await checkAttachmentReputation(
+        requireString(message, 'inbox'),
+        requireString(message, 'messageId'),
+        Number(message.index)
+      );
+      sendResponse({ success: true, result });
+    } catch {
+      sendResponse({ success: false, error: 'errors.networkErrorGeneric' });
+    }
+  },
+
   fetchFavicon: async (message, _sender, sendResponse) => {
     try {
       const { url } = message as { url: string };
       logInfo('fetchFavicon requested', { url });
 
       const parsedUrl = new URL(url);
+      const permitted =
+        (parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:') &&
+        (await browser.permissions.contains({ origins: [`${parsedUrl.origin}/*`] }));
+      if (!permitted) {
+        sendResponse(errorPayload(undefined, 'errors.networkErrorGeneric'));
+        return;
+      }
       // SECURITY: validate the start URL including a DNS re-resolution guard
       // (a hostname that currently resolves to a private address - DNS
       // rebinding - must be rejected before the request is issued). Never
@@ -3007,6 +3453,8 @@ export const handlers: Partial<HandlerMap> = {
       let buffer: ArrayBuffer;
       try {
         response = await fetch(parsedUrl.toString(), {
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
           signal: controller.signal,
           redirect: 'error',
         });
@@ -3202,6 +3650,26 @@ export const handlers: Partial<HandlerMap> = {
       if (typeof tabId === 'number') {
         const { setFormBadge } = await import('../tab-autofill.js');
         await setFormBadge(tabId, detected);
+        const host = siteEmailHost(sender);
+        if (
+          detected &&
+          host &&
+          sender.id === browser.runtime.id &&
+          sender.frameId === 0 &&
+          host === senderTabHostname(sender) &&
+          (await websiteAutofillEnabled())
+        ) {
+          const { FORM_PAGE_TYPES } = await import('@/features/automation/fields.js');
+          const formType = FORM_PAGE_TYPES.find(
+            (type) => type !== 'unknown' && type === message.formType
+          );
+          if (formType) {
+            const { applySiteAddressAutomation } = await import(
+              '@/features/address/address-automation.js'
+            );
+            await applySiteAddressAutomation('site.visited', host, { facts: { formType } });
+          }
+        }
       }
       sendResponse({ success: true });
     } catch (error: unknown) {
@@ -3321,16 +3789,7 @@ export const handlers: Partial<HandlerMap> = {
           'errors.validationError'
         );
       }
-      // Legacy plaintext (saved before the vault encrypted these stores) is
-      // returned unchanged - decrypt() only understands real ciphertext, and
-      // content must never guess a value's shape or fall back to the raw
-      // storage read. Ciphertext-shaped values go through real decryption; a
-      // locked vault / key change throws so content surfaces the vault-locked
-      // path instead of ever filling the raw blob into a page.
-      if (!looksLikeCiphertext(ciphertext)) {
-        sendResponse({ success: true, decrypted: ciphertext });
-        return;
-      }
+      // Stored custom passwords must authenticate before use.
       const decrypted = await decrypt(ciphertext);
       sendResponse({ success: true, decrypted });
     } catch (error: unknown) {
@@ -3350,8 +3809,8 @@ export const handlers: Partial<HandlerMap> = {
         return;
       }
       const purgeAfterMs = message.purgeAfterMs ? Number(message.purgeAfterMs) : undefined;
-      await copyToClipboardAndSchedulePurge(text, purgeAfterMs);
-      sendResponse({ success: true });
+      const success = await copyToClipboardAndSchedulePurge(text, purgeAfterMs);
+      sendResponse({ success });
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
     }
@@ -3403,11 +3862,51 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse(errorPayload(error));
     }
   },
-  recordAutofillSuccess: async (message, _sender, sendResponse) => {
+  recordAutofillSuccess: async (message, sender, sendResponse) => {
     try {
       const domain = requireString(message, 'domain');
       await recordAutofillSuccess(domain);
-      sendResponse({ success: true });
+      const actualHost = siteEmailHost(sender);
+      let manualSubmit = true;
+      if (
+        sender.id === browser.runtime.id &&
+        sender.tab?.id != null &&
+        actualHost &&
+        normalizeDomain(actualHost) === normalizeDomain(domain)
+      ) {
+        const { applySiteAddressAutomation } = await import(
+          '@/features/address/address-automation.js'
+        );
+        const { FORM_PAGE_TYPES } = await import('@/features/automation/fields.js');
+        const payload = message as {
+          addressId?: unknown;
+          email?: unknown;
+          formType?: unknown;
+          identityId?: unknown;
+        };
+        const formType = FORM_PAGE_TYPES.find((type) => type === payload.formType);
+        const { queueSiteWorkflow, siteRequiresManualSubmit } = await import(
+          '@/features/intelligence/site-rules.js'
+        );
+        manualSubmit = false;
+        if (formType === 'login' && typeof payload.identityId === 'string') {
+          const { identities } = await browser.storage.local.get('identities');
+          if (
+            Array.isArray(identities) &&
+            identities.some((identity) => identity?.id === payload.identityId)
+          )
+            manualSubmit = await siteRequiresManualSubmit(actualHost);
+        }
+        await queueSiteWorkflow(actualHost, 'autofill.completed').catch((error) =>
+          logWarn('Could not queue a playbook review after autofill', error)
+        );
+        await applySiteAddressAutomation('autofill.completed', actualHost, {
+          addressId: typeof payload.addressId === 'string' ? payload.addressId : undefined,
+          email: typeof payload.email === 'string' ? payload.email : undefined,
+          facts: { formType },
+        }).catch((error) => logWarn('Could not apply address automation after autofill', error));
+      }
+      sendResponse({ success: true, manualSubmit });
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
     }
@@ -3417,6 +3916,31 @@ export const handlers: Partial<HandlerMap> = {
       const domain = requireString(message, 'domain');
       const result = await recordAutofillFailure(domain);
       sendResponse({ success: true, result });
+    } catch (error: unknown) {
+      sendResponse(errorPayload(error));
+    }
+  },
+  completeAccountWorkflowReview: async (message, sender, sendResponse) => {
+    try {
+      if (
+        sender.id !== browser.runtime.id ||
+        sender.frameId !== 0 ||
+        sender.tab?.id === undefined ||
+        !sender.url
+      ) {
+        sendResponse({ success: false });
+        return;
+      }
+      const runId = requireString(message, 'runId');
+      const attemptId = requireString(message, 'attemptId');
+      const { completeAccountWorkflowReview } = await import(
+        '@/features/accounts/account-workflow-runs.js'
+      );
+      const success = await completeAccountWorkflowReview(
+        { runId, attemptId },
+        { tabId: sender.tab.id, url: sender.url }
+      );
+      sendResponse({ success });
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
     }
@@ -3444,9 +3968,16 @@ export const handlers: Partial<HandlerMap> = {
       const msg = message as { identities?: unknown; selectedIdentityId?: string | null };
       const result = await routeIdentityForDomain(
         domain,
-        msg.identities as Parameters<typeof routeIdentityForDomain>[1],
-        msg.selectedIdentityId
+        isExtensionSender(sender)
+          ? (msg.identities as Parameters<typeof routeIdentityForDomain>[1])
+          : undefined,
+        isExtensionSender(sender) ? msg.selectedIdentityId : undefined
       );
+      if (!isExtensionSender(sender) && result.identity) {
+        const safe = { identities: [result.identity] };
+        redactContentStorageData(safe);
+        result.identity = safe.identities[0];
+      }
       sendResponse({ success: true, result });
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
@@ -3466,15 +3997,26 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse(errorPayload(error));
     }
   },
-  shouldPreferReplay: async (message, _sender, sendResponse) => {
+  shouldPreferReplay: async (message, sender, sendResponse) => {
     try {
       const domain = requireString(message, 'domain');
       // Per-domain cache keyed on the NORMALIZED domain (see replayCoalescer
       // above). The profile it aggregates only changes via
       // recordAutofillOutcome (write-through invalidate below) or a backup
       // import (onChanged for siteProfiles above) - not a staleness cache.
-      const result = await replayCoalescer.run(domain, () => shouldPreferReplay(domain));
-      sendResponse({ success: true, result });
+      const forSignup =
+        (message as { forSignup?: unknown }).forSignup === true &&
+        sender.id === browser.runtime.id &&
+        sender.tab?.id != null &&
+        normalizeDomain(siteEmailHost(sender)) === normalizeDomain(domain);
+      const preference = forSignup
+        ? await getSiteAutofillPreference(domain, true)
+        : await replayCoalescer.run(domain, () => getSiteAutofillPreference(domain));
+      sendResponse({
+        success: true,
+        result: preference.preferReplay,
+        preferNewAddress: preference.preferNewAddress,
+      });
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
     }
@@ -3681,7 +4223,7 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse(errorPayload(error));
     }
   },
-  resolveDomainFieldOverrides: async (message, _sender, sendResponse) => {
+  resolveDomainFieldOverrides: async (message, sender, sendResponse) => {
     try {
       const identity = (message as { identity?: unknown }).identity;
       const domain = requireString(message, 'domain');
@@ -3689,6 +4231,45 @@ export const handlers: Partial<HandlerMap> = {
         identity as Parameters<typeof resolveDomainFieldOverrides>[0],
         domain
       );
+      const actualHost = siteEmailHost(sender);
+      if (
+        identity &&
+        sender.id === browser.runtime.id &&
+        sender.tab?.id != null &&
+        actualHost &&
+        actualHost === normalizeDomain(domain)
+      ) {
+        const gates = await readAutomationStorage([
+          SITE_PRIVACY_SETTINGS_KEY,
+          'siteRules',
+          FEATURE_MODE_KEY,
+          'autofillFeatureEnabled',
+        ]);
+        const featureMode = parseFeatureMode(gates[FEATURE_MODE_KEY]);
+        if (isWebsiteAutofillEnabled(gates) && hasFeature(featureMode, 'automation')) {
+          const sitePolicy = sanitizeSitePrivacySettingsMap(gates[SITE_PRIVACY_SETTINGS_KEY])[
+            normalizeSitePrivacyHost(actualHost)
+          ];
+          const { executeStoredSiteRule, matchStoredSiteRules } = await import(
+            '@/features/intelligence/site-rules.js'
+          );
+          const matches = matchStoredSiteRules(actualHost, gates.siteRules);
+          const disabled =
+            sitePolicy?.formScanning === false ||
+            matches.some(({ rule }) => rule.autofill === 'off' || rule.formScanning === 'off');
+          if (!disabled && matches.some(({ rule }) => rule.identityOverrides)) {
+            const { isDomainBlocked } = await import('@/utils/content/autofill-blocklist.js');
+            if (!(await isDomainBlocked(actualHost))) {
+              const matched = await executeStoredSiteRule(
+                actualHost,
+                gates.siteRules,
+                'identityOverrides'
+              );
+              Object.assign(result, matched?.rule.identityOverrides);
+            }
+          }
+        }
+      }
       sendResponse({ success: true, result });
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
@@ -3785,6 +4366,20 @@ export const handlers: Partial<HandlerMap> = {
    * read-only tools are exposed via readOnlyHint and side-effecting ones
    * (create_temp_email) are rate-limited per tab.
    */
+  getWebmcpAccessStatus: async (_message, sender, sendResponse) => {
+    try {
+      const { isWebmcpAccessAllowed } = await import('@/utils/browser/webmcp-access.js');
+      sendResponse({
+        success: true,
+        enabled:
+          typeof sender.tab?.url === 'string' &&
+          (await websiteAutofillEnabled()) &&
+          (await isWebmcpAccessAllowed(sender.tab?.id, sender.tab.url)),
+      });
+    } catch (error) {
+      sendResponse(errorPayload(error));
+    }
+  },
   webmcpTool: async (message, sender, sendResponse) => {
     try {
       // WebMCP is a page-facing protocol: every tool request must originate
@@ -3797,6 +4392,10 @@ export const handlers: Partial<HandlerMap> = {
       const tabUrl = sender.tab?.url;
       if (typeof tabId !== 'number' || typeof tabUrl !== 'string') {
         sendResponse({ success: false, error: 'WebMCP requires a page context' });
+        return;
+      }
+      if (!(await websiteAutofillEnabled())) {
+        sendResponse({ success: false, error: 'Website autofill is disabled' });
         return;
       }
       const { handleWebmcpTool } = await import('../webmcp/tools.js');
@@ -3847,6 +4446,7 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   'getIconSvg',
   'recordAutofillSuccess',
   'recordAutofillFailure',
+  'completeAccountWorkflowReview',
   'loadSmartAutofillSettings',
   'routeIdentityForDomain',
   'recordAutofillOutcome',
@@ -3889,7 +4489,9 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   'getSitePrivacySettings',
   'setSitePrivacySetting',
   'removeLatestOtp',
+  'completeOtpUse',
   'webmcpTool',
+  'getWebmcpAccessStatus',
   // requestInboxCheck triggers the checkEmails fetch + store path but responds
   // with counts only (no message content) - safe for page-injected callers.
   'requestInboxCheck',

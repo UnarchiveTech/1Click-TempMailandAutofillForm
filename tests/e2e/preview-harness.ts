@@ -1,6 +1,6 @@
 /** Execute a browser's production UI AND background bundles over test-only transport. */
 import { readFileSync, realpathSync } from 'node:fs';
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   installPreviewApi,
@@ -8,20 +8,10 @@ import {
   type PreviewRequest,
   type PreviewWindow,
 } from '../../src/utils/browser/preview-api';
+import { DEMO_FIXTURE_ORIGIN } from './demo-origin';
 
 export type BuildTarget = PreviewEnvironment['target'];
-export const PREVIEW_ORIGIN = 'http://localhost:5173';
-const TYPES: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.json': 'application/json',
-  '.css': 'text/css',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm',
-  '.woff2': 'font/woff2',
-};
-
+export const PREVIEW_ORIGIN = DEMO_FIXTURE_ORIGIN;
 export function extensionUrl(idOrBase: string, file = ''): string {
   return idOrBase.startsWith('http:')
     ? `${idOrBase.replace(/\/$/, '')}/${file.replace(/^\//, '')}`
@@ -53,6 +43,7 @@ export async function installBuildPreview(
   const alarmTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const surfaceRecords = new Map<string, unknown>();
   const tabIds = new Map<Page, number>();
+  const tabStatuses = new Map<Page, 'loading' | 'complete'>();
   let nextTabId = 1;
   let background: Page | undefined;
   let offscreen: Page | undefined;
@@ -77,6 +68,7 @@ export async function installBuildPreview(
     return {
       id: tabId(page),
       url: page.url(),
+      status: tabStatuses.get(page) ?? 'complete',
       active:
         page === (activePage && pages.includes(activePage) ? activePage : pages[pages.length - 1]),
       windowId: 1,
@@ -115,6 +107,39 @@ export async function installBuildPreview(
   };
   const trackActivation = (page: Page) => {
     activePage = page;
+    const reportLifecycle = (event: string, args: unknown[]) => {
+      void emit(event, args).catch((error) => {
+        if (!closing) console.error('Preview tab lifecycle delivery failed', error);
+      });
+    };
+    // Reloading the same URL still replaces the document and revokes Allow once.
+    // URL comparisons alone cannot reproduce native tabs.onUpdated semantics.
+    page.on('framenavigated', (frame) => {
+      if (
+        frame !== page.mainFrame() ||
+        page === background ||
+        page === offscreen ||
+        page.url().startsWith(baseUrl)
+      )
+        return;
+      tabStatuses.set(page, 'loading');
+      reportLifecycle('tabs.onUpdated', [
+        tabId(page),
+        { status: 'loading', url: page.url() },
+        tabRecord(page),
+      ]);
+    });
+    page.on('load', () => {
+      if (page === background || page === offscreen || page.url().startsWith(baseUrl)) return;
+      tabStatuses.set(page, 'complete');
+      reportLifecycle('tabs.onUpdated', [tabId(page), { status: 'complete' }, tabRecord(page)]);
+    });
+    page.once('close', () => {
+      const id = tabIds.get(page);
+      tabStatuses.delete(page);
+      if (id !== undefined)
+        reportLifecycle('tabs.onRemoved', [id, { windowId: 1, isWindowClosing: closing }]);
+    });
     const bringToFront = page.bringToFront.bind(page);
     page.bringToFront = async () => {
       await bringToFront();
@@ -162,7 +187,7 @@ export async function installBuildPreview(
   for (const url of [
     'https://example.com/demo',
     'https://api.guerrillamail.com/ajax.php',
-    'https://alphac.qzz.io/api/v2',
+    'https://alphac.qd.je/api/v2',
     'https://raceco.dpdns.org/api/v2',
     'https://burner.kiwi/api/v2',
   ]) {
@@ -179,41 +204,18 @@ export async function installBuildPreview(
     route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
   );
 
-  await context.route(`${PREVIEW_ORIGIN}/**`, async (route) => {
-    const rawPath = new URL(route.request().url()).pathname;
-    if (rawPath.startsWith('/demo/')) {
-      await route.fallback();
-      return;
+  // Scoped build files are served directly by the loopback server. Bundler
+  // preloads may use root-relative URLs because native extension builds have
+  // no path prefix. Route only those assets to this context's target build.
+  await context.route(
+    (url) =>
+      url.origin === PREVIEW_ORIGIN &&
+      /^\/(?:chunks|assets|icons|fonts|content-scripts|_locales)\//.test(url.pathname),
+    (route) => {
+      const { pathname, search } = new URL(route.request().url());
+      return route.continue({ url: `${baseUrl}${pathname}${search}` });
     }
-    let pathname: string;
-    try {
-      pathname = decodeURIComponent(rawPath);
-    } catch {
-      await route.fulfill({ status: 400, body: 'Invalid path' });
-      return;
-    }
-    const prefix = `${new URL(baseUrl).pathname}/`;
-    const name = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : pathname.slice(1);
-    if (name === 'background.html') {
-      await route.fulfill({
-        contentType: 'text/html',
-        body: '<!doctype html><html><body><script src="background.js"></script></body></html>',
-      });
-      return;
-    }
-    try {
-      const file = realpathSync(resolve(root, name));
-      const delta = relative(root, file);
-      if (isAbsolute(delta) || delta === '..' || delta.startsWith(`..${sep}`))
-        throw new Error('File outside build');
-      await route.fulfill({
-        contentType: TYPES[extname(file)] ?? 'application/octet-stream',
-        body: readFileSync(file),
-      });
-    } catch {
-      await route.fulfill({ status: 404, body: 'Missing build resource' });
-    }
-  });
+  );
   await context.addInitScript(installPreviewApi, environment);
   // Reproduce the primary static document_end content entry on every web
   // navigation, including reloads and email-confirmation destinations. A
@@ -336,9 +338,14 @@ export async function installBuildPreview(
       // Native tabs.create resolves with an id before the new document loads.
       // Waiting for load here lets a confirmation report outrun the caller's
       // registration of that id as its verification tab.
-      void created.goto(url).catch((error) => {
-        if (!closing && !created.isClosed()) console.error('Preview tab navigation failed', error);
-      });
+      // newPage() already starts at about:blank. A second blank navigation can
+      // race with the first tabs.update() that sets the actual destination.
+      if (url !== 'about:blank') {
+        void created.goto(url).catch((error) => {
+          if (!closing && !created.isClosed())
+            console.error('Preview tab navigation failed', error);
+        });
+      }
       return { ...tabRecord(created), url };
     }
     if (method === 'tabs.update' || method === 'tabs.remove' || method === 'tabs.sendMessage') {
@@ -351,7 +358,9 @@ export async function installBuildPreview(
         return undefined;
       }
       if ((second as { url?: string })?.url)
-        await recipient.goto(new URL((second as { url: string }).url, `${baseUrl}/`).href);
+        await recipient.goto(new URL((second as { url: string }).url, `${baseUrl}/`).href, {
+          waitUntil: 'commit',
+        });
       return tabRecord(recipient);
     }
     if (method === 'scripting.executeScript') {
@@ -516,12 +525,13 @@ export async function installBuildPreview(
     alarms.clear();
     surfaceRecords.clear();
     tabIds.clear();
+    tabStatuses.clear();
     activePage = undefined;
     context.off('page', trackActivation);
     clipboard = '';
   });
   background = await context.newPage();
-  await background.goto(`${baseUrl}/background.html`);
+  await background.goto(`${baseUrl}/background.html`, { waitUntil: 'domcontentloaded' });
   await background.waitForFunction(
     () => (globalThis as unknown as PreviewWindow).__previewMessageListeners() > 0
   );

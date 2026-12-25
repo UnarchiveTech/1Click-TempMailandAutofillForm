@@ -1,3 +1,4 @@
+import type { InlineSettingsPage } from '@/features/address/workspace-tabs.js';
 import type { PageZoomDirection, PageZoomSettings } from '@/features/settings/page-zoom.js';
 import type { ContrastLevel } from '@/features/theme/theme-actions.js';
 import type { View } from '@/features/types/view-types.js';
@@ -62,6 +63,7 @@ export interface SettingsViewProps {
   splitPaneCollapsed: boolean;
   splitListWidthPx: number;
   onSubpageBack: () => void;
+  onOpenSubpage?: (page: InlineSettingsPage) => void;
   onBack: () => void;
   onSaveSettings: () => void;
   onHardReset: () => void;
@@ -69,7 +71,11 @@ export interface SettingsViewProps {
   onImportData: () => void;
   loadAddresses: () => Promise<void>;
   onProviderChange: (provider: string) => void;
-  onAddCustomInstance: (name: string, url: string) => void;
+  onAddCustomInstance: (
+    name: string,
+    url: string,
+    edit?: { provider: string; instanceId: string }
+  ) => undefined | Promise<boolean | undefined>;
   onLoadProviderInstances: () => void;
   onColorChange: (color: string) => void;
   onToggleGlobalZoom: (enabled: boolean) => void;

@@ -201,7 +201,7 @@ describe('WebDAV settings persistence', () => {
     expect(s.autoBackupIntervalDays).toBe(3);
   });
 
-  test('master enable flag round-trips; legacy records default to enabled with a URL', async () => {
+  test('master enable flag round-trips; missing flags stay disabled', async () => {
     // Explicit off survives a reload and keeps the connection details.
     await saveWebDAVSettings({ url: DAV_URL, enabled: false, autoBackup: true });
     let s = await loadWebDAVSettings();
@@ -211,10 +211,10 @@ describe('WebDAV settings persistence', () => {
     await saveWebDAVSettings({ url: DAV_URL, enabled: true, autoBackup: true });
     s = await loadWebDAVSettings();
     expect(isWebDAVEnabled(s)).toBe(true);
-    // Legacy stored record without the flag counts as enabled when a URL is set.
+    // A malformed record without the flag does not enable the feature.
     store.webdavConfig = { url: DAV_URL, autoBackup: false };
     s = await loadWebDAVSettings();
-    expect(isWebDAVEnabled(s)).toBe(true);
+    expect(isWebDAVEnabled(s)).toBe(false);
   });
 
   test('withWebDAVDisabled preserves details while clearing enabled and autoBackup', async () => {
@@ -447,6 +447,7 @@ describe('runAutoWebDAVBackup', () => {
     // cannot be decrypted with the current key.
     store.webdavConfig = {
       url: DAV_URL,
+      enabled: true,
       autoBackup: true,
       passwordEnc: undefined,
       backupPasswordEnc: '_enc_:AAAAAAAAAAAAAAAA',

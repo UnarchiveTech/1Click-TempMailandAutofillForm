@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, openExtensionView, test } from './fixtures';
 
 test.describe('Identity editor actions', () => {
   test('shows Reset changes after editing a profile', async ({ sidepanelPage: page }) => {
@@ -25,12 +25,7 @@ test.describe('Identity editor actions', () => {
         );
       });
     });
-    await page.reload();
-    await page.waitForSelector('#app > *', { timeout: 10_000 });
-
-    await page.reload();
-    await page.waitForSelector('#app > *', { timeout: 10_000 });
-    await page.locator('.sidebar-nav [data-sidebar-destination]', { hasText: 'Autofill' }).click();
+    await openExtensionView(page, 'autofill');
     await expect(page.getByRole('tab', { name: 'Identities' })).toBeVisible({ timeout: 10_000 });
 
     await page.getByRole('button', { name: 'Edit Profile' }).first().click();

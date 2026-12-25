@@ -17,6 +17,7 @@
  */
 
 import { basename, join, resolve } from 'node:path';
+import { syncIndicatorCapabilities } from './nav-indicator-capabilities.js';
 import { collectAbsoluteFiles } from './source-files';
 
 const LOCALES_DIR = resolve(import.meta.dirname, '..', 'src', 'locales');
@@ -39,6 +40,7 @@ function flattenKeys(
 }
 
 try {
+  syncIndicatorCapabilities(resolve(import.meta.dirname, '..'), true);
   // nav-layout.ts validates its registry at module load, so importing it is
   // itself the check - a misconfigured flag throws right here.
   const { NAV_FLAGS, validateNavFlags } = await import('../src/utils/ui/nav-layout.js');

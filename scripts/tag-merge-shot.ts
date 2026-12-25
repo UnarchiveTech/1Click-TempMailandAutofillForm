@@ -679,7 +679,6 @@ async function main(): Promise<void> {
     addresses: after.map((account) => ({
       address: account.address,
       tags: (account.tags ?? []).map((entry) => `${entry.name}${entry.color}`),
-      legacyTag: account.tag ?? null,
     })),
   };
   console.log(JSON.stringify(report, null, 2));
@@ -699,8 +698,7 @@ async function main(): Promise<void> {
 
   for (const account of after) {
     const entries = tagEntries(account);
-    const legacy = (account.tag ?? '').trim();
-    if (entries.length === 0 && legacy.toLowerCase() !== TAG) continue;
+    if (entries.length === 0) continue;
     // One entry, spelled the canonical way - a second casing is the bug.
     if (entries.length > 1)
       problems.push(`${account.address} kept ${entries.length} entries for one tag`);
@@ -709,14 +707,9 @@ async function main(): Promise<void> {
         problems.push(`${account.address} still writes the tag as ${entry.name}`);
     }
     if (entries.length === 0) problems.push(`${account.address} lost the tag from tags[]`);
-    // The legacy mirror follows tags[0], so it must agree with it.
-    else if (legacy !== entries[0]?.name)
-      problems.push(`${account.address} legacy tag ${legacy} disagrees with tags[0]`);
   }
 
-  const carriers = after.filter(
-    (account) => tagEntries(account).length > 0 || (account.tag ?? '').trim().toLowerCase() === TAG
-  );
+  const carriers = after.filter((account) => tagEntries(account).length > 0);
   if (carriers.length !== 2)
     problems.push(`expected 2 addresses to keep the tag, got ${carriers.length}`);
   // The merge writes the tag's ONE color, so the two spellings cannot come out of

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo · Register - Newsletter</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #10131a;
+        --card: #181c27;
+        --text: #eef1f8;
+        --muted: #9aa3b5;
+        --primary: #6ea8ff;
+        --primary-ink: #071224;
+        --border: #2a3142;
+        --input: #0e1118;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #eef2f8;
+          --card: #fff;
+          --text: #152033;
+          --muted: #5b667a;
+          --primary: #2563eb;
+          --primary-ink: #fff;
+          --border: #d5dbe8;
+          --input: #f5f7fb;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      .wrap {
+        width: min(480px, 100%);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.6rem;
+      }
+      p.lead {
+        margin: 0 0 18px;
+        color: var(--muted);
+      }
+      form {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 22px;
+      }
+      label {
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin: 10px 0 5px;
+        color: var(--muted);
+      }
+      input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--input);
+        color: var(--text);
+      }
+      button {
+        margin-top: 16px;
+        width: 100%;
+        padding: 11px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--primary);
+        color: var(--primary-ink);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .note {
+        margin-top: 12px;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Register for updates</h1>
+      <p class="lead">
+        A lighter signup (email + name). Use Autofill All after the “Register” heading appears.
+      </p>
+      <form id="reg" autocomplete="off">
+        <label for="name">Full name</label>
+        <input id="name" name="fullName" type="text" placeholder="Your name" />
+        <label for="email">Work email</label>
+        <input id="email" name="email" type="email" placeholder="name@company.com" required />
+        <label for="pw">Choose a password</label>
+        <input id="pw" name="password" type="password" autocomplete="new-password" required />
+        <button type="submit">Register</button>
+      </form>
+      <p class="note">1Click extension demo page - no network signup.</p>
+    </div>
+    <script>
+      document.getElementById('reg').addEventListener('submit', (e) => {
+        e.preventDefault();
+        console.log('[1Click demo] signup-newsletter', Object.fromEntries(new FormData(e.target)));
+        alert('Demo only - nothing was submitted to a server.');
+      });
+    </script>
+  </body>
+</html>

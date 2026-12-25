@@ -60,6 +60,4 @@ export interface FilterQueryProps {
   onRenameFilter?: (id: string, name: string) => void;
   onDeleteFilter?: (id: string) => void;
   onRefreshMailbox?: () => void | Promise<void>;
-  onToggleNotifications?: () => void;
-  notificationsEnabled?: boolean;
 }

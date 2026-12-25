@@ -57,6 +57,7 @@ const namedMutexes = new Map<string, Mutex>();
 
 export const LOCKS = {
   ADDRESS_STORAGE: 'address_storage_lock',
+  POST_UNSUBSCRIBE: 'post_unsubscribe_lock',
   EMAILS_STORAGE: 'emails_storage_lock',
   ANALYTICS: 'analytics_lock',
   ACTIVITY_EVENTS: 'activity_events_lock',
@@ -76,6 +77,7 @@ export const LOCKS = {
   VAULT_UNLOCK_LOCKOUT: 'vault_unlock_lockout',
   GESTURE_TOKENS: 'gesture_tokens_lock',
   VAULT_ACTIVITY: 'vault_activity_lock',
+  DELIVERY_TRACE: 'delivery_trace_lock',
   SYNC_MIRRORING: '_sync_mirroring_lock',
 } as const;
 
@@ -96,7 +98,7 @@ const WEB_LOCKS_TIMEOUT_OVERRIDES = new Map<string, number>();
 // the browser if its owning document/worker closes. Keep each named lock in a
 // separate store so unrelated locks (including nested locks) remain usable.
 const FALLBACK_LOCK_DB = '1click-cross-context-locks';
-const FALLBACK_LOCK_DB_VERSION = 1;
+const FALLBACK_LOCK_DB_VERSION = 4;
 const FALLBACK_LOCK_STORE_PREFIX = 'lock:';
 const FALLBACK_LOCK_KEEPALIVE_KEY = '__keepalive__';
 const FALLBACK_LOCK_NAMES = new Set([
@@ -107,12 +109,19 @@ const FALLBACK_LOCK_NAMES = new Set([
   'archive_schedule_lock',
   'site_rules_lock',
   'mailbox_rules_lock',
+  'address_tag_rules_lock',
+  'mailbox_tag_catalog_lock',
+  'automation_rule_storage_lock',
+  'automation_read_journal_lock',
+  'automation_rule_effect_runner_lock',
   'autofill_blocklist_lock',
   'background_storage_write_lock',
   'clipboard_purge_lock',
   'email_labels_lock',
   'latest_otp_lock',
   'vault_rekey_lock',
+  'account_workspace_lock',
+  'message_facts_lock',
   'content_reload_required_tabs_lock',
 ]);
 let fallbackLockDbPromise: Promise<IDBDatabase> | undefined;

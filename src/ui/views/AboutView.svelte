@@ -491,7 +491,9 @@ let store = $derived(storeUrl());
           <Btn variant="outline" icon="code" label={$t('about.sourceCode')} onclick={() => { sourceCodeOpen = true; }} />
         </ButtonGroup>
         <ButtonGroup>
-          <Btn variant="outline" icon="analytics" label={$t('diagnostics.title')} disabled={!onOpenDiagnostics} onclick={() => onOpenDiagnostics?.()} />
+          {#if onOpenDiagnostics}
+            <Btn variant="outline" icon="analytics" label={$t('diagnostics.title')} onclick={onOpenDiagnostics} />
+          {/if}
           {@render externalLink($t('about.reportIssue'), CONSTANTS.GITHUB_ISSUES_URL, 'warning')}
         </ButtonGroup>
       </div>
@@ -499,7 +501,7 @@ let store = $derived(storeUrl());
       {#if onOpenKeyboardShortcuts}
         <div class="w-full max-w-[520px] mx-auto border-t border-md-outline-variant pt-3">
           <ButtonGroup>
-            <Btn variant="tonal" icon="key" label={$t('nav.keyboardShortcuts')} onclick={() => onOpenKeyboardShortcuts?.()} />
+            <Btn variant="tonal" icon="keyboard" label={$t('nav.keyboardShortcuts')} onclick={() => onOpenKeyboardShortcuts?.()} />
           </ButtonGroup>
         </div>
       {/if}

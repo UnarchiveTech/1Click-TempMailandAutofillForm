@@ -24,8 +24,34 @@ afterAll(() => {
 // FaviconImage + the real favicon.ts touch browser.storage in module scope and
 // effects - stub before the harness compiles/imports anything.
 const storage: Record<string, unknown> = {};
+const requests: string[] = [];
+let iconHost = '';
+let brokenIconHost = '';
+let googleIconDomain = '';
+let heldFetch: Promise<void> | null = null;
 const fakeBrowser = {
-  runtime: { id: 'test-ext', sendMessage: async () => ({ success: false }) },
+  runtime: {
+    id: 'test-ext',
+    sendMessage: async (message: { url?: string }) => {
+      const url = message.url || '';
+      requests.push(url);
+      if (heldFetch) await heldFetch;
+      if (url && new URL(url).hostname === brokenIconHost) {
+        return { success: true, base64: 'YnJva2Vu', contentType: 'image/png', hash: 'broken-icon' };
+      }
+      return url &&
+        new URL(url).hostname === iconHost &&
+        (iconHost !== 't0.gstatic.com' ||
+          new URL(url).searchParams.get('url') === `https://${googleIconDomain}`)
+        ? {
+            success: true,
+            base64: 'iVBORw0KGgoAAAANSUhEUg==',
+            contentType: 'image/png',
+            hash: 'real-icon',
+          }
+        : { success: false };
+    },
+  },
   storage: {
     local: {
       get: async (keys?: string | string[] | null) => {
@@ -47,7 +73,9 @@ const fakeBrowser = {
 };
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 
-const { renderComponent, cleanupDom } = await import('../../helpers/svelte-harness.js');
+const { renderComponent, unmountComponent, cleanupDom, setupDom } = await import(
+  '../../helpers/svelte-harness.js'
+);
 
 // Import the favicon module through the SAME resolution the compiled component
 // uses (the harness rewrites `@/utils/ui/favicon.js` to this file URL), so the
@@ -62,12 +90,183 @@ beforeEach(() => {
   cleanupDom();
   for (const k of Object.keys(storage)) delete storage[k];
   favicon.__resetFaviconMemoryMirrorForTests();
+  requests.length = 0;
+  iconHost = '';
+  brokenIconHost = '';
+  googleIconDomain = '';
+  heldFetch = null;
 });
 
 describe('FaviconImage (DOM, anti-flash)', () => {
+  test('a response that cannot decode advances to the next fallback', async () => {
+    setupDom();
+    const prototype = window.HTMLImageElement.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'decode');
+    Object.defineProperty(prototype, 'decode', {
+      configurable: true,
+      async value(this: HTMLImageElement) {
+        if (this.src.endsWith('YnJva2Vu')) throw new Error('Unreadable image');
+      },
+    });
+    try {
+      brokenIconHost = 'inbox.foxnews.com';
+      iconHost = 'www.foxnews.com';
+      const { target, instance } = await renderComponent(
+        'src/ui/components/primitives/FaviconImage.svelte',
+        {
+          domain: 'inbox.foxnews.com',
+          size: 'row',
+        }
+      );
+      try {
+        for (let i = 0; i < 100 && !target.querySelector('img'); i++) await Bun.sleep(5);
+        expect(target.querySelector('img')?.getAttribute('src')).toBe(DATA_ICON);
+        expect(requests[requests.length - 1]).toBe('https://www.foxnews.com/favicon.ico');
+      } finally {
+        await unmountComponent(instance);
+      }
+    } finally {
+      if (descriptor) Object.defineProperty(prototype, 'decode', descriptor);
+      else Reflect.deleteProperty(prototype, 'decode');
+    }
+  });
+  test('unmounting an unfinished lookup does not cache a failure', async () => {
+    let release!: () => void;
+    heldFetch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const rendered = await renderComponent('src/ui/components/primitives/FaviconImage.svelte', {
+      domain: 'cancelled.example.test',
+      size: 'row',
+    });
+    for (let i = 0; i < 100 && !requests.length; i++)
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    expect(requests).toHaveLength(1);
+    await unmountComponent(rendered.instance);
+    release();
+    heldFetch = null;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(await favicon.hasRecentFaviconError('cancelled.example.test')).toBe(false);
+    expect(requests).toHaveLength(1);
+  });
+  test('completed cold misses back off across remounts and retry after expiry', async () => {
+    const fail = async () => {
+      let finished!: () => void;
+      const done = new Promise<void>((resolve) => {
+        finished = resolve;
+      });
+      const rendered = await renderComponent('src/ui/components/primitives/FaviconImage.svelte', {
+        domain: 'missing.example.test',
+        size: 'row',
+        onError: () => finished(),
+      });
+      await done;
+      await unmountComponent(rendered.instance);
+    };
+    await fail();
+    const initialRequests = requests.length;
+    expect(initialRequests).toBeGreaterThan(0);
+    expect(await favicon.hasRecentFaviconError('missing.example.test')).toBe(true);
+    const again = await renderComponent('src/ui/components/primitives/FaviconImage.svelte', {
+      domain: 'missing.example.test',
+      size: 'row',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(requests).toHaveLength(initialRequests);
+    expect(again.target.querySelector('span')).not.toBeNull();
+    await unmountComponent(again.instance);
+    const cache = storage[favicon.FAVICON_ERROR_CACHE_KEY] as Record<string, { timestamp: number }>;
+    cache['missing.example.test'].timestamp = Date.now() - favicon.CACHE_DURATION - 1;
+    await fail();
+    expect(requests.length).toBeGreaterThan(initialRequests);
+  });
+  test('a corrupt positive cache entry respects failure backoff across remounts', async () => {
+    const domain = 'corrupt.test';
+    const corrupt = 'data:image/png;base64,YnJva2Vu';
+    storage[favicon.FAVICON_CACHE_KEY] = {
+      [domain]: {
+        timestamp: Date.now(),
+        resolutionVersion: favicon.FAVICON_RESOLUTION_VERSION,
+        url: corrupt,
+      },
+    };
+    await favicon.setFaviconCacheError(domain);
+    await favicon.warmFaviconMemoryMirror();
+    const props = { domain, size: 'row' };
+    const first = await renderComponent('src/ui/components/primitives/FaviconImage.svelte', props);
+    try {
+      const img = first.target.querySelector('img');
+      expect(img?.getAttribute('src')).toBe(corrupt);
+      img?.dispatchEvent(new window.Event('error'));
+      for (let i = 0; i < 100 && (await favicon.getCachedFaviconUrl(domain)); i++) {
+        await Bun.sleep(5);
+      }
+      expect(await favicon.getCachedFaviconUrl(domain)).toBeFalsy();
+      expect(await favicon.hasRecentFaviconError(domain)).toBe(true);
+    } finally {
+      await unmountComponent(first.instance);
+    }
+    const second = await renderComponent('src/ui/components/primitives/FaviconImage.svelte', props);
+    try {
+      await Bun.sleep(10);
+      expect(second.target.querySelector('img')).toBeNull();
+      expect(second.target.querySelector('span')).not.toBeNull();
+      expect(requests).toHaveLength(0);
+    } finally {
+      await unmountComponent(second.instance);
+    }
+  });
+  for (const host of ['www.foxnews.com', 't0.gstatic.com']) {
+    test(`subdomain fallback reaches ${host} through the guarded bridge`, async () => {
+      iconHost = host;
+      googleIconDomain = 'foxnews.com';
+      const { target } = await renderComponent('src/ui/components/primitives/FaviconImage.svelte', {
+        email: 'email@inbox2.foxnews.com',
+        size: 'row',
+      });
+      for (let i = 0; i < 100 && !target.querySelector('img'); i++)
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(target.querySelector('img')?.getAttribute('src')).toBe(DATA_ICON);
+      expect(requests.slice(0, 4)).toEqual([
+        'https://inbox2.foxnews.com/favicon.ico',
+        favicon.getGoogleFaviconUrl('inbox2.foxnews.com', 36),
+        'https://foxnews.com/favicon.ico',
+        'https://www.foxnews.com/favicon.ico',
+      ]);
+      if (host === 't0.gstatic.com')
+        expect(new URL(requests[4]).searchParams.get('url')).toBe('https://foxnews.com');
+      else expect(requests).toHaveLength(4);
+      expect(
+        (storage[favicon.FAVICON_CACHE_KEY] as Record<string, unknown>)['inbox2.foxnews.com']
+      ).toBeDefined();
+    });
+  }
+  test('a parent cache cannot hide the distinct subdomain icon', async () => {
+    const parentIcon = 'data:image/png;base64,cGFyZW50';
+    await favicon.setFaviconCacheSuccess('google.com', parentIcon);
+    iconHost = 't0.gstatic.com';
+    googleIconDomain = 'gemini.google.com';
+    const { target } = await renderComponent('src/ui/components/primitives/FaviconImage.svelte', {
+      domain: 'gemini.google.com',
+      size: 'row',
+    });
+    for (let i = 0; i < 100 && !target.querySelector('img'); i++)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(target.querySelector('img')?.getAttribute('src')).toBe(DATA_ICON);
+    expect(requests).toEqual([
+      'https://gemini.google.com/favicon.ico',
+      favicon.getGoogleFaviconUrl('gemini.google.com', 36),
+    ]);
+    expect(await favicon.getCachedFaviconUrl('google.com')).toBe(parentIcon);
+    expect(await favicon.getCachedFaviconUrl('gemini.google.com')).toBe(DATA_ICON);
+  });
   test('cached favicon: img mounts with NO letter avatar behind it (no flash)', async () => {
     storage[favicon.FAVICON_CACHE_KEY] = {
-      'cached.test': { timestamp: Date.now(), url: DATA_ICON },
+      'cached.test': {
+        timestamp: Date.now(),
+        resolutionVersion: favicon.FAVICON_RESOLUTION_VERSION,
+        url: DATA_ICON,
+      },
     };
     await favicon.warmFaviconMemoryMirror();
 
@@ -121,7 +320,11 @@ describe('FaviconImage (DOM, anti-flash)', () => {
 
   test('favourites=false (enabled=false): letter avatar only, no img ever', async () => {
     storage[favicon.FAVICON_CACHE_KEY] = {
-      'disabled.test': { timestamp: Date.now(), url: DATA_ICON },
+      'disabled.test': {
+        timestamp: Date.now(),
+        resolutionVersion: favicon.FAVICON_RESOLUTION_VERSION,
+        url: DATA_ICON,
+      },
     };
     await favicon.warmFaviconMemoryMirror();
 

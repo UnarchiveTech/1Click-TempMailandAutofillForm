@@ -220,11 +220,7 @@ const RICH_SEED = {
     { tag: 'Shopping', color: '#7c4dff' },
     { tag: 'Trials', color: '#0b8043' },
   ],
-  // fixtures.ts seeds `demoMode: true` into every test page - that puts the
-  // "Exit demo mode" pill over every capture. Docs shots want the clean
-  // production chrome, so force it off here. The seeded `provider: 'demo'`
-  // addresses still resolve offline (callers check the provider as well as the
-  // flag), and no surprise simulated mail arrives mid-capture.
+  // The screenshot inboxes use stored mail and the production shell.
   demoMode: false,
   // ActivityView counters come from the `analytics` record via getAnalytics -
   // without it the Activity shot is all zeros despite the seeded events above.

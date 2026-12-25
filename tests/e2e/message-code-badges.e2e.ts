@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { dismissFirstRunTour, expect, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
 import { demoSeedStorage } from './seed';
 
@@ -7,6 +7,7 @@ test('message badges distinguish verification, uncertain codes, coupons and remi
   extensionId,
 }, info) => {
   const page = await context.newPage();
+  await dismissFirstRunTour(page);
   try {
     await page.setViewportSize({ width: 360, height: 600 });
     await page.goto(extensionUrl(extensionId, 'popup.html'));
@@ -41,10 +42,12 @@ test('message badges distinguish verification, uncertain codes, coupons and remi
     });
     await page.reload();
     const supported = page.locator('#email-item-supported');
-    await expect(supported.locator('#otp-badge-supported')).toContainText('OTP: 482901');
+    const supportedCode = supported.locator('#otp-badge-supported');
+    await expect(supportedCode).toContainText('Code: 482901');
+    await expect(supportedCode).toHaveAccessibleName('OTP: 482901');
     await expect(supported.locator('[data-otp-uncertain]')).toHaveCount(0);
     const uncertain = page.locator('#email-item-uncertain [data-otp-uncertain]');
-    await expect(uncertain).toContainText('OTP: 654321');
+    await expect(uncertain).toContainText('Code: 654321');
     await expect(uncertain.locator('svg')).toHaveCount(1);
     await expect(uncertain).toHaveAttribute('aria-label', /Possible OTP/);
     const coupon = page.locator('#email-item-coupon');
@@ -82,9 +85,9 @@ test('message badges distinguish verification, uncertain codes, coupons and remi
       animations: 'disabled',
     });
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.locator('#email-button-uncertain').press('Enter');
+    await page.locator('#email-button-uncertain [data-row-primary]').press('Enter');
     await expect(page.locator('[data-message-header] [data-otp-uncertain]')).toContainText(
-      'OTP: 654321'
+      'Code: 654321'
     );
     await page.screenshot({
       path: info.outputPath('message-uncertain-detail.png'),
@@ -92,7 +95,7 @@ test('message badges distinguish verification, uncertain codes, coupons and remi
       animations: 'disabled',
     });
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.locator('#email-button-reminder').press('Enter');
+    await page.locator('#email-button-reminder [data-row-primary]').press('Enter');
     await expect(
       page.locator('[data-message-header]').getByText('Reminder', { exact: true })
     ).toBeVisible();

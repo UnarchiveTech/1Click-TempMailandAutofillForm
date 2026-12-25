@@ -1,9 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  emailLabelKey,
-  emailLabelKeyForEmail,
-  migrateLegacyEmailLabelKeys,
-} from '@/utils/email/email-label-key.js';
+import { emailLabelKey, emailLabelKeyForEmail } from '@/utils/email/email-label-key.js';
 import type { Email } from '@/utils/types.js';
 
 const mail = (id: string, original_inbox?: string): Email =>
@@ -17,32 +13,9 @@ describe('email-label-key', () => {
     );
   });
 
-  test('migrates legacy labels separately for colliding provider IDs', () => {
-    const original = { '42': ['Banking'] };
-    const migrated = migrateLegacyEmailLabelKeys(original, {
-      storedEmails: {
-        'a@example.com': [mail('42')],
-        'b@example.com': [mail('42')],
-      },
-      archivedEmails: {},
-    });
-
-    expect(migrated).toEqual({
-      'a@example.com_42': ['Banking'],
-      'b@example.com_42': ['Banking'],
-    });
-    expect(original).toEqual({ '42': ['Banking'] });
-  });
-
-  test('keeps scoped entries and removes legacy labels for deleted messages', () => {
-    const migrated = migrateLegacyEmailLabelKeys(
-      {
-        'gone-id': ['Old'],
-        'a@example.com_42': ['Work'],
-      },
-      { storedEmails: { 'a@example.com': [mail('42')] }, archivedEmails: {} }
+  test('keeps colliding message IDs separate across inboxes', () => {
+    expect(emailLabelKeyForEmail(mail('42'), 'a@example.com')).not.toBe(
+      emailLabelKeyForEmail(mail('42'), 'b@example.com')
     );
-
-    expect(migrated).toEqual({ 'a@example.com_42': ['Work'] });
   });
 });

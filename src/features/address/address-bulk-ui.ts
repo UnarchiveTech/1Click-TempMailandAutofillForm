@@ -1,6 +1,7 @@
 import { moveItemBefore } from '@/utils/array-utils.js';
 import type { TranslateFn } from '@/utils/i18n/i18n-utils.js';
 import { logError } from '@/utils/logger.js';
+import { withAddressLock } from '@/utils/mutex.js';
 import { getAddresses, setAddresses } from '@/utils/storage/storage-keys.js';
 import type { Address } from '@/utils/types.js';
 import type { ConfirmDialogOptions } from '@/utils/ui/shared-ui.js';
@@ -147,6 +148,7 @@ export async function deleteAddressesDirect(
     },
     {
       title: deps.getTranslation('address.deleteConfirmTitle'),
+      dependencyAddressIds: toDelete.map((address) => address.id),
       confirmLabel: deps.getTranslation('address.deletePermanently'),
       note: noteParts.length
         ? noteParts.join(' · ')
@@ -176,13 +178,15 @@ export async function reorderAddressesById(
 ): Promise<void> {
   if (!sourceId || !targetId || sourceId === targetId) return;
   try {
-    const addresses = await getAddresses();
-    const fromIndex = addresses.findIndex((a) => a.id === sourceId);
-    const toIndex = addresses.findIndex((a) => a.id === targetId);
-    if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
-    const reordered = moveItemBefore(addresses, fromIndex, toIndex);
-    if (!reordered) return;
-    await setAddresses(reordered);
+    await withAddressLock(async () => {
+      const addresses = await getAddresses();
+      const fromIndex = addresses.findIndex((a) => a.id === sourceId);
+      const toIndex = addresses.findIndex((a) => a.id === targetId);
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+      const reordered = moveItemBefore(addresses, fromIndex, toIndex);
+      if (!reordered) return;
+      await setAddresses(reordered);
+    });
     await deps.reloadAddresses(true);
   } catch (error) {
     logError('Failed to reorder accounts', error);

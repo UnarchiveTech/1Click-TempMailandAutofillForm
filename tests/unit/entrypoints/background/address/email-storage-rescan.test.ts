@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -136,7 +137,7 @@ describe('rescanStoredEmails', () => {
     ]);
     store.latestOtp = { otp: '654321', recipient: 'a@example.com', received_at: NOW_SEC - 120 };
     await rescanStoredEmails();
-    const bag = store[storedEmailsByAddressKey('inbox-a')] as Email[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey('inbox-a'));
     expect(bag[0]).toMatchObject({ otp: null, otpCandidate: '654321', isOtp: false });
     expect(bag[1]).toMatchObject({
       otp: null,
@@ -146,7 +147,7 @@ describe('rescanStoredEmails', () => {
     });
     expect(store.latestOtp).toBeUndefined();
     await clearAllOtps();
-    const cleared = store[storedEmailsByAddressKey('inbox-a')] as Email[];
+    const cleared = await readTestMailbox(store, storedEmailsByAddressKey('inbox-a'));
     expect(cleared[0].otpCandidate).toBeNull();
     expect(cleared[1].couponCode).toBe('SAVE20');
     expect(cleared[1].isReminder).toBe(true);
@@ -164,8 +165,10 @@ describe('rescanStoredEmails', () => {
     ];
     const result = await rescanStoredEmails(undefined, true);
     expect(result.scanned).toBe(2);
-    expect((store[storedEmailsByAddressKey('inbox-a')] as Email[])[0].otp).toBe('482901');
-    const archived = store[archivedEmailsByAddressKey('inbox-a')] as Email[];
+    expect((await readTestMailbox(store, storedEmailsByAddressKey('inbox-a')))[0].otp).toBe(
+      '482901'
+    );
+    const archived = await readTestMailbox(store, archivedEmailsByAddressKey('inbox-a'));
     expect(archived).toHaveLength(1);
     expect(archived[0].id).toBe('archived-news');
     expect(archived[0].otp).toBeNull();
@@ -187,7 +190,7 @@ describe('rescanStoredEmails', () => {
       }),
     ]);
     await rescanStoredEmails();
-    const bag = store[storedEmailsByAddressKey('inbox-a')] as Email[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey('inbox-a'));
     expect(bag[0].magicLinks).toEqual([]);
     expect(bag[0].hasMagicLink).toBe(false);
   });
@@ -198,7 +201,7 @@ describe('rescanStoredEmails', () => {
 
     expect(summary).toEqual({ scanned: 2, otpsDetected: 1, magicLinksDetected: 1 });
 
-    const bag = store[storedEmailsByAddressKey('inbox-a')] as Email[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey('inbox-a'));
     expect(bag[0].otp).toBe('482901');
     expect(bag[0].isOtp).toBe(true);
     expect(bag[1].magicLinks?.[0]?.url).toContain('figma.com');
@@ -233,7 +236,7 @@ describe('rescanStoredEmails', () => {
     const summary = await rescanStoredEmails();
 
     expect(summary).toEqual({ scanned: 1, otpsDetected: 0, magicLinksDetected: 0 });
-    const bag = store[storedEmailsByAddressKey('inbox-a')] as Email[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey('inbox-a'));
     expect(bag[0].otp).toBeNull();
     expect(bag[0].isOtp).toBe(false);
     expect(store.latestOtp).toBeUndefined();
@@ -252,7 +255,7 @@ describe('rescanStoredEmails', () => {
     const summary = await rescanStoredEmails('a@test.com');
 
     expect(summary).toEqual({ scanned: 1, otpsDetected: 1, magicLinksDetected: 0 });
-    const otherBag = store[storedEmailsByAddressKey('inbox-b')] as Email[];
+    const otherBag = await readTestMailbox(store, storedEmailsByAddressKey('inbox-b'));
     expect(otherBag[0].otp).toBeUndefined();
   });
 

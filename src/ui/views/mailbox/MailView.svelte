@@ -5,17 +5,36 @@ import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import { generateSingleEMLContent } from '@/features/address/inbox-export.js';
 import {
+  allowedMessageMedia,
+  claimMediaPreferencePrompt,
+  MESSAGE_MEDIA_KEY,
+  messageMediaDomain,
+  readMessageMedia,
+  rememberMessageMediaDomain,
+} from '@/features/address/message-media.js';
+import {
+  NOT_SPAM_SENDERS_KEY,
+  readNotSpamSenders,
+  setSenderNotSpam,
+} from '@/features/address/promotional-email-detector.js';
+import { commitStarOperations } from '@/features/automation/read-journal.js';
+import {
   DEFAULT_TOOLBAR_BUTTON_VISIBILITY,
   parseToolbarButtonVisibility,
 } from '@/features/settings/toolbar-visibility.js';
 import { isDarkThemeActive } from '@/features/theme/theme-actions.js';
+import MessageFacts from '@/ui/blocks/accounts/MessageFacts.svelte';
+import AttachmentReputation from '@/ui/blocks/mail/AttachmentReputation.svelte';
+import MailTimestamp from '@/ui/blocks/mail/MailTimestamp.svelte';
 import MessageCodeBadges from '@/ui/blocks/mail/MessageCodeBadges.svelte';
 import MessageUnsubscribeBadge from '@/ui/blocks/mail/MessageUnsubscribeBadge.svelte';
-import CopyButton from '@/ui/components/composites/CopyButton.svelte';
+import { useOtpCopied } from '@/ui/blocks/mail/otp-copy-context.js';
 import EmailBody from '@/ui/components/composites/EmailBody.svelte';
 import EmptyState from '@/ui/components/composites/EmptyState.svelte';
+import LabelIconPicker from '@/ui/components/composites/LabelIconPicker.svelte';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
+import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import Badge from '@/ui/components/primitives/Badge.svelte';
 import Btn from '@/ui/components/primitives/Btn.svelte';
 import FaviconImage from '@/ui/components/primitives/FaviconImage.svelte';
@@ -28,13 +47,14 @@ import {
   detailToolbarBtnClass,
 } from '@/ui/detail-toolbar.js';
 import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';
+import { decodeHtmlEntities } from '@/utils/email/decode-html-entities.js';
 import type { EmailLabelDef } from '@/utils/email/email-label-catalog.js';
 import {
   getEmailLabelCatalog,
-  hashLabelColor,
   labelColorFor,
-  mergeLabelsIntoCatalog,
-  setEmailLabelCatalog,
+  labelIconFor,
+  saveMessageLabels,
+  senderLabelColor,
 } from '@/utils/email/email-label-catalog.js';
 import { emailLabelKeyForEmail } from '@/utils/email/email-label-key.js';
 import {
@@ -43,22 +63,41 @@ import {
   linkifyHtmlBareUrls,
   splitEmailLinks,
 } from '@/utils/email/email-links.js';
-import { isEmailStarred, toggleStarInSet } from '@/utils/email/email-star-key.js';
+import { isEmailStarred } from '@/utils/email/email-star-key.js';
+import { emailExportFilename } from '@/utils/email/export-filename.js';
 import { parseAnchors } from '@/utils/email/html-scan.js';
+import { emailSubjectText } from '@/utils/email/mail-subject.js';
+import { messageSelection } from '@/utils/email/message-selection.js';
+import {
+  extractHtmlPartFromRawSource,
+  extractPlainTextPartFromRawSource,
+} from '@/utils/email/mime-html.js';
 import { buildEmailPrintHtml, printHtmlDocument } from '@/utils/email/print-email.js';
-import { escapeHtmlText, initSanitize, sanitizeHtml } from '@/utils/email/sanitize-html.js';
+import { prepareRemoteImages } from '@/utils/email/remote-images.js';
+import {
+  currentHtmlRenderingSettings,
+  escapeHtmlText,
+  htmlRenderingRevision,
+  initSanitize,
+  loadHtmlRenderingSettings,
+  sanitizeHtml,
+} from '@/utils/email/sanitize-html.js';
+import { createSanitizedBodyCache, sanitizedBodyKey } from '@/utils/email/sanitized-body-cache.js';
+import { senderAddress } from '@/utils/email/sender-address.js';
+import { virtualLabelsByInbox, visibleEmailLabels } from '@/utils/email/virtual-email-labels.js';
 import { logError } from '@/utils/logger.js';
+import { isSafeFetchUrl } from '@/utils/provider/instance-validation.js';
 import { emailLabelsStore } from '@/utils/storage/email-labels-store.js';
-import { parseStringList, updateStoredObject } from '@/utils/storage/rmw.js';
-import { getStoredEmailsForAddress } from '@/utils/storage/storage-keys.js';
+import { getEmailMaps } from '@/utils/storage/storage-keys.js';
+import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import { avatarInitial } from '@/utils/theme/avatar-initials.js';
 import { hexToRgba } from '@/utils/theme/color-utils.js';
+import { mailTimeFormat } from '@/utils/time/mail-time-preference.js';
+import { absoluteMailTime } from '@/utils/time/mail-timestamp.js';
 import { toMs } from '@/utils/time/time.js';
-import { formatFullDateTime, timeAgo } from '@/utils/time/time-format.js';
 import type { Address, Email } from '@/utils/types.js';
-import { AVATAR_BOX } from '@/utils/ui/avatar-size.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
-import { PORTAL_Z_CLASS } from '@/utils/ui/portal-layers.js';
+import { PORTAL_Z_CLASS, portalFlyoutAction } from '@/utils/ui/portal-layers.js';
 import { observeResizeOnFrame } from '@/utils/ui/resize-observer.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 
@@ -70,10 +109,12 @@ let {
   onDelete = () => {},
   hasPrev = false,
   hasNext = false,
+  prevMessage,
+  nextMessage,
   onPrev = () => {},
   onNext = () => {},
-  onCreateRule = (_from = '') => {},
   mailboxAddress = '',
+  allAddresses = [],
   messageScrollKey = '',
   scrollTop = 0,
   onScrollTopChange = () => {},
@@ -83,6 +124,7 @@ let {
   showToast = (_msg: string) => {},
   onSearchText = (_text: string) => {},
   onManageLabels = () => {},
+  onCreateRule,
 }: {
   onBack?: () => void;
   selectedThread?: Email[];
@@ -91,11 +133,13 @@ let {
   onDelete?: () => void;
   hasPrev?: boolean;
   hasNext?: boolean;
+  prevMessage?: Email;
+  nextMessage?: Email;
   onPrev?: () => void;
   onNext?: () => void;
   /** Called with the current message's sender address when the user taps “Create rule”. */
-  onCreateRule?: (from?: string) => void;
   mailboxAddress?: string;
+  allAddresses?: Address[];
   messageScrollKey?: string;
   scrollTop?: number;
   onScrollTopChange?: (key: string, scrollTop: number) => void;
@@ -104,16 +148,29 @@ let {
   showToast?: (msg: string, type?: 'error' | 'success' | 'warning' | 'info') => void;
   onSearchText?: (text: string) => void;
   onManageLabels?: () => void;
+  onCreateRule?: (from?: string, recipient?: string) => void;
 } = $props();
 
 // The message action buttons target the latest message in the thread.
-let currentMessage = $derived(selectedThread.length > 0 ? selectedThread[0] : null);
+let currentMessage = $derived<Email | null>(
+  selectedThread.length > 0
+    ? {
+        ...selectedThread[0],
+        subject: emailSubjectText(selectedThread[0]),
+      }
+    : null
+);
 let messageBody = $state<HTMLElement | null>(null);
 // The split pane keys this instance by tab. Capture its owner before teardown
 // so a new tab's reactive props cannot receive the outgoing tab's scroll.
 const mountedScrollKey = untrack(() => messageScrollKey);
 const mountedScrollTop = untrack(() => scrollTop);
 let scrollReady = false;
+function restoreRenderedScroll() {
+  if (scrollReady || !messageBody || !mountedScrollKey) return;
+  messageBody.scrollTop = mountedScrollTop;
+  scrollReady = true;
+}
 $effect(() => {
   const node = messageBody;
   const position = mountedScrollTop;
@@ -127,8 +184,9 @@ $effect(() => {
     // the initially empty body.
     frame = requestAnimationFrame(() => {
       if (disposed) return;
-      node.scrollTop = position;
-      scrollReady = true;
+      // A non-empty asynchronously sanitized body owns restoration via
+      // onRendered; restoring against an empty shadow root clamps to zero.
+      if (position === 0) restoreRenderedScroll();
     });
   });
   return () => {
@@ -139,10 +197,22 @@ $effect(() => {
 let isThread = $derived(selectedThread.length > 1);
 
 let bodiesById = $state<Record<string, string>>({});
+// Sanitizing is the bulk of opening a message, and the reader re-sanitizes on
+// every render pass. Bounded, and dropped when the rendering settings change.
+const sanitizedBodyCache = createSanitizedBodyCache();
+let imageRenderRevision = 0;
+let imageRenderDisposed = false;
+let sanitizerRetryTimer: ReturnType<typeof setTimeout> | undefined;
+let sanitizerRetryDelay = 1000;
+/** Retries per failure episode - the text fallback is a valid resting state. */
+const SANITIZER_MAX_RETRIES = 5;
+let sanitizerRetryAttempts = 0;
+let sanitizerRetryExhausted = false;
 let emailLabelsMap = $state<Record<string, string[]>>({});
 let labelCatalog = $state<EmailLabelDef[]>([]);
+const inheritedLabels = $derived(virtualLabelsByInbox(allAddresses));
 
-const labelColor = (name: string) => labelColorFor(labelCatalog, name);
+const labelColor = (name: string) => labelColorFor(labelCatalog, name, currentMessage?.from);
 
 async function loadLabelCatalog() {
   try {
@@ -155,7 +225,8 @@ async function loadLabelCatalog() {
 let classifiedLinksById = $derived.by(() => {
   const map: Record<string, ReturnType<typeof splitEmailLinks>> = {};
   for (const msg of selectedThread) {
-    map[msg.id] = splitEmailLinks(msg);
+    const decodedHtml = msg.raw_source && extractHtmlPartFromRawSource(msg.raw_source);
+    map[msg.id] = splitEmailLinks(decodedHtml ? { ...msg, body_html: decodedHtml } : msg);
   }
   return map;
 });
@@ -165,16 +236,36 @@ let linksById = $derived(
 let mediaById = $derived(
   Object.fromEntries(Object.entries(classifiedLinksById).map(([id, value]) => [id, value.media]))
 );
-/** Rank destination domains by how many links each message sends to them. */
-let currentMessageLinkDomains = $derived.by(() => {
-  if (!currentMessage) return [] as Array<{ host: string; count: number }>;
-  const counts = new Map<string, number>();
-  for (const link of linksById[currentMessage.id] ?? []) {
-    counts.set(link.host, (counts.get(link.host) ?? 0) + 1);
-  }
-  return Array.from(counts, ([host, count]) => ({ host, count })).sort((a, b) => b.count - a.count);
-});
+/** Rank each message's destination domains by link count. */
+const linkDomainsById = $derived(
+  Object.fromEntries(
+    Object.entries(linksById).map(([id, links]) => {
+      const counts = new Map<string, number>();
+      for (const link of links) counts.set(link.host, (counts.get(link.host) ?? 0) + 1);
+      return [id, [...counts].sort((a, b) => b[1] - a[1]).map(([host]) => host)];
+    })
+  )
+);
+const attachmentPanelId = $props.id();
 let linksDialogMessageId = $state<string | null>(null);
+function mediaCard(link: EmailLink): { label: string; icon: KnownIconName } {
+  const path = new URL(link.url).pathname;
+  const name = path.split('/').pop() || link.label;
+  let label = name;
+  try {
+    label = decodeURIComponent(name);
+  } catch {
+    /* Keep a malformed filename literal. */
+  }
+  return {
+    label,
+    icon: /\.(?:mp3|m4a|aac|wav|ogg|oga|flac)$/i.test(path)
+      ? 'headphones'
+      : /\.(?:mp4|webm|mov|m4v|ogv)$/i.test(path)
+        ? 'videocam'
+        : 'image',
+  };
+}
 let linksDialogIsMedia = $state(false);
 let linksDialogMessage = $derived(
   selectedThread.find((message: Email) => message.id === linksDialogMessageId) ?? null
@@ -198,23 +289,31 @@ const linksDialogGroups = $derived(
 let perMessageImagesLoaded = $state<Set<string>>(new Set());
 let labelDialogOpen = $state(false);
 let labelDialogInput = $state('');
+let labelDialogOriginalLabels: string[] = [];
 let labelDialogColor = $state('#6750a4');
+let labelDialogIcons = $state<Record<string, KnownIconName>>({});
 let labelSaveBusy = $state(false);
 /** False until the user edits the picker, so it can track the first new label. */
 let labelDialogColorTouched = $state(false);
+
+function parseLabelSelection(input: string): string[] {
+  const labels = new Map<string, string>();
+  for (const value of input.split(',')) {
+    const name = value.trim();
+    const key = name.toLowerCase();
+    if (name && !labels.has(key)) labels.set(key, name);
+  }
+  return [...labels.values()];
+}
+const selectedLabelNames = $derived(
+  new Set(parseLabelSelection(labelDialogInput).map((label) => label.toLowerCase()))
+);
 
 /** Labels typed in the dialog that are not yet in the catalog (drive the color picker). */
 let dialogNewLabels = $derived.by(() => {
   if (!labelDialogOpen) return [] as string[];
   const known = new Set(labelCatalog.map((d) => d.name.toLowerCase()));
-  return Array.from(
-    new Set(
-      labelDialogInput
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    )
-  ).filter((name) => !known.has(name.toLowerCase()));
+  return parseLabelSelection(labelDialogInput).filter((name) => !known.has(name.toLowerCase()));
 });
 
 // Default the picker to the first new label's hash color until the user
@@ -222,7 +321,7 @@ let dialogNewLabels = $derived.by(() => {
 $effect(() => {
   const firstNew = dialogNewLabels[0];
   if (firstNew && !labelDialogColorTouched) {
-    labelDialogColor = hashLabelColor(firstNew);
+    labelDialogColor = senderLabelColor(firstNew, currentMessage?.from);
   }
 });
 let downloadDialogOpen = $state(false);
@@ -233,10 +332,14 @@ let detailToolbarHeightPx = $state(0);
 
 $effect(() => {
   const el = detailToolbarEl;
-  if (!el || typeof ResizeObserver === 'undefined') {
+  if (!el) {
     detailToolbarHeightPx = 0;
     return;
   }
+  // Clearance must exist on the first layout, including browsers without an
+  // observer. Only later size changes need the frame-batched observer.
+  detailToolbarHeightPx = Math.ceil(el.getBoundingClientRect().height);
+  if (typeof ResizeObserver === 'undefined') return;
   return observeResizeOnFrame(el, (entries) => {
     for (const entry of entries) {
       detailToolbarHeightPx = Math.ceil(entry.target.getBoundingClientRect().height);
@@ -259,37 +362,35 @@ let isStarred = $derived(
 
 let selectedText = $state('');
 let selectionPopupPos = $state<{ x: number; y: number } | null>(null);
+let messageHeader = $state<HTMLElement | null>(null);
+let selectionToolbar = $state<HTMLElement | null>(null);
 
 function handleSelectionChange() {
-  if (typeof window === 'undefined') return;
-  const sel = window.getSelection();
-  const text = sel ? sel.toString().trim() : '';
-  if (text.length > 0 && text.length < 500) {
-    selectedText = text;
-    try {
-      const range = sel?.getRangeAt(0);
-      if (!range) return;
-      const rect = range.getBoundingClientRect();
-      if (rect.width > 0) {
-        selectionPopupPos = {
-          x: Math.max(16, rect.left + rect.width / 2),
-          y: Math.max(40, rect.top - 36),
-        };
-        return;
-      }
-    } catch {
-      /* ignore */
-    }
+  if (selectionToolbar?.contains(document.activeElement)) return;
+  const selected = messageSelection([messageHeader, messageBody]);
+  if (selected) {
+    selectedText = selected.text;
+    selectionPopupPos = { x: selected.rect.left, y: selected.rect.top };
+    void tick().then(() => {
+      if (!selectionToolbar || !selectionPopupPos) return;
+      const box = selectionToolbar.getBoundingClientRect();
+      const { rect } = selected;
+      const x = Math.max(
+        8,
+        Math.min(rect.left + (rect.width - box.width) / 2, window.innerWidth - box.width - 8)
+      );
+      const above = rect.top - box.height - 8;
+      const y = Math.max(
+        8,
+        Math.min(above >= 8 ? above : rect.bottom + 8, window.innerHeight - box.height - 8)
+      );
+      selectionPopupPos = { x, y };
+    });
+    return;
   }
   selectedText = '';
   selectionPopupPos = null;
 }
-let bestMagicLink = $derived(
-  currentMessage?.magicLinks && currentMessage.magicLinks.length > 0
-    ? currentMessage.magicLinks[0]
-    : null
-);
-let verificationExpanded = $state(true);
 /** Per-sender counts for the hover tooltip (UX item #3): here = current mailbox, other = all other mailboxes. */
 let senderHereCount = $state(0);
 let senderOtherCount = $state(0);
@@ -297,19 +398,31 @@ let senderStatsGeneration = 0;
 
 async function refreshSenderStats(msg: Email | null, addr: string): Promise<void> {
   const generation = ++senderStatsGeneration;
-  const sender = msg?.from;
+  const sender = senderAddress(msg?.from);
   if (!sender) {
     senderHereCount = 0;
     senderOtherCount = 0;
     return;
   }
   try {
-    const currentMessages = await getStoredEmailsForAddress(undefined, addr);
+    const { storedEmails, archivedEmails } = await getEmailMaps();
     if (generation !== senderStatsGeneration) return;
-    senderHereCount = currentMessages.filter((m) => m?.from === sender).length;
-    // Sender counts outside the active mailbox intentionally remain unavailable
-    // here; loading every mailbox would defeat active-mailbox performance.
-    senderOtherCount = 0;
+    const matching = new Map<string, Set<string>>();
+    for (const map of [storedEmails, archivedEmails]) {
+      for (const [address, messages] of Object.entries(map)) {
+        const key = address.toLowerCase();
+        const ids = matching.get(key) || new Set<string>();
+        for (const message of messages) {
+          if (!message.local_deleted && senderAddress(message.from) === sender) ids.add(message.id);
+        }
+        matching.set(key, ids);
+      }
+    }
+    senderHereCount = matching.get(addr.toLowerCase())?.size || 0;
+    senderOtherCount = [...matching].reduce(
+      (count, [address, ids]) => count + (address === addr.toLowerCase() ? 0 : ids.size),
+      0
+    );
   } catch {
     /* ignore */
     if (generation !== senderStatsGeneration) return;
@@ -319,6 +432,9 @@ async function refreshSenderStats(msg: Email | null, addr: string): Promise<void
 }
 
 onDestroy(() => {
+  imageRenderDisposed = true;
+  imageRenderRevision += 1;
+  clearTimeout(sanitizerRetryTimer);
   senderStatsGeneration += 1;
 });
 
@@ -400,11 +516,16 @@ async function copyMagicLink(url: string) {
   }
 }
 
-async function copyOtpFromMessage(otp: string | null | undefined) {
+const onOtpCopied = useOtpCopied();
+
+async function copyOtpFromMessage(otp: string | null | undefined, email: Email) {
   if (!otp) return;
   try {
     const ok = await copyToClipboardAndSchedulePurge(otp);
     showToast?.(get(t)(ok ? 'inbox.otpCopied' : 'inbox.copyFailed') as string);
+    if (ok) {
+      await onOtpCopied(email, email.original_inbox || mailboxAddress);
+    }
   } catch (err) {
     logError(
       'Failed to copy OTP from message',
@@ -451,7 +572,13 @@ async function copySubject() {
 async function copySender() {
   if (!currentMessage?.from) return;
   try {
-    await copyToClipboardAndSchedulePurge(currentMessage.from);
+    const ok = await copyToClipboardAndSchedulePurge(
+      senderAddress(currentMessage.from) || currentMessage.from
+    );
+    if (!ok) {
+      showToast($t('inbox.copyFailed'), 'error');
+      return;
+    }
     showToast?.(
       get(t)('inbox.senderEmailCopiedText', { values: { email: currentMessage.from } }) as string
     );
@@ -526,9 +653,7 @@ function downloadAsMarkdown() {
   if (!currentMessage) return;
   const subject = currentMessage.subject || get(t)('activity.noSubject');
   const from = currentMessage.from || currentMessage.from_name || get(t)('activity.unknownSender');
-  const dateStr =
-    currentMessage.time ||
-    new Date(toMs(currentMessage.received_at)).toLocaleString($locale || 'en');
+  const dateStr = absoluteMailTime(currentMessage.received_at, $locale || 'en', $mailTimeFormat);
   const rawHtml = currentMessage.body_html || currentMessage.body || '';
 
   let markdown = `# ${subject}\n\n- **${get(t)('activity.fromLabel')}:** ${from}\n- **${get(t)('activity.dateLabel')}:** ${dateStr}\n- **ID:** ${currentMessage.id}\n\n---\n\n`;
@@ -610,35 +735,157 @@ onMount(async () => {
   void sanitizeAll();
 });
 
-let showImages = $state(true);
+let showImages = $state(false);
+let mediaDomains = $state<Awaited<ReturnType<typeof readMessageMedia>>['domains']>({});
+let mediaLoaded = $state(false);
+let mediaPrompt = $state<{ kind: 'global' | 'domain'; message: Email } | null>(null);
+const promptedMessages = new Set<string>();
+let mediaReadVersion = 0;
+
+function mediaMessageKey(message: Email): string {
+  return JSON.stringify([message.original_inbox || mailboxAddress, message.id]);
+}
+
+function mediaAllowed(message: Email): boolean {
+  const domain = messageMediaDomain(message.from);
+  return allowedMessageMedia(
+    showImages,
+    domain ? mediaDomains[domain] : undefined,
+    perMessageImagesLoaded.has(mediaMessageKey(message))
+  );
+}
+
+$effect(() => {
+  const message = currentMessage;
+  const domain = messageMediaDomain(message?.from);
+  const openPrompt = mediaPrompt;
+  if (
+    openPrompt &&
+    !selectedThread.some((item) => mediaMessageKey(item) === mediaMessageKey(openPrompt.message))
+  ) {
+    mediaPrompt = null;
+    return;
+  }
+  if (
+    !mediaLoaded ||
+    mediaPrompt ||
+    !message ||
+    !domain ||
+    mediaDomains[domain] !== 'ask' ||
+    mediaAllowed(message) ||
+    !rawContentHasImages(message) ||
+    promptedMessages.has(mediaMessageKey(message))
+  )
+    return;
+  promptedMessages.add(mediaMessageKey(message));
+  mediaPrompt = { kind: 'domain', message };
+});
+
+let globalMediaPromptSeen = false;
+let blockedImageMessages = $state<Set<string>>(new Set());
+
+async function requestMessageMedia(message: Email) {
+  promptedMessages.add(mediaMessageKey(message));
+  try {
+    if (globalMediaPromptSeen) {
+      await showMessageMedia(message, 'once');
+      return;
+    }
+    if (await claimMediaPreferencePrompt()) {
+      if (selectedThread.some((item) => mediaMessageKey(item) === mediaMessageKey(message)))
+        mediaPrompt = { kind: 'global', message };
+      globalMediaPromptSeen = true;
+      return;
+    }
+    await showMessageMedia(message, 'once');
+  } catch (error) {
+    logError('Could not open message media preferences', error);
+    showToast($t('toasts.operationFailed'), 'error');
+  }
+}
+
+async function requestGuardedImageOrigins(message: Email): Promise<boolean> {
+  if (!currentHtmlRenderingSettings().guardRemoteImages) return true;
+  const content =
+    (message.raw_source && extractHtmlPartFromRawSource(message.raw_source)) ||
+    message.body_html ||
+    (message.raw_source && extractPlainTextPartFromRawSource(message.raw_source)) ||
+    message.body ||
+    message.body_plain ||
+    '';
+  const template = document.createElement('template');
+  template.innerHTML = sanitizeHtml(content, { allowImages: true });
+  const origins = new Set<string>();
+  for (const image of template.content.querySelectorAll('img[src]')) {
+    if (origins.size === 50) break;
+    const src = image.getAttribute('src') || '';
+    if (/^https:\/\//i.test(src) && isSafeFetchUrl(src).ok) origins.add(`${new URL(src).origin}/*`);
+  }
+  return origins.size === 0 || browser.permissions.request({ origins: [...origins] });
+}
+
+async function showMessageMedia(message: Email, choice: 'once' | 'domain' | 'all') {
+  const prompt = mediaPrompt;
+  mediaPrompt = null;
+  try {
+    if (!(await requestGuardedImageOrigins(message))) {
+      showToast($t('errors.permissionDenied'), 'error');
+      return;
+    }
+    const domain = messageMediaDomain(message.from);
+    if (choice === 'all') {
+      await writeWithRetry({ showImages: true });
+      await loadShowImages();
+    } else {
+      if (domain) await rememberMessageMediaDomain(domain, choice === 'domain' ? 'always' : 'ask');
+      loadImagesForMessage(message);
+      if (prompt?.kind === 'global') showToast($t('messageMedia.settingsHint'));
+    }
+  } catch (error) {
+    logError('Could not save message media preferences', error);
+    showToast($t('toasts.operationFailed'), 'error');
+  }
+}
 
 function rawContentHasImages(msg: Email): boolean {
-  const rawHtml = msg.body_html || '';
-  const rawText = msg.body || msg.body_plain || '';
+  const rawHtml =
+    (msg.raw_source && extractHtmlPartFromRawSource(msg.raw_source)) || msg.body_html || '';
+  const rawText =
+    (msg.raw_source && extractPlainTextPartFromRawSource(msg.raw_source)) ||
+    msg.body ||
+    msg.body_plain ||
+    '';
   const isHtmlText = !rawHtml && /<[a-z][\s\S]*>/i.test(rawText);
   const content = rawHtml || (isHtmlText ? rawText : '');
-  return /<img[\s>]/i.test(content) || /res\.php\?r=1/i.test(content);
+  return /(?:<|&lt;)(?:img|picture)[\s>]/i.test(content) || /res\.php\?r=1/i.test(content);
 }
 
 function shouldShowLoadImagesChip(msg: Email): boolean {
-  if (showImages || perMessageImagesLoaded.has(msg.id)) return false;
-  return rawContentHasImages(msg);
+  return (
+    mediaLoaded &&
+    (!mediaAllowed(msg) || blockedImageMessages.has(msg.id)) &&
+    rawContentHasImages(msg)
+  );
 }
 
-function loadImagesForMessage(msgId: string) {
-  perMessageImagesLoaded = new Set([...perMessageImagesLoaded, msgId]);
+function loadImagesForMessage(message: Email) {
+  perMessageImagesLoaded = new Set([...perMessageImagesLoaded, mediaMessageKey(message)]);
   void sanitizeAll();
 }
 
 async function loadShowImages() {
+  const version = ++mediaReadVersion;
   try {
-    const { showImages: val } = (await browser.storage.local.get(['showImages'])) as {
-      showImages?: boolean;
-    };
-    showImages = val !== false;
-  } catch {
-    /* ignore */
-    showImages = true;
+    const stored = await readMessageMedia();
+    if (version !== mediaReadVersion) return;
+    showImages = stored.showImages;
+    globalMediaPromptSeen = stored.prompted || stored.showImages;
+    mediaDomains = stored.domains;
+    mediaLoaded = true;
+    void sanitizeAll();
+  } catch (error) {
+    logError('Could not read message media preferences', error);
+    if (version === mediaReadVersion) mediaLoaded = true;
   }
 }
 
@@ -666,6 +913,8 @@ onMount(() => {
     emailLabelsMap = map;
   });
   document.addEventListener('selectionchange', handleSelectionChange);
+  window.addEventListener('scroll', handleSelectionChange, true);
+  window.addEventListener('resize', handleSelectionChange);
   const handleStorageChange = (
     changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
     areaName: string
@@ -675,10 +924,7 @@ onMount(() => {
       toolbarVisibilityRevision += 1;
       toolbarVisibility = parseToolbarButtonVisibility(changes.toolbarButtonVisibility.newValue);
     }
-    if (changes.showImages) {
-      showImages = changes.showImages.newValue !== false;
-      void sanitizeAll();
-    }
+    if (changes.showImages || changes[MESSAGE_MEDIA_KEY]) void loadShowImages();
     if (changes.htmlRenderingSettings) {
       // This view's listener may run before the sanitizer's cache listener.
       // Reload first so the current body never reuses the replaced flags.
@@ -709,10 +955,13 @@ onMount(() => {
   // selectionchange listener is also removed here (it was previously never
   // cleaned up at all).
   return () => {
+    imageRenderRevision += 1;
     toolbarVisibilityRevision += 1;
     unsubLabels();
     themeObserver?.disconnect();
     document.removeEventListener('selectionchange', handleSelectionChange);
+    window.removeEventListener('scroll', handleSelectionChange, true);
+    window.removeEventListener('resize', handleSelectionChange);
     browser.storage.onChanged.removeListener(handleStorageChange);
   };
 });
@@ -723,9 +972,9 @@ $effect(() => {
   }
 });
 
-function formatPlainTextEmail(text: string): string {
+function formatPlainTextEmail(text: string, decoded = false): string {
   if (!text) return '';
-  const escaped = escapeHtmlText(text);
+  const escaped = escapeHtmlText(decoded ? text : decodeHtmlEntities(text));
   const linked = escaped.replace(
     /(https?:\/\/[^\s<>'"]+)/gi,
     '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-md-primary underline font-medium">$1</a>'
@@ -733,37 +982,103 @@ function formatPlainTextEmail(text: string): string {
   return `<div class="plain-text-email" style="white-space: pre-wrap; word-break: break-word; font-family: inherit; line-height: 1.6; font-size: 0.875rem;">${linked}</div>`;
 }
 
-function sanitizeAll() {
+async function sanitizeAll() {
+  if (imageRenderDisposed) return;
+  const revision = ++imageRenderRevision;
+  // The reactive effect can run before onMount finishes loading DOMPurify.
+  // Never memoize the sanitizer's text-only startup fallback as the final body.
+  const sanitizerReady = await initSanitize();
+  if (imageRenderDisposed || revision !== imageRenderRevision) return;
+  clearTimeout(sanitizerRetryTimer);
+  sanitizerRetryTimer = undefined;
+  if (sanitizerReady) {
+    sanitizerRetryDelay = 1000;
+    sanitizerRetryAttempts = 0;
+    sanitizerRetryExhausted = false;
+  } else if (sanitizerRetryAttempts < SANITIZER_MAX_RETRIES) {
+    sanitizerRetryAttempts += 1;
+    const delay = sanitizerRetryDelay;
+    sanitizerRetryDelay = Math.min(sanitizerRetryDelay * 2, 30000);
+    sanitizerRetryTimer = setTimeout(() => void sanitizeAll(), delay);
+  } else if (!sanitizerRetryExhausted) {
+    sanitizerRetryExhausted = true;
+    // Every retry sanitizes the whole thread, so an unavailable sanitizer must
+    // settle on the text fallback instead of rescanning the inbox forever.
+    // A later successful load resets this episode in the branch above.
+    logError('Email sanitizer unavailable after retries; bodies stay on the text fallback');
+  }
+  const rendering = await loadHtmlRenderingSettings();
+  if (imageRenderDisposed || revision !== imageRenderRevision) return;
   const next: Record<string, string> = {};
+  const remote: Array<{ id: string; load: ReturnType<typeof prepareRemoteImages>['load'] }> = [];
+  const darkMode = isDarkThemeActive();
+  // Settings that shape the sanitizer's allow-list live outside the options
+  // object, so a revision change must invalidate everything memoized below.
+  sanitizedBodyCache.syncRevision(htmlRenderingRevision());
   for (const msg of selectedThread) {
-    const rawHtml = msg.body_html || '';
-    const rawText = msg.body || msg.body_plain || '';
+    const rawHtml =
+      (msg.raw_source && extractHtmlPartFromRawSource(msg.raw_source)) || msg.body_html || '';
+    const rawPlain = msg.raw_source && extractPlainTextPartFromRawSource(msg.raw_source);
+    const rawText = rawPlain || msg.body || msg.body_plain || '';
 
     // Check if rawText contains HTML tags even if body_html was not set
     const isHtmlText = !rawHtml && /<[a-z][\s\S]*>/i.test(rawText);
     const contentToSanitize = rawHtml || (isHtmlText ? rawText : '');
 
     if (contentToSanitize) {
-      const allowImages = showImages || perMessageImagesLoaded.has(msg.id);
-      const sanitized = sanitizeHtml(contentToSanitize, {
+      const allowImages = mediaAllowed(msg);
+      const cacheKey = sanitizedBodyKey({
+        id: msg.id,
+        receivedAt: msg.received_at,
+        html: contentToSanitize,
         allowImages,
-        // EmailBody renders into an OPEN shadow DOM, so sanitized <style>
-        // blocks (safe CSS subset - layout/@media only) are scoped there and
-        // can never restyle the app. Kept so responsive email styling works.
-        allowStyleBlocks: true,
-        // Neutralize hardcoded light backgrounds / dark text on dark themes so
-        // emails stay readable; layout and the email's own colors are kept.
-        darkMode: isDarkThemeActive(),
+        darkMode,
+        settingsRevision: htmlRenderingRevision(),
       });
-      // Linkify bare http(s) URLs that the sender didn't wrap in an <a> tag so
-      // they're clickable and visibly marked in the rendered body. Safe: only
-      // http(s), hardcoded target/rel, applied AFTER sanitization.
-      next[msg.id] = linkifyHtmlBareUrls(sanitized);
+      // Reuse the output when this exact body was already rendered under these
+      // settings (switching back to it, or an unrelated re-render of the view).
+      let linked = sanitizerReady ? sanitizedBodyCache.get(cacheKey) : undefined;
+      if (linked === undefined) {
+        const sanitized = sanitizeHtml(contentToSanitize, {
+          allowImages,
+          // EmailBody renders into an OPEN shadow DOM, so sanitized <style>
+          // blocks (safe CSS subset - layout/@media only) are scoped there and
+          // can never restyle the app. Kept so responsive email styling works.
+          allowStyleBlocks: true,
+          // Neutralize hardcoded light backgrounds / dark text on dark themes so
+          // emails stay readable; layout and the email's own colors are kept.
+          darkMode,
+        });
+        // Linkify bare http(s) URLs that the sender didn't wrap in an <a> tag so
+        // they're clickable and visibly marked in the rendered body. Safe: only
+        // http(s), hardcoded target/rel, applied AFTER sanitization.
+        linked = linkifyHtmlBareUrls(sanitized);
+        if (sanitizerReady) sanitizedBodyCache.set(cacheKey, linked);
+      }
+      if (rendering.guardRemoteImages) {
+        const prepared = prepareRemoteImages(linked);
+        next[msg.id] = prepared.html;
+        remote.push({ id: msg.id, load: prepared.load });
+      } else {
+        next[msg.id] = linked;
+      }
     } else {
-      next[msg.id] = formatPlainTextEmail(rawText);
+      next[msg.id] = formatPlainTextEmail(
+        rawText,
+        !!rawPlain || msg.decodedTextFields?.includes(msg.body ? 'body' : 'body_plain')
+      );
     }
   }
   bodiesById = next;
+  const blocked = new Set<string>();
+  for (const item of remote) {
+    if (revision !== imageRenderRevision) return;
+    const result = await item.load(() => revision === imageRenderRevision);
+    if (revision !== imageRenderRevision) return;
+    if (result.blocked) blocked.add(item.id);
+    bodiesById = { ...bodiesById, [item.id]: result.html };
+  }
+  blockedImageMessages = blocked;
 }
 
 async function loadStarred() {
@@ -773,20 +1088,56 @@ async function loadStarred() {
   starredEmailIds = new Set(result.starredEmails || []);
 }
 
+let notSpamSenders = $state(new Set<string>());
+let notSpamBusy = $state(false);
+const currentSender = $derived(senderAddress(currentMessage?.from));
+const senderProtected = $derived(notSpamSenders.has(currentSender));
+onMount(() => {
+  let active = true;
+  let changed = false;
+  const update = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+    if (area === 'local' && changes[NOT_SPAM_SENDERS_KEY]) {
+      changed = true;
+      notSpamSenders = readNotSpamSenders(changes[NOT_SPAM_SENDERS_KEY].newValue);
+    }
+  };
+  browser.storage.onChanged.addListener(update);
+  void browser.storage.local
+    .get(NOT_SPAM_SENDERS_KEY)
+    .then((stored) => {
+      if (active && !changed) notSpamSenders = readNotSpamSenders(stored[NOT_SPAM_SENDERS_KEY]);
+    })
+    .catch((error) => logError('Could not load protected senders', error));
+  return () => {
+    active = false;
+    browser.storage.onChanged.removeListener(update);
+  };
+});
+async function toggleNotSpam() {
+  if (!currentMessage || notSpamBusy) return;
+  notSpamBusy = true;
+  try {
+    const updated = await setSenderNotSpam(
+      currentMessage.original_inbox || mailboxAddress,
+      String(currentMessage.id),
+      !senderProtected
+    );
+    if (!updated) showToast($t('toasts.operationFailed'), 'error');
+  } catch (error) {
+    logError('Could not update protected sender', error);
+    showToast($t('toasts.operationFailed'), 'error');
+  } finally {
+    notSpamBusy = false;
+  }
+}
+
 async function toggleStar() {
   if (!currentMessage?.id || starBusy) return;
   starBusy = true;
   try {
     const addr = currentMessage.original_inbox || mailboxAddress;
-    // Serialized RMW: base the toggle on the last landed write for the key so
-    // a concurrent star change survives instead of being clobbered. The updater
-    // returns the ARRAY stored shape (parse is array-shaped).
     const updated = new Set(
-      await updateStoredObject<string[]>(
-        'starredEmails',
-        (current) => Array.from(toggleStarInSet(new Set(current), currentMessage.id, addr)),
-        parseStringList
-      )
+      await commitStarOperations([{ address: addr, emailId: currentMessage.id }])
     );
     starredEmailIds = updated;
   } catch (e) {
@@ -797,13 +1148,9 @@ async function toggleStar() {
   }
 }
 
-async function saveEmailLabelsToStorage(nextMap: Record<string, string[]> = emailLabelsMap) {
-  const snapshot = $state.snapshot(nextMap) as Record<string, string[]>;
-  await emailLabelsStore.replaceMap(snapshot);
-}
-
 function openLabelDialog() {
   if (!currentMessage) return;
+  labelDialogOriginalLabels = [...currentEmailLabels];
   labelDialogInput = currentEmailLabels.join(', ');
   labelDialogColor = '#6750a4';
   labelDialogColorTouched = false;
@@ -811,6 +1158,7 @@ function openLabelDialog() {
 }
 
 function closeLabelDialog() {
+  labelDialogIcons = {};
   labelDialogOpen = false;
   labelDialogInput = '';
   labelDialogColor = '#6750a4';
@@ -820,57 +1168,26 @@ function closeLabelDialog() {
 async function saveEmailLabels() {
   if (!currentMessage || labelSaveBusy) return;
   labelSaveBusy = true;
-  const labels = Array.from(
-    new Set(
-      labelDialogInput
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean)
-    )
-  );
-  const newMap: Record<string, string[]> = {};
-  for (const [k, v] of Object.entries(emailLabelsMap)) {
-    if (Array.isArray(v)) newMap[k] = v.slice();
-  }
+  const labels = parseLabelSelection(labelDialogInput);
   const labelKey = emailLabelKeyForEmail(currentMessage, mailboxAddress);
-  if (labels.length === 0) {
-    delete newMap[labelKey];
-  } else {
-    newMap[labelKey] = labels.slice();
-  }
-  const previousCatalog = labelCatalog;
-  let catalogWritten = false;
   try {
-    // Save the catalog first so a failed assignment cannot leave a new label
-    // color looking saved only in this view. If the assignment then fails,
-    // restore the catalog snapshot as a best-effort compensation.
-    if (labels.length > 0) {
-      const defs = mergeLabelsIntoCatalog(previousCatalog, labels);
-      if (defs.length !== previousCatalog.length) {
-        const known = new Set(previousCatalog.map((d) => d.name.toLowerCase()));
-        const withColor = defs.map((d) =>
-          known.has(d.name.toLowerCase()) ? d : { ...d, color: labelDialogColor }
-        );
-        await setEmailLabelCatalog(withColor);
-        catalogWritten = true;
-        labelCatalog = withColor;
+    labelCatalog = await saveMessageLabels(
+      labelKey,
+      labels,
+      labelDialogColorTouched ? labelDialogColor : undefined,
+      labelDialogIcons,
+      labelDialogOriginalLabels,
+      {
+        key: labelKey,
+        address: currentMessage.original_inbox || mailboxAddress,
+        emailId: currentMessage.id,
       }
-    }
-
-    await saveEmailLabelsToStorage(newMap);
-    // The store publishes its new map only after storage confirms the write.
-    emailLabelsMap = newMap;
+    );
+    await emailLabelsStore.refresh();
+    emailLabelsMap = emailLabelsStore.getSnapshot();
     closeLabelDialog();
   } catch (error) {
     logError('saveEmailLabels failed', error);
-    if (catalogWritten) {
-      try {
-        await setEmailLabelCatalog(previousCatalog);
-      } catch (rollbackError) {
-        logError('saveEmailLabels: failed to roll back label catalog', rollbackError);
-      }
-      labelCatalog = previousCatalog;
-    }
     showToast?.(get(t)('toasts.operationFailed') as string, 'error');
   } finally {
     labelSaveBusy = false;
@@ -878,12 +1195,16 @@ async function saveEmailLabels() {
 }
 
 let allEmailLabels = $derived.by(() => {
-  const set = new Set<string>();
+  const names = new Map(labelCatalog.map(({ name }) => [name.toLowerCase(), name]));
   for (const labels of Object.values(emailLabelsMap)) {
     if (!Array.isArray(labels)) continue;
-    for (const t of labels) set.add(t);
+    for (const label of labels) {
+      if (typeof label !== 'string') continue;
+      const key = label.toLowerCase();
+      if (!names.has(key)) names.set(key, label);
+    }
   }
-  return Array.from(set).sort();
+  return Array.from(names.values()).sort();
 });
 
 function _forwardMessage() {
@@ -926,14 +1247,12 @@ async function _downloadAsEML() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const subject = (currentMessage.subject || get(t)('activity.noSubject'))
-      .replace(/[^a-zA-Z0-9\s]/g, '_')
-      .substring(0, 50);
+    const subject = emailExportFilename(currentMessage.subject || get(t)('activity.noSubject'));
     a.download = `${subject}.eml`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (error) {
     logError(
       'Failed to download email as EML:',
@@ -946,8 +1265,24 @@ async function _downloadAsEML() {
 const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
 </script>
 
+{#if mediaPrompt}
+  {@const prompt = mediaPrompt}
+  <ModalDialog open={true} activityDialogKey="dialog:other" maxWidth="sm" onClose={() => { mediaPrompt = null; }} title={prompt.kind === 'global' ? $t('messageMedia.globalTitle') : $t('messageMedia.domainTitle')}>
+    <p class="text-body-md text-md-on-surface-variant">{prompt.kind === 'global' ? $t('messageMedia.globalDescription') : $t('messageMedia.domainDescription', { values: { domain: messageMediaDomain(prompt.message.from) ?? '' } })}</p>
+    {#snippet footer()}
+      <div class="flex flex-wrap gap-2 justify-end">
+        {#if prompt.kind === 'domain'}
+          <Btn variant="ghost" onclick={(event) => { event.stopPropagation(); mediaPrompt = null; }}>{$t('messageMedia.keepBlocked')}</Btn>
+        {/if}
+        <Btn variant="tonal" onclick={(event) => { event.stopPropagation(); void showMessageMedia(prompt.message, 'once'); }}>{$t('messageMedia.once')}</Btn>
+        <Btn variant="primary" onclick={(event) => { event.stopPropagation(); void showMessageMedia(prompt.message, prompt.kind === 'global' ? 'all' : 'domain'); }}>{prompt.kind === 'global' ? $t('messageMedia.alwaysAll') : $t('messageMedia.alwaysDomain')}</Btn>
+      </div>
+    {/snippet}
+  </ModalDialog>
+{/if}
+
 {#if currentMessage}
-<div data-message-header class="sticky top-0 bg-md-surface z-10">
+<div bind:this={messageHeader} data-message-header class="sticky top-0 bg-md-surface-container-low z-10">
   <!-- Subject header -->
   <div class="bg-md-surface-container-low rounded-xl mx-0.5 mt-2 p-4" role="presentation" oncontextmenu={(e) => e.preventDefault()}>
       <div class="flex items-start justify-between gap-2">
@@ -960,125 +1295,37 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
           ontouchend={copySubject}
           onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void copySubject(); } }}
         >{currentMessage.subject}</div>
-        {#if toolbarVisibility.star}
-        <button
-          type="button"
-          id="button-star-header"
-          class="flex-shrink-0 w-8 h-8 -mt-0.5 flex items-center justify-center rounded-full transition-all active:scale-90 {isStarred ? 'text-md-tertiary hover:bg-md-secondary-container active:bg-md-secondary-container-pressed' : 'text-md-on-surface/35 hover:text-md-on-surface/70 hover:bg-md-surface-variant/60 active:bg-md-surface-variant/80'}"
-          aria-label={$t('inbox.emailActions.star')}
-          title={$t('inbox.emailActions.star')}
-          aria-pressed={isStarred}
-          onclick={(e) => {
-            e.stopPropagation();
-            void toggleStar();
-          }}
-        >
-          <Icon name="star" class="w-5 h-5 shrink-0" filled={isStarred} />
-        </button>
-        {/if}
       </div>
       <div class="text-xs text-md-on-surface/60 mt-2 flex items-center gap-1.5">
         <div
-          class="cursor-pointer select-text flex items-center gap-1.5"
+          class="cursor-pointer select-text flex min-w-0 items-center gap-1.5"
           role="button"
           tabindex="0"
           title={$t('common.copy')}
-          ondblclick={copySender}
-          ontouchend={copySender}
+          onclick={copySender}
           onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void copySender(); } }}
         >
-          {$t('activity.fromLabel')}:
+          {$t('mailTimestamp.sender')}:
           <FaviconImage
             email={currentMessage.from}
             size="sm"
             class="rounded-full"
             fallbackLetter={avatarInitial(currentMessage.from)}
           />
-          <span title={$t('inbox.senderStatsTooltip', { values: { here: senderHereCount, other: senderOtherCount } })}>{currentMessage.from}</span></div>
-        <div class="w-px h-3 bg-md-outline-variant/30"></div>
-        <div class="text-md-on-surface/60 cursor-help" title={formatFullDateTime(currentMessage.received_at)}>{currentMessage.time}</div>
-      </div>
-      <!-- Status order is intentional: verification first, user labels second,
-           and local/offline state last. This keeps security-relevant mail
-           signals visible before organization metadata. -->
-      <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
-        <MessageCodeBadges email={currentMessage} onCopyOtp={(code) => void copyOtpFromMessage(code)} />
-        <MessageUnsubscribeBadge email={currentMessage} />
-        {#if currentMessageLinkDomains.length > 0}
-          <button
-            type="button"
-            class="inline-flex min-h-[24px] max-w-[16rem] shrink-0 cursor-pointer items-center gap-1 rounded-full bg-md-secondary-container px-2 py-0.5 text-xs font-semibold text-md-on-secondary-container transition-colors hover:bg-md-secondary-container/80 active:bg-md-secondary-container"
-            aria-haspopup="dialog"
-            aria-label={$t('inbox.linksInEmail', { values: { n: linksById[currentMessage.id].length } })}
-            title={$t('inbox.linksInEmail', { values: { n: linksById[currentMessage.id].length } })}
-            onclick={(e) => {
-              e.stopPropagation();
-              linksDialogMessageId = currentMessage.id;
-              linksDialogIsMedia = false;
+          <span class="min-w-0 break-all" data-sender-address title={senderOtherCount > 0 ? $t('inbox.senderStatsTooltip', { values: { here: senderHereCount, other: senderOtherCount } }) : $t('inbox.senderStatsHere', { values: { here: senderHereCount } })}>{currentMessage.from}</span></div>
+        {#if onCreateRule}
+          <IconButton icon="automation" size="sm"
+            ariaLabel={$t('inbox.emailActions.createRuleFromEmail')}
+            title={$t('inbox.emailActions.createRuleFromEmail')}
+            onclick={(event) => {
+              event.stopPropagation();
+              onCreateRule?.(currentMessage?.from, currentMessage?.original_inbox || mailboxAddress);
             }}
-          >
-            <span class="flex shrink-0 items-center -space-x-1">
-              {#each currentMessageLinkDomains.slice(0, 3) as site (site.host)}
-                <FaviconImage
-                  domain={site.host}
-                  size="xs"
-                  class="rounded-full ring-1 ring-md-secondary-container"
-                  fallbackLetter={(site.host[0] || '?').toUpperCase()}
-                />
-              {/each}
-            </span>
-            {#if currentMessageLinkDomains.length > 3}
-              <span class="shrink-0 opacity-70">+{currentMessageLinkDomains.length - 3}</span>
-            {/if}
-            <span class="shrink-0 opacity-70">· {linksById[currentMessage.id].length}</span>
-          </button>
-        {/if}
-        {#if (mediaById[currentMessage.id]?.length ?? 0) > 0}
-          <Btn size="sm" variant="tonal" icon="image" aria-haspopup="dialog" onclick={() => { linksDialogMessageId = currentMessage.id; linksDialogIsMedia = true; }}>{$t('inbox.mediaLinks')}</Btn>
-        {/if}
-        {#if bestMagicLink}
-          <Badge variant="success" size="sm" icon="link" label={$t('inbox.magicLinkDetected')} />
-        {/if}
-        {#each currentEmailLabels as label (label)}
-          <Badge variant="tag" size="sm" icon="tag" label={label} customColor={labelColor(label)} />
-        {/each}
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full border border-dashed border-md-outline-variant text-md-on-surface/55 hover:border-md-primary hover:text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30 transition-colors"
-          title={$t('inbox.emailActions.addLabel')}
-          aria-label={$t('inbox.emailActions.addLabel')}
-          onclick={(e) => {
-            e.stopPropagation();
-            openLabelDialog();
-          }}
-        >
-          <Icon name="add" class="w-3 h-3" />
-          {$t('inbox.emailActions.addLabel')}
-        </button>
-        {#if currentMessage.local_only || (currentMessage.messageExpiresAt && currentMessage.messageExpiresAt <= Date.now())}
-          {@const deletedWhen = (() => {
-            const ts =
-              currentMessage.local_only_since ||
-              currentMessage.local_deleted_at ||
-              currentMessage.stored_at ||
-              toMs(currentMessage.received_at);
-            return ts ? timeAgo(ts) : '';
-          })()}
-          <span
-            class="cursor-help"
-            data-tooltip={deletedWhen
-              ? $t('inbox.deletedFromServerAgo', { values: { when: deletedWhen } })
-              : $t('inbox.localOnlyTooltip')}
-          >
-            <Badge
-              variant="neutral"
-              size="sm"
-              icon="cloudOff"
-              label={$t('inbox.localOnlyBadge')}
-            />
-          </span>
+          />
         {/if}
       </div>
+      <MailTimestamp mail={currentMessage} details class="mt-1 text-xs text-md-on-surface/60" />
+      {@render messagePills(currentMessage, true)}
       {#if isThread}
         <div class="text-xs font-semibold text-md-primary/80 mt-2">
           {$t('inbox.messagesInThread', { values: { n: selectedThread.length } })}
@@ -1090,7 +1337,9 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
 
 {#if selectedThread.length > 0}
 <div class="relative flex-1 flex flex-col min-h-0">
-  <div class="scroll-body flex-1 py-3 flex flex-col gap-3 overflow-y-auto pb-20" bind:this={messageBody} data-message-scroll data-message-scroll-key={mountedScrollKey} onscroll={() => { if (scrollReady && messageBody && mountedScrollKey) onScrollTopChange(mountedScrollKey, messageBody.scrollTop); }}>
+  <div class="scroll-body message-body-scroll flex-1 min-h-0 min-w-0 mt-3 mx-0.5 rounded-xl bg-md-surface-container-low flex flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain"
+    style:margin-block-end={`calc(var(--bottom-safe-area, 0px) + ${detailToolbarHeightPx}px + 12px)`}
+    bind:this={messageBody} data-message-scroll data-message-scroll-key={mountedScrollKey} onscroll={() => { if (scrollReady && messageBody && mountedScrollKey) onScrollTopChange(mountedScrollKey, messageBody.scrollTop); }}>
     {#each selectedThread as msg, idx (msg.id)}
       <div class="bg-md-surface-container-low rounded-xl flex-shrink-0">
         {#if isThread}
@@ -1107,44 +1356,24 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
               </div>
             </div>
             <div class="text-xs text-md-on-surface/50 flex items-center gap-1.5">
-              {#if idx > 0 && (msg.local_only || (msg.messageExpiresAt && msg.messageExpiresAt <= Date.now()))}
-                <span
-                  class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-md-tertiary-container text-md-on-tertiary-container cursor-help shrink-0"
-                  data-tooltip={$t('inbox.localOnlyTooltip')}
-                  aria-label={$t('inbox.localOnlyBadge')}
-                ><Icon name="cloudOff" class="w-3 h-3" /></span>
-              {/if}
-              {msg.time}
+              <MailTimestamp mail={msg} />
             </div>
           </div>
         {/if}
         <div class="px-3 pb-3 pt-2">
           {#if isThread && msg.id !== currentMessage?.id}
-            <MessageUnsubscribeBadge email={msg} />
+            {@render messagePills(msg, false)}
           {/if}
           {#if isThread}
             <div class="text-xs text-md-on-surface/60 mb-1.5 flex items-center gap-1.5">
               <span class="font-semibold text-md-on-surface">{msg.from || msg.from_name || $t('activity.unknownSender')}</span>
             </div>
           {/if}
-          {#if shouldShowLoadImagesChip(msg)}
-            <button
-              type="button"
-              class="mb-2 inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full border border-md-outline-variant text-md-on-surface/70 hover:border-md-primary hover:text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30 transition-colors"
-              onclick={(e) => {
-                e.stopPropagation();
-                loadImagesForMessage(msg.id);
-              }}
-            >
-              <Icon name="globe" class="w-3 h-3" />
-              {$t('inbox.loadImagesForMessage')}
-            </button>
-          {/if}
           {#if Array.isArray(msg.attachments) && msg.attachments.length > 0}
-            <div class="mb-2 space-y-1" aria-label={$t('inbox.attachments')}>
+            <div id={attachmentPanelId + "-" + msg.id} class="mb-2 space-y-1" role="group" tabindex="-1" aria-label={$t('inbox.attachments')}>
               <div class="text-label-sm text-md-on-surface/50">{$t('inbox.attachments')}</div>
               <div class="flex flex-wrap gap-1.5">
-                {#each msg.attachments as att (att.filename || att.partNumber || att.mimeType)}
+                {#each msg.attachments as att, attIndex (att.filename || att.partNumber || att.mimeType)}
                   {#if safeDownloadHref(att.downloadUrl)}
                     <a
                       href={safeDownloadHref(att.downloadUrl)}
@@ -1166,165 +1395,22 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
                       <span class="truncate">{att.filename || att.mimeType}</span>
                     </span>
                   {/if}
+                  <AttachmentReputation message={msg} index={attIndex} inbox={msg.original_inbox || mailboxAddress} />
                 {/each}
               </div>
             </div>
           {/if}
           <!-- Email body renders inside a Shadow DOM root for full style isolation;
                the sanitizer (sanitize-html) remains the security boundary. -->
-          <EmailBody html={bodiesById[msg.id] || ''} />
-          {#if linksById[msg.id] && linksById[msg.id].length > 0}
-            {@const msgLinks = linksById[msg.id]}
-            <button
-              type="button"
-              class="mt-2 w-full flex items-center gap-2 px-3 py-2 rounded-xl border border-md-outline-variant/30 text-label-sm font-semibold text-md-on-surface/70 hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors"
-              aria-haspopup="dialog"
-              aria-label={$t('inbox.linksInEmail', { values: { n: msgLinks.length } })}
-              onclick={(e) => {
-                e.stopPropagation();
-                linksDialogMessageId = msg.id;
-                linksDialogIsMedia = false;
-              }}
-            >
-              <Icon name="link" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-              <span class="flex-1 min-w-0 truncate text-start">{$t('inbox.linksInEmail', { values: { n: msgLinks.length } })}</span>
-              <Icon name="chevronRight" class="w-4 h-4 shrink-0 rtl-flip" />
-            </button>
-          {/if}
-          {#if (mediaById[msg.id]?.length ?? 0) > 0}
-            <Btn size="sm" variant="tonal" icon="image" aria-haspopup="dialog" onclick={() => { linksDialogMessageId = msg.id; linksDialogIsMedia = true; }}>{$t('inbox.mediaLinks')}</Btn>
-          {/if}
-          {#if isThread}
-            {@const msgLabels = emailLabelsMap[emailLabelKeyForEmail(msg, mailboxAddress)] || []}
-            {#if msgLabels.length}
-              <div class="flex flex-wrap gap-1.5 mt-2">
-                {#each msgLabels as label (label)}
-                  <Badge variant="tag" size="sm" icon="tag" label={label} customColor={labelColor(label)} />
-                {/each}
-              </div>
-            {/if}
-          {/if}
+          {#key JSON.stringify([msg.original_inbox || mailboxAddress, msg.id])}
+            <MessageFacts message={msg} inbox={msg.original_inbox || mailboxAddress} />
+          {/key}
+          <EmailBody html={bodiesById[msg.id]} pending={bodiesById[msg.id] === undefined} onRendered={restoreRenderedScroll} />
+
         </div>
       </div>
     {/each}
-    <!-- Dynamic End-of-Page Spacer: allows content to flow behind floating nav & detail toolbar -->
-    <div
-      class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
-      style="height: calc(var(--bottom-safe-area, 0px) + {detailToolbarHeightPx}px + 12px);"
-      aria-hidden="true"
-    ></div>
   </div>
-
-  <!-- Unified verification strip: OTP and magic-link actions stay distinct while sharing one surface. -->
-  {#if (currentMessage?.isOtp && currentMessage.otp) || bestMagicLink}
-    <div
-      id="verification-strip-detail"
-      role="region"
-      aria-label={$t('inbox.verificationTitle')}
-      class="shrink-0 mx-0.5 mb-1 rounded-xl bg-md-surface-container-high {ELEVATION.level1} overflow-hidden"
-    >
-      <div class="flex items-center gap-2 px-3 py-1.5 border-b border-md-outline-variant/20">
-        <span class="flex-1 text-xs font-semibold text-md-on-surface/65">{$t('inbox.verificationTitle')}</span>
-        <button
-          type="button"
-          class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-md-surface-variant/60 active:bg-md-surface-variant/80"
-          aria-label={verificationExpanded ? $t('inbox.collapseVerificationAria') : $t('inbox.expandVerificationAria')}
-          title={verificationExpanded ? $t('inbox.collapseVerificationAria') : $t('inbox.expandVerificationAria')}
-          onclick={(e) => { e.stopPropagation(); verificationExpanded = !verificationExpanded; }}
-        >
-          <Icon name={verificationExpanded ? 'chevronUp' : 'chevronDown'} class="w-3.5 h-3.5" />
-        </button>
-      </div>
-      {#if verificationExpanded}
-      <div class="px-2 pb-2 pt-1.5 space-y-1.5">
-        {#if currentMessage?.isOtp && currentMessage.otp}
-          <div
-            id="button-otp-strip-detail"
-            class="flex items-center gap-2 px-1.5 py-1.5 bg-md-secondary-container rounded-lg min-h-[52px]"
-          >
-            <div class="flex items-center gap-2 min-w-0">
-              <div class="flex-shrink-0 {AVATAR_BOX.lg} rounded-full bg-md-surface flex items-center justify-center overflow-hidden">
-                {#if currentMessage.from}
-                  <FaviconImage
-                    email={currentMessage.from}
-                    size="lg"
-                    fallbackLetter={(currentMessage.from[0] || '?').toUpperCase()}
-                  />
-                {/if}
-              </div>
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-md-on-secondary-container leading-tight truncate max-w-[100px]">
-                  {currentMessage.from_name || currentMessage.from?.split('@')[0] || 'OTP'}
-                </div>
-                <div class="text-xs font-semibold text-md-on-secondary-container/65 leading-tight">
-                  {$t('inbox.otpDetected')}
-                </div>
-              </div>
-            </div>
-            <div class="w-px h-7 bg-md-on-secondary-container/20 flex-shrink-0 mx-1"></div>
-            <div class="flex-1 flex items-center justify-center min-w-0">
-              <CopyButton
-                text={currentMessage.otp}
-                sensitive
-                variant="primary"
-                label={currentMessage.otp.replace(/\s/g, '')}
-                tooltip={$t('inbox.copyOtpAria')}
-                class="font-mono text-lg tracking-widest"
-              />
-            </div>
-          </div>
-        {/if}
-
-        {#if bestMagicLink}
-          <div
-            id="button-magic-link-strip-detail"
-            class="flex items-center gap-2 px-1.5 py-1.5 bg-md-tertiary-container rounded-lg min-h-[44px]"
-          >
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <div class="flex-shrink-0 w-7 h-7 rounded-lg bg-md-surface flex items-center justify-center">
-                <Icon name="globe" class="w-4 h-4 text-md-tertiary" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="text-xs font-semibold text-md-on-tertiary-container/65 leading-tight">
-                  {$t('inbox.magicLinkDetected')}
-                </div>
-                <div class="text-label-sm font-semibold text-md-on-tertiary-container truncate" title={bestMagicLink.url}>
-                  {bestMagicLink.host || bestMagicLink.label || bestMagicLink.url}
-                </div>
-              </div>
-            </div>
-            <div class="flex flex-nowrap items-center gap-3 shrink-0 max-w-[60%]" use:responsiveButtonLayout data-action-tier="S">
-              <button
-                type="button"
-                class="h-10 px-4 rounded-full text-sm font-semibold bg-md-tertiary text-md-on-tertiary hover:opacity-90 transition-opacity"
-                aria-label={$t('inbox.openMagicLink')}
-                title={$t('inbox.openMagicLinkHost', { values: { host: bestMagicLink.host || '' } })}
-                onclick={(e) => {
-                  e.stopPropagation();
-                  void openMagicLink(bestMagicLink!.url);
-                }}
-              >
-                <span class="btn-label">{$t('inbox.openMagicLink')}</span>
-              </button>
-              <button
-                type="button"
-                class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-md-on-tertiary-container/10 active:bg-md-on-tertiary-container/20"
-                aria-label={$t('inbox.copyMagicLink')}
-                title={$t('inbox.copyMagicLink')}
-                onclick={(e) => {
-                  e.stopPropagation();
-                  void copyMagicLink(bestMagicLink!.url);
-                }}
-              >
-                <Icon name="contentCopy" class="w-5 h-5 text-md-on-tertiary-container/70" />
-              </button>
-            </div>
-          </div>
-        {/if}
-      </div>
-      {/if}
-    </div>
-  {/if}
 
   <div
     class="absolute inset-x-0 {PORTAL_Z_CLASS.chrome} flex items-center justify-center gap-1.5 px-2 pointer-events-none"
@@ -1432,20 +1518,32 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
         {#if showToolbarLabels}<span>{$t('inbox.emailActions.markUnreadShort')}</span>{/if}
       </button>
       {/if}
+      {#if currentSender}
+      <button type="button" class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
+        aria-label={$t('inbox.emailActions.notSpam')} title={$t('inbox.emailActions.notSpam')}
+        aria-pressed={senderProtected} disabled={notSpamBusy}
+        onclick={(event) => { event.stopPropagation(); void toggleNotSpam(); }}>
+        <Icon name="shield" class="w-4 h-4 shrink-0" filled={senderProtected} />
+        {#if showToolbarLabels}<span>{$t('inbox.emailActions.notSpam')}</span>{/if}
+      </button>
+      {/if}
+      {#if toolbarVisibility.star}
       <button
         type="button"
-        id="button-create-rule"
+        id="button-star-message"
+        aria-pressed={isStarred}
         class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_ACCENT}"
-        aria-label={$t('inbox.emailActions.createRule')}
-        title={$t('inbox.emailActions.createRule')}
+        aria-label={$t('inbox.emailActions.star')}
+        title={$t('inbox.emailActions.star')}
         onclick={(e) => {
           e.stopPropagation();
-          onCreateRule(currentMessage?.from || '');
+          void toggleStar();
         }}
       >
-        <Icon name="automation" class="w-4 h-4 shrink-0" />
-        {#if showToolbarLabels}<span>{$t('inbox.emailActions.createRuleShort')}</span>{/if}
+        <Icon name="star" class="w-4 h-4 shrink-0" filled={isStarred} />
+        {#if showToolbarLabels}<span>{$t('inbox.emailActions.star')}</span>{/if}
       </button>
+      {/if}
     </div>
   </div>
 
@@ -1454,7 +1552,7 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
     class="absolute start-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full flex items-center justify-center bg-md-surface-container-high/70 backdrop-blur-sm border border-md-outline-variant/30 text-md-primary {ELEVATION.level2} transition-all opacity-40 hover:opacity-100 hover:scale-105 active:scale-95 disabled:opacity-15 disabled:cursor-not-allowed disabled:scale-100"
     onclick={(e) => { e.stopPropagation(); onPrev(); }}
     disabled={!hasPrev}
-    title={hasPrev ? $t('inbox.emailActions.prevEmail') : $t('inbox.emailActions.noPrevEmail')}
+    data-tooltip={hasPrev ? `${$t('inbox.emailActions.prevEmail')}:\n${(prevMessage && emailSubjectText(prevMessage)) || $t('activity.noSubject')}` : $t('inbox.emailActions.noPrevEmail')}
     aria-label={$t('inbox.emailActions.prevEmail')}
   >
     <Icon name="chevronLeft" class="w-5 h-5 rtl-flip" />
@@ -1465,7 +1563,7 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
     class="absolute end-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full flex items-center justify-center bg-md-surface-container-high/70 backdrop-blur-sm border border-md-outline-variant/30 text-md-primary {ELEVATION.level2} transition-all opacity-40 hover:opacity-100 hover:scale-105 active:scale-95 disabled:opacity-15 disabled:cursor-not-allowed disabled:scale-100"
     onclick={(e) => { e.stopPropagation(); onNext(); }}
     disabled={!hasNext}
-    title={hasNext ? $t('inbox.emailActions.nextEmail') : $t('inbox.emailActions.noNextEmail')}
+    data-tooltip={hasNext ? `${$t('inbox.emailActions.nextEmail')}:\n${(nextMessage && emailSubjectText(nextMessage)) || $t('activity.noSubject')}` : $t('inbox.emailActions.noNextEmail')}
     aria-label={$t('inbox.emailActions.nextEmail')}
   >
     <Icon name="chevronRight" class="w-5 h-5 rtl-flip" />
@@ -1477,7 +1575,7 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
       activityDialogKey="dialog:other"
       onClose={() => (linksDialogMessageId = null)}
       maxWidth="md"
-      title={linksDialogIsMedia ? $t('inbox.mediaLinks') : $t('inbox.linksInEmail', { values: { n: linksDialogLinks.length } })}
+      title={linksDialogIsMedia ? `${$t('inbox.mediaLinks')} (${linksDialogLinks.length})` : $t('inbox.linksInEmail', { values: { n: linksDialogLinks.length } })}
     >
       {#snippet headerActions()}
         <IconButton
@@ -1490,21 +1588,26 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
       {/snippet}
       <div class="scroll-body max-h-[min(65vh,28rem)] space-y-2 overflow-y-auto">
         {#each linksDialogGroups as group (group.title)}
-          <section class="space-y-2" aria-label={group.title}>
-            <h3 class="ui-label text-md-on-surface-variant">{group.title} <span class="tabular-nums">({group.links.length})</span></h3>
+          <section class={linksDialogIsMedia ? 'grid grid-cols-2 gap-2' : 'space-y-2'} aria-label={group.title} data-media-gallery={linksDialogIsMedia ? '' : undefined}>
+            {#if !linksDialogIsMedia}<h3 class="ui-label text-md-on-surface-variant">{group.title} <span class="tabular-nums">({group.links.length})</span></h3>{/if}
         {#each group.links as link (link.url)}
-          <div class="flex min-w-0 items-center gap-3 rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-2" data-email-link>
+          {@const media = linksDialogIsMedia ? mediaCard(link) : null}
+          <div class="flex min-w-0 gap-3 rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-2 {linksDialogIsMedia ? 'flex-col items-stretch' : 'items-center'}" data-email-link>
+            {#if linksDialogIsMedia}
+              <div class="aspect-video rounded-lg bg-md-surface-container-high flex items-center justify-center text-md-primary" aria-hidden="true"><Icon name={media?.icon || 'image'} class="w-8 h-8" /></div>
+            {:else}
             <FaviconImage
               domain={link.host}
               size="row"
               class="shrink-0"
               fallbackLetter={(link.host[0] || '?').toUpperCase()}
             />
+            {/if}
             <div class="min-w-0 flex-1">
-              <div class="truncate text-sm font-semibold text-md-on-surface" title={link.label}>{link.label}</div>
+              <div class="truncate text-sm font-semibold text-md-on-surface" title={media?.label || link.label}>{media?.label || link.label}</div>
               <div class="truncate text-xs text-md-on-surface-variant" title={link.url}>{link.url}</div>
             </div>
-            <div class="flex shrink-0 items-center gap-1">
+            <div class="flex shrink-0 items-center gap-1 {linksDialogIsMedia ? 'justify-end' : ''}">
               <IconButton
                 icon="openInNew"
                 size="sm"
@@ -1566,7 +1669,8 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
               type="button"
               class="px-2 py-0.5 text-xs rounded-full transition-colors hover:opacity-80"
               style="background-color: {hexToRgba(labelColor(label), 0.12)}; color: {labelColor(label)};"
-              onclick={(e) => { e.stopPropagation(); labelDialogInput = labelDialogInput ? `${labelDialogInput}, ${label}` : label; }}
+              disabled={selectedLabelNames.has(label.toLowerCase())}
+              onclick={(e) => { e.stopPropagation(); labelDialogInput = parseLabelSelection(`${labelDialogInput},${label}`).join(', '); }}
             >{label}</button>
           {/each}
         </div>
@@ -1585,6 +1689,9 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
           />
           <span class="text-sm text-md-on-surface-variant">{$t('inbox.labelDialogNewColor')}</span>
         </div>
+        {#each dialogNewLabels as name (name)}
+          <LabelIconPicker bind:value={() => labelDialogIcons[name] || 'label', (value) => { labelDialogIcons[name] = value; }} {name} />
+        {/each}
       {/if}
       {#snippet footer()}
         <Btn variant="secondary" size="md" onclick={closeLabelDialog}>{$t('common.cancel')}</Btn>
@@ -1650,16 +1757,80 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
   />
 {/if}
 
+{#snippet messagePills(msg: Email, isCurrent: boolean)}
+  {@const links = linksById[msg.id] ?? []}
+  {@const domains = linkDomainsById[msg.id] ?? []}
+  {@const magicLink = msg.magicLinks?.[0]}
+  <div class="message-pills flex flex-wrap items-center gap-1.5 mt-2.5" data-thread-message-badges={!isCurrent ? '' : undefined}>
+    {#each visibleEmailLabels(msg, mailboxAddress, emailLabelsMap, inheritedLabels) as label (label)}
+      {@const tagColor = inheritedLabels.get((msg.original_inbox || mailboxAddress).toLowerCase())?.get(label)}
+      <Badge variant="label" size="sm" icon={tagColor ? 'tag' : labelIconFor(labelCatalog, label)} label={label} customColor={tagColor ?? labelColor(label)} />
+    {/each}
+    {#if links.length}
+      <button type="button" class="message-pill-action" aria-haspopup="dialog"
+        aria-label={$t('inbox.linksInEmail', { values: { n: links.length } })}
+        title={$t('inbox.linksInEmail', { values: { n: links.length } })}
+        onclick={(event) => { event.stopPropagation(); linksDialogMessageId = msg.id; linksDialogIsMedia = false; }}
+      >
+        {$t('inbox.linksPill')}
+        <span class="flex shrink-0 items-center -space-x-1" aria-hidden="true">
+          {#each domains.slice(0, 3) as host (host)}
+            <FaviconImage domain={host} size="xs" class="rounded-full ring-1 ring-md-secondary-container" fallbackLetter={(host[0] || '?').toUpperCase()} />
+          {/each}
+        </span>
+        {#if domains.length > 3}<span aria-hidden="true">+{domains.length - 3}</span>{/if}
+      </button>
+    {/if}
+    {#if mediaById[msg.id]?.length}
+      <button type="button" class="message-pill-action" aria-haspopup="dialog" onclick={(event) => { event.stopPropagation(); linksDialogMessageId = msg.id; linksDialogIsMedia = true; }}>
+        <Icon name="image" class="size-3 shrink-0" />{$t('inbox.mediaLinks')}
+      </button>
+    {/if}
+    {#if msg.attachments?.length}
+      <button type="button" class="message-pill-action" aria-controls={attachmentPanelId + "-" + msg.id} onclick={(event) => {
+        event.stopPropagation();
+        document.getElementById(attachmentPanelId + "-" + msg.id)?.focus();
+      }}>{$t('inbox.attachments')}</button>
+    {/if}
+    <MessageCodeBadges email={msg} onCopyOtp={(code) => void copyOtpFromMessage(code, msg)}>
+      {#snippet afterCode()}
+        {#if magicLink}
+          <button type="button" class="message-pill-action" onclick={(event) => { event.stopPropagation(); void openMagicLink(magicLink.url); }}>
+            <Icon name="link" class="size-3 shrink-0" />{$t('inbox.detailMagicLinkPill')}
+          </button>
+        {/if}
+      {/snippet}
+    </MessageCodeBadges>
+    <MessageUnsubscribeBadge email={msg} />
+    {#if isCurrent}
+      <button type="button" class="message-pill-action add-label-pill" onclick={(event) => { event.stopPropagation(); openLabelDialog(); }}>
+        <Icon name="newLabel" class="size-3 shrink-0" />{$t('inbox.emailActions.addLabel')}
+      </button>
+    {/if}
+    {#if shouldShowLoadImagesChip(msg)}
+      <button type="button" class="message-pill-action" onclick={(event) => { event.stopPropagation(); void requestMessageMedia(msg); }}>
+        <Icon name="globe" class="size-3 shrink-0" />{$t('messageMedia.display')}
+      </button>
+    {/if}
+  </div>
+{/snippet}
+
 {#if selectionPopupPos && selectedText}
   <div
-    class="fixed {PORTAL_Z_CLASS.dialog} -translate-x-1/2 flex flex-nowrap items-center gap-3 p-1.5 max-w-[calc(100vw-1.5rem)] rounded-full bg-md-surface-container-high border border-md-outline-variant/40 {ELEVATION.level2} backdrop-blur-md"
-    use:responsiveButtonLayout
-    data-action-tier="S"
+    bind:this={selectionToolbar}
+    use:portalFlyoutAction
+    role="toolbar"
+    tabindex="-1"
+    aria-label={$t('common.copy')}
+    data-message-selection-toolbar
+    onpointerdown={(event) => event.preventDefault()}
+    onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); selectedText = ''; selectionPopupPos = null; } }}
+    class="fixed {PORTAL_Z_CLASS.accountMenu} flex flex-nowrap items-center gap-1 p-1 max-w-[calc(100vw-1rem)] rounded-full bg-md-surface-container-high border border-md-outline-variant/40 {ELEVATION.level2} backdrop-blur-md"
     style="left: {selectionPopupPos.x}px; top: {selectionPopupPos.y}px;"
   >
     <button
       type="button"
-      class="flex-1 min-w-0 h-10 px-4 flex items-center gap-2 text-sm font-semibold rounded-full bg-md-primary text-md-on-primary hover:brightness-110 active:brightness-95 active:scale-95 transition-all"
+      class="flex-1 min-w-0 min-h-8 px-2.5 flex items-center gap-1 text-label-sm font-semibold rounded-full bg-md-primary text-md-on-primary hover:brightness-110 active:brightness-95 active:scale-95 transition-all"
       onclick={async (e) => {
         e.stopPropagation();
         try {
@@ -1674,22 +1845,60 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
           showToast?.(get(t)('inbox.copyFailed') as string);
         }
         window.getSelection()?.removeAllRanges();
+        selectedText = '';
+        selectionPopupPos = null;
       }}
     >
-      <Icon name="contentCopy" class="w-5 h-5 shrink-0" />
+      <Icon name="contentCopy" class="size-3.5 shrink-0" />
       <span class="btn-label">{$t('common.copy')}</span>
     </button>
     <button
       type="button"
-      class="flex-1 min-w-0 h-10 px-4 flex items-center gap-2 text-sm font-semibold rounded-full bg-md-secondary-container text-md-on-secondary-container hover:brightness-110 active:brightness-95 active:scale-95 transition-all"
+      class="flex-1 min-w-0 min-h-8 px-2.5 flex items-center gap-1 text-label-sm font-semibold rounded-full bg-md-secondary-container text-md-on-secondary-container hover:brightness-110 active:brightness-95 active:scale-95 transition-all"
       onclick={(e) => {
         e.stopPropagation();
         onSearchText(selectedText);
         window.getSelection()?.removeAllRanges();
+        selectedText = '';
+        selectionPopupPos = null;
       }}
     >
-      <Icon name="search" class="w-5 h-5 shrink-0" />
+      <Icon name="search" class="size-3.5 shrink-0" />
       <span class="btn-label">{$t('inbox.searchMailbox')}</span>
     </button>
   </div>
 {/if}
+
+<style>
+  .message-body-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--md-on-surface-variant) var(--md-surface-container-low);
+  }
+
+  .message-pills > :global(*),
+  .message-pills > :global([data-unsubscribe-badge] > span) {
+    box-sizing: border-box;
+    height: 24px;
+    min-height: 24px;
+    font-size: var(--md-type-label-small-size);
+    line-height: 1;
+  }
+
+  .message-pill-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    padding-inline: 8px;
+    background: var(--md-secondary-container);
+    color: var(--md-on-secondary-container);
+    font-weight: 500;
+  }
+
+  .message-pill-action:hover { filter: brightness(0.95); }
+  .add-label-pill {
+    border: 1px dashed var(--md-outline-variant);
+    background: transparent;
+    color: var(--md-on-surface-variant);
+  }
+</style>

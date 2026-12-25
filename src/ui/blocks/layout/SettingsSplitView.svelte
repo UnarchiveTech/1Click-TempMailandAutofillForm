@@ -47,6 +47,7 @@ let {
   splitPaneCollapsed,
   splitListWidthPx,
   onSubpageBack,
+  onOpenSubpage,
   onBack,
   onSaveSettings,
   onHardReset,
@@ -135,6 +136,7 @@ const addressAccentColorsView = loadLazyComponent(
       {context}
       {initialSubpage}
       {onSubpageBack}
+      {onOpenSubpage}
       {onBack}
       {autoCopy}
       {autoRenew}

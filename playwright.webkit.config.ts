@@ -9,6 +9,7 @@
  */
 
 import { defineConfig } from '@playwright/test';
+import { DEMO_FIXTURE_ORIGIN } from './tests/e2e/demo-origin';
 
 export default defineConfig({
   testDir: './tests/e2e-webkit',
@@ -22,7 +23,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   webServer: {
     command: 'bun scripts/demo-server.ts',
-    url: 'http://localhost:5173/demo/signup-checkout.html',
+    url: `${DEMO_FIXTURE_ORIGIN}/demo/signup-checkout.html`,
     reuseExistingServer: !process.env.CI,
     timeout: 10_000,
   },

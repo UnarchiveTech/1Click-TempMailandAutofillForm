@@ -35,7 +35,10 @@ describe('broadcastOtpToTabs', () => {
       recipient: 'user@example.com',
     });
 
-    expect(queryTabs).toHaveBeenCalledWith({ url: ['http://*/*', 'https://*/*'] });
+    // Unfiltered on purpose: a `{ url: [...] }` filter only matches tabs the
+    // extension has host permission for, which is none for arbitrary sites, so
+    // it returned zero targets in the default install (measured in Chromium).
+    expect(queryTabs).toHaveBeenCalledWith({});
     expect(sendTabMessage).toHaveBeenCalledTimes(2);
     expect(sendTabMessage).toHaveBeenNthCalledWith(1, 11, {
       type: 'fillOTP',

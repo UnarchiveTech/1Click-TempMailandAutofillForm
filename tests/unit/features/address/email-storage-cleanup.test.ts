@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -90,11 +91,59 @@ function seedMailbox(
   return id;
 }
 
+test('retention keeps more than 500 archived messages inside the configured window', async () => {
+  const messages = Array.from({ length: 501 }, (_, index) =>
+    email(`archived-${index}`, 3 * DAY + index, 'archived_at')
+  );
+  const id = seedMailbox('archive@example.com', [], { archived: messages });
+  await cleanupOldStoredEmails(30, 90);
+  expect(await readTestMailbox(store, archivedEmailsByAddressKey(id))).toEqual(messages);
+});
+
 beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
+  // These legacy cases exercise the explicitly selected permanent action.
+  store.mailCleanupSettings = { action: 'delete', binDays: 30 };
 });
 
 describe('cleanupOldStoredEmails', () => {
+  test('missing cleanup settings moves old Inbox mail to Bin without losing archived mail', async () => {
+    delete store.mailCleanupSettings;
+    const id = seedMailbox('safe@x.com', [email('old', 50 * DAY)], {
+      archived: [email('saved', 500 * DAY, 'archived_at')],
+    });
+    await cleanupOldStoredEmails(30, 90);
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey(id));
+    expect(bag[0]).toMatchObject({ id: 'old', local_deleted: true });
+    expect(bag[0].local_deleted_at).toBeGreaterThanOrEqual(now);
+    expect(await readTestMailbox(store, archivedEmailsByAddressKey(id))).toEqual([
+      expect.objectContaining({ id: 'saved' }),
+    ]);
+  });
+
+  test('Bin expiry runs even when ordinary retention is disabled', async () => {
+    store.mailCleanupSettings = { action: 'archive', binDays: 30 };
+    const id = seedMailbox('bin@x.com', [
+      { ...email('old-bin', 400 * DAY), local_deleted: true, local_deleted_at: now - 31 * DAY },
+      { ...email('new-bin', 400 * DAY), local_deleted: true, local_deleted_at: now - DAY },
+      { ...email('legacy-bin', 400 * DAY), local_deleted: true },
+    ]);
+    await cleanupOldStoredEmails(0, 0);
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey(id));
+    expect(bag.map((item) => item.id)).toEqual(['new-bin', 'legacy-bin']);
+    expect(bag[1].local_deleted_at).toBeUndefined();
+    expect(bag[1].local_bin_retention_started_at).toBeGreaterThanOrEqual(now);
+  });
+
+  test('archive action is persisted without removing old messages', async () => {
+    store.mailCleanupSettings = { action: 'archive', binDays: 30 };
+    const id = seedMailbox('archive@x.com', [email('old', 50 * DAY)]);
+    await cleanupOldStoredEmails(30, 90);
+    expect(await readTestMailbox(store, storedEmailsByAddressKey(id))).toEqual([
+      expect.objectContaining({ id: 'old', local_archived: true }),
+    ]);
+  });
+
   test('deletes bags whose emails all expired, and pre-existing empty bags', async () => {
     seedMailbox('old@x.com', [email('o1', 3 * DAY)]);
     seedMailbox('fresh@x.com', [email('f1', 1 * 60 * 60 * 1000)]);
@@ -108,7 +157,7 @@ describe('cleanupOldStoredEmails', () => {
     // removed from the physical layer (reads treat absent bags as empty, so
     // the mailbox stays readable without leaving dead `[]` keys behind).
     expect(store[storedEmailsByAddressKey('inbox-old')]).toBeUndefined();
-    expect(store[storedEmailsByAddressKey('inbox-fresh')]).toEqual([
+    expect(await readTestMailbox(store, storedEmailsByAddressKey('inbox-fresh'))).toEqual([
       expect.objectContaining({ id: 'f1' }),
     ]);
     expect(store[storedEmailsByAddressKey('inbox-empty')]).toBeUndefined();
@@ -124,7 +173,7 @@ describe('cleanupOldStoredEmails', () => {
 
     await cleanupOldStoredEmails(1, 1);
 
-    const bag = store[storedEmailsByAddressKey(id)] as Email[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey(id));
     expect(bag.map((e) => e.id)).toEqual(['keep']);
   });
 
@@ -133,7 +182,9 @@ describe('cleanupOldStoredEmails', () => {
 
     await cleanupOldStoredEmails(0, 0);
 
-    expect(store[storedEmailsByAddressKey(id)]).toEqual([expect.objectContaining({ id: 'e1' })]);
+    expect(await readTestMailbox(store, storedEmailsByAddressKey(id))).toEqual([
+      expect.objectContaining({ id: 'e1' }),
+    ]);
   });
 
   test('regression: negative retention means never delete, not delete-everything', async () => {
@@ -146,10 +197,10 @@ describe('cleanupOldStoredEmails', () => {
 
     await cleanupOldStoredEmails(-1, -1);
 
-    expect(store[storedEmailsByAddressKey(storedId)]).toEqual([
+    expect(await readTestMailbox(store, storedEmailsByAddressKey(storedId))).toEqual([
       expect.objectContaining({ id: 's1' }),
     ]);
-    expect(store[archivedEmailsByAddressKey(archId)]).toEqual([
+    expect(await readTestMailbox(store, archivedEmailsByAddressKey(archId))).toEqual([
       expect.objectContaining({ id: 'a1' }),
     ]);
   });
@@ -166,7 +217,7 @@ describe('cleanupOldStoredEmails', () => {
 
     await cleanupOldStoredEmails(0, 1);
 
-    expect(store[storedEmailsByAddressKey(storedId)]).toEqual([
+    expect(await readTestMailbox(store, storedEmailsByAddressKey(storedId))).toEqual([
       expect.objectContaining({ id: 'm1' }),
     ]);
     expect(store[archivedEmailsByAddressKey(archId)]).toBeUndefined();
@@ -181,7 +232,7 @@ describe('cleanupOldStoredEmails', () => {
     await cleanupOldStoredEmails(1, 0);
 
     expect(store[storedEmailsByAddressKey(storedId)]).toBeUndefined();
-    expect(store[archivedEmailsByAddressKey(archId)]).toEqual([
+    expect(await readTestMailbox(store, archivedEmailsByAddressKey(archId))).toEqual([
       expect.objectContaining({ id: 'n2' }),
     ]);
   });

@@ -1,7 +1,5 @@
 <script lang="ts">
-import { onMount } from 'svelte';
 import { locale, t } from 'svelte-i18n';
-import ButtonGroup from '@/ui/components/composites/ButtonGroup.svelte';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import SearchFilterHeader from '@/ui/components/composites/SearchFilterHeader.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
@@ -21,10 +19,12 @@ import {
   isActivityFailure,
   matchesActivityEvent,
 } from '@/utils/activity/activity-history.js';
+import { restoreScopedRefinements } from '@/utils/search/scoped-search-filters.js';
 import { formatFullDateTime } from '@/utils/time/time-format.js';
 import type { ActivityEvent } from '@/utils/types.js';
 
 interface Props {
+  active?: boolean;
   events: ActivityEvent[];
   history: ActivityHistory | null;
   loading: boolean;
@@ -44,6 +44,7 @@ interface Props {
   onCopy: (otp: string) => Promise<void>;
 }
 let {
+  active = true,
   events,
   history,
   loading,
@@ -71,7 +72,9 @@ let busy = $state(false);
 let skeletonList = $state<HTMLElement | null>(null);
 let skeletonCount = $state(3);
 let now = $state(Date.now());
-onMount(() => {
+$effect(() => {
+  if (!active) return;
+  now = Date.now();
   const timer = setInterval(() => {
     now = Date.now();
   }, 60000);
@@ -153,7 +156,7 @@ async function open(event: ActivityEvent, target: 'inbox' | 'message' | 'login' 
     busy = false;
   }
 }
-function actionGroups(event: ActivityEvent) {
+function eventActions(event: ActivityEvent) {
   const actions: { target: 'inbox' | 'message' | 'login' | 'settings'; labelKey: string }[] = [];
   if (!onOpen) return [];
   if (event.data.address && event.type !== 'account_deleted')
@@ -163,15 +166,16 @@ function actionGroups(event: ActivityEvent) {
   if (event.data.website) actions.push({ target: 'login', labelKey: 'activityExplorer.openLogin' });
   if (event.data.toastType === 'error' || event.data.outcome === 'failure')
     actions.push({ target: 'settings', labelKey: 'diagnostics.title' });
-  // Keep long translations readable at popup width without changing button fitting.
-  return Array.from({ length: Math.ceil(actions.length / 2) }, (_, index) =>
-    actions.slice(index * 2, index * 2 + 2)
-  );
+  return actions;
 }
 </script>
 
 <div class="space-y-3" data-activity-explorer>
-  <SearchFilterHeader bind:value={query} placeholder={$t('activityExplorer.search')} ariaLabel={$t('activityExplorer.search')} scope="activity" paddingClass="p-0" borderBottom={false} totalCount={events.length} filteredCount={rows.length} />
+  <SearchFilterHeader bind:value={query} placeholder={$t('activityExplorer.search')} ariaLabel={$t('activityExplorer.search')} scope="activity"
+      refinements={type !== 'all' || address !== 'all' || period !== 'all' || from || to || failures ? JSON.stringify({ type, address, period, from, to, failures }) : undefined}
+      onApplyRefinements={(preset) => {
+        ({ type, address, period, from, to, failures } = restoreScopedRefinements(preset, {type:'all', address:'all', period:'all' as string | number, from:'' as string | number, to:'' as string | number, failures:false}));
+      }} paddingClass="p-0" borderBottom={false} totalCount={events.length} filteredCount={rows.length} />
   <div class="flex flex-wrap items-end gap-2">
     <Dropdown label={$t('activityExplorer.period')} bind:value={period} options={[
       { value: 'all', label: $t('common.all') }, { value: 'today', label: $t('time.today') },
@@ -184,6 +188,7 @@ function actionGroups(event: ActivityEvent) {
       { value: 'account_deleted', label: $t('common.delete') }, { value: 'auto_fill', label: $t('nav.autofill') },
       { value: 'auto_extend', label: $t('activity.autoExtend') }, { value: 'notification_sent', label: $t('activity.notifications') },
       { value: 'toast_notification', label: $t('activity.notification') }, { value: 'hard_reset', label: $t('activity.hardReset') },
+      { value: 'automation_rule', label: $t('nav.automation') },
     ]} />
     <Dropdown label={$t('activity.filterByEmailAddress')} bind:value={address} options={[{ value: 'all', label: $t('common.all') }, ...addresses.map((value) => ({ value, label: value }))]} class="min-w-0 max-w-full" />
     <label class="flex items-center ui-label"><Checkbox bind:checked={failures} />{$t('activityExplorer.failures')}</label>
@@ -228,6 +233,7 @@ function actionGroups(event: ActivityEvent) {
   {:else}
     <div class="space-y-2">
       {#each rows as event (event.id)}
+        {@const actions = eventActions(event)}
         <article class="rounded-2xl border border-md-outline-variant/25 bg-md-surface-container-low p-3" data-activity-event={event.id}>
           <div class="flex items-start gap-3">
             <Icon name={iconFor(event.type)} class="w-5 h-5 shrink-0 mt-1 {isActivityFailure(event) ? 'text-md-error' : 'text-md-primary'}" />
@@ -241,11 +247,11 @@ function actionGroups(event: ActivityEvent) {
           {#if event.type === 'otp_detected' && event.data.otp}
             <div class="flex items-center gap-2 mt-2"><code aria-label={$t('activity.code')}>{event.data.otp}</code>{#if !event.data.otp.includes('•')}<Btn variant="ghost" title={$t('activity.copyOtp')} onclick={() => void onCopy(event.data.otp || '')}>{$t('common.copy')}</Btn>{/if}</div>
           {/if}
-          {#each actionGroups(event) as actions, index (index)}
-            <ButtonGroup class="mt-2 gap-2">
-              {#each actions as action (action.target)}<Btn variant="ghost" disabled={busy} onclick={() => void open(event, action.target)}>{$t(action.labelKey)}</Btn>{/each}
-            </ButtonGroup>
-          {/each}
+          {#if actions.length}
+            <div class="mt-2 flex flex-wrap gap-2">
+              {#each actions as action (action.target)}<Btn class="max-w-full min-h-10 whitespace-normal" variant="ghost" disabled={busy} onclick={() => void open(event, action.target)}>{$t(action.labelKey)}</Btn>{/each}
+            </div>
+          {/if}
         </article>
       {/each}
     </div>

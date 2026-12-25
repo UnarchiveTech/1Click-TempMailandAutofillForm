@@ -13,6 +13,13 @@
   padding-inline: var(--page-content-inset);
 }
 
+/* Page regions share the compact 8px top inset. Cards, dialog bodies and
+   floating-control clearance keep their own independent internal spacing. */
+:where(.view-crossfade) .scroll-edge,
+:where(.view-crossfade) .scroll-body-framed {
+  padding-block-start: var(--page-content-inset);
+}
+
 /* The size container supports responsive controls within the dialog. */
 .dialog-surface {
   container: dialog / inline-size;
@@ -74,6 +81,16 @@
 /* Override only the horizontal viewport gutter; existing vertical classes stay. */
 .dialog-viewport-inset {
   padding-inline: var(--dialog-viewport-inset);
+}
+
+/* Leave tab overflow available to touch and trackpads. A vertical wheel or
+   keyboard focus exposes the native scrollbar for a mouse or keyboard. */
+[data-tab-scroll] {
+  scrollbar-width: none;
+}
+[data-tab-scroll][data-tab-scroll-fallback],
+[data-tab-scroll]:has(:focus-visible) {
+  scrollbar-width: thin;
 }
 
 /* Related labels/controls stay close; independent tasks get a larger break.

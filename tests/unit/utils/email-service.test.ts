@@ -489,6 +489,33 @@ describe('statusHandling', () => {
 // ── retryOn status codes ─────────────────────────────────────────────────────
 
 describe('retryOn status codes', () => {
+  test('a tracked creation can suppress retry after an ambiguous provider response', async () => {
+    const config: ProviderConfig = {
+      ...testConfig,
+      retry: { maxAttempts: 2, delayMs: 1, backoffMultiplier: 1, retryOn: [502] },
+      operations: {
+        createInbox: {
+          method: 'POST',
+          function: 'create',
+          requiredParams: {},
+          response: { fields: {} },
+          errorHandling: { errorPath: 'err', errorMessagePath: 'msg' },
+        },
+      },
+    };
+    mockFetchRaw([
+      { ok: false, status: 502, text: () => Promise.resolve('Bad gateway') },
+      { ok: true, status: 200, text: () => Promise.resolve('{"result":"created"}') },
+    ]);
+    const service = new EmailService(config, {} as never);
+    await expect(
+      service.executeOperation('createInbox', { singleAttempt: true })
+    ).rejects.toThrow();
+    expect(await service.executeOperation('createInbox', { singleAttempt: true })).toEqual({
+      result: 'created',
+    });
+  });
+
   test('retries on configured retryOn status code', async () => {
     const config: ProviderConfig = {
       ...testConfig,

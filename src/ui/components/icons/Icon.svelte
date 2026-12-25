@@ -1,4 +1,4 @@
-<script lang="ts">
+<script module lang="ts">
 import { navIconVariantSvg } from '@/utils/ui/icon-variants.js';
 import type { KnownIconName as KnownIconNameUnion } from './icon-names.js';
 
@@ -18,28 +18,6 @@ import type { KnownIconName as KnownIconNameUnion } from './icon-names.js';
 export type KnownIconName = KnownIconNameUnion;
 
 export type IconName = KnownIconName | (string & Record<never, never>);
-
-let {
-  name = '',
-  class: className = '',
-  /**
-   * Renders the official Material Symbols filled (FILL1) variant when the
-   * glyph ships one (nav icons via icon-variants.ts; star via its solid
-   * catalog path), false/omitted the outlined (FILL0) glyph.
-   */
-  filled = false,
-  /**
-   * Extra CSS rotate degrees (applied after built-in chevron direction map).
-   * Prefer name="chevron" / chevronDown|Up|Left|Right which share one path.
-   */
-  rotate = 0 as number,
-}: {
-  name: IconName;
-  class?: string;
-  filled?: boolean;
-  rotate?: number;
-  [key: string]: unknown;
-} = $props();
 
 /**
  * Official Material Symbols `expand_more` path (points down). Directions are
@@ -79,6 +57,11 @@ const CHEVRON_DIR: Partial<Record<KnownIconName, number>> = {
  * REMAINING name has geometry is the catalog test's half of the contract.
  */
 const ICONS: Partial<Record<KnownIconName | 'starOutline' | 'gitHub', string>> = {
+  arrowDropDown:
+    '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-360 280-560h400L480-360Z"/></svg>',
+  // Google Material Symbols Outlined: side_navigation, official 24px geometry.
+  sideNavigation:
+    '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm280-80h280v-560H480v560Z"/></svg>',
   // Official Material Symbols Outlined local_activity (coupon/ticket).
   localActivity:
     '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="m368-320 112-84 110 84-42-136 112-88H524l-44-136-44 136H300l110 88-42 136ZM160-160q-33 0-56.5-23.5T80-240v-135q0-11 7-19t18-10q24-8 39.5-29t15.5-47q0-26-15.5-47T105-556q-11-2-18-10t-7-19v-135q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v135q0 11-7 19t-18 10q-24 8-39.5 29T800-480q0 26 15.5 47t39.5 29q11 2 18 10t7 19v135q0 33-23.5 56.5T800-160H160Zm0-80h640v-102q-37-22-58.5-58.5T720-480q0-43 21.5-79.5T800-618v-102H160v102q37 22 58.5 58.5T240-480q0 43-21.5 79.5T160-342v102Zm320-240Z"/></svg>',
@@ -100,6 +83,8 @@ const ICONS: Partial<Record<KnownIconName | 'starOutline' | 'gitHub', string>> =
     '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M160-200v-60h80v-304q0-33 8.25-65T273-690l45 45q-9 19-13.5 39.46T300-564v304h319L75-805l42-42 726 727-42 42-122-122H160Zm560-129-60-60v-175q0-75-52.5-127.5T480-744q-35.14 0-67.57 13Q380-718 356-693l-46-45q23-23 50.5-38t59.5-22v-22q0-25 17.5-42.5T480-880q25 0 42.5 17.5T540-820v22q81 17 130.5 83.5T720-564v235Zm-260-91Zm20 340q-33 0-56.5-23.5T400-160h160q0 33-23.5 56.5T480-80Zm28-461Z"/></svg>',
   check:
     '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M378-246 154-470l43-43 181 181 384-384 43 43-427 427Z"/></svg>',
+  share:
+    '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M720-80q-50 0-85-35t-35-85q0-7 1-14t3-13L321-392q-17 15-38 23.5t-43 8.5q-50 0-85-35t-35-85q0-50 35-85t85-35q22 0 43 8.5t38 23.5l283-165q-2-6-3-13t-1-14q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35q-22 0-43-8.5T639-672L356-507q2 6 3 13t1 14q0 7-1 14t-3 13l283 165q17-15 38-23.5t43-8.5q50 0 85 35t35 85q0 50-35 85t-85 35Z"/></svg>',
   checkCircle:
     '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="m421-298 283-283-46-45-237 237-120-120-45 45 165 166Zm59 218q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"/></svg>',
   checkBox:
@@ -151,6 +136,8 @@ const ICONS: Partial<Record<KnownIconName | 'starOutline' | 'gitHub', string>> =
   edge: '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M20 10a8.5 8.5 0 1 0 .5 5"/><line x1="3.5" y1="12.5" x2="15" y2="12.5"/><path stroke-linecap="round" d="M15 12.5a3 3 0 0 1-5.7 1.3"/></svg>',
   safari:
     '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path fill="currentColor" stroke="none" d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/></svg>',
+  keyboard:
+    '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M180-180q-24 0-42-18t-18-42v-480q0-24 18-42t42-18h600q24 0 42 18t18 42v480q0 24-18 42t-42 18H180Zm0-60h600v-480H180v480Zm120-60h360v-60H300v60Zm-60-120h60v-60h-60v60Zm120 0h60v-60h-60v60Zm120 0h60v-60h-60v60Zm120 0h60v-60h-60v60Zm120 0h60v-60h-60v60ZM240-540h60v-60h-60v60Zm120 0h60v-60h-60v60Zm120 0h60v-60h-60v60Zm120 0h60v-60h-60v60Zm120 0h60v-60h-60v60ZM180-240v-480 480Z"/></svg>',
   key: '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M280-240q-100 0-170-70T40-480q0-100 70-170t170-70q78 0 131.5 37.5T491-583h429v206H814v137H628v-137H491q-26 62-79.5 99.5T280-240Zm0-60q71 0 116.5-47t53.5-90h242v137h62v-137h106v-86H450q-8-43-53.5-90T280-660q-75 0-127.5 52.5T100-480q0 75 52.5 127.5T280-300Zm0-112q29 0 48.5-19.5T348-480q0-29-19.5-48.5T280-548q-29 0-48.5 19.5T212-480q0 29 19.5 48.5T280-412Zm0-68Z"/></svg>',
   inbox:
     '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-136H634q-26 40-67.5 61.5T480-233q-45 0-86.5-21.5T326-316H180v136Zm374-136.5q33-23.5 56-59.5h170v-404H180v404h170q23 36 56.25 59.5 33.24 23.5 74 23.5Q521-293 554-316.5ZM180-180h600-600Z"/></svg>',
@@ -166,6 +153,10 @@ const ICONS: Partial<Record<KnownIconName | 'starOutline' | 'gitHub', string>> =
   print:
     '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M658-648v-132H302v132h-60v-192h476v192h-60Zm-518 60h680-680Zm599 95q12 0 21-9t9-21q0-12-9-21t-21-9q-12 0-21 9t-9 21q0 12 9 21t21 9Zm-81 313v-192H302v192h356Zm60 60H242v-176H80v-246q0-45.05 30.5-75.53Q141-648 186-648h588q45.05 0 75.53 30.47Q880-587.05 880-542v246H718v176Zm102-236v-186.21Q820-562 806.78-575q-13.23-13-32.78-13H186q-19.55 0-32.77 13.22Q140-561.55 140-542v186h102v-76h476v76h102Z"/></svg>',
   mail: '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm340-302L140-685v465h680v-465L480-462Zm0-60 336-218H145l335 218ZM140-685v-55 520-465Z"/></svg>',
+  label:
+    '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M840-480 666-234q-11 16-28.5 25t-37.5 9H200q-33 0-56.5-23.5T120-280v-400q0-33 23.5-56.5T200-760h400q20 0 37.5 9t28.5 25l174 246Zm-98 0L600-680H200v400h400l142-200Zm-542 0v200-400 200Z"/></svg>',
+  newLabel:
+    '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-200v-80h120l142-200-142-200H200v120h-80v-120q0-33 23.5-56.5T200-760h400q20 0 37.5 9t28.5 25l174 246-174 246q-11 16-28.5 25t-37.5 9H480Zm-9-280ZM200-160v-120H80v-80h120v-120h80v120h120v80H280v120h-80Z"/></svg>',
   mark_email_read:
     '<svg xmlns="http://www.w3.org/2000/svg" class="{className}" viewBox="0 -960 960 960" fill="currentColor"><path d="M633-80 472-241l43-43 118 118 244-244 43 43L633-80ZM478-527l334-213H144l334 213Zm0 60L140-684v452h256l60 60H140q-24 0-42-18t-18-42v-508q0-24 18-42t42-18h677q24 0 42 18t18 42v244l-60 60v-248L478-467Zm1 9Zm-1-69Zm1 60Z"/></svg>',
   mark_email_unread:
@@ -231,6 +222,33 @@ const ICONS: Partial<Record<KnownIconName | 'starOutline' | 'gitHub', string>> =
 
 // Legacy alias: 'gitHub' → 'github' (kept for backwards-compat, no duplicate SVG)
 ICONS.gitHub = ICONS.github;
+</script>
+
+<script lang="ts">
+// Static geometry above is shared by this module; only the rendered glyph and
+// its props belong to each instance. Page switches must not rebuild the catalog
+// for every edit/delete/selection icon in a newly mounted list.
+let {
+  name = '',
+  class: className = '',
+  /**
+   * Renders the official Material Symbols filled (FILL1) variant when the
+   * glyph ships one (nav icons via icon-variants.ts; star via its solid
+   * catalog path), false/omitted the outlined (FILL0) glyph.
+   */
+  filled = false,
+  /**
+   * Extra CSS rotate degrees (applied after built-in chevron direction map).
+   * Prefer name="chevron" / chevronDown|Up|Left|Right which share one path.
+   */
+  rotate = 0 as number,
+}: {
+  name: IconName;
+  class?: string;
+  filled?: boolean;
+  rotate?: number;
+  [key: string]: unknown;
+} = $props();
 
 /**
  * Probe trace, off in production - see `tests/e2e/icon-render.e2e.ts`.

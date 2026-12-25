@@ -25,6 +25,7 @@ import {
   SELECTION_ACTION_META,
   type SelectionActionId,
   type SelectionApi,
+  selectionActionMeta,
 } from '@/utils/ui/selection-api.js';
 import {
   activeSelectionStore,
@@ -52,6 +53,11 @@ function localeValue(key: string): unknown {
 const ACTION_IDS = Object.keys(SELECTION_ACTION_META) as SelectionActionId[];
 
 describe('the action vocabulary is closed and fully described', () => {
+  test('mail labels use New label while address tags retain their hash icon', () => {
+    expect(selectionActionMeta('mailbox', 'tag').icon).toBe('newLabel');
+    expect(selectionActionMeta('addresses', 'tag').icon).toBe('tag');
+    expect(selectionActionMeta('mailbox', 'markRead').labelKey).toBe('mailActions.markRead');
+  });
   test('every action has a face: icon, label, treatment and drop target', () => {
     for (const id of ACTION_IDS) {
       const meta = SELECTION_ACTION_META[id];
@@ -334,7 +340,8 @@ describe('every list publishes through the one registry', () => {
   test('the shell mounts the keyboard layer once, and the strip is its own surface', () => {
     const shell = readFileSync(join(ROOT, 'src/ui/blocks/layout/AppShell.svelte'), 'utf8');
     // Exactly one listener: a second would dispatch every key twice.
-    expect(shell.match(/useSelectionKeyboard\(\)/g)?.length).toBe(1);
+    expect(shell.match(/^useSelectionKeyboard\(/gm)?.length).toBe(1);
+    expect(shell).toContain('useSelectionKeyboard(() => settingsState.keybindings)');
     // The strip marks itself so the layer can tell "focus is on the selection's
     // own controls" from "focus is somewhere else on the page".
     const strip = readFileSync(join(ROOT, 'src/ui/blocks/mail/ListSelectionBar.svelte'), 'utf8');

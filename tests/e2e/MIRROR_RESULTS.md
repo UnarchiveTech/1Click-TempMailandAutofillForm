@@ -4,12 +4,12 @@ The first complete shared matrix scheduled every scenario in all three engines.
 These are engine-preview results, using the production target bundles and the
 test API transport described in [README.md](README.md).
 
-| Project | Scheduled | Passed | Failed | Skipped |
-|---|---:|---:|---:|---:|
-| Chrome preview | 75 | 68 | 7 | 0 |
-| Firefox preview | 75 | 67 | 6 | 2 |
-| Safari-build WebKit preview | 75 | 66 | 7 | 2 |
-| Total | 225 | 201 | 20 | 4 |
+| Project                     | Scheduled | Passed | Failed | Skipped |
+| --------------------------- | --------: | -----: | -----: | ------: |
+| Chrome preview              |        75 |     68 |      7 |       0 |
+| Firefox preview             |        75 |     67 |      6 |       2 |
+| Safari-build WebKit preview |        75 |     66 |      7 |       2 |
+| Total                       |       225 |    201 |     20 |       4 |
 
 The four skips are WebMCP registration/execution on Firefox and WebKit, whose
 tested engines do not expose the API. Their separate unavailable-path tests pass.
@@ -35,14 +35,14 @@ regression run passed **12/12** (four checks in each engine).
 
 Installed Firefox (Selenium's cached Firefox 155 on Windows):
 
-| Check | Result |
-|---|---|
-| Popup document + production background/storage handler | Passed |
-| Full app document + production background/storage handler | Passed |
-| Sidebar document + production background/storage handler | Passed |
-| Actual content-script injection into the signup page | Passed |
-| Real pointer click on closed-root Autofill All; email, names, matching passwords filled | Passed |
-| Native Alt+Shift+F command event and resulting fill | Failed - command event not observed |
+| Check                                                                                   | Result                              |
+| --------------------------------------------------------------------------------------- | ----------------------------------- |
+| Popup document + production background/storage handler                                  | Passed                              |
+| Full app document + production background/storage handler                               | Passed                              |
+| Sidebar document + production background/storage handler                                | Passed                              |
+| Actual content-script injection into the signup page                                    | Passed                              |
+| Real pointer click on closed-root Autofill All; email, names, matching passwords filled | Passed                              |
+| Native Alt+Shift+F command event and resulting fill                                     | Failed - command event not observed |
 
 All six native checks run even when another fails. Screenshots and outcomes are
 saved to `.wxt/e2e-firefox/`. The temporary XPI seeds real storage and grants
@@ -57,13 +57,13 @@ Extension is the remaining native milestone.
 
 ## Remaining matrix failures
 
-| Scenario | Engines failing | Observed evidence |
-|---|---|---|
-| Activity reset | All three | Confirmation button repeatedly detaches while click waits |
-| Compact address-selector bottom sheet | All three | Action strip reports XS where the existing assertion requires a different tier; Responsive Button Layout remains with its assigned owner |
-| Icon surface walk (three shells each) | All three | Tag editor fails Escape dismissal; Firefox compact shells also leave an overlay intercepting the next control. Icon ink checks themselves report no unresolved/blank icons |
-| Label save/filter | Firefox | Expected `e2e-priority (1)` tab never appears |
-| Locale-pack roundtrip | WebKit | Page errors report DNS-over-HTTPS access-control failures. Preview origins lack native extension network privileges; this does not establish a locale decoding bug |
+| Scenario                              | Engines failing | Observed evidence                                                                                                                                                          |
+| ------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Activity reset                        | All three       | Confirmation button repeatedly detaches while click waits                                                                                                                  |
+| Compact address-selector bottom sheet | All three       | Action strip reports XS where the existing assertion requires a different tier; Responsive Button Layout remains with its assigned owner                                   |
+| Icon surface walk (three shells each) | All three       | Tag editor fails Escape dismissal; Firefox compact shells also leave an overlay intercepting the next control. Icon ink checks themselves report no unresolved/blank icons |
+| Label save/filter                     | Firefox         | Expected `e2e-priority (1)` tab never appears                                                                                                                              |
+| Locale-pack roundtrip                 | WebKit          | Page errors report DNS-over-HTTPS access-control failures. Preview origins lack native extension network privileges; this does not establish a locale decoding bug         |
 
 These failures remain visible in `.wxt/e2e-mirror/all/coverage.json` and its
 adjacent report/traces/screenshots. No thresholds were relaxed to turn them green.

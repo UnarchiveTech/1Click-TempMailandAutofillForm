@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -114,7 +115,7 @@ describe('checkNewEmails H-5 (delete-mid-fetch must not resurrect the bag)', () 
     // Fetch returned the new message; the stored bag survived and its old
     // message was marked Saved Offline (absent from the API response).
     expect(result.some((e) => e.id === 'api-2')).toBe(true);
-    const bag = store[storedEmailsByAddressKey('a1')] as Email[];
+    const bag = await readTestMailbox(store, storedEmailsByAddressKey('a1'));
     expect(bag).toHaveLength(1);
     expect(bag[0]?.local_only).toBe(true);
   });

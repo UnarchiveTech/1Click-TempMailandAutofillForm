@@ -1,0 +1,1117 @@
+{
+  "evidence": "scripts/i18n-fit/i18n-fit-budgets.ts",
+  "qualification": "Static scan budgets, not measured DOM sizes; source notes omitted because scanner does not consume them.",
+  "budgets": {
+    "common.back": {
+      "maxControlPx": 72,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.save": {
+      "maxControlPx": 88,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.cancel": {
+      "maxControlPx": 88,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.delete": {
+      "maxControlPx": 88,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.edit": {
+      "maxControlPx": 88,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.copy": {
+      "maxControlPx": 78,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.refresh": {
+      "maxControlPx": 104,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.search": {
+      "maxControlPx": 92,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.filter": {
+      "maxControlPx": 92,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.settings": {
+      "maxControlPx": 106,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.close": {
+      "maxControlPx": 84,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.confirm": {
+      "maxControlPx": 96,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.continue": {
+      "maxControlPx": 116,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.yes": {
+      "maxControlPx": 64,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.no": {
+      "maxControlPx": 64,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.archive": {
+      "maxControlPx": 96,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.unarchive": {
+      "maxControlPx": 110,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.restore": {
+      "maxControlPx": 120,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.add": {
+      "maxControlPx": 92,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.selectAll": {
+      "maxControlPx": 128,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.inbox": {
+      "maxControlPx": 150,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.archived": {
+      "maxControlPx": 140,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.deleted": {
+      "maxControlPx": 140,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.allMails": {
+      "maxControlPx": 140,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.view": {
+      "maxControlPx": 80,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.renewalStrip.always": {
+      "maxControlPx": 140,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.renewalStrip.once": {
+      "maxControlPx": 126,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.renewalStrip.dismiss": {
+      "maxControlPx": 64,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.renewalStrip.renewing": {
+      "maxControlPx": 120,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.live": {
+      "maxControlPx": 90,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.inactive": {
+      "maxControlPx": 100,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.exportSelected": {
+      "maxControlPx": 150,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "backup.exportTitle": {
+      "maxControlPx": 220,
+      "paddingX": 0,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "backup.importTitle": {
+      "maxControlPx": 220,
+      "paddingX": 0,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "backup.exportAction": {
+      "maxControlPx": 150,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "backup.importAction": {
+      "maxControlPx": 150,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "productTour.skip": {
+      "maxControlPx": 110,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "productTour.next": {
+      "maxControlPx": 90,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "productTour.finish": {
+      "maxControlPx": 100,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "productTour.replay": {
+      "maxControlPx": 216,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "activity.exportAnalytics": {
+      "maxControlPx": 190,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "nav.about": {
+      "maxControlPx": 86,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.mailbox": {
+      "maxControlPx": 116,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.more": {
+      "maxControlPx": 82,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.autofill": {
+      "maxControlPx": 136,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.profiles": {
+      "maxControlPx": 128,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.tagManagement": {
+      "maxControlPx": 158,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.labelManagement": {
+      "maxControlPx": 138,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.savedSearches": {
+      "maxControlPx": 168,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.filtersManagement": {
+      "maxControlPx": 92,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.activity": {
+      "maxControlPx": 116,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.automation": {
+      "maxControlPx": 120,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.defaultBadge": {
+      "maxControlPx": 116,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.fabRefresh": {
+      "maxControlPx": 164,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.fabScrollTop": {
+      "maxControlPx": 130,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.fabCreateIdentity": {
+      "maxControlPx": 132,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.fabCreateLabel": {
+      "maxControlPx": 122,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.fabCreateFilter": {
+      "maxControlPx": 120,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "nav.fabCreateTag": {
+      "maxControlPx": 118,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.all": {
+      "maxControlPx": 74,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.archived": {
+      "maxControlPx": 120,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.deleted": {
+      "maxControlPx": 96,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.apply": {
+      "maxControlPx": 90,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.undo": {
+      "maxControlPx": 100,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.retry": {
+      "maxControlPx": 130,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.saved": {
+      "maxControlPx": 108,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.clear": {
+      "maxControlPx": 82,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.reset": {
+      "maxControlPx": 110,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.create": {
+      "maxControlPx": 84,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.done": {
+      "maxControlPx": 78,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.on": {
+      "maxControlPx": 66,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.off": {
+      "maxControlPx": 72,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.expand": {
+      "maxControlPx": 100,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "common.loading": {
+      "maxControlPx": 120,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.inboxShort": {
+      "maxControlPx": 134,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.allShort": {
+      "maxControlPx": 74,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.archivedShort": {
+      "maxControlPx": 116,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.listTabs.storedLocallyShort": {
+      "maxControlPx": 160,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.selectAll": {
+      "maxControlPx": 104,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.deselectAll": {
+      "maxControlPx": 130,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.star": {
+      "maxControlPx": 82,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.label": {
+      "maxControlPx": 112,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.starSelected": {
+      "maxControlPx": 164,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.labelSelected": {
+      "maxControlPx": 206,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.addLabel": {
+      "maxControlPx": 142,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.download": {
+      "maxControlPx": 106,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.forwardShort": {
+      "maxControlPx": 94,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.markUnreadShort": {
+      "maxControlPx": 86,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.createRuleShort": {
+      "maxControlPx": 64,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.expandView": {
+      "maxControlPx": 130,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.emailActions.print": {
+      "maxControlPx": 122,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.renewalStrip.title": {
+      "maxControlPx": 118,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "inbox.renewalStrip.retryTitle": {
+      "maxControlPx": 198,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.clearFilters": {
+      "maxControlPx": 142,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.renewAddresses": {
+      "maxControlPx": 92,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.selectedCount": {
+      "maxControlPx": 164,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.filterAllProviders": {
+      "maxControlPx": 158,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.filterAllInstances": {
+      "maxControlPx": 154,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "address.filterAnyTime": {
+      "maxControlPx": 136,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "addressView.markAllReadShort": {
+      "maxControlPx": 100,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "addressView.markAllUnreadShort": {
+      "maxControlPx": 134,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "addressView.renewNow": {
+      "maxControlPx": 158,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "addressView.refreshMessages": {
+      "maxControlPx": 174,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "backup.stepFile": {
+      "maxControlPx": 76,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "backup.stepChoose": {
+      "maxControlPx": 86,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "backup.unlockBackup": {
+      "maxControlPx": 194,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "backup.exporting": {
+      "maxControlPx": 130,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "backup.importing": {
+      "maxControlPx": 124,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "backup.reauthFailed": {
+      "maxControlPx": 236,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "backup.confirmTitle": {
+      "maxControlPx": 220,
+      "paddingX": 0,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "backup.wizardTitle": {
+      "maxControlPx": 220,
+      "paddingX": 0,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "activity.resetDialogTitle": {
+      "maxControlPx": 220,
+      "paddingX": 0,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "settings.constantsResetAll": {
+      "maxControlPx": 262,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "settings.constantsResetAllConfirmLabel": {
+      "maxControlPx": 134,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "settings.masterPasswordRotateButton": {
+      "maxControlPx": 146,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "settings.masterPasswordSave": {
+      "maxControlPx": 186,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "settings.addToBlocklist": {
+      "maxControlPx": 98,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "settings.blockSuggestionsAccept": {
+      "maxControlPx": 94,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "settings.clearFaviconCache": {
+      "maxControlPx": 194,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "settings.primaryItemsPrefAuto": {
+      "maxControlPx": 98,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "keyboardShortcuts.custom": {
+      "maxControlPx": 122,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "keyboardShortcuts.customCount": {
+      "maxControlPx": 168,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "keyboardShortcuts.resetAll": {
+      "maxControlPx": 134,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "savedLoginInfo.unlockVault": {
+      "maxControlPx": 158,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "savedLoginInfo.unlocking": {
+      "maxControlPx": 132,
+      "paddingX": 12,
+      "font": {
+        "sizePx": 12,
+        "weight": 500
+      }
+    },
+    "savedLoginInfo.filterMailbox": {
+      "maxControlPx": 116,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "savedLoginInfo.clearFilters": {
+      "maxControlPx": 142,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "activity.showMore": {
+      "maxControlPx": 116,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "activity.showLess": {
+      "maxControlPx": 130,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "activity.resetActivity": {
+      "maxControlPx": 178,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "activity.storageTrendTitle": {
+      "maxControlPx": 88,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "diagnostics.status.ok": {
+      "maxControlPx": 52,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "diagnostics.status.fail": {
+      "maxControlPx": 78,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "diagnostics.status.warn": {
+      "maxControlPx": 106,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "diagnostics.rerun": {
+      "maxControlPx": 130,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "diagnostics.running": {
+      "maxControlPx": 138,
+      "paddingX": 8,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    },
+    "productTour.skipTour": {
+      "maxControlPx": 130,
+      "paddingX": 10,
+      "font": {
+        "sizePx": 11,
+        "weight": 500
+      }
+    }
+  },
+  "samples": {
+    "count": "99",
+    "n": "99",
+    "total": "99",
+    "name": "Work",
+    "address": "abc@guerrillamail.com",
+    "email": "user@example.com",
+    "version": "3.0.0",
+    "provider": "Guerrilla",
+    "domain": "example.com",
+    "filtered": "12",
+    "size": "1.2 MB",
+    "time": "2h ago",
+    "date": "2026-01-01"
+  }
+}

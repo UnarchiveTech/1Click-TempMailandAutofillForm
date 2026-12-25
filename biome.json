@@ -8,7 +8,12 @@
   "files": {
     "ignoreUnknown": false,
     "maxSize": 4194304,
-    "includes": ["**", "!tests/visual/preview-responsive-button-layout-module.js"]
+    "includes": [
+      "**",
+      "!!.cloud-attachments",
+      "!!.wxt",
+      "!tests/visual/preview-responsive-button-layout-module.js"
+    ]
   },
   "formatter": {
     "enabled": true,

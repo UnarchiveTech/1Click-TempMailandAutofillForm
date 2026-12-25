@@ -22,6 +22,7 @@ afterAll(() => {
 const storage: Record<string, unknown> = {};
 const sessionStore: Record<string, unknown> = {};
 const alarms = new Map<string, { name: string; scheduledTime?: number }>();
+let addressBatchLoad: Promise<void> | undefined;
 
 const fakeBrowser = {
   runtime: { id: 'test-automation-undo', sendMessage: async () => ({ success: true }) },
@@ -37,6 +38,7 @@ const fakeBrowser = {
       get: async (keys?: string | string[] | null) => {
         if (keys === null || keys === undefined) return { ...storage };
         const arr = Array.isArray(keys) ? keys : [keys];
+        if (arr.includes('scheduledAddressBatch')) await addressBatchLoad;
         const out: Record<string, unknown> = {};
         for (const k of arr) if (k in storage) out[k] = storage[k];
         return out;
@@ -100,6 +102,11 @@ function currentToasts(): Toast[] {
 
 const flush = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 
+async function waitForUpdate(ready: () => boolean) {
+  const deadline = Date.now() + 3000;
+  while (!ready() && Date.now() < deadline) await flush();
+}
+
 /** A mailbox rule the view's repository parse accepts (mailbox tab is default). */
 function mailboxRule(id: string, contains: string) {
   return {
@@ -114,11 +121,35 @@ function mailboxRule(id: string, contains: string) {
 }
 
 beforeEach(async () => {
+  addressBatchLoad = undefined;
   for (const k of Object.keys(storage)) delete storage[k];
   for (const k of Object.keys(sessionStore)) delete sessionStore[k];
   alarms.clear();
   toastStore.clear();
   await __resetUndoGenerationForTests();
+});
+
+test('the schedule editor keeps batch fields disabled until the stored batch loads', async () => {
+  const pending = Promise.withResolvers<void>();
+  addressBatchLoad = pending.promise;
+  storage.scheduledAddressBatch = { count: 7, due: Date.now() + 60_000 };
+  const { target, instance } = await renderComponent(
+    'src/ui/blocks/dialogs/AutomationActionDialog.svelte',
+    { target: { kind: 'schedule' }, onClose: () => {}, inline: true }
+  );
+  try {
+    const fields = [...target.querySelectorAll<HTMLInputElement>('input[type="number"]')];
+    expect(fields).toHaveLength(2);
+    expect(fields.every((field) => field.matches(':disabled'))).toBe(true);
+    pending.resolve();
+    await waitForUpdate(() => fields.every((field) => !field.matches(':disabled')));
+    expect(fields.every((field) => !field.matches(':disabled'))).toBe(true);
+    expect(fields[0]?.value).toBe('7');
+  } finally {
+    pending.resolve();
+    await unmountComponent(instance);
+    cleanupDom();
+  }
 });
 
 /** Render with one seeded mailbox rule (the default tab) and wait for loads. */
@@ -148,15 +179,17 @@ async function mountWithRule() {
  */
 async function deleteRuleAndGetUndo(deleteBtn: HTMLButtonElement) {
   deleteBtn.click();
-  await flush();
-  const dialog = document.querySelector('[role="dialog"]');
-  const confirmBtn = [...(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
-    (b) => b.getAttribute('aria-label') === 'Delete'
-  );
-  expect(confirmBtn).toBeDefined();
-  (confirmBtn as HTMLButtonElement).click();
-  await flush();
-  expect(storage.mailboxRules).toEqual([]);
+  const findConfirm = () =>
+    document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Delete"]');
+  await waitForUpdate(() => findConfirm() !== null);
+  const confirmBtn = findConfirm();
+  expect(confirmBtn).not.toBeNull();
+  confirmBtn?.click();
+  await waitForUpdate(() => currentToasts().some((toast) => !!toast.undoAction));
+  expect(
+    (storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
+      storage.mailboxRules
+  ).toEqual([]);
   const offer = currentToasts().find((t) => t.undoAction);
   expect(offer).toBeDefined();
   return offer as Toast;
@@ -174,7 +207,12 @@ describe('AutomationView rule undo generation guard', () => {
     checkbox?.click();
     await flush();
     expect(checkbox?.checked).toBe(false);
-    expect((storage.mailboxRules as { enabled: boolean }[])[0].enabled).toBe(false);
+    expect(
+      (
+        ((storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
+          storage.mailboxRules) as { enabled: boolean }[]
+      )[0].enabled
+    ).toBe(false);
     expect(
       currentToasts().some((toast) => toast.message === 'Choose at least one action for this rule.')
     ).toBe(true);
@@ -199,52 +237,90 @@ describe('AutomationView rule undo generation guard', () => {
     );
     save?.click();
     await flush();
-    expect((storage.mailboxRules as { enabled: boolean }[])[0].enabled).toBe(false);
+    expect(
+      (
+        ((storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
+          storage.mailboxRules) as { enabled: boolean }[]
+      )[0].enabled
+    ).toBe(false);
     expect(target).toBeDefined();
     await unmountComponent(rendered.instance);
     cleanupDom();
   });
 
-  test('rule preview is read-only and identifies an earlier matching rule', async () => {
-    storage.mailboxRules = [
-      { ...mailboxRule('earlier', 'example.com'), label: 'Earlier' },
-      { ...mailboxRule('draft', 'example.com'), label: 'Draft' },
-    ];
-    storage.storedEmails = {
-      'inbox@example.com': [
-        { id: 'mail-1', from: 'sender@example.com', subject: 'Invoice', received_at: Date.now() },
-      ],
-    };
-    const rendered = await renderComponent('src/ui/views/AutomationView.svelte', {});
-    await flush();
-    const edits = rendered.target.querySelectorAll<HTMLButtonElement>('button[aria-label="Edit"]');
-    edits[1]?.click();
-    await flush();
-    const before = JSON.stringify(storage);
-    const dialog = document.querySelector('[role="dialog"]');
-    const preview = [...(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
-      (button) => button.textContent?.trim() === 'Test rule'
-    );
-    expect(preview).toBeDefined();
-    preview?.click();
-    await flush();
-    expect(dialog?.textContent).toContain('Matches 1 message');
-    expect(dialog?.textContent).toContain('An earlier rule wins: example.com');
-    expect(JSON.stringify(storage)).toBe(before);
-    await unmountComponent(rendered.instance);
-    cleanupDom();
-  });
+  test.each([false, true])(
+    'rule preview is read-only and identifies an earlier matching rule (records=%s)',
+    async (records) => {
+      storage.mailboxRules = [
+        { ...mailboxRule('earlier', 'example.com'), label: 'Earlier' },
+        { ...mailboxRule('draft', 'example.com'), label: 'Draft' },
+      ];
+      const address = 'inbox@example.com';
+      const root = 'storedEmailsByAddress_preview';
+      const message = {
+        id: 'mail-1',
+        from: 'sender@example.com',
+        subject: 'Invoice',
+        received_at: Date.now(),
+      };
+      storage.addresses = [
+        {
+          id: 'preview',
+          address,
+          provider: 'guerrilla',
+          accountStatus: 'active',
+          createdAt: 1,
+          expiresAt: 0,
+        },
+      ];
+      storage.emailStorageAddressIndex = { preview: address };
+      storage[root] = [message];
+      if (records) {
+        const ref = `emailRecord_v2_${encodeURIComponent(root)}_${'a'.repeat(64)}`;
+        storage[root] = { format: 'email-records-v2', keys: [ref] };
+        storage[ref] = message;
+      }
+      const rendered = await renderComponent('src/ui/views/AutomationView.svelte', {});
+      await flush();
+      const edits = rendered.target.querySelectorAll<HTMLButtonElement>(
+        'button[aria-label="Edit"]'
+      );
+      edits[1]?.click();
+      await flush();
+      const before = JSON.stringify(storage);
+      const dialog = document.querySelector('[role="dialog"]');
+      const preview = [...(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+        (button) => button.textContent?.trim() === 'Test rule'
+      );
+      expect(preview).toBeDefined();
+      preview?.click();
+      await waitForUpdate(() => dialog?.textContent?.includes('Matches 1 message') === true);
+      expect(dialog?.textContent).toContain('Matches 1 message');
+      expect(dialog?.textContent).toContain('An earlier rule wins: example.com');
+      expect(JSON.stringify(storage)).toBe(before);
+      await unmountComponent(rendered.instance);
+      cleanupDom();
+    }
+  );
 
   test('a fresh undo restores the deleted rule', async () => {
     const { target: _target, instance, deleteBtn } = await mountWithRule();
 
     const offer = await deleteRuleAndGetUndo(deleteBtn);
-    expect(storage.mailboxRules).toEqual([]); // delete landed
+    expect(
+      (storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
+        storage.mailboxRules
+    ).toEqual([]); // delete landed
 
     await offer.undoAction?.();
     await flush();
 
-    expect((storage.mailboxRules as Array<{ id: string }>).map((r) => r.id)).toEqual(['rule-1']);
+    expect(
+      (
+        ((storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
+          storage.mailboxRules) as Array<{ id: string }>
+      ).map((r) => r.id)
+    ).toEqual(['rule-1']);
     expect(currentToasts().some((t) => t.message === SUPERSEDED)).toBe(false);
 
     await unmountComponent(instance);
@@ -255,7 +331,10 @@ describe('AutomationView rule undo generation guard', () => {
     const { target: _target, instance, deleteBtn } = await mountWithRule();
 
     const offer = await deleteRuleAndGetUndo(deleteBtn);
-    expect(storage.mailboxRules).toEqual([]);
+    expect(
+      (storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
+        storage.mailboxRules
+    ).toEqual([]);
 
     // A newer surface mutation lands OUTSIDE this flow (a delete, an import,
     // a domain switch - anything that marks the shared counter).
@@ -266,7 +345,10 @@ describe('AutomationView rule undo generation guard', () => {
 
     // The pre-delete snapshot was never written back - the rule stays deleted -
     // and the user is told why instead of a silent no-op.
-    expect(storage.mailboxRules).toEqual([]);
+    expect(
+      (storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
+        storage.mailboxRules
+    ).toEqual([]);
     expect(currentToasts().some((t) => t.message === SUPERSEDED)).toBe(true);
 
     await unmountComponent(instance);

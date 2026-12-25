@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo · Create account - Social</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0f1410;
+        --card: #1a221c;
+        --text: #e8efe4;
+        --muted: #9aab94;
+        --primary: #8bc34a;
+        --primary-ink: #1a2e0a;
+        --border: #2c3a2e;
+        --input: #121812;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f4f7f0;
+          --card: #ffffff;
+          --text: #1a1c16;
+          --muted: #5c6654;
+          --primary: #4c662b;
+          --primary-ink: #fff;
+          --border: #c5c8ba;
+          --input: #f0f2ea;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: radial-gradient(1200px 600px at 10% -10%, #2a4020 0%, transparent 50%),
+          var(--bg);
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        width: min(420px, 100%);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 28px 24px 24px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      }
+      .badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--primary);
+        background: color-mix(in srgb, var(--primary) 18%, transparent);
+        padding: 4px 10px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 1.45rem;
+        font-weight: 750;
+      }
+      .sub {
+        margin: 0 0 20px;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.45;
+      }
+      label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--muted);
+        margin: 12px 0 6px;
+      }
+      input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--input);
+        color: var(--text);
+        font-size: 0.95rem;
+      }
+      input:focus {
+        outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+        border-color: var(--primary);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      button[type='submit'] {
+        margin-top: 18px;
+        width: 100%;
+        border: 0;
+        border-radius: 14px;
+        padding: 12px 16px;
+        font-weight: 700;
+        font-size: 0.95rem;
+        background: var(--primary);
+        color: var(--primary-ink);
+        cursor: pointer;
+      }
+      .hint {
+        margin-top: 14px;
+        font-size: 0.75rem;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <span class="badge">1Click demo · signup</span>
+      <h1>Create your account</h1>
+      <p class="sub">
+        Practice Autofill All on a realistic signup form. Use the extension chip next to this
+        heading.
+      </p>
+      <form id="signup" autocomplete="off">
+        <div class="row">
+          <div>
+            <label for="first">First name</label>
+            <input id="first" name="firstName" type="text" placeholder="Ada" />
+          </div>
+          <div>
+            <label for="last">Last name</label>
+            <input id="last" name="lastName" type="text" placeholder="Lovelace" />
+          </div>
+        </div>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" placeholder="you@example.com" required />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required />
+        <label for="confirm">Confirm password</label>
+        <input
+          id="confirm"
+          name="confirmPassword"
+          type="password"
+          autocomplete="new-password"
+          required
+        />
+        <button type="submit">Create account</button>
+      </form>
+      <p class="hint">
+        Demo page ships with the extension (not a real service). Submit only logs to the console.
+      </p>
+    </main>
+    <script>
+      document.getElementById('signup').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target));
+        console.log('[1Click demo] signup-social', data);
+        alert('Demo only - form values logged to console. No account was created.');
+      });
+    </script>
+  </body>
+</html>

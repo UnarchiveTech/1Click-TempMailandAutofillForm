@@ -1,5 +1,6 @@
 import { type AutofillTab, isView, type View } from '@/features/types/view-types.js';
 import { isSettingsSplitView } from '@/ui/views/view-registry.js';
+import { removeAreaOf, removeWithRetry } from '@/utils/storage/storage-write.js';
 import { isVaultLocked } from '@/utils/storage/vault-lock.js';
 import type { Address, Email } from '@/utils/types.js';
 
@@ -29,6 +30,8 @@ export interface AppStateRestoreDeps {
   getAllAddresses: () => Address[];
   getEmails: () => Email[];
   getCurrentView: () => View;
+  getSelectedEmail: () => string;
+  getSelectedThread: () => Email[];
   setCurrentView: (value: View) => void;
   setSettingsSubpage: (value: string | null) => void;
   setPreviousViewBeforeSubpage: (value: View | null) => void;
@@ -60,14 +63,28 @@ export function createAppStateRestoreController(
 ): AppStateRestoreController {
   let stopped = false;
   let remapTimer: ReturnType<typeof setTimeout> | undefined;
+  let restoredSelection: { thread: Email[]; mailbox: string } | undefined;
   const isWide = () => deps.getLayoutSplit() || deps.getLayoutVerticalSplit();
   const remap = (thread: Email[]) => {
-    if (stopped) return;
-    const fresh = thread
-      .map((m) => deps.getEmails().find((e) => e.id === m.id))
-      .filter((e): e is Email => !!e);
-    deps.setSelectedThread(fresh.length ? fresh : thread);
-    deps.setSplitPaneCollapsed(false);
+    if (
+      stopped ||
+      !restoredSelection ||
+      deps.getSelectedThread() !== restoredSelection.thread ||
+      deps.getSelectedEmail() !== restoredSelection.mailbox ||
+      (deps.getCurrentView() !== 'mailView' && deps.getCurrentView() !== 'mailbox')
+    )
+      return;
+    const mailbox = thread[0]?.original_inbox || restoredSelection.mailbox;
+    const fresh = thread.map(
+      (m) =>
+        deps
+          .getEmails()
+          .find(
+            (e) => e.id === m.id && (e.original_inbox || restoredSelection?.mailbox) === mailbox
+          ) ?? m
+    );
+    deps.setSelectedThread(fresh);
+    restoredSelection.thread = deps.getSelectedThread();
   };
 
   async function restoreExpanded(): Promise<Email[] | null> {
@@ -78,7 +95,7 @@ export function createAppStateRestoreController(
     };
     const state = stateResult.expandedAppState;
     if (state) {
-      await deps.ext.storage.local.remove(['expandedAppState']);
+      await removeWithRetry(['expandedAppState'], removeAreaOf(deps.ext));
       const isThread =
         state.openMessageInSplit ||
         state.currentView === 'mailView' ||
@@ -101,6 +118,7 @@ export function createAppStateRestoreController(
       if (state.archivedSearch !== undefined) deps.setArchivedSearch(state.archivedSearch);
       if (
         state.selectedEmail &&
+        state.selectedEmail.toLowerCase() !== deps.getSelectedEmail().toLowerCase() &&
         deps.getAllAddresses().some((a) => a.address === state.selectedEmail)
       ) {
         await deps.selectAddress(state.selectedEmail);
@@ -112,6 +130,7 @@ export function createAppStateRestoreController(
       if (restoredThread) {
         deps.setCurrentView(isWide() ? 'mailbox' : 'mailView');
         deps.setSelectedThread(restoredThread);
+        restoredSelection = { thread: deps.getSelectedThread(), mailbox: deps.getSelectedEmail() };
         deps.setSplitPaneCollapsed(false);
         void deps.tick().then(() => remap(restoredThread as Email[]));
         remapTimer = setTimeout(() => {
@@ -153,12 +172,10 @@ export function createAppStateRestoreController(
       expandedMessage?: Email;
     };
     if (expandedEmail.expandedMessage || expandedEmail.expandedEmailId) {
-      await deps.ext.storage.local.remove([
-        'expandedEmailId',
-        'expandedInboxAddress',
-        'expandedInboxId',
-        'expandedMessage',
-      ]);
+      await removeWithRetry(
+        ['expandedEmailId', 'expandedInboxAddress', 'expandedInboxId', 'expandedMessage'],
+        removeAreaOf(deps.ext)
+      );
       const address = deps
         .getAllAddresses()
         .find(
@@ -190,11 +207,11 @@ export function createAppStateRestoreController(
         pendingRequest.expiresAt <= Date.now() ||
         pendingRequest.expiresAt > Date.now() + PENDING_EMAIL_OPEN_TTL_MS
       ) {
-        await deps.ext.storage.local.remove(['pendingEmailOpen']);
+        await removeWithRetry(['pendingEmailOpen'], removeAreaOf(deps.ext));
         return;
       }
       if (await isVaultLocked()) {
-        await deps.ext.storage.local.remove(['pendingEmailOpen']);
+        await removeWithRetry(['pendingEmailOpen'], removeAreaOf(deps.ext));
         return;
       }
       // Wait for address hydration before deciding that the one-shot target is
@@ -205,15 +222,15 @@ export function createAppStateRestoreController(
       // Hydration can outlast the pending-open TTL, so recheck immediately
       // before consuming the request and switching mailboxes.
       if (pendingRequest.expiresAt <= Date.now() || (await isVaultLocked())) {
-        await deps.ext.storage.local.remove(['pendingEmailOpen']);
+        await removeWithRetry(['pendingEmailOpen'], removeAreaOf(deps.ext));
         return;
       }
       const address = deps.getAllAddresses().find((a) => a.id === pendingRequest.addressId);
       if (!address) {
-        await deps.ext.storage.local.remove(['pendingEmailOpen']);
+        await removeWithRetry(['pendingEmailOpen'], removeAreaOf(deps.ext));
         return;
       }
-      await deps.ext.storage.local.remove(['pendingEmailOpen']);
+      await removeWithRetry(['pendingEmailOpen'], removeAreaOf(deps.ext));
       await deps.selectAddress(address.address);
       deps.setLoading(true);
       try {
@@ -237,12 +254,7 @@ export function createAppStateRestoreController(
       .checkMessages(active.activeAddressId)
       .then(() => {
         if (stopped) return;
-        if (restoredThread?.length) {
-          remap(restoredThread);
-          const view = deps.getCurrentView();
-          if (view === 'mailbox' || view === 'mailView')
-            deps.setCurrentView(isWide() ? 'mailbox' : 'mailView');
-        }
+        if (restoredThread?.length) remap(restoredThread);
         void deps
           .evaluateProviderFailoverAfterRefresh(active.activeAddressId as string)
           .catch(() => {

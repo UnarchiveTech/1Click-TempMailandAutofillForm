@@ -1,0 +1,187 @@
+{
+  "en": {
+    "mailActions": {
+      "markRead": "Mark as read",
+      "renewNow": "Renew now",
+      "extendNow": "Extend now",
+      "openInbox": "Open inbox"
+    },
+    "labelIcons": {
+      "choose": "Icon for {name}",
+      "label": "Label",
+      "star": "Star",
+      "mail": "Mail",
+      "person": "Person",
+      "shield": "Shield",
+      "warning": "Warning",
+      "schedule": "Clock",
+      "document": "Document",
+      "image": "Image",
+      "code": "Code",
+      "ticket": "Ticket",
+      "archive": "Archive"
+    }
+  },
+  "ar": {
+    "nav": { "mailbox": "صندوق البريد" },
+    "mailActions": {
+      "markRead": "وضع علامة كمقروء",
+      "renewNow": "تجديد الآن",
+      "extendNow": "تمديد الآن",
+      "openInbox": "فتح صندوق البريد"
+    },
+    "labelIcons": {
+      "choose": "أيقونة {name}",
+      "label": "تسمية",
+      "star": "نجمة",
+      "mail": "بريد",
+      "person": "شخص",
+      "shield": "درع",
+      "warning": "تحذير",
+      "schedule": "ساعة",
+      "document": "مستند",
+      "image": "صورة",
+      "code": "رمز برمجي",
+      "ticket": "تذكرة",
+      "archive": "أرشيف"
+    }
+  },
+  "de": {
+    "mailActions": {
+      "markRead": "Als gelesen markieren",
+      "renewNow": "Jetzt erneuern",
+      "extendNow": "Jetzt verlängern",
+      "openInbox": "Postfach öffnen"
+    },
+    "labelIcons": {
+      "choose": "Symbol für {name}",
+      "label": "Label",
+      "star": "Stern",
+      "mail": "Post",
+      "person": "Person",
+      "shield": "Schild",
+      "warning": "Warnung",
+      "schedule": "Uhr",
+      "document": "Dokument",
+      "image": "Bild",
+      "code": "Code",
+      "ticket": "Ticket",
+      "archive": "Archiv"
+    }
+  },
+  "es": {
+    "mailActions": {
+      "markRead": "Marcar como leído",
+      "renewNow": "Renovar ahora",
+      "extendNow": "Ampliar ahora",
+      "openInbox": "Abrir buzón"
+    },
+    "labelIcons": {
+      "choose": "Icono para {name}",
+      "label": "Etiqueta",
+      "star": "Estrella",
+      "mail": "Correo",
+      "person": "Persona",
+      "shield": "Escudo",
+      "warning": "Advertencia",
+      "schedule": "Reloj",
+      "document": "Documento",
+      "image": "Imagen",
+      "code": "Código",
+      "ticket": "Entrada",
+      "archive": "Archivo"
+    }
+  },
+  "fr": {
+    "mailActions": {
+      "markRead": "Marquer comme lu",
+      "renewNow": "Renouveler maintenant",
+      "extendNow": "Prolonger maintenant",
+      "openInbox": "Ouvrir la boîte"
+    },
+    "labelIcons": {
+      "choose": "Icône pour {name}",
+      "label": "Étiquette",
+      "star": "Étoile",
+      "mail": "Courrier",
+      "person": "Personne",
+      "shield": "Bouclier",
+      "warning": "Avertissement",
+      "schedule": "Horloge",
+      "document": "Document",
+      "image": "Image",
+      "code": "Code",
+      "ticket": "Billet",
+      "archive": "Archive"
+    }
+  },
+  "ja": {
+    "mailActions": {
+      "markRead": "既読にする",
+      "renewNow": "今すぐ更新",
+      "extendNow": "今すぐ延長",
+      "openInbox": "受信箱を開く"
+    },
+    "labelIcons": {
+      "choose": "{name}のアイコン",
+      "label": "ラベル",
+      "star": "星",
+      "mail": "メール",
+      "person": "人物",
+      "shield": "盾",
+      "warning": "警告",
+      "schedule": "時計",
+      "document": "文書",
+      "image": "画像",
+      "code": "コード",
+      "ticket": "チケット",
+      "archive": "アーカイブ"
+    }
+  },
+  "th": {
+    "mailActions": {
+      "markRead": "ทำเครื่องหมายว่าอ่านแล้ว",
+      "renewNow": "ต่ออายุทันที",
+      "extendNow": "ขยายเวลาทันที",
+      "openInbox": "เปิดกล่องจดหมาย"
+    },
+    "labelIcons": {
+      "choose": "ไอคอนสำหรับ {name}",
+      "label": "ป้ายกำกับ",
+      "star": "ดาว",
+      "mail": "จดหมาย",
+      "person": "บุคคล",
+      "shield": "โล่",
+      "warning": "คำเตือน",
+      "schedule": "นาฬิกา",
+      "document": "เอกสาร",
+      "image": "รูปภาพ",
+      "code": "โค้ด",
+      "ticket": "ตั๋ว",
+      "archive": "คลังเก็บ"
+    }
+  },
+  "zh": {
+    "mailActions": {
+      "markRead": "标为已读",
+      "renewNow": "立即续期",
+      "extendNow": "立即延长",
+      "openInbox": "打开收件箱"
+    },
+    "labelIcons": {
+      "choose": "{name}的图标",
+      "label": "标签",
+      "star": "星标",
+      "mail": "邮件",
+      "person": "人物",
+      "shield": "盾牌",
+      "warning": "警告",
+      "schedule": "时钟",
+      "document": "文档",
+      "image": "图片",
+      "code": "代码",
+      "ticket": "票券",
+      "archive": "归档"
+    }
+  }
+}

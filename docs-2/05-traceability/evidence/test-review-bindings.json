@@ -1,0 +1,977 @@
+{
+  "sourceInventorySha256": "1a0801c9005cc4961b47095fe2c2ad194601a2b36a80aebfc6f051bcae492602",
+  "qualification": "Curated ownership of recorded complete assertion-source reviews, reconciled against their actual authored assertion sections. Existing unchanged reviews are retained; only the keyboard-browser file was newly read completely in this reconciliation. This is not a fresh reread of every test, an execution report, a per-branch proof or a certificate that every acceptance case has regression coverage. Native/application evidence limits remain in each owner. Current-source drift is checked separately.",
+  "groups": [
+    {
+      "owner": "01-product/Profiles-Activity-and-Clipboard.md",
+      "sectionPrefix": "CLIPBOARD-UI-002 — Explicit manual clear",
+      "sources": ["tests/unit/utils/clear-clipboard.test.ts"]
+    },
+    {
+      "owner": "02-interface/Settings-Subpages.md",
+      "sectionPrefix": "PREF-UI-001 — Per-page zoom editor",
+      "sources": ["tests/unit/features/settings/page-zoom.test.ts"]
+    },
+    {
+      "owner": "02-interface/Settings-Subpages.md",
+      "sectionPrefix": "PREF-UI-002 — Shortcut editor and recording",
+      "sources": ["tests/unit/features/settings/keybinding-recorder.test.ts"]
+    },
+    {
+      "owner": "02-interface/Shared-Record-Controls.md",
+      "sectionPrefix": "RECORD-CONTROL-004 — Provider pill",
+      "sources": ["tests/unit/components/primitives/provider-pill.test.ts"]
+    },
+    {
+      "owner": "03-architecture/Content-Bridge-and-DOM-Discovery.md",
+      "sectionPrefix": "BRIDGEHELP-008 — Complete inspected test bodies",
+      "sources": [
+        "tests/unit/features/navigation/reload-required-tabs.test.ts",
+        "tests/unit/utils/content/bg-message-counter.test.ts",
+        "tests/unit/utils/content/content-bg-bridge-invalidation.test.ts",
+        "tests/unit/utils/content/site-privacy-settings.test.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Error-Transport-and-Rendering.md",
+      "sectionPrefix": "ERRORHELP-006 — Complete existing assertion map",
+      "sources": [
+        "tests/unit/utils/provider-fetch-classification.test.ts",
+        "tests/unit/utils/translate-result-message.test.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Form-Discovery-and-Readiness.md",
+      "sectionPrefix": "FORMHELP-008 — Complete existing assertion map",
+      "sources": [
+        "tests/unit/entrypoints/content/form-surface-mutations.test.ts",
+        "tests/unit/entrypoints/content/form-watch-bail.test.ts",
+        "tests/unit/entrypoints/content/index.test.ts",
+        "tests/unit/features/intelligence/form-detector-progressive.test.ts",
+        "tests/unit/features/intelligence/form-detector.test.ts",
+        "tests/unit/features/navigation/form-detection-controller.test.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Localization-and-Time.md",
+      "sectionPrefix": "Evidence and complete test map",
+      "sources": [
+        "tests/unit/utils/content-i18n.test.ts",
+        "tests/unit/utils/i18n-plural.test.ts",
+        "tests/unit/utils/icu-plural.test.ts",
+        "tests/unit/utils/time-format.test.ts",
+        "tests/unit/utils/time-store.test.ts",
+        "tests/unit/utils/time.test.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Mail-Presentation-and-Print.md",
+      "sectionPrefix": "MAILHELP-001 — Display projection and message age",
+      "sources": ["tests/unit/utils/email-mapper.test.ts"]
+    },
+    {
+      "owner": "03-architecture/Notification-Delivery.md",
+      "sectionPrefix": "NOTIFYHELP-006 — Complete test assertion map and limits",
+      "sources": [
+        "tests/unit/entrypoints/background/address/latest-otp-shortcut.test.ts",
+        "tests/unit/features/address/notification-settings-rmw.test.ts",
+        "tests/unit/utils/notification-permission.test.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Polling-and-Expiry-Scheduling.md",
+      "sectionPrefix": "Existing assertion evidence and remaining gaps",
+      "sources": [
+        "tests/unit/entrypoints/background/address/address-manager-delete-batch.test.ts",
+        "tests/unit/entrypoints/background/address/expiry-alarms.test.ts",
+        "tests/unit/entrypoints/background/address/expiry-notifications.test.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Provider-and-Shell-Support.md",
+      "sectionPrefix": "SUPPORT-008 — Selector hints are heuristic, not guaranteed locators",
+      "sources": ["tests/unit/utils/selector-hint.test.ts"]
+    },
+    {
+      "owner": "03-architecture/Record-Integrity-and-Recovery.md",
+      "sectionPrefix": "RDATA-001A — Reference identity, updater mutation and exact assertion scope",
+      "sources": ["tests/unit/utils/storage-repository.test.ts"]
+    },
+    {
+      "owner": "03-architecture/Residual-UI-Adapters-and-Static-Contracts.md",
+      "sectionPrefix": "UIADAPTER-006 — Static regression tests and exact evidence",
+      "sources": [
+        "tests/unit/e2e/mirror-config.test.ts",
+        "tests/unit/harness/isolation-a.test.ts",
+        "tests/unit/harness/isolation-b.test.ts",
+        "tests/unit/styles/scrim-tiers.test.ts",
+        "tests/unit/ui/avatar-initial-usage.test.ts",
+        "tests/unit/ui/mailbox-selection-derived.test.ts"
+      ]
+    },
+    {
+      "owner": "03-architecture/Security-Specification.md",
+      "sectionPrefix": "Gesture helper lifecycle precision",
+      "sources": ["tests/unit/utils/gesture-token.test.ts"]
+    },
+    {
+      "owner": "03-architecture/Storage-Maintenance-and-Quota.md",
+      "sectionPrefix": "HYGIENE-008 — Byte display and validation distinction",
+      "sources": ["tests/unit/utils/storage-monitor-format-bytes.test.ts"]
+    },
+    {
+      "owner": "03-architecture/Vault-Key-and-Recovery-Lifecycle.md",
+      "sectionPrefix": "VAULTHELP-010 — All eleven complete unit files",
+      "sources": [
+        "tests/unit/utils/crypto-reencrypt.test.ts",
+        "tests/unit/utils/crypto-rotation.test.ts",
+        "tests/unit/utils/crypto-vault-locked.test.ts",
+        "tests/unit/utils/crypto.test.ts",
+        "tests/unit/utils/vault-kdf-profile.test.ts",
+        "tests/unit/utils/vault-lock-cache.test.ts",
+        "tests/unit/utils/vault-lock-helpers.test.ts",
+        "tests/unit/utils/vault-lock-timeout.test.ts",
+        "tests/unit/utils/vault-lockout.test.ts",
+        "tests/unit/utils/vault-rekey.test.ts",
+        "tests/unit/utils/vault-rotate.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Audit-Version-and-Type-Coverage.md",
+      "sectionPrefix": "BUILDHELP-005 — Existing tests and their side-effect/claim boundaries",
+      "sources": [
+        "tests/unit/scripts/audit-runner.test.ts",
+        "tests/unit/scripts/check-tsconfig-coverage.test.ts",
+        "tests/unit/scripts/check-version-parity.test.ts",
+        "tests/unit/utils/version-sanitize.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Autofill-WebMCP-and-Strip-Browser-Assertions.md",
+      "sectionPrefix": "CONTENTASSERT-001 — Closed-root controls and trusted input",
+      "sources": ["tests/e2e/autofill.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Autofill-WebMCP-and-Strip-Browser-Assertions.md",
+      "sectionPrefix": "CONTENTASSERT-005 — Experimental WebMCP browser suite",
+      "sources": ["tests/e2e/webmcp.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Autofill-WebMCP-and-Strip-Browser-Assertions.md",
+      "sectionPrefix": "CONTENTASSERT-006 — Indicator and strip geometry",
+      "sources": ["tests/e2e/nav-indicators.e2e.ts", "tests/e2e/strip-dock.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Backup-Import-and-Encryption-Assertions.md",
+      "sectionPrefix": "BACKUPASSERT-002 — Catalogue, normalization and basic export/import (30 bodies)",
+      "sources": ["tests/unit/features/settings/backup-actions.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Backup-Import-and-Encryption-Assertions.md",
+      "sectionPrefix": "BACKUPASSERT-006 — The six “dialog flow” assertions",
+      "sources": ["tests/unit/features/settings/import-dialog-flow.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Branch-Protection-Policy.md",
+      "sectionPrefix": "BRANCHHELP-005 — Existing assertion map and acceptance",
+      "sources": [
+        "tests/unit/scripts/check-branch-protection.test.ts",
+        "tests/unit/scripts/enforce-branch-protection.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Browser-Preview-Transport-and-Assertions.md",
+      "sectionPrefix": "PREVIEWASSERT-004 — Mirror evidence reporter and unit assertions",
+      "sources": ["tests/unit/e2e/mirror-reporter.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Browser-Preview-Transport-and-Assertions.md",
+      "sectionPrefix": "PREVIEWASSERT-005 — Eight complete e2e assertion files",
+      "sources": [
+        "tests/e2e/automation-rules.e2e.ts",
+        "tests/e2e/identity-dialog.e2e.ts",
+        "tests/e2e/locale-packs.e2e.ts",
+        "tests/e2e/runtime-contract.e2e.ts",
+        "tests/e2e/settings-overflow.e2e.ts",
+        "tests/e2e/settings-search.e2e.ts",
+        "tests/e2e/sites-actions.e2e.ts",
+        "tests/e2e/webmcp-unavailable.e2e.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Build-Freshness-and-Visual-Audit-Models.md",
+      "sectionPrefix": "MODELCHK-001 — Freshness from maximum modification times",
+      "sources": ["tests/unit/scripts/check-stale-builds.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Build-Freshness-and-Visual-Audit-Models.md",
+      "sectionPrefix": "MODELCHK-002 — Z-index sites and named-scale ordering",
+      "sources": ["tests/unit/scripts/audit-z-layers.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Build-Freshness-and-Visual-Audit-Models.md",
+      "sectionPrefix": "MODELCHK-004 — Selection/control candidate discovery",
+      "sources": ["tests/unit/scripts/audit-row-surfaces.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Component-Harness-and-Interaction-Evidence.md",
+      "sectionPrefix": "COMPEVID-003 — Dialog dismissal, source scan and exact tested surfaces",
+      "sources": ["tests/unit/components/dialogs/dialog-backdrop-contract.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Component-Harness-and-Interaction-Evidence.md",
+      "sectionPrefix": "COMPEVID-004 — Complete remaining component assertion map",
+      "sources": [
+        "tests/unit/components/addresses/address-view.test.ts",
+        "tests/unit/components/automation-rule-undo.test.ts",
+        "tests/unit/components/composites/search-bar.test.ts",
+        "tests/unit/components/dialogs/export-wizard-retry.test.ts",
+        "tests/unit/components/icons/icon-catalog.test.ts",
+        "tests/unit/components/settings/mail-provider-undo.test.ts",
+        "tests/unit/components/settings/navbar-order-live.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Detector-Extraction-and-Corpus-Assertions.md",
+      "sectionPrefix": "DETECTASSERT-003 — Every OTP assertion group",
+      "sources": ["tests/unit/entrypoints/background/parsing/otp.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Detector-Extraction-and-Corpus-Assertions.md",
+      "sectionPrefix": "DETECTASSERT-005 — Every magic-link assertion and timing qualification",
+      "sources": ["tests/unit/entrypoints/background/parsing/magic-link.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Email-Privacy-and-Image-Assertions.md",
+      "sectionPrefix": "IMAGEASSERT-001 — Sanitizer initialization and HTML regression cases",
+      "sources": ["tests/unit/utils/sanitize-html.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Email-Privacy-and-Image-Assertions.md",
+      "sectionPrefix": "IMAGEASSERT-004 — Browser capture: exact experiment and limits",
+      "sources": ["tests/e2e/email-image-privacy.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Email-Privacy-and-Image-Assertions.md",
+      "sectionPrefix": "IMAGEASSERT-005 — Favicon utility and MIME assertions",
+      "sources": [
+        "tests/unit/utils/favicon-background-fetch.test.ts",
+        "tests/unit/utils/favicon-content-type.test.ts",
+        "tests/unit/utils/favicon.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Email-Privacy-and-Image-Assertions.md",
+      "sectionPrefix": "IMAGEASSERT-006 — Mounted image and navigation glyph limits",
+      "sources": [
+        "tests/unit/components/primitives/favicon-image.test.ts",
+        "tests/unit/utils/icon-variants.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Email-Privacy-and-Image-Assertions.md",
+      "sectionPrefix": "IMAGEASSERT-007 — HTML scanner and test support helpers",
+      "sources": ["tests/unit/utils/html-scan.test.ts"]
+    },
+    {
+      "owner": "04-engineering/History-and-Storage-Key-Assertion-Closure.md",
+      "sectionPrefix": "HISTKEY-001 — History restoration",
+      "sources": ["tests/unit/entrypoints/content/lifecycle.test.ts"]
+    },
+    {
+      "owner": "04-engineering/History-and-Storage-Key-Assertion-Closure.md",
+      "sectionPrefix": "HISTKEY-002 — Union/member extraction",
+      "sources": ["tests/unit/utils/storage-keys.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Icon-References-and-Vocabulary-Registry.md",
+      "sectionPrefix": "ICONCHECK-006 — Acceptance",
+      "sources": ["tests/unit/scripts/check-icon-references.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Icon-Walk-and-Documentation-Capture.md",
+      "sectionPrefix": "CAPTUREASSERT-001 — Instrumentation and promised surfaces",
+      "sources": ["tests/e2e/icon-render.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Icon-Walk-and-Documentation-Capture.md",
+      "sectionPrefix": "CAPTUREASSERT-004 — Documentation screenshot driver",
+      "sources": ["tests/e2e/docs-screenshots.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Identity-and-Address-Action-Assertions.md",
+      "sectionPrefix": "RECORDACT-006 — Complete existing assertion matrix",
+      "sources": [
+        "tests/unit/features/address/address-actions-loadaddresses.test.ts",
+        "tests/unit/features/address/address-features.test.ts",
+        "tests/unit/features/address/autofill-action.test.ts",
+        "tests/unit/features/address/delete-undo-stale-guard.test.ts",
+        "tests/unit/features/address/inbox-export.test.ts",
+        "tests/unit/features/address/rmw-read-state.test.ts",
+        "tests/unit/features/identities/identity-actions-batch.test.ts",
+        "tests/unit/features/identities/identity-actions.test.ts",
+        "tests/unit/utils/array-utils.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Keyboard-and-Selection-Assertions.md",
+      "sectionPrefix": "KEYASSERT-001 — Shared button and checkbox",
+      "sources": [
+        "tests/unit/components/primitives/btn.test.ts",
+        "tests/unit/components/primitives/checkbox.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Keyboard-and-Selection-Assertions.md",
+      "sectionPrefix": "KEYASSERT-002 — Dropdown focus and active option",
+      "sources": ["tests/unit/components/primitives/dropdown.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Keyboard-and-Selection-Assertions.md",
+      "sectionPrefix": "KEYASSERT-003 — Global controller and Escape dispatch",
+      "sources": [
+        "tests/unit/components/layout/keyboard-tooltip.test.ts",
+        "tests/unit/features/keyboard-shortcuts/escape-tiers.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Keyboard-and-Selection-Assertions.md",
+      "sectionPrefix": "KEYASSERT-004 — Escape registry and tap/hold lifecycle",
+      "sources": [
+        "tests/unit/features/keyboard-shortcuts/escape-stack.test.ts",
+        "tests/unit/features/keyboard-shortcuts/shortcut-discovery.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Keyboard-and-Selection-Assertions.md",
+      "sectionPrefix": "KEYASSERT-005 — Selection vocabulary, registry and source wiring",
+      "sources": ["tests/unit/utils/selection-api.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Keyboard-Browser-Journey-Assertions.md",
+      "sectionPrefix": "KEYBROWSER-001 — Traversal and readiness helpers",
+      "sources": ["tests/e2e/keyboard-accessibility.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Locale-Artifact-and-Reference-Contracts.md",
+      "sectionPrefix": "LOCALEWIRE-001 — Key-shaped references and actual collection",
+      "sources": ["tests/unit/scripts/check-locale-key-references.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Locale-Artifact-and-Reference-Contracts.md",
+      "sectionPrefix": "LOCALEWIRE-003 — English mirroring preserves existing conflicts",
+      "sources": ["tests/unit/scripts/mirror-locales.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Locale-Artifact-and-Reference-Contracts.md",
+      "sectionPrefix": "LOCALEWIRE-004 — Browser/store mapping and deterministic artifacts",
+      "sources": ["tests/unit/scripts/generate-locale-messages.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Locale-Graph-and-Palette-Generation.md",
+      "sectionPrefix": "LOCALEGEN-004 — Static palettes versus runtime palettes",
+      "sources": ["tests/unit/utils/theme-generator.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Locale-Quality-and-Plural-Audits.md",
+      "sectionPrefix": "LOCALEGATE-001 — Curated concept vocabulary",
+      "sources": ["tests/unit/scripts/check-terminology-drift.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Locale-Quality-and-Plural-Audits.md",
+      "sectionPrefix": "LOCALEGATE-002 — Static pair discovery and keyed defaults",
+      "sources": ["tests/unit/scripts/check-plural-keys.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Locale-Quality-and-Plural-Audits.md",
+      "sectionPrefix": "LOCALEGATE-005 — Reconstruction acceptance",
+      "sources": ["tests/unit/utils/i18n-check.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Localization-Build-and-Fit.md",
+      "sectionPrefix": "Complete assertion files",
+      "sources": [
+        "tests/unit/scripts/packed-locales.test.ts",
+        "tests/unit/utils/i18n-fit-metrics.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Mail-Ingest-and-Remaining-Helper-Assertions.md",
+      "sectionPrefix": "INGESTASSERT-006 — Complete test ownership and acceptance",
+      "sources": [
+        "tests/unit/entrypoints/background/address/check-new-emails-h5.test.ts",
+        "tests/unit/entrypoints/background/address/email-storage-case-insensitive.test.ts",
+        "tests/unit/entrypoints/background/address/email-storage-rescan-lock.test.ts",
+        "tests/unit/entrypoints/background/address/email-storage-rescan.test.ts",
+        "tests/unit/entrypoints/background/address/email-storage-seen-loop.test.ts",
+        "tests/unit/features/address/promotional-email-detector.test.ts",
+        "tests/unit/features/demo/demo-latest-otp-freshness.test.ts",
+        "tests/unit/features/intelligence/autofill-address-selection.test.ts",
+        "tests/unit/features/intelligence/forget-references.test.ts",
+        "tests/unit/features/settings/email-preview-mode.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Mail-Workspace-and-Restore-Browser-Assertions.md",
+      "sectionPrefix": "WORKSPACEASSERT-001 — Conditional private backup audit",
+      "sources": ["tests/e2e/backup-import-local.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Mail-Workspace-and-Restore-Browser-Assertions.md",
+      "sectionPrefix": "WORKSPACEASSERT-002 — Basic lifecycle and broad extension smoke",
+      "sources": ["tests/e2e/extension.e2e.ts", "tests/web-demo/inbox-lifecycle.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Mail-Workspace-and-Restore-Browser-Assertions.md",
+      "sectionPrefix": "WORKSPACEASSERT-003 — Cross-page undo, badge and settings navigation",
+      "sources": [
+        "tests/e2e/shared-undo-generation.e2e.ts",
+        "tests/e2e/shortcut-settings-nav.e2e.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Mail-Workspace-and-Restore-Browser-Assertions.md",
+      "sectionPrefix": "WORKSPACEASSERT-004 — OTP copying and verification browsing",
+      "sources": ["tests/e2e/otp-auto-copy.e2e.ts", "tests/e2e/verification-history.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Mail-Workspace-and-Restore-Browser-Assertions.md",
+      "sectionPrefix": "WORKSPACEASSERT-005 — Message tabs and selection-driven reader collapse",
+      "sources": ["tests/e2e/message-tabs.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Mail-Workspace-and-Restore-Browser-Assertions.md",
+      "sectionPrefix": "WORKSPACEASSERT-006 — Related messages, clipboard policy and Organize handoffs",
+      "sources": ["tests/e2e/organize-address-ux.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Native-Browser-Glyph-and-Live-Test-Contracts.md",
+      "sectionPrefix": "NATIVEASSERT-002 — Production avatar geometry harness",
+      "sources": ["tests/e2e/avatar-geometry.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Native-Browser-Glyph-and-Live-Test-Contracts.md",
+      "sectionPrefix": "NATIVEASSERT-003 — WebKit geometry is a distinct verdict",
+      "sources": ["tests/e2e-webkit/avatar-geometry.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Native-Browser-Glyph-and-Live-Test-Contracts.md",
+      "sectionPrefix": "NATIVEASSERT-004 — Safari bundle engine smoke",
+      "sources": ["tests/e2e-webkit/safari-engine.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Native-Browser-Glyph-and-Live-Test-Contracts.md",
+      "sectionPrefix": "NATIVEASSERT-005 — Bounded live signup and authorization",
+      "sources": [
+        "tests/live/runsignup-signup.live.ts",
+        "tests/unit/e2e/runsignup-authorization.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-001 — Registry, repair and layout assertions",
+      "sources": ["tests/unit/utils/nav-layout.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-002 — Source wiring and geometry tests",
+      "sources": ["tests/unit/utils/fit-nav-pill.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-005 — Row/control model: exact arithmetic scope",
+      "sources": ["tests/unit/utils/row-surface.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-and-State-Model-Assertions.md",
+      "sectionPrefix": "NAVASSERT-006 — Mail row and avatar assertions",
+      "sources": ["tests/unit/utils/avatar-size.test.ts", "tests/unit/utils/mail-row-state.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-Menu-and-Dialog-Browser-Assertions.md",
+      "sectionPrefix": "GEOMETRYASSERT-001 — Sidebar expansion and navigation",
+      "sources": ["tests/e2e/nav-order.e2e.ts", "tests/e2e/sidebar-rail.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-Menu-and-Dialog-Browser-Assertions.md",
+      "sectionPrefix": "GEOMETRYASSERT-002 — Split layouts and deep links",
+      "sources": ["tests/e2e/split-deeplinks.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-Menu-and-Dialog-Browser-Assertions.md",
+      "sectionPrefix": "GEOMETRYASSERT-003 — Menus: sampled hit testing, not just z-index",
+      "sources": ["tests/e2e/menu-layering.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-Menu-and-Dialog-Browser-Assertions.md",
+      "sectionPrefix": "GEOMETRYASSERT-004 — Compact gutters and density capture",
+      "sources": ["tests/e2e/compact-gutters.e2e.ts", "tests/e2e/dialog-density.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Navigation-Menu-and-Dialog-Browser-Assertions.md",
+      "sectionPrefix": "GEOMETRYASSERT-005 — Polish cases and cross-page updates",
+      "sources": ["tests/e2e/mailbox-polish.e2e.ts", "tests/e2e/release-polish.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/OTP-Fill-Watcher-and-Submit-Guard-Assertions.md",
+      "sectionPrefix": "OTPASSERT-005 — All existing cases and evidence limits",
+      "sources": [
+        "tests/unit/entrypoints/content/autofill/submit-destination.test.ts",
+        "tests/unit/entrypoints/content/otp/multi-step-poll-gate.test.ts",
+        "tests/unit/entrypoints/content/otp/otp-handler.test.ts",
+        "tests/unit/entrypoints/content/otp/wait-otp-panel.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Provider-DSL-Mapping-and-MIME-Assertions.md",
+      "sectionPrefix": "DSLASSERT-007 — Every existing helper assertion mapped",
+      "sources": [
+        "tests/unit/utils/dsl/email-fetcher.test.ts",
+        "tests/unit/utils/email-fetcher.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Provider-HTTP-and-AI-Detection-Assertions.md",
+      "sectionPrefix": "MAILAI-004 — All46 provider test bodies and their oracles",
+      "sources": ["tests/unit/utils/email-service.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Provider-HTTP-and-AI-Detection-Assertions.md",
+      "sectionPrefix": "MAILAI-007 — All50 AI test bodies and limits",
+      "sources": ["tests/unit/entrypoints/background/parsing/ai-detection.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Provider-Vault-and-WebDAV-Integration-Assertions.md",
+      "sectionPrefix": "INTEGRATIONASSERT-001 — Provider lifecycle is a helper composition test",
+      "sources": ["tests/integration/provider-lifecycle.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Provider-Vault-and-WebDAV-Integration-Assertions.md",
+      "sectionPrefix": "INTEGRATIONASSERT-002 — Vault integration is cryptographic composition",
+      "sources": ["tests/integration/vault-state-machine.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Provider-Vault-and-WebDAV-Integration-Assertions.md",
+      "sectionPrefix": "INTEGRATIONASSERT-003 — WebDAV fake environment and settings",
+      "sources": ["tests/unit/features/backup/webdav-sync.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Runtime-Authorization-and-Handler-Assertions.md",
+      "sectionPrefix": "RUNTIMEASSERT-006 — Complete source assertion ownership",
+      "sources": [
+        "tests/unit/entrypoints/background/runtime/check-emails-bulk.test.ts",
+        "tests/unit/entrypoints/background/runtime/crypto-oracle-gate.test.ts",
+        "tests/unit/entrypoints/background/runtime/hard-reset-flag.test.ts",
+        "tests/unit/entrypoints/background/runtime/message-handler-allowlist.test.ts",
+        "tests/unit/entrypoints/background/runtime/message-handler-domain.test.ts",
+        "tests/unit/entrypoints/background/runtime/message-handler-mint-order.test.ts",
+        "tests/unit/entrypoints/background/runtime/message-handler-retention.test.ts",
+        "tests/unit/entrypoints/background/runtime/message-handler-save-login.test.ts",
+        "tests/unit/entrypoints/background/runtime/message-handler-sender-gate.test.ts",
+        "tests/unit/entrypoints/background/runtime/message-handler.test.ts",
+        "tests/unit/entrypoints/background/runtime/session-credentials-gate.test.ts",
+        "tests/unit/entrypoints/background/runtime/storage-via-bg-allowlist.test.ts",
+        "tests/unit/entrypoints/background/runtime/webmcp-tool-context.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Source-Discovery-and-Classification.md",
+      "sectionPrefix": "SCANHELP-005 — Complete file-discovery assertion map",
+      "sources": ["tests/unit/scripts/source-files.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Source-Discovery-and-Classification.md",
+      "sectionPrefix": "SCANHELP-006 — Complete classifier assertion map and wiring limits",
+      "sources": ["tests/unit/scripts/source-lexer.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Storage-Cache-and-Undo-Audits.md",
+      "sectionPrefix": "STORECHECK-001 — Shared undo registration recognition",
+      "sources": ["tests/unit/scripts/check-undo-guards.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Storage-Cache-and-Undo-Audits.md",
+      "sectionPrefix": "STORECHECK-002 — Module cache candidates and evidence",
+      "sources": ["tests/unit/scripts/check-stale-caches.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Storage-Cache-and-Undo-Audits.md",
+      "sectionPrefix": "STORECHECK-003 — Whole-key read/derived/write detector",
+      "sources": ["tests/unit/scripts/check-storage-rmw.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Storage-Cache-and-Undo-Audits.md",
+      "sectionPrefix": "STORECHECK-005 — Namespace verdict and actual coverage",
+      "sources": ["tests/unit/scripts/check-storage-namespace-drift.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Storage-Cache-and-Undo-Audits.md",
+      "sectionPrefix": "STORECHECK-007 — Inline suppression inventory",
+      "sources": ["tests/unit/scripts/check-suppressions.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertion links — mail helpers and library dialogs",
+      "sources": [
+        "tests/unit/components/primitives/avatar.test.ts",
+        "tests/unit/features/attachments/attachment-library.test.ts",
+        "tests/unit/utils/default-avatar.test.ts",
+        "tests/unit/utils/dom-guard.test.ts",
+        "tests/unit/utils/email-links.test.ts",
+        "tests/unit/utils/log-redaction.test.ts",
+        "tests/unit/utils/otp-auto-copy.test.ts",
+        "tests/unit/utils/otp-magic-expiry.test.ts",
+        "tests/unit/utils/print-email.test.ts",
+        "tests/unit/utils/sender-avatars.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertion links — navigation and feedback",
+      "sources": [
+        "tests/unit/components/feedback/toast-focus.test.ts",
+        "tests/unit/features/address/message-tabs.test.ts",
+        "tests/unit/utils/more-menu-layout.test.ts",
+        "tests/unit/utils/toastStore.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertion links — supplementary helpers",
+      "sources": [
+        "tests/unit/features/address/archived-overflow.test.ts",
+        "tests/unit/features/address/reauthenticate-address.test.ts",
+        "tests/unit/features/intelligence/dry-run.test.ts",
+        "tests/unit/utils/color-utils.test.ts",
+        "tests/unit/utils/decode-html-entities.test.ts",
+        "tests/unit/utils/dialog-density.test.ts",
+        "tests/unit/utils/email-threads.test.ts",
+        "tests/unit/utils/fit-label-font.test.ts",
+        "tests/unit/utils/gesture-selection.test.ts",
+        "tests/unit/utils/instance-manager.test.ts",
+        "tests/unit/utils/keyboard-reorder.test.ts",
+        "tests/unit/utils/marquee-settings.test.ts",
+        "tests/unit/utils/optical-center.test.ts",
+        "tests/unit/utils/provider-validation.test.ts",
+        "tests/unit/utils/pull-to-refresh.test.ts",
+        "tests/unit/utils/resize-observer.test.ts",
+        "tests/unit/utils/scroll-gutters.test.ts",
+        "tests/unit/utils/selection-keyboard.test.ts",
+        "tests/unit/utils/selection-row-cursor.test.ts",
+        "tests/unit/utils/virtual-list.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — activity accounting and recovery",
+      "sources": [
+        "tests/e2e/activity-explorer.e2e.ts",
+        "tests/e2e/analytics-performance.e2e.ts",
+        "tests/unit/features/analytics/analytics-actions.test.ts",
+        "tests/unit/features/dialog-visit-observer.test.ts",
+        "tests/unit/utils/action-history.test.ts",
+        "tests/unit/utils/activity-history.test.ts",
+        "tests/unit/utils/activity-tracker.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — attachment and related-message libraries",
+      "sources": [
+        "tests/e2e/attachment-library.e2e.ts",
+        "tests/e2e/selected-features.e2e.ts",
+        "tests/unit/features/login-info/related-messages.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — automation rules and deadlines",
+      "sources": [
+        "tests/unit/entrypoints/background/address/email-storage-mailbox-rules.test.ts",
+        "tests/unit/features/address/mailbox-rule-validation.test.ts",
+        "tests/unit/features/address/mailbox-rules.test.ts",
+        "tests/unit/features/intelligence/site-rules.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — clipboard lifecycle",
+      "sources": [
+        "tests/unit/entrypoints/background/runtime/copy-to-clipboard-gate.test.ts",
+        "tests/unit/utils/clipboard-controls.test.ts",
+        "tests/unit/utils/clipboard-purge-queue.test.ts",
+        "tests/unit/utils/clipboard-purge-status.test.ts",
+        "tests/unit/utils/clipboard.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — CSV, archive compatibility and cross-flow undo",
+      "sources": [
+        "tests/unit/features/archived-mail/archived-actions.test.ts",
+        "tests/unit/utils/csv-export.test.ts",
+        "tests/unit/utils/storage-undo-generation-cross-flow.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — field planning and smart preferences",
+      "sources": [
+        "tests/unit/entrypoints/content/autofill/autofill-preview-targets.test.ts",
+        "tests/unit/features/intelligence/a11y-fields.test.ts",
+        "tests/unit/features/intelligence/blocklist-learn.test.ts",
+        "tests/unit/features/intelligence/conflict-regexes.test.ts",
+        "tests/unit/features/intelligence/smart-settings.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — generated values, scoped passwords and authenticators",
+      "sources": [
+        "tests/unit/entrypoints/background/runtime/decrypt-stored-custom-password.test.ts",
+        "tests/unit/entrypoints/content/autofill/form-filler-names.test.ts",
+        "tests/unit/entrypoints/content/shared/storage-reads.test.ts",
+        "tests/unit/features/intelligence/dob-format.test.ts",
+        "tests/unit/features/intelligence/password-rules.test.ts",
+        "tests/unit/utils/secure-random.test.ts",
+        "tests/unit/utils/totp.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — host DOM and saved-login continuation",
+      "sources": [
+        "tests/unit/entrypoints/background/address/otp-broadcast.test.ts",
+        "tests/unit/entrypoints/content/autofill/challenge-detector.test.ts",
+        "tests/unit/entrypoints/content/autofill/fillable.test.ts",
+        "tests/unit/entrypoints/content/autofill/username-recovery-model.test.ts",
+        "tests/unit/entrypoints/content/dom/tooltip.test.ts",
+        "tests/unit/entrypoints/content/otp/otp-code.test.ts",
+        "tests/unit/entrypoints/content/otp/otp-recipient.test.ts",
+        "tests/unit/features/login-info/login-auditor.test.ts",
+        "tests/unit/features/login-info/login-replay.test.ts",
+        "tests/unit/features/login-info/policy-review.test.ts",
+        "tests/unit/features/login-info/saved-login-credentials.test.ts",
+        "tests/unit/utils/anchored-flyout.test.ts",
+        "tests/unit/utils/content-message-guard.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — labels and address display order",
+      "sources": [
+        "tests/unit/features/address/address-list-order.test.ts",
+        "tests/unit/utils/email-label-catalog.test.ts",
+        "tests/unit/utils/email-labels-store-recovery.test.ts",
+        "tests/unit/utils/email/email-label-key.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — locks, storage retries and shared reads",
+      "sources": [
+        "tests/unit/entrypoints/background/runtime/read-coalescer.test.ts",
+        "tests/unit/utils/mutex-coalescer.test.ts",
+        "tests/unit/utils/mutex.test.ts",
+        "tests/unit/utils/perf/coalescer-stats.test.ts",
+        "tests/unit/utils/storage-write-retry.test.ts",
+        "tests/unit/utils/storage-write-wiring.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — maintenance, retention and snapshots",
+      "sources": [
+        "tests/unit/features/address/email-storage-cleanup.test.ts",
+        "tests/unit/utils/email-retention-days.test.ts",
+        "tests/unit/utils/email-storage-keys.test.ts",
+        "tests/unit/utils/storage-hygiene.test.ts",
+        "tests/unit/utils/storage-import-undo.test.ts",
+        "tests/unit/utils/storage-snapshot.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — navigation, preparation and search",
+      "sources": [
+        "tests/unit/entrypoints/background/runtime/return-to-form-handoff.test.ts",
+        "tests/unit/features/address/email-filters.test.ts",
+        "tests/unit/features/address/use-email-filters.test.ts",
+        "tests/unit/features/navigation/view-handoff.test.ts",
+        "tests/unit/utils/search-shortcuts.test.ts",
+        "tests/unit/utils/storage-write-migration.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — network probes, redirects and provider errors",
+      "sources": [
+        "tests/unit/utils/email-service-redirect.test.ts",
+        "tests/unit/utils/email-service-skipdns.test.ts",
+        "tests/unit/utils/instance-validation.test.ts",
+        "tests/unit/utils/ping-service.test.ts",
+        "tests/unit/utils/safe-fetch-redirect-hygiene.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — polling, expiry and lifecycle batches",
+      "sources": [
+        "tests/unit/entrypoints/background/address/periodic-priority.test.ts",
+        "tests/unit/features/address/auto-renew-backfill.test.ts",
+        "tests/unit/utils/provider-expiry.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — routing, wizard and signup outcomes",
+      "sources": [
+        "tests/unit/features/intelligence/freshness.test.ts",
+        "tests/unit/features/intelligence/identity-router.test.ts",
+        "tests/unit/features/intelligence/intelligence.test.ts",
+        "tests/unit/features/intelligence/signup-attempts.test.ts",
+        "tests/unit/features/intelligence/signup-page.test.ts",
+        "tests/unit/features/intelligence/submit-action.test.ts",
+        "tests/unit/features/intelligence/wizard-session.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — tag identity, persistence and dialog",
+      "sources": [
+        "tests/unit/components/dialogs/tag-dialog-swatch.test.ts",
+        "tests/unit/entrypoints/background/runtime/tag-color-fanout.test.ts",
+        "tests/unit/ui/blocks/layout/use-address-tags.test.ts",
+        "tests/unit/utils/address-tags.test.ts",
+        "tests/unit/utils/tag-pill-fit.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — username and email recovery",
+      "sources": [
+        "tests/unit/entrypoints/background/credentials/username-recovery.test.ts",
+        "tests/unit/entrypoints/background/runtime/username-recovery-sender.test.ts",
+        "tests/unit/entrypoints/content/disposable/chip-blur.test.ts",
+        "tests/unit/entrypoints/content/disposable/corrupt-storage.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Testing-Specification.md",
+      "sectionPrefix": "Reviewed existing assertions — verification records and provider metadata",
+      "sources": [
+        "tests/unit/features/address/verification-items.test.ts",
+        "tests/unit/features/address/verification-policy.test.ts",
+        "tests/unit/utils/otp-code.test.ts",
+        "tests/unit/utils/provider-instance.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Text-Localization-Audit.md",
+      "sectionPrefix": "User-facing text source audit",
+      "sources": ["tests/unit/scripts/check-hardcoded-english.test.ts"]
+    },
+    {
+      "owner": "04-engineering/UI-and-Storage-Contract-Assertions.md",
+      "sectionPrefix": "UIASSERT-001 — Tier tables and two different gap formulas",
+      "sources": [
+        "tests/unit/utils/action-btn-gap.test.ts",
+        "tests/unit/utils/action-btn-tiers.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/UI-and-Storage-Contract-Assertions.md",
+      "sectionPrefix": "UIASSERT-002 — Shared group/state layer and arithmetic contrast",
+      "sources": ["tests/unit/utils/button-group-colors.test.ts"]
+    },
+    {
+      "owner": "04-engineering/UI-and-Storage-Contract-Assertions.md",
+      "sectionPrefix": "UIASSERT-003 — Theme helper and floating-nav contrast model",
+      "sources": ["tests/unit/utils/nav-selection-contrast.test.ts"]
+    },
+    {
+      "owner": "04-engineering/UI-and-Storage-Contract-Assertions.md",
+      "sectionPrefix": "UIASSERT-004 — Density normalization and record validation",
+      "sources": [
+        "tests/unit/utils/persisted-record-validation.test.ts",
+        "tests/unit/utils/ui-density.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/UI-and-Storage-Contract-Assertions.md",
+      "sectionPrefix": "UIASSERT-005 — HTML preference mirror is not sanitizer execution",
+      "sources": ["tests/unit/utils/html-rendering-settings.test.ts"]
+    },
+    {
+      "owner": "04-engineering/UI-and-Storage-Contract-Assertions.md",
+      "sectionPrefix": "UIASSERT-006 — Re-export identity and blocklist behavior",
+      "sources": ["tests/unit/utils/autofill-blocklist-reexport.test.ts"]
+    },
+    {
+      "owner": "04-engineering/UI-Source-Audit-Contracts.md",
+      "sectionPrefix": "UISCAN-001 — Typography discovery and three predicates",
+      "sources": ["tests/unit/scripts/check-ui-typography.test.ts"]
+    },
+    {
+      "owner": "04-engineering/UI-Source-Audit-Contracts.md",
+      "sectionPrefix": "UISCAN-003 — Avatar tier source checks",
+      "sources": ["tests/unit/scripts/check-avatar-sizes.test.ts"]
+    },
+    {
+      "owner": "04-engineering/UI-Source-Audit-Contracts.md",
+      "sectionPrefix": "UISCAN-004 — Hover/pressed presence and optional rewriting",
+      "sources": ["tests/unit/scripts/check-state-layers.test.ts"]
+    },
+    {
+      "owner": "04-engineering/UI-Source-Audit-Contracts.md",
+      "sectionPrefix": "UISCAN-005 — Positioned decorative pseudo scan",
+      "sources": ["tests/unit/scripts/check-pseudo-overlays.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-008 — Blocklist assertions are narrower than authorization",
+      "sources": ["tests/unit/utils/autofill-blocklist.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Validation-Preferences-and-Leaf-Assertions.md",
+      "sectionPrefix": "LEAFASSERT-010 — Complete assertion ownership and evidence limits",
+      "sources": [
+        "tests/unit/entrypoints/content/dom/positioning.test.ts",
+        "tests/unit/entrypoints/content/shared/address-liveness.test.ts",
+        "tests/unit/features/intelligence/inbox-lifecycle.test.ts",
+        "tests/unit/ui/fab-action-store.test.ts",
+        "tests/unit/ui/tabs-sidebar-store.test.ts",
+        "tests/unit/ui/view-header-store.test.ts",
+        "tests/unit/utils/address-status.test.ts",
+        "tests/unit/utils/avatar-initials.test.ts",
+        "tests/unit/utils/iconMapping.test.ts",
+        "tests/unit/utils/stored-prefs-sync.test.ts",
+        "tests/unit/utils/validation.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/Vocabulary-Carrier-and-Table-Audit.md",
+      "sectionPrefix": "Shared vocabulary carrier and table audit",
+      "sources": ["tests/unit/scripts/check-vocabulary-fields.test.ts"]
+    },
+    {
+      "owner": "04-engineering/Web-Demo-and-Browser-Identity-Assertions.md",
+      "sectionPrefix": "DEMOBROWSER-001 — Website case matrix and actual oracle",
+      "sources": ["tests/web-demo/workspace.e2e.ts"]
+    },
+    {
+      "owner": "04-engineering/Web-Demo-and-Browser-Identity-Assertions.md",
+      "sectionPrefix": "DEMOBROWSER-005 — Fourteen unit bodies: static parity and mocked injection",
+      "sources": [
+        "tests/unit/entrypoints/background/apply-user-agent-spoof.test.ts",
+        "tests/unit/entrypoints/entrypoint-parity.test.ts",
+        "tests/unit/utils/user-agent.test.ts"
+      ]
+    },
+    {
+      "owner": "04-engineering/WebMCP-Tool-Assertion-Boundaries.md",
+      "sectionPrefix": "TOOLASSERT-005 — Complete group ledger",
+      "sources": ["tests/unit/entrypoints/background/webmcp/webmcp-tools.test.ts"]
+    }
+  ]
+}

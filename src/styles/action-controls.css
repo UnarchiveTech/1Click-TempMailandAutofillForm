@@ -1,6 +1,11 @@
 /* Shared state layers for action buttons. Paint over the container with its
  * own ink; changing opacity or brightness would also alter the icon and label.
  * Geometry stays with each component and the responsive action-row fitter. */
+.md-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
 .md-action:not(:disabled):not([aria-disabled="true"]):hover {
   background-image: linear-gradient(
     color-mix(in srgb, currentColor 8%, transparent),
@@ -13,11 +18,6 @@
     color-mix(in srgb, currentColor 12%, transparent),
     color-mix(in srgb, currentColor 12%, transparent)
   );
-}
-
-.md-action:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
 }
 
 /* Native inputs own activation; their adjacent, decorative state disc supplies
@@ -48,6 +48,13 @@
 }
 .md-choice-input[type="checkbox"]:not(:disabled):checked:active + .md-choice-state {
   background-color: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
+}
+
+/* Preserve native locale ordering and calendar controls; capitalize empty
+   day/month/year segments in engines that expose them through inherited text. */
+input[type="date"],
+input[type="date"]::-webkit-datetime-edit {
+  text-transform: uppercase;
 }
 
 @media (prefers-reduced-motion: reduce) {

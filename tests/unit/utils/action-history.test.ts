@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { readTestMailbox } from '../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -94,7 +95,9 @@ describe('action-history revertLastAction', () => {
 
     expect(await revertLastAction(mockBrowser as never)).toBe(true);
 
-    expect(localStore.storedEmailsByAddress_a1).toEqual([email('m1', 'one@example.test')]);
+    expect(await readTestMailbox(localStore, 'storedEmailsByAddress_a1')).toEqual([
+      email('m1', 'one@example.test'),
+    ]);
     const metadata = (localStore.emailStorageMetadata as Record<string, Record<string, number>>).a1;
     expect(metadata).toMatchObject({ messageCount: 1, unreadCount: 0 });
   });

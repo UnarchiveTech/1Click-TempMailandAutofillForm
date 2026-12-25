@@ -83,9 +83,8 @@ export async function getPasswordToFill(
   // and it exposes only whether one EXISTS - never the ciphertext.
   const passwordSettings = await readPasswordSettings();
   if (passwordSettings.useCustom && passwordSettings.hasCustomPassword) {
-    // Storage-scoped: the background resolves the stored value itself - legacy
-    // plaintext is returned unchanged, ciphertext-shaped values are decrypted
-    // there. It throws when the vault is locked or decryption genuinely fails,
+    // Storage-scoped: the background authenticates and decrypts the stored value.
+    // It throws when the vault is locked or decryption fails,
     // so callers surface the vault-locked chip instead of ever falling back to
     // the raw stored blob (which would be ciphertext) in a page.
     return await decryptStoredCustomPasswordViaBg('passwordSettings');
@@ -2168,6 +2167,7 @@ export async function fillSignupForm(
             type: 'createAddressWithGesture',
             // No hardcoded provider: background resolves configured default when unset.
             provider: selectedProvider,
+            identityId: (effectiveIdentity as Identity | null | undefined)?.id,
           })) as {
             success?: boolean;
             address?: string;

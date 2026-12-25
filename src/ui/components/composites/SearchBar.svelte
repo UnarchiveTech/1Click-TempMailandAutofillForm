@@ -9,6 +9,8 @@ export type SearchShortcut = {
   prefix: string;
   label: string;
   description: string;
+  /** Full token for a predefined choice in this filter group. */
+  token?: string;
   /** Optional grouping for the shortcuts panel - 'exclude' entries render under
    * a dedicated "Exclude" section with error-tinted chips. Anything else is
    * treated as a regular (include) shortcut. */
@@ -26,6 +28,7 @@ export type SearchBarResult = {
 </script>
 
 <script lang="ts">
+import { useReducedMotion } from '@/utils/ui/reduced-motion.svelte.js';
 /**
  * Unified SearchBar component combining search input, search history chips,
  * animated rotating placeholders, voice search, and shortcuts panel.
@@ -42,6 +45,7 @@ import { logWarn } from '@/utils/logger.js';
 import { toastStore } from '@/utils/ui/toastStore.js';
 import { browser } from 'wxt/browser';
 import Icon from '@/ui/components/icons/Icon.svelte';
+import ScopedSearchFilters from '@/ui/components/composites/ScopedSearchFilters.svelte';
 import {
   getSearchHistory,
   pushSearchHistory,
@@ -50,6 +54,8 @@ import {
 
 let {
   scope = 'default',
+  refinements: presetRefinements,
+  onApplyRefinements,
   value = $bindable(''),
   placeholder = undefined as string | undefined,
   ariaLabel = undefined as string | undefined,
@@ -58,6 +64,7 @@ let {
   inputClass = '',
   onChange = (_v: string) => {},
   onFocus = () => {},
+  onActivate,
   onBlur = () => {},
   onSubmit = (_v: string) => {},
   trailing = undefined as Snippet | undefined,
@@ -76,6 +83,8 @@ let {
   resultTrailing = undefined as Snippet<[SearchBarResult]> | undefined,
 }: {
   scope?: string;
+  refinements?: string;
+  onApplyRefinements?: (refinements?: string) => void;
   value?: string;
   placeholder?: string;
   ariaLabel?: string;
@@ -84,6 +93,7 @@ let {
   inputClass?: string;
   onChange?: (v: string) => void;
   onFocus?: () => void;
+  onActivate?: () => void;
   onBlur?: () => void;
   onSubmit?: (v: string) => void;
   trailing?: Snippet;
@@ -459,10 +469,13 @@ function colon(prefix: string): string {
   return prefix.endsWith(':') ? prefix : `${prefix}:`;
 }
 
-function applyShortcut(prefix: string) {
+function applyShortcut(prefix: string, token?: string) {
   shortcutsOpen = false;
   const p = colon(prefix);
-  if (!value || value === '/') {
+  if (token) {
+    const terms = value.trim().split(/\s+/).filter((term) => term && term !== '/' && !term.toLowerCase().startsWith(p));
+    value = [...terms, token].join(' ');
+  } else if (!value || value === '/') {
     value = p;
   } else if (!value.toLowerCase().includes(p.toLowerCase())) {
     value = `${value.trim()} ${p}`;
@@ -478,7 +491,7 @@ const placeholderTargets = $derived(
   animatedPlaceholders.filter((target: string) => target.length > 0)
 );
 const displayPlaceholder = $derived(
-  value?.trim() || placeholderTargets.length > 0 ? '' : (placeholder ?? $t('common.search'))
+  value?.trim() || placeholderTargets.length > 0 ? '' : listening ? $t('searchPlaceholder.speak') : (placeholder ?? $t('common.search'))
 );
 const resolvedAriaLabel = $derived(ariaLabel ?? $t('common.search'));
 
@@ -490,7 +503,9 @@ let animPhase = $state<'enter' | 'hold' | 'exit'>('enter');
 
 const placeholderFrame = $derived.by(() => {
   const marker = '\uFFFC';
-  const sentence = $t('searchPlaceholder.template', { values: { target: marker } });
+  const sentence = listening
+    ? $t('searchPlaceholder.speakTemplate', { values: { target: marker } })
+    : $t('searchPlaceholder.template', { values: { target: marker } });
   const index = sentence.indexOf(marker);
   return {
     prefix: index < 0 ? '' : sentence.slice(0, index),
@@ -499,16 +514,34 @@ const placeholderFrame = $derived.by(() => {
 });
 // The animation parks while the field is focused (the caret should not move
 // under the user's eye) and whenever the OS asks for reduced motion.
-let reducedMotion = $state(false);
+const motionPreference = useReducedMotion();
+const reducedMotion = $derived(motionPreference.enabled);
+let pageVisible = $state(true);
+let placeholderVisible = $state(true);
+
+// A search field below the fold or in a retained, hidden workspace needs no
+// rotating-hint timer. Resume the same animation when its control is visible.
+$effect(() => {
+  const root = inputEl;
+  if (!root || !placeholderTargets.length || typeof IntersectionObserver === 'undefined') {
+    placeholderVisible = true;
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => {
+    const entry = entries.find((item) => item.target === root);
+    if (entry) placeholderVisible = entry.isIntersecting;
+  });
+  observer.observe(root);
+  return () => observer.disconnect();
+});
 
 onMount(() => {
-  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-  reducedMotion = mq.matches;
-  const onMqChange = (e: MediaQueryListEvent) => {
-    reducedMotion = e.matches;
+  const onVisibilityChange = () => { pageVisible = !document.hidden; };
+  onVisibilityChange();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
   };
-  mq.addEventListener('change', onMqChange);
-  return () => mq.removeEventListener('change', onMqChange);
 });
 
 // A locale change or a new target list must not leave an index from the old list.
@@ -522,7 +555,7 @@ $effect(() => {
   // Park the animation while the field is focused or the OS asks for reduced
   // motion: hold the current word fully visible (no motion next to the caret,
   // no timer churn) and resume with a fresh enter on unpause.
-  if (focused || reducedMotion) {
+  if (focused || reducedMotion || !pageVisible || !placeholderVisible) {
     untrack(() => {
       animPhase = 'hold';
     });
@@ -588,6 +621,7 @@ $effect(() => {
           value={value}
           oninput={handleInput}
           onfocus={handleFocus}
+          onclick={onActivate}
           onblur={handleBlur}
           onkeydown={handleInputKeydown}
         />
@@ -635,6 +669,7 @@ $effect(() => {
                 ? $t('inbox.voiceListening')
                 : $t('inbox.voiceSearchTooltip')}
               aria-label={$t('inbox.voiceSearch')}
+              aria-pressed={listening}
               onclick={(e) => {
                 e.stopPropagation();
                 startVoiceSearch();
@@ -668,6 +703,7 @@ $effect(() => {
           value={value}
           oninput={handleInput}
           onfocus={handleFocus}
+          onclick={onActivate}
           onblur={handleBlur}
           onkeydown={handleInputKeydown}
         />
@@ -775,15 +811,15 @@ $effect(() => {
           <span>{$t('inbox.searchFilterShortcuts')}</span>
           <span class="text-md-on-surface-variant/50 font-normal">{$t('inbox.searchFilterHint')}</span>
         </div>
-        {#each includeShortcuts as sc (sc.prefix)}
+        {#each includeShortcuts as sc (sc.token ?? sc.prefix)}
           <button
             type="button"
             class="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-md-primary/15 active:bg-md-primary/35 text-start transition-colors cursor-pointer group"
-            onclick={() => applyShortcut(sc.prefix)}
+            onclick={() => applyShortcut(sc.prefix, sc.token)}
           >
             <div class="flex items-center gap-2 min-w-0">
               <span class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-md-primary/20 text-md-primary group-hover:bg-md-primary group-hover:text-md-on-primary transition-colors">
-                {colon(sc.prefix)}
+                {sc.token ?? colon(sc.prefix)}
               </span>
               <span class="text-sm font-medium text-md-on-surface truncate">{sc.label}</span>
             </div>
@@ -798,15 +834,15 @@ $effect(() => {
             <Icon name="close" class="w-3 h-3" />
             {$t('inbox.searchShortcut.excludeGroup')}
           </div>
-          {#each excludeShortcuts as sc (sc.prefix)}
+          {#each excludeShortcuts as sc (sc.token ?? sc.prefix)}
             <button
               type="button"
               class="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-md-error/15 active:bg-md-error/35 text-start transition-colors cursor-pointer group"
-              onclick={() => applyShortcut(sc.prefix)}
+              onclick={() => applyShortcut(sc.prefix, sc.token)}
             >
               <div class="flex items-center gap-2 min-w-0">
                 <span class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-md-error/15 text-md-error group-hover:bg-md-error group-hover:text-md-on-error transition-colors">
-                  {colon(sc.prefix)}
+                  {sc.token ?? colon(sc.prefix)}
                 </span>
                 <span class="text-sm font-medium text-md-on-surface truncate">{sc.label}</span>
               </div>
@@ -826,6 +862,11 @@ $effect(() => {
     {/if}
   </div>
 
+  {#if scope !== 'default' && scope !== 'inbox' && scope !== 'settings' && scope !== 'constants'}
+    {#key scope}
+      <ScopedSearchFilters {scope} query={value} refinements={presetRefinements} onApply={(filter) => { value = filter.query; onChange(filter.query); onApplyRefinements?.(filter.refinements); }} />
+    {/key}
+  {/if}
   {#if filterControl}
     <div class="shrink-0 flex items-center">
       {@render filterControl()}
@@ -855,16 +896,15 @@ $effect(() => {
           {#each placeholderTargets as word, i (i)}
             {#if i === animIdx}
               <span
-                class="flex h-full min-w-0 items-center transition-all duration-300"
+                class="flex h-full min-w-0 items-center transition-[transform,opacity] duration-300"
                 style="transform: translateY({animPhase === 'enter' ? '20px' : animPhase === 'exit' ? '-20px' : '0'}); opacity: {animPhase === 'hold' ? '1' : '0'};"
               >
                 <!-- Hold emphasis: the word arrives at the prefix's dim tone and
                      brightens over the first 700ms of the 2000ms hold - a soft
                      fade-in pop once it is stationary, not during the slide. -->
                 <span
-                  class="truncate w-full text-sm transition-colors duration-700 {animPhase === 'hold'
-                    ? 'text-md-on-surface-variant/75'
-                    : 'text-md-on-surface-variant/40'}"
+                  class="truncate w-full text-sm text-md-on-surface-variant transition-opacity duration-700"
+                  style:opacity={animPhase === 'hold' ? 0.75 : 0.4}
                 >{word}</span>
               </span>
             {/if}

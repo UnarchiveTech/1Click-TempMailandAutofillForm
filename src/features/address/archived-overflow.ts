@@ -17,6 +17,7 @@ import {
   setAddresses,
   setArchivedAddressOverflow,
 } from '@/utils/storage/storage-keys.js';
+import { markAddressMutation } from '@/utils/storage/undo-generation.js';
 
 /**
  * Restore one evicted archived-inbox record from the overflow list back into
@@ -30,6 +31,7 @@ export async function restoreArchivedOverflowAddress(addressId: string): Promise
     const idx = overflow.findIndex((record) => record.id === addressId);
     if (idx === -1) return;
     const [record] = overflow.splice(idx, 1);
+    await markAddressMutation();
 
     // Bring the Offline Saved history back into the live bag, then re-add the
     // record as active so renew / expiry / archive flows apply from here on.

@@ -1,0 +1,78 @@
+{
+  "date": "2026-10-23",
+  "scope": "REQ-SDN-001 through REQ-SDN-007",
+  "bun": "1.4.3 portable in ignored .wxt/tools",
+  "typecheck": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "scopedBiome": {
+    "files": 20,
+    "result": "passed"
+  },
+  "builds": ["chrome-mv3", "firefox-mv3", "safari-mv3"],
+  "unit": {
+    "initial": {
+      "passed": 3623,
+      "failed": 0,
+      "files": 333
+    },
+    "finalRepeat": {
+      "passed": 3622,
+      "failed": 1,
+      "failure": "tests/unit/utils/vault-rotate.test.ts: full rotation, fresh-lock verification and subsequent decryption"
+    },
+    "isolatedFailureRerun": {
+      "passed": 10,
+      "failed": 0
+    },
+    "status": "intermittent failure unresolved; final full suite not green"
+  },
+  "browser": {
+    "nativeChromium": {
+      "passed": 7,
+      "failed": 0
+    },
+    "enginePreviews": {
+      "passed": 21,
+      "failed": 0,
+      "engines": ["Chromium", "Firefox", "WebKit"]
+    },
+    "limits": [
+      "HTML5 events dispatched with DataTransfer; native OS drag rendering not asserted",
+      "Preview engines do not certify installed Firefox/Safari extension UI",
+      "OS notification options are asserted; physical sound and OS renderer not tested"
+    ]
+  },
+  "audit": {
+    "passed": 27,
+    "total": 28,
+    "failedGate": "bun run check",
+    "biome": {
+      "format": 191,
+      "markdown": 185,
+      "yaml": 6,
+      "lintWarnings": 11
+    },
+    "status": "not green"
+  },
+  "screenshots": {
+    "viewport": {
+      "width": 360,
+      "height": 640
+    },
+    "source": "native built Chromium extension with isolated demo data",
+    "sha256": {
+      "address-drag-tags.png": "5ecf14b4c68feb137e4896bd1e7bb3e6691fc25732fbca7357abc6f7edc3ded8",
+      "drawer-direct-tag-dialog.png": "958132f14c50d74e7d232c9af21d8ca15c1f611f55f49d6e12b0b50356ebfbc9",
+      "identity-filter-results-360.png": "0848412423334090cd761ff1f50318ea40636bab57bce85fd4df5636e4ca8de5",
+      "identity-filters-360.png": "6dce1a83d814f28671ee9ca225c8b35f822970ae61c6cb922dd221033f2bdbaf",
+      "notification-controls-360.png": "de86943e209357ee0def68deb6835344653a3384d312a971d3303165d7857d6e"
+    }
+  },
+  "preservation": {
+    "staged": false,
+    "committed": false,
+    "preexistingChangesRetained": true
+  }
+}

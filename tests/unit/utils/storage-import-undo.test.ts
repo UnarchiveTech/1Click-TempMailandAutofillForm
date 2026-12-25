@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { readTestMailbox } from '../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -104,6 +105,46 @@ describe('replace-import undo snapshot', () => {
     expect(snap.activeAddressId).toBe(ID_LIVE_A);
   });
 
+  test('record-format snapshots survive collection of every original physical record', async () => {
+    seedPreImportState();
+    const { commitMailboxPatch } = await import('@/utils/storage/mailbox-record-storage.js');
+    const keys = [
+      `storedEmailsByAddress_${ID_LIVE_A}`,
+      `archivedEmailsByAddress_${ID_LIVE_B}`,
+      `archivedEmailsByAddress_${ID_OVERFLOW}`,
+    ];
+    await commitMailboxPatch(
+      {
+        get: mockBrowser.storage.local.get,
+        set: async (items) => {
+          await mockBrowser.storage.local.set(items);
+        },
+        remove: mockBrowser.storage.local.remove,
+      },
+      Object.fromEntries(keys.map((key) => [key, localStore[key]]))
+    );
+    const snapshot = await captureImportUndoSnapshot(mockBrowser as never);
+    expect(Array.isArray(snapshot.storedEmailsById?.[ID_LIVE_A])).toBe(true);
+    for (const key of Object.keys(localStore))
+      if (key.startsWith('emailRecord_v2_') || keys.includes(key)) delete localStore[key];
+    await restoreImportUndoSnapshot(mockBrowser as never, snapshot);
+    expect((await readTestMailbox(localStore, keys[0]))[0].id).toBe('m1');
+    expect(await readTestMailbox(localStore, keys[1])).toHaveLength(1);
+    expect(await readTestMailbox(localStore, keys[2])).toHaveLength(1);
+  });
+
+  test('undo clears a side that was originally absent on a retained mailbox ID', async () => {
+    seedPreImportState();
+    const snapshot = await captureImportUndoSnapshot(mockBrowser as never);
+    const active = `storedEmailsByAddress_${ID_LIVE_B}`;
+    localStore[active] = [{ id: 'import-added', received_at: 1 }];
+    await restoreImportUndoSnapshot(mockBrowser as never, snapshot);
+    expect(await readTestMailbox(localStore, active)).toEqual([]);
+    expect(await readTestMailbox(localStore, `archivedEmailsByAddress_${ID_LIVE_B}`)).toHaveLength(
+      1
+    );
+  });
+
   test('undo after a replace-import restores addresses, index, overflow AND pruned bags', async () => {
     seedPreImportState();
     const snap = await captureImportUndoSnapshot(mockBrowser as never);
@@ -138,13 +179,15 @@ describe('replace-import undo snapshot', () => {
     expect(localStore.activeAddressId).toBe(ID_LIVE_A);
     expect((localStore.archivedAddressOverflow as unknown[]).length).toBe(1);
     // Pruned overflow + live archived bags are back, byte-faithful:
-    expect((localStore[`archivedEmailsByAddress_${ID_OVERFLOW}`] as { id: string }[])[0].id).toBe(
-      'm3'
-    );
-    expect((localStore[`archivedEmailsByAddress_${ID_LIVE_B}`] as { id: string }[])[0].id).toBe(
+    expect(
+      (await readTestMailbox(localStore, `archivedEmailsByAddress_${ID_OVERFLOW}`))[0].id
+    ).toBe('m3');
+    expect((await readTestMailbox(localStore, `archivedEmailsByAddress_${ID_LIVE_B}`))[0].id).toBe(
       'm2'
     );
-    expect((localStore[`storedEmailsByAddress_${ID_LIVE_A}`] as { id: string }[])[0].id).toBe('m1');
+    expect((await readTestMailbox(localStore, `storedEmailsByAddress_${ID_LIVE_A}`))[0].id).toBe(
+      'm1'
+    );
     // Reverse sweep: the imported-address bag + index entry are gone.
     expect('storedEmailsByAddress_new-imported' in localStore).toBe(false);
     expect('new-imported' in (localStore.emailStorageAddressIndex as Record<string, string>)).toBe(

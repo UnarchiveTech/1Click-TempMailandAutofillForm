@@ -1,0 +1,298 @@
+{
+  "en": {
+    "listRefinements": {
+      "expiry": "Expiry",
+      "expiringSoon": "Expires within 30 minutes",
+      "noExpiry": "No expiry",
+      "problems": "Problems",
+      "fetchFailed": "Mailbox refresh failed",
+      "renewalFailed": "Renewal failed",
+      "retryScheduled": "Retry scheduled",
+      "mail": "Stored mail",
+      "hasUnread": "Has unread messages",
+      "emptyInbox": "No stored messages",
+      "usage": "Saved login usage",
+      "used": "Used by saved logins",
+      "unused": "No linked saved logins",
+      "otherIdentities": "Other identities",
+      "pinnedEmail": "Specific email selected",
+      "unpinnedEmail": "No specific email selected"
+    },
+    "dragFeedback": {
+      "selected": "Selected: {items}",
+      "action": "{action}: {items}",
+      "move": "Move to {target}: {items}",
+      "before": "Move before {target}: {items}",
+      "invalid": "Cannot drop here: {items}"
+    },
+    "ruleNotifications": {
+      "mode": "Notification delivery",
+      "inherit": "Follow settings",
+      "notify": "Notify matching messages",
+      "sound": "Notification sound",
+      "silent": "Silent",
+      "grouping": "Notification grouping",
+      "separate": "Separate notification",
+      "hint": "Notify includes non-verification mail. Notification permissions, the main switch, quiet hours, muted senders and inbox snooze still apply. Sound cannot override muted sounds. Silent messages stay separate from a sounding digest."
+    }
+  },
+  "ar": {
+    "listRefinements": {
+      "expiry": "انتهاء الصلاحية",
+      "expiringSoon": "تنتهي خلال 30 دقيقة",
+      "noExpiry": "بلا انتهاء",
+      "problems": "المشكلات",
+      "fetchFailed": "فشل تحديث صندوق البريد",
+      "renewalFailed": "فشل التجديد",
+      "retryScheduled": "إعادة المحاولة مجدولة",
+      "mail": "البريد المحفوظ",
+      "hasUnread": "توجد رسائل غير مقروءة",
+      "emptyInbox": "لا توجد رسائل محفوظة",
+      "usage": "الاستخدام في بيانات الدخول",
+      "used": "تستخدمها بيانات دخول محفوظة",
+      "unused": "لا توجد بيانات دخول مرتبطة",
+      "otherIdentities": "الهويات الأخرى",
+      "pinnedEmail": "عنوان بريد محدد",
+      "unpinnedEmail": "لا يوجد عنوان بريد محدد"
+    },
+    "dragFeedback": {
+      "selected": "المحدد: {items}",
+      "action": "{action}: {items}",
+      "move": "نقل إلى {target}: {items}",
+      "before": "نقل قبل {target}: {items}",
+      "invalid": "لا يمكن الإفلات هنا: {items}"
+    },
+    "ruleNotifications": {
+      "mode": "إرسال الإشعارات",
+      "inherit": "اتباع الإعدادات",
+      "notify": "الإشعار بالرسائل المطابقة",
+      "sound": "صوت الإشعار",
+      "silent": "صامت",
+      "grouping": "تجميع الإشعارات",
+      "separate": "إشعار منفصل",
+      "hint": "يشمل الإشعار الرسائل غير المتعلقة بالتحقق. تظل أذونات الإشعارات والمفتاح الرئيسي وساعات الهدوء والمرسلون المكتومون وغفوة البريد سارية. لا يمكن تجاوز كتم الأصوات. تبقى الرسائل الصامتة منفصلة عن الملخص المصحوب بصوت."
+    }
+  },
+  "de": {
+    "listRefinements": {
+      "expiry": "Ablauf",
+      "expiringSoon": "Läuft innerhalb von 30 Minuten ab",
+      "noExpiry": "Kein Ablauf",
+      "problems": "Probleme",
+      "fetchFailed": "Postfachaktualisierung fehlgeschlagen",
+      "renewalFailed": "Verlängerung fehlgeschlagen",
+      "retryScheduled": "Erneuter Versuch geplant",
+      "mail": "Gespeicherte Nachrichten",
+      "hasUnread": "Mit ungelesenen Nachrichten",
+      "emptyInbox": "Keine gespeicherten Nachrichten",
+      "usage": "Verwendung in gespeicherten Logins",
+      "used": "Von gespeicherten Logins verwendet",
+      "unused": "Keine verknüpften Logins",
+      "otherIdentities": "Andere Identitäten",
+      "pinnedEmail": "Bestimmte E-Mail ausgewählt",
+      "unpinnedEmail": "Keine bestimmte E-Mail ausgewählt"
+    },
+    "dragFeedback": {
+      "selected": "Ausgewählt: {items}",
+      "action": "{action}: {items}",
+      "move": "Nach {target} verschieben: {items}",
+      "before": "Vor {target} verschieben: {items}",
+      "invalid": "Hier nicht ablegbar: {items}"
+    },
+    "ruleNotifications": {
+      "mode": "Benachrichtigungszustellung",
+      "inherit": "Einstellungen verwenden",
+      "notify": "Über passende Nachrichten informieren",
+      "sound": "Benachrichtigungston",
+      "silent": "Lautlos",
+      "grouping": "Benachrichtigungen gruppieren",
+      "separate": "Separate Benachrichtigung",
+      "hint": "Benachrichtigen schließt Nachrichten ohne Bestätigungscode ein. Berechtigungen, Hauptschalter, Ruhezeiten, stummgeschaltete Absender und die Postfachpause gelten weiterhin. Stummgeschaltete Töne werden nicht aktiviert. Lautlose Nachrichten bleiben von Zusammenfassungen mit Ton getrennt."
+    }
+  },
+  "es": {
+    "listRefinements": {
+      "expiry": "Caducidad",
+      "expiringSoon": "Caduca en los próximos 30 minutos",
+      "noExpiry": "Sin caducidad",
+      "problems": "Problemas",
+      "fetchFailed": "Error al actualizar el buzón",
+      "renewalFailed": "Error de renovación",
+      "retryScheduled": "Reintento programado",
+      "mail": "Mensajes guardados",
+      "hasUnread": "Con mensajes sin leer",
+      "emptyInbox": "Sin mensajes guardados",
+      "usage": "Uso en accesos guardados",
+      "used": "Usada en accesos guardados",
+      "unused": "Sin accesos vinculados",
+      "otherIdentities": "Otras identidades",
+      "pinnedEmail": "Correo específico seleccionado",
+      "unpinnedEmail": "Sin correo específico seleccionado"
+    },
+    "dragFeedback": {
+      "selected": "Seleccionados: {items}",
+      "action": "{action}: {items}",
+      "move": "Mover a {target}: {items}",
+      "before": "Mover antes de {target}: {items}",
+      "invalid": "No se puede soltar aquí: {items}"
+    },
+    "ruleNotifications": {
+      "mode": "Entrega de notificaciones",
+      "inherit": "Seguir la configuración",
+      "notify": "Notificar mensajes coincidentes",
+      "sound": "Sonido de notificación",
+      "silent": "Silencioso",
+      "grouping": "Agrupación de notificaciones",
+      "separate": "Notificación separada",
+      "hint": "Notificar incluye correos que no sean de verificación. Se respetan los permisos, el interruptor principal, las horas de silencio, los remitentes silenciados y la pausa del buzón. No se reactivan sonidos desactivados. Los mensajes silenciosos se separan del resumen con sonido."
+    }
+  },
+  "fr": {
+    "listRefinements": {
+      "expiry": "Expiration",
+      "expiringSoon": "Expire dans les 30 prochaines minutes",
+      "noExpiry": "Sans expiration",
+      "problems": "Problèmes",
+      "fetchFailed": "Échec de l’actualisation de la boîte",
+      "renewalFailed": "Échec du renouvellement",
+      "retryScheduled": "Nouvelle tentative prévue",
+      "mail": "Messages conservés",
+      "hasUnread": "Avec des messages non lus",
+      "emptyInbox": "Aucun message conservé",
+      "usage": "Utilisation par les identifiants",
+      "used": "Utilisée par des identifiants enregistrés",
+      "unused": "Aucun identifiant associé",
+      "otherIdentities": "Autres identités",
+      "pinnedEmail": "Adresse précise sélectionnée",
+      "unpinnedEmail": "Aucune adresse précise sélectionnée"
+    },
+    "dragFeedback": {
+      "selected": "Sélection : {items}",
+      "action": "{action} : {items}",
+      "move": "Déplacer vers {target} : {items}",
+      "before": "Déplacer avant {target} : {items}",
+      "invalid": "Dépôt impossible ici : {items}"
+    },
+    "ruleNotifications": {
+      "mode": "Envoi des notifications",
+      "inherit": "Suivre les paramètres",
+      "notify": "Notifier les messages correspondants",
+      "sound": "Son de notification",
+      "silent": "Silencieux",
+      "grouping": "Regroupement des notifications",
+      "separate": "Notification séparée",
+      "hint": "Notifier inclut les courriels autres que ceux de vérification. Les autorisations, le réglage principal, les heures calmes, les expéditeurs masqués et la pause de boîte restent applicables. Les sons désactivés restent désactivés. Les messages silencieux restent séparés du résumé sonore."
+    }
+  },
+  "ja": {
+    "listRefinements": {
+      "expiry": "有効期限",
+      "expiringSoon": "30分以内に期限切れ",
+      "noExpiry": "有効期限なし",
+      "problems": "問題",
+      "fetchFailed": "メールボックスの更新失敗",
+      "renewalFailed": "更新失敗",
+      "retryScheduled": "再試行を予定",
+      "mail": "保存メール",
+      "hasUnread": "未読メールあり",
+      "emptyInbox": "保存メールなし",
+      "usage": "保存ログインでの使用",
+      "used": "保存ログインで使用中",
+      "unused": "関連する保存ログインなし",
+      "otherIdentities": "その他のID",
+      "pinnedEmail": "特定のメールを選択済み",
+      "unpinnedEmail": "特定のメール未選択"
+    },
+    "dragFeedback": {
+      "selected": "選択中: {items}",
+      "action": "{action}: {items}",
+      "move": "{target}に移動: {items}",
+      "before": "{target}の前に移動: {items}",
+      "invalid": "ここにはドロップできません: {items}"
+    },
+    "ruleNotifications": {
+      "mode": "通知の配信",
+      "inherit": "設定に従う",
+      "notify": "一致するメッセージを通知",
+      "sound": "通知音",
+      "silent": "無音",
+      "grouping": "通知のまとめ方",
+      "separate": "個別に通知",
+      "hint": "通知には認証以外のメールも含まれます。通知権限、全体のスイッチ、静音時間、ミュートした送信者、受信箱の通知停止は引き続き適用されます。無効な通知音は有効になりません。無音のメッセージは音付きの要約から分離されます。"
+    }
+  },
+  "th": {
+    "listRefinements": {
+      "expiry": "การหมดอายุ",
+      "expiringSoon": "หมดอายุภายใน 30 นาที",
+      "noExpiry": "ไม่มีวันหมดอายุ",
+      "problems": "ปัญหา",
+      "fetchFailed": "รีเฟรชกล่องจดหมายไม่สำเร็จ",
+      "renewalFailed": "ต่ออายุไม่สำเร็จ",
+      "retryScheduled": "กำหนดลองใหม่แล้ว",
+      "mail": "จดหมายที่จัดเก็บ",
+      "hasUnread": "มีข้อความที่ยังไม่ได้อ่าน",
+      "emptyInbox": "ไม่มีข้อความที่จัดเก็บ",
+      "usage": "การใช้ข้อมูลเข้าสู่ระบบ",
+      "used": "ใช้กับข้อมูลเข้าสู่ระบบที่บันทึกไว้",
+      "unused": "ไม่มีข้อมูลเข้าสู่ระบบที่เชื่อมโยง",
+      "otherIdentities": "ตัวตนอื่น",
+      "pinnedEmail": "เลือกอีเมลเฉพาะแล้ว",
+      "unpinnedEmail": "ไม่ได้เลือกอีเมลเฉพาะ"
+    },
+    "dragFeedback": {
+      "selected": "เลือกแล้ว: {items}",
+      "action": "{action}: {items}",
+      "move": "ย้ายไปยัง {target}: {items}",
+      "before": "ย้ายไว้ก่อน {target}: {items}",
+      "invalid": "วางที่นี่ไม่ได้: {items}"
+    },
+    "ruleNotifications": {
+      "mode": "การส่งการแจ้งเตือน",
+      "inherit": "ทำตามการตั้งค่า",
+      "notify": "แจ้งเตือนข้อความที่ตรงกัน",
+      "sound": "เสียงแจ้งเตือน",
+      "silent": "เงียบ",
+      "grouping": "การรวมการแจ้งเตือน",
+      "separate": "แจ้งเตือนแยก",
+      "hint": "การแจ้งเตือนรวมอีเมลที่ไม่ใช่การยืนยันด้วย สิทธิ์แจ้งเตือน สวิตช์หลัก ช่วงเวลาเงียบ ผู้ส่งที่ปิดเสียง และการพักแจ้งเตือนกล่องจดหมายยังมีผล เสียงที่ปิดไว้จะไม่ถูกเปิด ข้อความเงียบจะแยกจากสรุปที่มีเสียง"
+    }
+  },
+  "zh": {
+    "listRefinements": {
+      "expiry": "有效期",
+      "expiringSoon": "30分钟内到期",
+      "noExpiry": "永不过期",
+      "problems": "问题",
+      "fetchFailed": "邮箱刷新失败",
+      "renewalFailed": "续期失败",
+      "retryScheduled": "已安排重试",
+      "mail": "已存储邮件",
+      "hasUnread": "有未读邮件",
+      "emptyInbox": "无已存储邮件",
+      "usage": "保存登录的使用情况",
+      "used": "被保存的登录使用",
+      "unused": "无关联的保存登录",
+      "otherIdentities": "其他身份",
+      "pinnedEmail": "已选择特定邮箱",
+      "unpinnedEmail": "未选择特定邮箱"
+    },
+    "dragFeedback": {
+      "selected": "已选择：{items}",
+      "action": "{action}：{items}",
+      "move": "移至{target}：{items}",
+      "before": "移至{target}之前：{items}",
+      "invalid": "无法放置在此处：{items}"
+    },
+    "ruleNotifications": {
+      "mode": "通知投递",
+      "inherit": "遵循设置",
+      "notify": "通知匹配的邮件",
+      "sound": "通知声音",
+      "silent": "静音",
+      "grouping": "通知分组",
+      "separate": "单独通知",
+      "hint": "通知也包含非验证邮件。通知权限、总开关、免打扰时段、已静音的发件人及收件箱通知暂停仍然适用。不会重新启用已关闭的声音。静音邮件与有声摘要分开发送。"
+    }
+  }
+}

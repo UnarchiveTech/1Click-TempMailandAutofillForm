@@ -43,12 +43,15 @@
  * Run: bun run test:e2e:firefox
  * Optional: FIREFOX_E2E_BINARY selects an installed executable (never its
  * personal profile); FIREFOX_E2E_OUTPUT_DIR isolates screenshots and results.
+ * An existing Playwright Firefox installation can supply the binary via
+ * PLAYWRIGHT_BROWSERS_PATH when the Selenium cache is unavailable.
  */
 
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { firefox as playwrightFirefox } from '@playwright/test';
 import { zipSync } from 'fflate';
 import type { WebDriver, WebElement } from 'selenium-webdriver';
 import { Builder, Key } from 'selenium-webdriver';
@@ -71,6 +74,14 @@ if (!Number.isInteger(DEMO_PORT) || DEMO_PORT < 1 || DEMO_PORT > 65535) {
   throw new Error('FIREFOX_E2E_PORT must be an integer between 1 and 65535');
 }
 const DEMO_URL = `http://localhost:${DEMO_PORT}/demo/signup-checkout.html`;
+
+async function captureScreenshot(driver: WebDriver, name: string): Promise<void> {
+  if (process.env.E2E_SCREENSHOTS === 'off') return;
+  await Bun.write(
+    path.join(EVIDENCE_DIR, name),
+    Buffer.from(await driver.takeScreenshot(), 'base64')
+  );
+}
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
@@ -103,11 +114,20 @@ async function waitFor(
   );
 }
 
-/** Build the Firefox add-on when `.output/firefox-mv3` is missing or stale. */
+/** Use the workflow's Firefox artifact in CI, or refresh the local build on demand. */
 async function ensureFirefoxBuild(): Promise<void> {
+  const manifest = Bun.file(path.join(FIREFOX_BUILD_DIR, 'manifest.json'));
+  if (process.env.FIREFOX_E2E_PREBUILT === '1') {
+    // The producer checked freshness before upload. A different checkout's
+    // file timestamps cannot establish freshness for the downloaded artifact.
+    assert(await manifest.exists(), `Prebuilt Firefox manifest missing: ${manifest.name}`);
+    console.log('Using the prebuilt Firefox extension');
+    return;
+  }
+
   const status = staleness(ROOT_DIR, 'firefox');
   if (status.fresh) return;
-  const missing = !(await Bun.file(path.join(FIREFOX_BUILD_DIR, 'manifest.json')).exists());
+  const missing = !(await manifest.exists());
   console.log(
     `${missing ? 'Firefox build missing' : 'Firefox build is stale'} - ` +
       'running wxt build --browser firefox…'
@@ -171,14 +191,7 @@ async function buildXpi(): Promise<void> {
   await Bun.write(XPI_PATH, zipSync(files, { level: 0 }));
 }
 
-/**
- * Find a Firefox already installed in Selenium Manager's cache
- * (~/.cache/selenium/firefox/<platform>/<version>/), if any. When a cached
- * copy exists we select its executable directly, so the suite can
- * run without re-downloading Firefox (e.g. offline or behind a firewall that
- * blocks ftp.mozilla.org). Returns undefined when nothing is cached, in
- * which case Selenium Manager downloads the latest Firefox as before.
- */
+/** Skip interrupted or in-place updates that left a Firefox executable without its resources. */
 function findCachedFirefoxBinary(): string | undefined {
   const cacheRoot = path.join(homedir(), '.cache', 'selenium', 'firefox');
   if (!existsSync(cacheRoot)) return undefined;
@@ -189,12 +202,17 @@ function findCachedFirefoxBinary(): string | undefined {
     const platformPath = path.join(cacheRoot, platformDir.name);
     for (const versionDir of readdirSync(platformPath, { withFileTypes: true })) {
       if (!versionDir.isDirectory()) continue;
-      if (existsSync(path.join(platformPath, versionDir.name, binary))) {
-        versions.push({
-          version: versionDir.name,
-          binary: path.join(platformPath, versionDir.name, binary),
-        });
+      const directory = path.join(platformPath, versionDir.name);
+      const executable = path.join(directory, binary);
+      if (!existsSync(executable)) continue;
+      if (
+        !existsSync(path.join(directory, 'omni.ja')) ||
+        !existsSync(path.join(directory, 'browser', 'omni.ja'))
+      ) {
+        console.warn(`Skipping incomplete Firefox installation: ${directory}`);
+        continue;
       }
+      versions.push({ version: versionDir.name, binary: executable });
     }
   }
   if (versions.length === 0) return undefined;
@@ -251,7 +269,8 @@ async function testAddonLoadsAndInjects(driver: WebDriver): Promise<void> {
 
 async function testNativeShell(
   driver: WebDriver,
-  shell: 'popup' | 'app' | 'sidepanel'
+  shell: 'popup' | 'app' | 'sidepanel',
+  search = ''
 ): Promise<void> {
   const firefox = driver as FirefoxDriver;
   console.log(`  • native ${shell} document mounts and reads seeded storage…`);
@@ -261,7 +280,7 @@ async function testNativeShell(
         const ids = JSON.parse(Services.prefs.getStringPref('extensions.webextensions.uuids'));
         const uuid = ids['1click-temp-mail@unarchive.tech'];
         if (!uuid) throw new Error('Installed Firefox extension UUID missing');
-        gBrowser.selectedBrowser.loadURI(Services.io.newURI('moz-extension://' + uuid + '/${shell}.html'), {
+        gBrowser.selectedBrowser.loadURI(Services.io.newURI('moz-extension://' + uuid + ${JSON.stringify(`/${shell}.html${search}`)}), {
           triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
         });
       `);
@@ -280,10 +299,63 @@ async function testNativeShell(
     "return browser.runtime.sendMessage({ type: 'getAddresses' }).then(result => result.success === true && result.addresses.some(address => address.address === 'demo.user@example.com'))"
   );
   assert(valid, `Native ${shell} could not read the seeded address through the background`);
-  await Bun.write(
-    path.join(EVIDENCE_DIR, `${shell}.png`),
-    Buffer.from(await driver.takeScreenshot(), 'base64')
+  await captureScreenshot(driver, `${shell}.png`);
+}
+
+async function testNativeAutomationPreview(driver: WebDriver): Promise<void> {
+  const key = 'demo.user@example.com_demo-seed-1';
+  await driver.executeScript(
+    `const now = Date.now();
+     return Promise.all([
+       browser.storage.local.set({
+         mailboxRules: [{
+           id: 'native-remove-review', name: 'Remove review', enabled: true,
+           field: 'senderDomain', contains: 'github.com', label: 'Review',
+           labelOperation: 'remove', createdAt: now, updatedAt: now,
+         }],
+         emailLabels: { [${JSON.stringify(key)}]: ['Review', 'Keep'] },
+       }),
+       browser.storage.session.set({ automationActiveTab: 'mailbox' }),
+     ]);`
   );
+  await testNativeShell(driver, 'popup', '?view=automation');
+  await driver.executeScript(
+    "[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Skip tour')?.click();"
+  );
+  const previewButton = () =>
+    driver.executeScript(
+      `return document.querySelector('#rule-row-native-remove-review button[aria-label^="Apply to stored mail"]');`
+    );
+  await waitFor(previewButton, 'rule preview');
+  await waitFor(
+    () =>
+      driver.executeScript(`
+        const skip = [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Skip tour');
+        if (skip) skip.click();
+        const button = document.querySelector('#rule-row-native-remove-review button[aria-label^="Apply to stored mail"]');
+        if (!button) return false;
+        const rect = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit === button || button.contains(hit);
+      `),
+    'unobscured rule preview'
+  );
+  await ((await previewButton()) as WebElement).click();
+  await waitFor(
+    () => driver.executeScript("return document.body.innerText.includes('Review, Keep → Keep')"),
+    'before-and-after label memberships'
+  );
+  const readLabels = () =>
+    driver.executeScript(
+      `return browser.storage.local.get('emailLabels').then(data => data.emailLabels?.[${JSON.stringify(key)}]?.join(','));`
+    );
+  assert((await readLabels()) === 'Review,Keep', 'Preview changed label memberships');
+  const applyButton = (await driver.executeScript(
+    `return [...document.querySelectorAll('[role="dialog"] button')].find(button => button.textContent.trim() === 'Apply');`
+  )) as WebElement | null;
+  assert(applyButton, 'Preview did not offer Apply');
+  await applyButton.click();
+  await waitFor(async () => (await readLabels()) === 'Keep', 'label removal after Apply');
 }
 
 async function testAutofillCommandPipeline(driver: WebDriver): Promise<void> {
@@ -353,22 +425,26 @@ async function testAutofillCommandPipeline(driver: WebDriver): Promise<void> {
 async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
   console.log('  • native closed-root Autofill All control fills the real signup page…');
   await testAddonLoadsAndInjects(driver);
-  const host = (await driver.executeScript(
-    "return Array.from(document.body.children).find(element => element.style.position === 'fixed' && element.style.width === '0px' && element.style.height === '0px')"
-  )) as WebElement | null;
-  assert(host, 'Native autofill shadow host was not found');
-  // W3C WebDriver's shadow-root endpoint, not page JS or a production hook.
-  const root = await host.getShadowRoot();
-  let fillAll: WebElement | undefined;
+  let rect: Awaited<ReturnType<WebElement['getRect']>> | undefined;
   await waitFor(async () => {
-    fillAll = await root.findElement({ css: 'button[title="Autofill all fields"]' });
-    return true;
+    const host = (await driver.executeScript(
+      "return Array.from(document.body.children).find(element => element.style.position === 'fixed' && element.style.width === '0px' && element.style.height === '0px')"
+    )) as WebElement | null;
+    if (!host) return false;
+    // The startup scan can replace the control between two WebDriver calls.
+    const root = await host.getShadowRoot();
+    const button = await root.findElement({ css: 'button[title="Autofill all fields"]' });
+    rect = (await driver.executeScript(
+      `const { x, y, width, height } = arguments[0].getBoundingClientRect();
+       return { x, y, width, height };`,
+      button
+    )) as Awaited<ReturnType<WebElement['getRect']>>;
+    return rect.width > 0 && rect.height > 0;
   }, 'native Autofill All control');
-  assert(fillAll, 'Native Autofill All control was not found');
+  assert(rect, 'Native Autofill All control was not found');
   // Firefox's element-click precheck retargets closed-root hit tests to the
   // host and calls it an obstruction. Use real viewport pointer input instead;
   // the filled-field assertions still fail if anything actually covers it.
-  const rect = await fillAll.getRect();
   await driver
     .actions()
     .move({
@@ -399,7 +475,11 @@ async function main(): Promise<void> {
   const checks: Array<{ name: string; status: 'passed' | 'failed'; error?: string }> = [];
   let fatalError: string | undefined;
   let browserVersion: string | undefined;
-  const binary = process.env.FIREFOX_E2E_BINARY || findCachedFirefoxBinary();
+  const installedPlaywrightFirefox = playwrightFirefox.executablePath();
+  const binary =
+    process.env.FIREFOX_E2E_BINARY ||
+    findCachedFirefoxBinary() ||
+    (existsSync(installedPlaywrightFirefox) ? installedPlaywrightFirefox : undefined);
   try {
     if (binary) {
       console.log(`Launching Firefox (headed) - using binary ${binary}…`);
@@ -432,10 +512,7 @@ async function main(): Promise<void> {
         checks.push({ name, status: 'failed', error: message });
         console.error(`Native Firefox ${name} failed: ${message}`);
         try {
-          await Bun.write(
-            path.join(EVIDENCE_DIR, `failure-${name}.png`),
-            Buffer.from(await activeDriver.takeScreenshot(), 'base64')
-          );
+          await captureScreenshot(activeDriver, `failure-${name}.png`);
         } catch (captureError) {
           console.error('Native Firefox failure capture failed:', captureError);
         }
@@ -444,6 +521,7 @@ async function main(): Promise<void> {
     for (const shell of ['popup', 'app', 'sidepanel'] as const) {
       await check(shell, () => testNativeShell(activeDriver, shell));
     }
+    await check('automation-preview', () => testNativeAutomationPreview(activeDriver));
     await check('content-injection', () => testAddonLoadsAndInjects(activeDriver));
     await check('autofill-shortcut', () => testAutofillCommandPipeline(activeDriver));
     await check('autofill-control', () => testNativeAutofillControl(activeDriver));
@@ -462,10 +540,7 @@ async function main(): Promise<void> {
             "return { emailFilled: !!document.querySelector('#email')?.value, firstNameFilled: !!document.querySelector('#fn')?.value, lastNameFilled: !!document.querySelector('#ln')?.value, passwordFilled: !!document.querySelector('#pw')?.value, focused: document.hasFocus() }"
           )
         );
-        await Bun.write(
-          path.join(EVIDENCE_DIR, 'failure.png'),
-          Buffer.from(await driver.takeScreenshot(), 'base64')
-        );
+        await captureScreenshot(driver, 'failure.png');
       } catch (captureError) {
         console.error('Native Firefox failure capture failed:', captureError);
       }

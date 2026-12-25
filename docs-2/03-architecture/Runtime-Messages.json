@@ -1,0 +1,2110 @@
+[
+  {
+    "direction": "BackgroundMessage",
+    "line": 576,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'createAddress'"
+      },
+      {
+        "name": "provider",
+        "optional": true,
+        "type": "MailProvider"
+      },
+      {
+        "name": "user",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "instanceId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "emailUser",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "domain",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "skipHealthPick",
+        "optional": true,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 587,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'checkEmails'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "filters",
+        "optional": true,
+        "type": "EmailFilters"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 588,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'checkEmailsBulk'"
+      },
+      {
+        "name": "addressIds",
+        "optional": false,
+        "type": "string[]"
+      },
+      {
+        "name": "filters",
+        "optional": true,
+        "type": "EmailFilters"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 589,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'requestInboxCheck'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "filters",
+        "optional": true,
+        "type": "EmailFilters"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 594,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'deleteAddress'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "preserveEmails",
+        "optional": true,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 595,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'deleteAddresses'"
+      },
+      {
+        "name": "addressIds",
+        "optional": false,
+        "type": "string[]"
+      },
+      {
+        "name": "preserveEmails",
+        "optional": true,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 596,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'restoreAddress'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 597,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getAddresses'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 598,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'setProvider'"
+      },
+      {
+        "name": "provider",
+        "optional": false,
+        "type": "MailProvider"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 599,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'updateAddressTag'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "tag",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "color",
+        "optional": true,
+        "type": "string | null"
+      },
+      {
+        "name": "tags",
+        "optional": true,
+        "type": "Array<{ name: string; color: string }>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 607,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'updateAddressesTag'"
+      },
+      {
+        "name": "addressIds",
+        "optional": false,
+        "type": "string[]"
+      },
+      {
+        "name": "tag",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "color",
+        "optional": true,
+        "type": "string | null"
+      },
+      {
+        "name": "tags",
+        "optional": true,
+        "type": "Array<{ name: string; color: string }>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 615,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'archiveAddress'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 616,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'archiveAddresses'"
+      },
+      {
+        "name": "addressIds",
+        "optional": false,
+        "type": "string[]"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 617,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'unarchiveAddress'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "restoreAutoExtend",
+        "optional": true,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 618,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'unarchiveAddresses'"
+      },
+      {
+        "name": "addressIds",
+        "optional": false,
+        "type": "string[]"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 619,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'restoreArchivedOverflowAddress'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 620,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getProvider'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 621,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'clearSessionCredentials'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 622,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'updateSessionCredentials'"
+      },
+      {
+        "name": "credentials",
+        "optional": false,
+        "type": "Partial<SessionCredentials>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 626,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'saveLoginCredential'"
+      },
+      {
+        "name": "credential",
+        "optional": false,
+        "type": "Partial<CredentialsHistoryItem>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 627,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'updatePendingSignupUsername'"
+      },
+      {
+        "name": "credentialId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "expectedUsername",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "username",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 634,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'openExtensionUi'"
+      },
+      {
+        "name": "reason",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "hint",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "identityId",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 640,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'flagReturnToForm'"
+      },
+      {
+        "name": "url",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 641,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getAnalytics'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 642,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'resetAnalytics'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 643,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordExtensionOpen'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 644,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordPageVisit'"
+      },
+      {
+        "name": "viewId",
+        "optional": false,
+        "type": "ActivityViewId"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 645,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordEmailRead'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 646,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'renewAddress'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 647,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'renewAddresses'"
+      },
+      {
+        "name": "addressIds",
+        "optional": false,
+        "type": "string[]"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 648,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'reauthenticateAddress'"
+      },
+      {
+        "name": "addressId",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 649,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'reauthenticateAddresses'"
+      },
+      {
+        "name": "addressIds",
+        "optional": false,
+        "type": "string[]"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 650,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'fetchFavicon'"
+      },
+      {
+        "name": "url",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 651,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'hardReset'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 652,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'getProviderInstances'"
+      },
+      {
+        "name": "provider",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 653,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'addCustomInstance'"
+      },
+      {
+        "name": "instance",
+        "optional": false,
+        "type": "Omit<ProviderInstance, 'id' | 'isCustom'>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 657,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'removeCustomInstance'"
+      },
+      {
+        "name": "instanceId",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 658,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'getSelectedInstance'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 659,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'setSelectedInstance'"
+      },
+      {
+        "name": "instanceId",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 660,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'setDisabledInstances'"
+      },
+      {
+        "name": "provider",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "disabledInstances",
+        "optional": false,
+        "type": "string[]"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 666,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'initializeDefaultProvider'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 667,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'providerApiCall'"
+      },
+      {
+        "name": "provider",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "func",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "params",
+        "optional": true,
+        "type": "Record<string, unknown>"
+      },
+      {
+        "name": "sidToken",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 674,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'getArchivedEmails'"
+      },
+      {
+        "name": "address",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 675,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'getStorageUsage'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 676,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'getEmailsToBeDeleted'"
+      },
+      {
+        "name": "retentionDays",
+        "optional": true,
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 677,
+    "fields": [
+      {
+        "name": "action",
+        "optional": false,
+        "type": "'cleanupOldStoredEmails'"
+      },
+      {
+        "name": "activeRetentionDays",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "archivedRetentionDays",
+        "optional": true,
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 682,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'findReusableIdentity'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "addressId",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 683,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'findSiteReplay'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "addressId",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 684,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'copySiteLoginPassword'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "email",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "addressId",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 685,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordUIRenderTime'"
+      },
+      {
+        "name": "renderTime",
+        "optional": false,
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 686,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordStorageSnapshot'"
+      },
+      {
+        "name": "bytes",
+        "optional": false,
+        "type": "number"
+      },
+      {
+        "name": "emails",
+        "optional": false,
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 687,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'encryptData'"
+      },
+      {
+        "name": "text",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "domain",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 688,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'decryptStoredCustomPassword'"
+      },
+      {
+        "name": "source",
+        "optional": false,
+        "type": "'passwordSettings' | 'identity'"
+      },
+      {
+        "name": "identityId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "domain",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 697,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'generateIdentityField'"
+      },
+      {
+        "name": "fieldType",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "locale",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 698,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'copyToClipboard'"
+      },
+      {
+        "name": "text",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "purgeAfterMs",
+        "optional": true,
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 699,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'translate'"
+      },
+      {
+        "name": "key",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "vars",
+        "optional": true,
+        "type": "Record<string, unknown>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 700,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getProviderDisplayName'"
+      },
+      {
+        "name": "provider",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 701,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'adoptOnboardingAddress'"
+      },
+      {
+        "name": "sessionId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "provider",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 702,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'generateLocaleExtras'"
+      },
+      {
+        "name": "locale",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 703,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'generateLocaleAwarePhone'"
+      },
+      {
+        "name": "locale",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 704,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getIconSvg'"
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "size",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "name": "color",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 705,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordAutofillSuccess'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 706,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordAutofillFailure'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 707,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'loadSmartAutofillSettings'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 708,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'routeIdentityForDomain'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "identities",
+        "optional": true,
+        "type": "Identity[]"
+      },
+      {
+        "name": "selectedIdentityId",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 714,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordAutofillOutcome'"
+      },
+      {
+        "name": "opts",
+        "optional": false,
+        "type": "{\n        domain: string;\n        success: boolean;\n        identityId?: string | null;\n        addressId?: string | null;\n        email?: string | null;\n        formScore?: unknown;\n        policyUrls?: string[];\n        usedReplay?: boolean;\n      }"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 727,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'shouldPreferReplay'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 728,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'pickFreshestIdentity'"
+      },
+      {
+        "name": "domain",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "identities",
+        "optional": true,
+        "type": "unknown"
+      },
+      {
+        "name": "liveEmails",
+        "optional": true,
+        "type": "string[]"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 734,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getActiveAddressMeta'"
+      },
+      {
+        "name": "forSignup",
+        "optional": true,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 735,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'beginSignupAttempt'"
+      },
+      {
+        "name": "credentialId",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 736,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getSignupAttempt'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 737,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'reportSignupProgress'"
+      },
+      {
+        "name": "attemptId",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "progress",
+        "optional": false,
+        "type": "import('@/features/intelligence/signup-state.js').SignupProgress"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 742,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'openSignupVerificationLink'"
+      },
+      {
+        "name": "url",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "addressId",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 743,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'matchKindFromText'"
+      },
+      {
+        "name": "text",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 744,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getStorageViaBg'"
+      },
+      {
+        "name": "keys",
+        "optional": false,
+        "type": "string | string[]"
+      },
+      {
+        "name": "forSignup",
+        "optional": true,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 745,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'setStorageViaBg'"
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "Record<string, unknown>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 746,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getSitePrivacySettings'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 747,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'setSitePrivacySetting'"
+      },
+      {
+        "name": "feature",
+        "optional": false,
+        "type": "'otpDetection' | 'formScanning'"
+      },
+      {
+        "name": "enabled",
+        "optional": false,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 752,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'removeLatestOtp'"
+      },
+      {
+        "name": "otp",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "recipient",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 753,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'rescanEmailsForDetection'"
+      },
+      {
+        "name": "includeArchived",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "name": "address",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 759,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'clearAiDetectionCache'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 763,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'classifyFieldFast'"
+      },
+      {
+        "name": "text",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 764,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'navigateView'"
+      },
+      {
+        "name": "view",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "openView",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "autofillTab",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "openIdentityCreate",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "name": "openIdentityEditId",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "openExtensionReason",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "optional": false,
+        "type": "unknown"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 774,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'otpCopied'"
+      },
+      {
+        "name": "ok",
+        "optional": false,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 775,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'otpAutoCopied'"
+      },
+      {
+        "name": "ok",
+        "optional": false,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 776,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'playNotificationSound'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 777,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'updateRefreshInterval'"
+      },
+      {
+        "name": "intervalMs",
+        "optional": false,
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 778,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'clearAllOtps'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 779,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'ensureActiveTabAutofill'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 780,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'createAddressWithGesture'"
+      },
+      {
+        "name": "provider",
+        "optional": true,
+        "type": "MailProvider"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 781,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'formPresence'"
+      },
+      {
+        "name": "formDetected",
+        "optional": false,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 783,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getPerfReport'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 788,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'collectPerfMarks'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 789,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'webmcpTool'"
+      },
+      {
+        "name": "tool",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "args",
+        "optional": true,
+        "type": "Record<string, unknown>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 790,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getWizardSession'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 791,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'upsertWizardSession'"
+      },
+      {
+        "name": "partial",
+        "optional": false,
+        "type": "Record<string, unknown> & { domain: string }"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 795,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'advanceWizardStep'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "step",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "extra",
+        "optional": true,
+        "type": "Record<string, unknown>"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 801,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'clearWizardSession'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 802,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'resolveDomainFieldOverrides'"
+      },
+      {
+        "name": "identity",
+        "optional": false,
+        "type": "unknown"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 803,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'getFieldMap'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 804,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordFieldMapHit'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "kind",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "selector",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 810,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'setFieldMapCorrection'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "kind",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "selector",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 816,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'testConflictText'"
+      },
+      {
+        "name": "text",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 817,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'recordSiteEmailDomainRejection'"
+      },
+      {
+        "name": "email",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "text",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 818,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'clearSiteEmailDomainRejections'"
+      },
+      {
+        "name": "domain",
+        "optional": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 819,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'vaultLocked'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 820,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'closePrintTab'"
+      }
+    ]
+  },
+  {
+    "direction": "BackgroundMessage",
+    "line": 828,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'applyUserAgentSpoof'"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 845,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'ensureContentRuntime'"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 846,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'clearSessionCredentials'"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 847,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'updateSessionCredentials'"
+      },
+      {
+        "name": "credentials",
+        "optional": false,
+        "type": "Partial<SessionCredentials>"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 851,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'fillOTP'"
+      },
+      {
+        "name": "otp",
+        "optional": false,
+        "type": "string"
+      },
+      {
+        "name": "sender",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "senderName",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "subject",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "name": "recipient",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 859,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'checkFormDetected'"
+      },
+      {
+        "name": "gateProbe",
+        "optional": true,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 860,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'startSignup'"
+      },
+      {
+        "name": "email",
+        "optional": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 861,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'ping'"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 862,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'rescanForms'"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 863,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'autofillBlocklistChanged'"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 864,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'sitePrivacySettingsChanged'"
+      }
+    ]
+  },
+  {
+    "direction": "ContentMessage",
+    "line": 865,
+    "fields": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'refillSavedLogin'"
+      },
+      {
+        "name": "credential",
+        "optional": false,
+        "type": "{\n        email?: string;\n        password?: string;\n        username?: string;\n        name?: string;\n        phone?: string;\n      }"
+      }
+    ]
+  }
+]

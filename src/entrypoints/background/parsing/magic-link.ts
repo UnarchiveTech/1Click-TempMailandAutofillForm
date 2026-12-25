@@ -19,6 +19,9 @@ export interface MagicLink {
 
 import { decodeHtmlEntities } from '@/utils/email/decode-html-entities.js';
 import { parseAnchors } from '@/utils/email/html-scan.js';
+import { senderAddress } from '@/utils/email/sender-address.js';
+import { senderMailSignals } from '@/utils/otp/email-code-evidence.js';
+import { getRootDomain } from '@/utils/security/root-domain.js';
 
 /** Minimum score to treat a URL as a magic/login link. */
 export const MAGIC_LINK_SCORE_THRESHOLD = 6;
@@ -61,7 +64,7 @@ const NEGATIVE_SUBJECT =
   /unsubscribe|newsletter|weekly|digest|receipt|invoice|order\s*(?:confirmation|shipped|delivered)|shipping|payment|statement|no[-\s]?reply|do[-\s]?not[-\s]?reply|transaction\s*(?:alert|confirm)|account[-\s]?(?:activity|statement|update)|2fa|two[-\s]?factor|security\s*alert|authentication\s*code|your\s*code|otp\s*code/i;
 
 const POSITIVE_ANCHOR =
-  /^(?:log\s*in|sign\s*in|sign\s*up|verify(?:\.?\s*email)?|confirm(?:\.?\s*(?:email|account))?|activate(?:\.?\s*account)?|continue|access|open|click\s+here|get\s+started|join|accept\s+invite|reset\s+password|set\s+password|view\s+(?:email|message)|authenticate)$/i;
+  /^(?:log\s*in|sign\s*in|sign\s*up|verify(?:\.?\s*email)?|confirm(?:\.?\s*(?:email|account))?|activate(?:\.?\s*account)?|continue|access|open|click\s+here|get\s+started|create\s+(?:an?\s+)?account|join|accept\s+invite|reset\s+password|set\s+password|view\s+(?:email|message)|authenticate)$/i;
 
 // "welcome" emails are where "Confirm your email" primary actions live, so they
 // are boosted here rather than penalized below.
@@ -73,7 +76,7 @@ const POSITIVE_SUBJECT =
 const AUTH_ACTION_PATH =
   /(?:^|\/)(?:magic(?:[_-]?link)?|one[_-]?time|sign[_-]?in|log[_-]?in|loginwithemail|verify|verification|confirm|confirmation|activate|activation|auth(?:enticate|entication|orize)?|sso|session|passwordless|passkey|otp)(?:\/|$|[-_])/i;
 const AUTH_ACTION_LABEL =
-  /(?:log\s*in|sign\s*in|verify|confirm|activate|magic\s*link|reset\s+password|set\s+password)/i;
+  /(?:log\s*in|sign\s*in|verify|confirm|activate|magic\s*link|reset\s+password|set\s+password|^create\s+(?:an?\s+)?account$)/i;
 
 /** Path/query tokens that mark a link as a verification (primary) action. */
 const VERIFY_PATH =
@@ -210,12 +213,14 @@ export function magicLinkIsStale(receivedAt: number | undefined): boolean {
  * legitimately-encoded value is decoded exactly as the sender intended.
  * Malformed percent sequences (bare `%`) are left untouched.
  */
-export function normalizeUrl(raw: string): string | null {
+export function normalizeUrl(raw: string, decodePercent = true): string | null {
   let u = decodeHtmlEntities(raw.trim());
-  try {
-    u = decodeURIComponent(u);
-  } catch {
-    /* not (fully) percent-encoded - keep as-is */
+  if (decodePercent) {
+    try {
+      u = decodeURIComponent(u);
+    } catch {
+      /* not (fully) percent-encoded - keep as-is */
+    }
   }
   // Strip wrapping punctuation common in plain text
   u = u.replace(/^[<(["']+/, '').replace(/[>)\]",'.!?;:]+$/g, '');
@@ -251,6 +256,15 @@ function classifyKind(urlStr: string, label: string): 'verify' | 'signin' | 'oth
     return 'signin';
   }
   return 'other';
+}
+
+// A headline can share an authentication-looking URL without being an auth CTA.
+export function isMagicLinkActionLength(label: string): boolean {
+  const text = label.trim();
+  if (text.split(/\s+/u).length <= 3 || /^https?:\/\/\S+$/i.test(text)) return true;
+  return /^(?:(?:log|sign) in with (?:a )?magic link|(?:click|tap) here to (?:log|sign) in|(?:confirm|verify) your email address)$/i.test(
+    text
+  );
 }
 
 function scoreUrl(
@@ -364,7 +378,7 @@ function collectFromHtml(html: string): Array<{ url: string; label: string }> {
   // email could stall the whole background pipeline.
   for (const anchor of parseAnchors(html)) {
     if (!anchor.hasHref || !anchor.href) continue;
-    const label = stripTags(anchor.innerHtml).slice(0, 80);
+    const label = stripTags(anchor.innerHtml);
     out.push({ url: anchor.href, label });
   }
 
@@ -417,7 +431,8 @@ export function extractMagicLinks(
   subject: string,
   bodyHtml: string = '',
   bodyPlain: string = '',
-  receivedAt?: number
+  receivedAt?: number,
+  sender?: string
 ): MagicLink[] {
   if (!magicLinkDetectionEnabled) return [];
   const subj = decodeHtmlEntities(subject || '');
@@ -433,12 +448,24 @@ export function extractMagicLinks(
   ];
 
   const byUrl = new Map<string, Candidate>();
+  const headlineUrls = new Set(
+    raw.filter(({ label }) => !isMagicLinkActionLength(label)).map(({ url }) => normalizeUrl(url))
+  );
 
   for (const item of raw) {
     const url = normalizeUrl(item.url);
-    if (!url) continue;
+    if (!url || !isMagicLinkActionLength(item.label)) continue;
+    if (!item.label && headlineUrls.has(url)) continue;
     const scored = scoreUrl(url, item.label, subj);
     if (!scored) continue;
+    // A matching authentication sender is corroboration, never a replacement
+    // for the link's own action/path evidence or its hard-negative exclusions.
+    if (
+      scored.kind !== 'other' &&
+      senderMailSignals(sender).authentication &&
+      getRootDomain(scored.host) === getRootDomain(senderAddress(sender).split('@')[1] || '')
+    )
+      scored.score += 1;
     if (scored.score < MAGIC_LINK_SCORE_THRESHOLD) continue;
 
     const existing = byUrl.get(url);
@@ -446,13 +473,13 @@ export function extractMagicLinks(
       // Keep the existing label when the higher-scoring duplicate is a bare URL.
       byUrl.set(url, {
         url,
-        label: item.label || existing?.label || scored.host,
+        label: item.label.slice(0, 80) || existing?.label || scored.host,
         score: scored.score,
         host: scored.host,
         kind: scored.kind,
       });
     } else if (existing && item.label && isBetterLabel(item.label, existing.label, existing.host)) {
-      existing.label = item.label;
+      existing.label = item.label.slice(0, 80);
     }
   }
 

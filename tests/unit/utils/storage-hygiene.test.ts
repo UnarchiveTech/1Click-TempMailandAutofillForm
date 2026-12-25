@@ -4,13 +4,10 @@ import {
   MAX_PROFILE_PICTURE_FILE_BYTES,
 } from '@/utils/identity/profile-picture.js';
 import {
-  applySoftEmailBudget,
   clampProfilePictureDataUrl,
   pruneFaviconCache,
-  pruneStoredEmailsMap,
   runStorageHygiene,
   STORAGE_CAPS,
-  trimEmailList,
 } from '@/utils/storage/storage-hygiene.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
@@ -45,22 +42,6 @@ mock.module('wxt/browser', () => ({
 Object.assign(globalThis, { browser: (await import('wxt/browser')).browser });
 
 describe('storage-hygiene', () => {
-  test('trimEmailList keeps newest', () => {
-    const list = Array.from({ length: 5 }, (_, i) => ({ received_at: i + 1 }));
-    const trimmed = trimEmailList(list, 3);
-    expect(trimmed).toHaveLength(3);
-    expect(trimmed[0]?.received_at).toBe(5);
-  });
-
-  test('pruneStoredEmailsMap prefers active addresses', () => {
-    const map: Record<string, unknown[]> = {};
-    for (let i = 0; i < 5; i++) {
-      map[`a${i}@test.com`] = [{ received_at: i }];
-    }
-    const pruned = pruneStoredEmailsMap(map, ['a4@test.com']);
-    expect(Object.keys(pruned)).toContain('a4@test.com');
-  });
-
   test('profile picture size cap', () => {
     const ok = `data:image/png;base64,${'a'.repeat(100)}`;
     const big = `data:image/png;base64,${'a'.repeat(STORAGE_CAPS.maxProfilePictureChars + 10)}`;
@@ -151,67 +132,22 @@ describe('runStorageHygiene - favicon cache caps', () => {
   });
 });
 
-describe('applySoftEmailBudget', () => {
-  const bigStored = () => ({
-    'one@example.com': Array.from({ length: 200 }, (_, i) => ({ received_at: i + 1 })),
-  });
-  const bigArchived = () => ({
-    'arch@example.com': Array.from({ length: 200 }, (_, i) => ({ received_at: i + 1 })),
-  });
-
-  test('fits within the budget: nothing trimmed', () => {
-    const stored = { 'one@example.com': [{ received_at: 1 }] };
-    const result = applySoftEmailBudget(stored, {}, 10_000);
-    expect(result.trimmedStored).toBe(false);
-    expect(result.trimmedArchived).toBe(false);
-    expect(result.stored).toBe(stored);
-  });
-
-  test('stored bags are trimmed first (halving) before archived is touched', () => {
-    const result = applySoftEmailBudget(bigStored(), bigArchived(), 5_000);
-    expect(result.trimmedStored).toBe(true);
-    expect(result.trimmedArchived).toBe(false);
-    // The stored bag shrank below its original size…
-    expect(result.stored['one@example.com']?.length).toBeLessThan(200);
-    // …while archived stayed untouched.
-    expect(result.archived['arch@example.com']).toHaveLength(200);
-  });
-
-  test('stored at floor + archived dominating: oldest archived mail is trimmed', () => {
-    const stored = {
-      'one@example.com': Array.from({ length: STORAGE_CAPS.softBudgetFloorPerAddress }, (_, i) => ({
-        received_at: i + 1,
-      })),
-    };
-    const result = applySoftEmailBudget(stored, bigArchived(), 1_000);
-    // Stored already sits at its floor - only archived can shrink.
-    expect(result.trimmedStored).toBe(false);
-    expect(result.trimmedArchived).toBe(true);
-    expect(result.archived['arch@example.com']?.length).toBeLessThan(200);
-    // Newest archived mail survives (oldest dropped).
-    const kept = result.archived['arch@example.com'] as Array<{ received_at: number }>;
-    expect(kept[0]?.received_at).toBe(200);
-  });
-
-  test('both at floors and still over budget: stops without error (documented limit)', () => {
-    const tinyBudget = 1;
-    const stored = {
-      'one@example.com': Array.from({ length: STORAGE_CAPS.softBudgetFloorPerAddress }, (_, i) => ({
-        received_at: i + 1,
-      })),
-    };
-    const archived = {
-      'arch@example.com': Array.from(
-        { length: STORAGE_CAPS.archivedSoftBudgetFloorPerAddress },
-        (_, i) => ({ received_at: i + 1 })
-      ),
-    };
-    // Both maps are at their floors; a sub-atomic budget cannot converge -
-    // the pass terminates and reports nothing further to trim.
-    const result = applySoftEmailBudget(stored, archived, tinyBudget);
-    expect(result.trimmedStored).toBe(false);
-    expect(result.trimmedArchived).toBe(false);
-    expect(result.stored).toBe(stored);
-    expect(result.archived).toBe(archived);
-  });
+test('periodic hygiene keeps retained mail above the former count and size limits', async () => {
+  for (const key of Object.keys(store)) delete store[key];
+  const now = Date.now();
+  const messages = Array.from({ length: 101 }, (_, index) => ({
+    id: String(index),
+    received_at: now - index * 30 * 60 * 1000,
+    body_plain: 'Retained message '.repeat(3000),
+  }));
+  const keys = Array.from({ length: 81 }, (_, index) => `inbox-${index}`);
+  store.emailStorageAddressIndex = Object.fromEntries(keys.map((id) => [id, `${id}@example.com`]));
+  for (const id of keys) store[`storedEmailsByAddress_${id}`] = [messages[0]];
+  store['storedEmailsByAddress_inbox-0'] = messages;
+  const backup = messages.map((message) => ({ ...message, archived_at: now }));
+  store['archivedEmailsByAddress_inbox-0'] = backup;
+  expect((await runStorageHygiene()).emailsPruned).toBe(false);
+  expect(store['storedEmailsByAddress_inbox-0']).toEqual(messages);
+  expect(store['storedEmailsByAddress_inbox-80']).toEqual([messages[0]]);
+  expect(store['archivedEmailsByAddress_inbox-0']).toEqual(backup);
 });

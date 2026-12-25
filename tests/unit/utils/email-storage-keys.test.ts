@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
-
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -17,6 +17,7 @@ const fakeBrowser = {
   runtime: { onMessage: { addListener: () => {} } },
   storage: {
     local: {
+      getKeys: async () => Object.keys(store),
       get: async (keys?: string | string[] | null) => {
         if (keys === null || keys === undefined) return { ...store };
         const list = Array.isArray(keys) ? keys : [keys];
@@ -130,7 +131,7 @@ describe('ID-keyed mailbox storage', () => {
     // low-level entry point for tests is the *Unlocked variant.
     await setStoredEmailsForAddressUnlocked('a1', 'one@example.test', [email('new')]);
 
-    expect(store[storedEmailsByAddressKey('a1')]).toEqual([email('new')]);
+    expect(await readTestMailbox(store, storedEmailsByAddressKey('a1'))).toEqual([email('new')]);
     expect(store.emailStorageAddressIndex).toEqual({ a1: 'one@example.test' });
     expect(store.storedEmails).toBeUndefined();
   });
@@ -148,7 +149,7 @@ describe('ID-keyed mailbox storage', () => {
     await withLock('emails_storage_lock', () =>
       setStoredEmailsForAddress('a1', 'one@example.test', [email('new')])
     );
-    expect(store[storedEmailsByAddressKey('a1')]).toEqual([email('new')]);
+    expect(await readTestMailbox(store, storedEmailsByAddressKey('a1'))).toEqual([email('new')]);
     expect(store.emailStorageAddressIndex).toEqual({ a1: 'one@example.test' });
 
     await withLock('emails_storage_lock', () => removeEmailStorageForAddress('a1'));
@@ -193,7 +194,7 @@ describe('ID-keyed mailbox storage', () => {
 
     await setLogicalEmailMaps({ 'two@example.test': [email('retained')] }, {});
 
-    expect(localWrites[0]).toMatchObject({
+    expect(localWrites.find((patch) => storedEmailsByAddressKey('a1') in patch)).toMatchObject({
       [storedEmailsByAddressKey('a1')]: [],
       [archivedEmailsByAddressKey('a1')]: [],
     });
@@ -317,11 +318,51 @@ describe('ID-keyed mailbox storage', () => {
     };
 
     await expect(removeOrphanedEmailStorageBags()).resolves.toBe(2);
+    expect(gets.some((keys) => keys?.some((key) => key.includes('orphan')))).toBe(false);
     expect(store[storedEmailsByAddressKey('live')]).toEqual([email('live')]);
     expect(store[storedEmailsByAddressKey('orphan')]).toBeUndefined();
     expect(store[archivedEmailsByAddressKey('orphan')]).toBeUndefined();
     expect((store.emailStorageMetadata as Record<string, unknown>).orphan).toBeUndefined();
     expect((store.emailStorageMetadata as Record<string, unknown>).live).toBeDefined();
+  });
+
+  test('orphan cleanup removes abandoned first-write staging even without an index', async () => {
+    const key = storedEmailsByAddressKey('live');
+    store[key] = [email('original')];
+    const originalSet = fakeBrowser.storage.local.set;
+    fakeBrowser.storage.local.set = async (patch) => {
+      if (key in patch) throw new Error('Extension context invalidated');
+      await originalSet(patch);
+    };
+    try {
+      await expect(
+        setStoredEmailsForAddressUnlocked('live', 'live@example.test', [email('new')])
+      ).rejects.toThrow();
+    } finally {
+      fakeBrowser.storage.local.set = originalSet;
+    }
+    expect(store[key]).toEqual([email('original')]);
+    expect(Object.keys(store).filter((name) => name.startsWith('emailRecord_v2_'))).toHaveLength(1);
+    await expect(removeOrphanedEmailStorageBags()).resolves.toBe(1);
+    expect(store[key]).toEqual([email('original')]);
+  });
+
+  test('orphan cleanup retains reachable records without loading their message bodies', async () => {
+    await setStoredEmailsForAddressUnlocked('live', 'live@example.test', [email('retained')]);
+    store.emailRecord_v2_abandoned = email('garbage');
+    gets.length = 0;
+    await expect(removeOrphanedEmailStorageBags()).resolves.toBe(1);
+    expect(gets.flat().some((key) => key?.startsWith('emailRecord_v2_'))).toBe(false);
+    expect(await getStoredEmailsForAddress('live')).toEqual([email('retained')]);
+  });
+
+  test('an invalid index cannot cause cleanup to delete records behind retained roots', async () => {
+    await setStoredEmailsForAddressUnlocked('live', 'live@example.test', [email('retained')]);
+    store.emailStorageAddressIndex = { broken: '' };
+    store.emailRecord_v2_abandoned = email('garbage');
+    await expect(removeOrphanedEmailStorageBags()).resolves.toBe(1);
+    expect(await getStoredEmailsForAddress('live')).toEqual([email('retained')]);
+    expect(store.emailStorageMetadata).toHaveProperty('live');
   });
 
   test('permanent address removal clears both v2 bags, its index entry, and metadata', async () => {

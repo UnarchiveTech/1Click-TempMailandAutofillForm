@@ -100,13 +100,13 @@ const baseAddress: Address = {
 };
 
 describe('estimateRenewalLatencyMs', () => {
-  test("uses the account's own measurement when present", () => {
-    const record = { ...baseAddress, renewalLatencyMs: 900, lastRenewalAt: 5000 };
+  test('averages creation and renewal measurements within the instance', () => {
+    const record = { ...baseAddress, creationLatencyMs: 1500, renewalLatencyMs: 900 };
     const siblings = [{ ...baseAddress, id: 'b', renewalLatencyMs: 1200, lastRenewalAt: 9000 }];
-    expect(estimateRenewalLatencyMs(record, siblings)).toBe(900);
+    expect(estimateRenewalLatencyMs(record, siblings)).toBe(1200);
   });
 
-  test('borrows the most recent sibling on the same provider and instance', () => {
+  test('averages siblings on the same provider and instance', () => {
     const record = { ...baseAddress, instanceUrl: 'https://inst.example' };
     const siblings = [
       {
@@ -140,7 +140,7 @@ describe('estimateRenewalLatencyMs', () => {
         lastRenewalAt: 9999,
       },
     ];
-    expect(estimateRenewalLatencyMs(record, siblings)).toBe(1400);
+    expect(estimateRenewalLatencyMs(record, siblings)).toBe(1200);
   });
 
   test('borrows from instance-less siblings when the inbox has no instance', () => {

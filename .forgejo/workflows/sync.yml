@@ -1,0 +1,33 @@
+name: Mirror Codeberg changes to GitHub
+
+# Forgejo does not combine push branch and tag filters. Gate the job by full ref.
+on: [push]
+
+jobs:
+  sync:
+    if: >-
+      !forgejo.event.deleted && vars.GH_SYNC_MODE != '' && vars.GH_SYNC_MODE != 'off' &&
+      (forgejo.ref == 'refs/heads/main' || startsWith(forgejo.ref, 'refs/tags/'))
+    runs-on: ${{ vars.GH_SYNC_RUNNER || 'docker' }}
+    container:
+      image: node:24-bookworm
+    timeout-minutes: 15
+    steps:
+      - uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          github-server-url: ${{ forgejo.server_url }}
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sync to GitHub
+        env:
+          MIRROR_SOURCE_HOST: codeberg.org
+          MIRROR_SOURCE_REPO: codeberg.org/${{ forgejo.repository }}.git
+          MIRROR_SOURCE_USER: x-access-token
+          MIRROR_SOURCE_TOKEN: ${{ forgejo.token }}
+          MIRROR_TARGET_HOST: github.com
+          MIRROR_TARGET_REPO: ${{ vars.GH_SYNC_REPO }}
+          MIRROR_TARGET_USER: x-access-token
+          MIRROR_TARGET_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
+          MIRROR_MODE: ${{ vars.GH_SYNC_MODE }}
+        run: node scripts/mirror-repository.mjs "$MIRROR_MODE" "$FORGEJO_REF" "$FORGEJO_SHA"

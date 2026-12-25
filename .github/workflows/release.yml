@@ -6,21 +6,21 @@ on:
     # NOT build (nothing consumes those artifacts) - use workflow_dispatch for
     # ad-hoc builds of a branch.
     tags:
-      - 'v*'
+      - "v*"
   workflow_dispatch:
     inputs:
       version_override:
         description: 'Build with this version instead of package.json (e.g. "3.0.0" or "v3.0.0"). Leave empty to use package.json.'
         required: false
         type: string
-        default: ''
+        default: ""
       dry_run:
-        description: 'Check credentials only - do not upload or submit anything.'
+        description: "Check credentials only - do not upload or submit anything."
         required: false
         type: boolean
         default: true
       submit_review:
-        description: 'Submit for store review after uploading (false = upload a draft only).'
+        description: "Submit for store review after uploading (false = upload a draft only)."
         required: false
         type: boolean
         default: false
@@ -57,10 +57,10 @@ jobs:
       prerelease: ${{ steps.resolve.outputs.prerelease }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
 
@@ -170,15 +170,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
 
       - name: Cache Bun dependencies
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.bun/install/cache
@@ -188,7 +188,7 @@ jobs:
             ${{ runner.os }}-bun-
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Run Biome lint check
         # --error-on-warnings: the repo is held at zero lint warnings (the
@@ -234,7 +234,7 @@ jobs:
           zip -r "../../${{ matrix.browser }}-extension-${RELEASE_VERSION}.zip" .
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.browser }}-extension
           path: ${{ matrix.browser }}-extension-${{ needs.version.outputs.version }}.zip
@@ -256,7 +256,7 @@ jobs:
 
       - name: Upload Firefox sources artifact (not attached to Release)
         if: matrix.browser == 'firefox'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: firefox-sources
           path: firefox-sources-${{ needs.version.outputs.version }}.zip
@@ -274,19 +274,19 @@ jobs:
 
     steps:
       - name: Download Chrome artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: chrome-extension
           path: ./
 
       - name: Download Firefox artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: firefox-extension
           path: ./
 
       - name: Download Safari artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: safari-extension
           path: ./
@@ -312,7 +312,7 @@ jobs:
 
       - name: Create GitHub Release
         if: steps.release_exists.outputs.exists == 'false'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@40c2ca6ddd77ba2a30bbea8f67409c0f76868d67 # v3
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
@@ -364,15 +364,15 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       # Pre-releases (version contains '-', e.g. 3.1.0-beta.2) publish on GitHub
       # as pre-releases only - never submit them to the Chrome Web Store or AMO.

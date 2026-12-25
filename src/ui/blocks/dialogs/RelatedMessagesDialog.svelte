@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onMount, tick } from 'svelte';
-import { t } from 'svelte-i18n';
+import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import {
   buildRelatedMessages,
@@ -18,12 +18,14 @@ import Btn from '@/ui/components/primitives/Btn.svelte';
 import Dropdown from '@/ui/components/primitives/Dropdown.svelte';
 import { htmlToPlainText } from '@/utils/email/sanitize-html.js';
 import { logError } from '@/utils/logger.js';
+import { restoreScopedRefinements } from '@/utils/search/scoped-search-filters.js';
 import {
   EMAIL_STORAGE_ADDRESS_INDEX_KEY,
   getEmailMaps,
   isEmailStorageBagKey,
 } from '@/utils/storage/storage-keys.js';
-import { formatFullDateTime } from '@/utils/time/time-format.js';
+import { mailTimeFormat } from '@/utils/time/mail-time-preference.js';
+import { absoluteMailTime } from '@/utils/time/mail-timestamp.js';
 import type { CredentialsHistoryItem } from '@/utils/types.js';
 import { PORTAL_Z } from '@/utils/ui/portal-layers.js';
 import { toastStore } from '@/utils/ui/toastStore.js';
@@ -31,7 +33,10 @@ import { toastStore } from '@/utils/ui/toastStore.js';
 let {
   login,
   onClose,
-}: { login: Pick<CredentialsHistoryItem, 'domain' | 'email'>; onClose: () => void } = $props();
+}: {
+  login: Pick<CredentialsHistoryItem, 'domain' | 'email' | 'previousEmails'>;
+  onClose: () => void;
+} = $props();
 let entries = $state<RelatedMessage[]>([]);
 let query = $state('');
 let kind = $state('');
@@ -162,7 +167,11 @@ onMount(() => {
 <ModalDialog open={true} title={$t('relatedMessages.title')} subtitle={$t('relatedMessages.hint')} {onClose} maxWidth="xl">
   <div bind:this={listElement} style:display={source ? 'none' : undefined} class="dialog-content-stack" data-related-messages>
     <p class="text-sm font-medium text-md-on-surface break-words"><bdi>{login.domain}</bdi> · <bdi>{login.email}</bdi></p>
-    <SearchFilterHeader bind:value={query} placeholder={$t('relatedMessages.search')} ariaLabel={$t('relatedMessages.search')} scope="relatedMessages" paddingClass="p-0" borderBottom={false} showVoiceSearch={false} class="bg-transparent! backdrop-blur-none!" onInputRef={(input) => { searchInput = input; }} />
+    <SearchFilterHeader bind:value={query} placeholder={$t('relatedMessages.search')} ariaLabel={$t('relatedMessages.search')} scope="relatedMessages"
+      refinements={kind ? JSON.stringify({ kind }) : undefined}
+      onApplyRefinements={(preset) => {
+        ({ kind } = restoreScopedRefinements(preset, {kind:''}));
+      }} paddingClass="p-0" borderBottom={false} showVoiceSearch={false} class="bg-transparent! backdrop-blur-none!" onInputRef={(input) => { searchInput = input; }} />
     <Dropdown bind:value={kind} {options} label={$t('relatedMessages.category')} zIndex={PORTAL_Z.dialogMenu} />
     <ActiveFilterChips filters={activeFilters} onRemove={(id) => { if (id === 'query') query = ''; else kind = ''; }} onClear={clearFilters} onEmpty={() => searchInput?.focus()} />
     {#if loading}
@@ -178,7 +187,7 @@ onMount(() => {
           <li class="rounded-xl bg-md-surface-container-high p-3 space-y-2" data-related-message>
             <div class="flex flex-wrap items-center gap-2"><Badge variant="neutral">{$t(kindKeys[entry.kind])}</Badge>{#if entry.archived}<Badge variant="neutral">{$t('common.archived')}</Badge>{/if}</div>
             <p class="text-sm font-medium text-md-on-surface break-words">{entry.message.subject || $t('addressView.noSubject')}</p>
-            <p class="text-xs text-md-on-surface-variant break-words"><bdi>{entry.message.from_name || entry.message.from}</bdi> · {formatFullDateTime(entry.message.received_at)}</p>
+            <p class="text-xs text-md-on-surface-variant break-words"><bdi>{entry.message.from_name || entry.message.from}</bdi> · {absoluteMailTime(entry.message.received_at, $locale || 'en', $mailTimeFormat)}</p>
             <Btn variant="tonal" icon="mail" label={$t('attachmentLibrary.viewMessage')} onclick={(event) => void viewMessage(entry.key, event)} />
           </li>
         {/each}

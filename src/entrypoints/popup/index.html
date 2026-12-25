@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=360, initial-scale=1.0">
+  <style>
+    /* Give the toolbar popup its size before the application mounts. */
+    body {
+      margin: 0;
+      width: 360px;
+      height: 600px;
+    }
+  </style>
   <!-- WXT lifts this <title> into the manifest's `action.default_title`, so it must
        stay a `__MSG_*__` placeholder - Chrome resolves placeholders in the
        manifest (and CSS), never in HTML. A popup renders no title bar, so the

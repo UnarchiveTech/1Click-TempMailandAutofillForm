@@ -1,0 +1,34 @@
+{
+  "store": "firefox",
+  "locale": "zh-CN",
+  "name": "1Click 临时邮箱与表单自动填写",
+  "summary": "一键生成临时邮箱地址，并自动填充验证码和登录表单。",
+  "description": "不必再手动输入邮箱、验证码和密码。生成一次性临时邮箱地址，即时接收验证码，让 1Click 在浏览器中自动填写注册和登录表单。真实邮箱始终保持私密；地址在用完即弃。适用于购物结账、试用注册，以及任何你不想透露主邮箱的场合。适用于免费试用、订阅邮件、下载资料和一次性注册。一键创建临时地址，自动识别收到的验证码，可把地址、验证码或登录链接填入表单。保存的登录信息可在“已保存的登录”中再次找到，标签和筛选可以整理收件箱。支持 8 种语言，数据保存在本地，不包含分析统计，并且开源（MIT）。地址在用完后即可弃用，网站只能看到这个临时地址。",
+  "screenshots": [
+    {
+      "name": "mailbox-overview",
+      "file": "mailbox-overview-light.png",
+      "caption": "临时收件箱即时开启 - 验证码实时送达"
+    },
+    {
+      "name": "autofill",
+      "file": "autofill-light.png",
+      "caption": "一键自动填写任意网站上的邮箱、验证码和密码栏"
+    },
+    {
+      "name": "organize",
+      "file": "organize-light.png",
+      "caption": "标签与过滤器按服务整理一次性地址"
+    },
+    {
+      "name": "settings-data",
+      "file": "settings-data-light.png",
+      "caption": "地址与设置一站式备份与恢复"
+    },
+    {
+      "name": "mailbox-detail",
+      "file": "mailbox-detail-light.png",
+      "caption": "阅读会话，轻点一下即可复制验证码"
+    }
+  ]
+}

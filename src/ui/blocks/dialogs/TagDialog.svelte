@@ -19,8 +19,6 @@ import { validateTextInput } from '@/utils/validation.js';
 
 interface Props {
   open: boolean;
-  currentTag: string | null;
-  currentTagColor: string | null;
   /** Multi-tag: currently assigned tags on the address */
   currentTags?: Array<{ name: string; color: string }>;
   existingTags: string[];
@@ -42,8 +40,6 @@ interface Props {
 }
 let {
   open,
-  currentTag,
-  currentTagColor,
   currentTags = [],
   existingTags,
   tagColors,
@@ -110,7 +106,7 @@ $effect(() => {
   untrack(() => {
     validationError = '';
     if (currentTags.length > 0) {
-      // Through the shared lookup, like the single-tag branch below: the address may
+      // Through the shared lookup: the address may
       // store a color the tag does not have, and the chips outside already paint the
       // tag's one color, so seeding from the row would make the dialog disagree.
       selectedTags = currentTags.map((tag) => ({
@@ -121,16 +117,6 @@ $effect(() => {
       selectedExistingTag = null;
       // The swatch shows the color of the tag it would change.
       selectedColor = selectedTags[0]?.color ?? DEFAULT_TAG_COLOR;
-    } else if (currentTag) {
-      // The tag's ONE color wins over the color stored on this address, through the
-      // shared case-insensitive lookup: the chip behind the dialog already paints
-      // that color, so seeding the swatch from a per-address one would show - and
-      // then write back - a second color for a tag that is supposed to have one.
-      const color = tagColorFor(tagColors, currentTag) ?? currentTagColor ?? DEFAULT_TAG_COLOR;
-      selectedTags = [{ name: currentTag, color }];
-      tagInput = '';
-      selectedExistingTag = currentTag;
-      selectedColor = color;
     } else {
       selectedTags = [];
       tagInput = '';
@@ -359,8 +345,8 @@ function requestClose() {
   onClose={requestClose}
   bind:dialogRef
 >
-  {#if onManageTags}
-    {#snippet headerActions()}
+  {#snippet headerActions()}
+    {#if onManageTags}
       <IconButton
         icon="settings"
         size="sm"
@@ -372,8 +358,8 @@ function requestClose() {
           onManageTags();
         }}
       />
-    {/snippet}
-  {/if}
+    {/if}
+  {/snippet}
   <div class="dialog-form" inert={saving} aria-busy={saving}>
   <!-- Type new tag -->
   <div class="dialog-field">

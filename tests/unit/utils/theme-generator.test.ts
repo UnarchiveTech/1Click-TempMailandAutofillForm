@@ -40,6 +40,7 @@ describe('theme-generator', () => {
   });
 
   test('content-script default palette matches the solver for DEFAULT_THEME_SEED', () => {
+    expect(generateThemeColorsSync(DEFAULT_THEME_SEED)['--md-primary']).toBe('#ba1a1a');
     // The content script themes its shadow-DOM UI with this precomputed
     // palette instead of bundling the ~80 KB color solver. If the seed or the
     // palette mapping changes, regenerate the static module with:

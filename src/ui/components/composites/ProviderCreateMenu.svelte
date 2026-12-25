@@ -245,14 +245,17 @@ let menuMeasured = $state(false);
 let panelEl = $state<HTMLElement | null>(null);
 
 $effect(() => {
+  if (!open) return;
+  return registerEscapeTier('provider.createMenu', onClose);
+});
+
+$effect(() => {
   if (!open || !panelEl) return;
   const lifecycle = beginDialogLifecycle({ lockBodyScroll: false });
-  lifecycle.attach(panelEl, panelEl.querySelector<HTMLElement>('[role="menuitem"]'));
-  const releaseEscape = registerEscapeTier('provider.createMenu', onClose);
-  return () => {
-    releaseEscape();
-    lifecycle.cleanup();
-  };
+  const initialControl = panelEl.querySelector<HTMLElement>('[role="menuitem"]') ?? panelEl;
+  lifecycle.attach(panelEl, initialControl);
+  initialControl.focus({ preventScroll: true });
+  return () => lifecycle.cleanup();
 });
 
 function onMenuKeydown(event: KeyboardEvent) {

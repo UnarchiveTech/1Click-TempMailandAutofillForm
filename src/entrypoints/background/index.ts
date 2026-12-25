@@ -1,11 +1,19 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import {
+  ADDRESS_BATCH_ALARM,
+  restoreAddressBatch,
+  runAddressBatch,
+} from '@/features/address/address-automation.js';
+import { setupReadAutomation } from '@/features/automation/read-journal.js';
+import { migrateAutomationStorage } from '@/features/automation/rule-storage.js';
+import {
   isWebDAVEnabled,
   loadWebDAVSettings,
   runAutoWebDAVBackup,
 } from '@/features/backup/webdav-sync.js';
 import { openSignupVerificationLink } from '@/features/intelligence/signup-attempts.js';
+import { scheduleNextArchiveAlarm } from '@/features/intelligence/site-rules.js';
 import { initializeSmartAutofillSettings } from '@/features/intelligence/smart-settings.js';
 import {
   isReloadablePageUrl,
@@ -13,6 +21,11 @@ import {
   RELOAD_REQUIRED_TAB_IDS_KEY,
   updateReloadRequiredTabIds,
 } from '@/features/navigation/reload-required-tabs.js';
+import {
+  FEATURE_MODE_KEY,
+  initializeFeatureMode,
+  websiteAutofillEnabled,
+} from '@/features/settings/feature-mode.js';
 import { SETTINGS_SYNC_KEYS } from '@/features/settings/use-extension-storage-sync.js';
 import type { View } from '@/features/types/view-types.js';
 import { isLive } from '@/utils/address/address-status.js';
@@ -28,10 +41,14 @@ import { isBlockedByList } from '@/utils/content/autofill-blocklist.js';
 import { getStoredLocaleAsync, preloadTranslations, tSync } from '@/utils/i18n/i18n-background.js';
 import { initLogger, log, logDebug, logError, logInfo, logWarn } from '@/utils/logger.js';
 import { LOCKS, PERSISTENT_LOCK_TTL_MS, withLock } from '@/utils/mutex.js';
+import {
+  canRenewFromNotification,
+  parseAddressNotification,
+} from '@/utils/notifications/address-notification-actions.js';
 import { createBrowserNotification } from '@/utils/notifications/notification-permission.js';
 import { perfEnd, perfMark, perfStart } from '@/utils/perf/perf-marks.js';
 import { initializeDefaultProvider } from '@/utils/provider/instance-manager.js';
-import { decryptSecret } from '@/utils/security/crypto.js';
+import { MASTER_KEY_ID } from '@/utils/security/crypto.js';
 import {
   createEmailReadChecker,
   getAutofillBlocklist,
@@ -58,11 +75,8 @@ import {
 import { initializeAnalytics } from './address/analytics.js';
 import { handleCopyLatestOtpCommand } from './address/latest-otp-shortcut.js';
 import { setupOnboardingPreparation } from './address/onboarding-preparation.js';
-import {
-  type OtpDetectionProvider,
-  setAiConfig,
-  setOtpDetectionProvider,
-} from './parsing/ai-detection.js';
+import { refreshAiConfig } from './parsing/ai-config-sync.js';
+import { type OtpDetectionProvider, setOtpDetectionProvider } from './parsing/ai-detection.js';
 import { setMagicLinkDetectionEnabled } from './parsing/magic-link.js';
 import {
   type OtpDetectionMode,
@@ -75,6 +89,7 @@ import {
   ensureTabAutofillReady,
   setReloadRequiredBadge,
 } from './tab-autofill.js';
+import { setupWebsiteAccess } from './website-access.js';
 
 const RELOAD_REQUIRED_TABS_LOCK = 'content_reload_required_tabs_lock';
 let reloadRequiredTabIdsCache: Set<number> | null = null;
@@ -123,17 +138,11 @@ async function syncOtpDetectionMode() {
       'otpDetectionEnabled',
       'magicLinkDetectionEnabled',
       'otpDetectionProvider',
-      'aiBaseUrl',
-      'aiApiKey',
-      'aiModel',
     ])) as {
       otpDetectionMode?: OtpDetectionMode;
       otpDetectionEnabled?: boolean;
       magicLinkDetectionEnabled?: boolean;
       otpDetectionProvider?: OtpDetectionProvider;
-      aiBaseUrl?: string;
-      aiApiKey?: string;
-      aiModel?: string;
     };
     if (stored.otpDetectionMode) setOtpDetectionMode(stored.otpDetectionMode);
     setOtpDetectionEnabled(stored.otpDetectionEnabled !== false);
@@ -144,8 +153,7 @@ async function syncOtpDetectionMode() {
     // aiApiKey is persisted `_enc_:` ciphertext - decrypt for the engine.
     // When the vault is locked the key resolves to '' and AI mode gracefully
     // falls back to the local algorithm until the vault is unlocked.
-    const apiKey = stored.aiApiKey ? await decryptSecret(stored.aiApiKey) : '';
-    setAiConfig(stored.aiBaseUrl || '', apiKey, stored.aiModel || '');
+    await refreshAiConfig();
   } catch (e) {
     // Corrupt otpDetectionMode / AI config silently degrades the whole
     // detection engine - surface it in error logs, not just debug.
@@ -155,6 +163,21 @@ async function syncOtpDetectionMode() {
 
 /** Count unread emails across all addresses and set the badge. */
 async function setupUnreadBadge() {
+  // Only this owner writes the global badge; tab-specific autofill badges use
+  // tabId. Cache successful paints for this worker lifetime, never failures.
+  let paintedText: string | undefined;
+  let paintedColor: string | undefined;
+  async function paintBadge(text: string, color: string) {
+    if (paintedColor !== color) {
+      await browser.action.setBadgeBackgroundColor({ color });
+      paintedColor = color;
+    }
+    if (paintedText !== text) {
+      await browser.action.setBadgeText({ text });
+      paintedText = text;
+    }
+  }
+
   async function updateBadge() {
     const {
       readEmails = {},
@@ -193,8 +216,7 @@ async function setupUnreadBadge() {
       expiresAt - now <= CONSTANTS.NEAR_EXPIRY_BADGE_WINDOW_MS
     ) {
       const minutes = Math.max(1, Math.ceil((expiresAt - now) / 60000));
-      await browser.action.setBadgeBackgroundColor({ color: CONSTANTS.NEAR_EXPIRY_BADGE_COLOR });
-      await browser.action.setBadgeText({ text: tSync('time.durationM', { m: minutes }) });
+      await paintBadge(tSync('time.durationM', { m: minutes }), CONSTANTS.NEAR_EXPIRY_BADGE_COLOR);
       return;
     }
 
@@ -233,12 +255,32 @@ async function setupUnreadBadge() {
     } catch {
       unread = await countUnreadFromBags();
     }
-    await browser.action.setBadgeBackgroundColor({ color: customColor || DEFAULT_PRIMARY_COLOR });
-    await browser.action.setBadgeText({ text: unread > 0 ? String(unread) : '' });
+    await paintBadge(unread > 0 ? String(unread) : '', customColor || DEFAULT_PRIMARY_COLOR);
+  }
+
+  // Serialize refreshes and retain at most one queued pass behind the running
+  // one. Bursty writes still get a trailing fresh read, not concurrent sweeps
+  // whose older result could paint last. Each caller reports its own failure.
+  let badgeUpdate = Promise.resolve();
+  let badgeQueued = false;
+  function requestBadgeUpdate(): Promise<void> {
+    if (!badgeQueued) {
+      badgeQueued = true;
+      badgeUpdate = badgeUpdate
+        .catch(() => {
+          /* The original caller logs its failure. */
+        })
+        .then(async () => {
+          badgeQueued = false;
+          await updateBadge();
+        });
+    }
+    return badgeUpdate;
   }
 
   // Update on every relevant storage change
-  browser.storage.onChanged.addListener((changes) => {
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
     if (
       changes.readEmails ||
       changes.customColor ||
@@ -247,7 +289,7 @@ async function setupUnreadBadge() {
       Object.keys(changes).some((key) => key.startsWith('storedEmailsByAddress_')) ||
       Object.keys(changes).some((key) => key.startsWith('archivedEmailsByAddress_'))
     ) {
-      updateBadge().catch((e) => logError('updateBadge error', e));
+      requestBadgeUpdate().catch((e) => logError('updateBadge error', e));
       // The countdown alarm may need to start (expiry entered the window,
       // address activated) or stop (renewed, deleted) - re-derive idempotently.
       void ensureBadgeCountdownAlarm();
@@ -261,7 +303,7 @@ async function setupUnreadBadge() {
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'near_expiry_badge') {
       const t0 = perfStart('bg.updateBadge');
-      updateBadge()
+      requestBadgeUpdate()
         .catch((e) => logError('updateBadge error', e))
         .finally(() => {
           perfEnd('bg.updateBadge', t0);
@@ -273,7 +315,7 @@ async function setupUnreadBadge() {
   });
 
   // Set initial badge on service worker start
-  await updateBadge();
+  await requestBadgeUpdate();
 }
 
 async function getActiveAddressValue(): Promise<string> {
@@ -559,13 +601,34 @@ function setupContextMenu() {
     );
   });
 
-  browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.status === 'loading' || changeInfo.url) {
       void clearWebmcpOnce(tabId).catch((error) =>
         logError('Failed to revoke temporary WebMCP access on navigation', error)
       );
     }
     if (changeInfo.status === 'complete') {
+      if (tab?.url && /^https?:\/\//i.test(tab.url)) {
+        const host = new URL(tab.url).hostname;
+        void import('@/features/address/address-automation.js')
+          .then(({ applySiteAddressAutomation }) =>
+            applySiteAddressAutomation('site.visited', host)
+          )
+          .catch((error) => logWarn('Could not apply address automation after navigation', error));
+        void import('@/features/intelligence/site-rules.js')
+          .then(({ applySiteVisitBlocklist, queueSiteWorkflow }) =>
+            Promise.allSettled([
+              applySiteVisitBlocklist(host),
+              queueSiteWorkflow(host, 'site.visited'),
+            ])
+          )
+          .then((results) => {
+            for (const result of results)
+              if (result.status === 'rejected')
+                logWarn('Could not apply a site rule after navigation', result.reason);
+          })
+          .catch((error) => logWarn('Could not load the site rules after navigation', error));
+      }
       void clearTabReloadRequirement(tabId)
         .then(async (cleared) => {
           // The stale badge intentionally wins over form/unread state only
@@ -1299,7 +1362,7 @@ async function updateUserAgentSessionRule(): Promise<void> {
     const activeIdentity = (identities as import('@/utils/types.js').Identity[]).find(
       (i) => i.id === selectedIdentityId
     );
-    const customUA = activeIdentity?.userAgent;
+    const customUA = (await websiteAutofillEnabled()) ? activeIdentity?.userAgent : undefined;
 
     const ruleId = 1001;
 
@@ -1439,6 +1502,30 @@ async function runAutofillActiveTabAndNotify(): Promise<void> {
 }
 
 export default defineBackground(() => {
+  void migrateAutomationStorage().catch((error) =>
+    logError('Could not migrate automation rules', error)
+  );
+  void import('@/utils/email/email-label-catalog.js')
+    .then(({ migrateAddressTagCatalog }) => migrateAddressTagCatalog())
+    .catch((error) => logError('Could not merge the organization catalogs', error));
+  setupReadAutomation();
+  void scheduleNextArchiveAlarm().catch((error) =>
+    logError('Could not restore scheduled archives', error)
+  );
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === ADDRESS_BATCH_ALARM)
+      void runAddressBatch((operationKey) =>
+        createAddress(undefined, undefined, undefined, [], undefined, operationKey)
+      ).catch(async (error) => {
+        logError('Scheduled address creation failed', error);
+        await restoreAddressBatch(60_000).catch((failure) =>
+          logError('Could not reschedule pending address creation', failure)
+        );
+      });
+  });
+  void restoreAddressBatch().catch((error) =>
+    logError('Could not restore scheduled address creation', error)
+  );
   const swStart = perfStart('bg.swStart');
   // Synchronous-first attempt so the first icon click after SW wake is correct
   void configureToolbarDefaultUi();
@@ -1470,6 +1557,7 @@ export default defineBackground(() => {
   // synchronously, then perform async initialization below.
   registerMessageHandler();
   setupOnboardingPreparation();
+  setupWebsiteAccess();
   setupPeriodicEmailCheck(checkNewEmails);
   setupAddressExpiryCheck();
   setupUnreadBadge();
@@ -1487,11 +1575,10 @@ export default defineBackground(() => {
     void (async () => {
       try {
         if (isInstall) {
-          await browser.storage.local.clear();
-          if (CONSTANTS.DEBUG) log('Storage cleared on install');
+          await initializeFeatureMode();
         }
       } catch (error) {
-        logError('Failed to clear storage during install initialization', error);
+        logError('Failed to initialize feature mode', error);
       }
       try {
         // The old default was true. Preserve it for upgrades that never
@@ -1566,8 +1653,56 @@ export default defineBackground(() => {
     /* commands optional */
   }
 
+  async function handleAddressNotice(id: string, button?: number): Promise<boolean> {
+    const notice = parseAddressNotification(id);
+    if (!notice) return false;
+    void recordVaultActivity().catch((error) =>
+      logError('Failed to record notification vault activity', error)
+    );
+    try {
+      const { getAddresses } = await import('@/utils/storage/storage-keys.js');
+      const record = (await getAddresses()).find((item) => item.id === notice.addressId);
+      if (!record || record.accountStatus === 'deleted') return true;
+      if (button === 0 && notice.renewal) {
+        const { loadProviderConfig } = await import('@/utils/email/email-service.js');
+        if (canRenewFromNotification(record, loadProviderConfig(record.provider))) {
+          const { renewAddresses } = await import('./address/address-manager.js');
+          const result = await renewAddresses([record.id], {
+            preserveManualArchive: true,
+            onlyWhenAutoOff: true,
+          });
+          if (!result.results[0]?.success) {
+            logError('Notification renewal failed', {
+              addressId: record.id,
+              error: result.results[0]?.error,
+            });
+            createBrowserNotification(undefined, {
+              type: 'basic',
+              iconUrl: 'icons/icon48.png',
+              title: tSync('toasts.operationFailed'),
+              message: record.address,
+            });
+          }
+        }
+      }
+      await writeWithRetry({ activeAddressId: record.id });
+      await openExtensionView('mailbox');
+    } catch (error) {
+      logError('Address notification action failed', error);
+      await openExtensionView('mailbox');
+    }
+    return true;
+  }
+  browser.notifications?.onButtonClicked?.addListener((id, index) => {
+    if (index !== 0 && index !== 1) return;
+    void handleAddressNotice(id, index).catch((error) =>
+      logError('Notification button action failed', error)
+    );
+  });
+
   // Handle notification clicks - open extension or direct Magic Link tab
   browser.notifications.onClicked.addListener(async (notificationId: string) => {
+    if (await handleAddressNotice(notificationId)) return;
     void recordVaultActivity().catch((error) =>
       logError('Failed to record notification vault activity', error)
     );
@@ -1657,6 +1792,9 @@ export default defineBackground(() => {
 
   // Keep settings & User-Agent rules in sync with storage changes
   browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes[MASTER_KEY_ID]) {
+      void refreshAiConfig().catch((err) => logError('sync AI config failed', err));
+    }
     if (area === 'local') {
       if (changes.otpDetectionMode) {
         const v = changes.otpDetectionMode.newValue as OtpDetectionMode | undefined;
@@ -1673,20 +1811,22 @@ export default defineBackground(() => {
         if (v === 'algorithm' || v === 'ai') setOtpDetectionProvider(v);
       }
       if (changes.aiBaseUrl || changes.aiApiKey || changes.aiModel) {
-        browser.storage.local
-          .get(['aiBaseUrl', 'aiApiKey', 'aiModel'])
-          .then(async (cfg) => {
-            const key = (cfg as { aiApiKey?: string }).aiApiKey || '';
-            const apiKey = key ? await decryptSecret(key) : '';
-            setAiConfig(
-              (cfg as { aiBaseUrl?: string }).aiBaseUrl || '',
-              apiKey,
-              (cfg as { aiModel?: string }).aiModel || ''
-            );
-          })
-          .catch((err) => logError('sync AI config failed', err));
+        void refreshAiConfig().catch((err) => logError('sync AI config failed', err));
       }
-      if (changes.selectedIdentityId || changes.identities) {
+      if (changes[FEATURE_MODE_KEY]) {
+        void scheduleNextArchiveAlarm().catch((error) =>
+          logError('Failed to refresh archive alarm', error)
+        );
+        void restoreAddressBatch().catch((error) =>
+          logError('Failed to refresh address batch alarm', error)
+        );
+      }
+      if (
+        changes.selectedIdentityId ||
+        changes.identities ||
+        changes[FEATURE_MODE_KEY] ||
+        changes.autofillFeatureEnabled
+      ) {
         updateUserAgentSessionRule().catch((err) =>
           logError('updateUserAgentSessionRule failed', err)
         );

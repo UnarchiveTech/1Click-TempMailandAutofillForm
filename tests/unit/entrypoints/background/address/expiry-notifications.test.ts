@@ -18,6 +18,9 @@ let notificationCalls = 0;
 /** First create() argument per notification (the id, or the options when unkeyed). */
 let notificationIds: unknown[] = [];
 let failRenewals = false;
+let ambiguousRenewal = false;
+let renewalCalls = 0;
+let storedToken: string;
 
 const fakeBrowser = {
   runtime: { id: 'test-extension', sendMessage: async () => ({}) },
@@ -77,7 +80,13 @@ mock.module('@/utils/email/email-service.js', () => ({
     throw new Error(`Unknown provider: ${id}`);
   },
   EmailService: class {
-    async executeOperation(): Promise<Record<string, unknown>> {
+    async executeOperation(
+      _method: string,
+      request: { auth: { token: string } }
+    ): Promise<Record<string, unknown>> {
+      if (request.auth.token !== 'tok') throw new Error('Expected decrypted renewal token');
+      renewalCalls++;
+      if (ambiguousRenewal) throw new DOMException('Simulated transport timeout', 'TimeoutError');
       if (failRenewals) throw new Error('provider down');
       return {};
     }
@@ -85,6 +94,7 @@ mock.module('@/utils/email/email-service.js', () => ({
 }));
 
 const { checkAddressExpiry } = await import('@/entrypoints/background/address/expiry-manager.js');
+const { clearCachedMasterKey, encryptSecret } = await import('@/utils/security/crypto.js');
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -102,13 +112,40 @@ function record(overrides: Partial<Address> = {}): Address {
   } as Address;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   notificationCalls = 0;
   notificationIds = [];
   failRenewals = false;
+  ambiguousRenewal = false;
+  renewalCalls = 0;
   for (const k of Object.keys(store)) delete store[k];
+  for (const k of Object.keys(sessionStore)) delete sessionStore[k];
+  clearCachedMasterKey();
+  storedToken = await encryptSecret('tok');
   store.notificationSettings = { enabled: true, soundEnabled: false };
 });
+
+test.each([true, false])(
+  'an ambiguous renewal pauses automatic replay after a lost reply or restart (%s)',
+  async (staleMarker) => {
+    ambiguousRenewal = !staleMarker;
+    store.addresses = [
+      record({
+        expiresAt: Date.now() + 2 * MIN,
+        token: storedToken,
+        autoExtend: true,
+        ...(staleMarker ? { renewalInProgressAt: Date.now() - MIN } : {}),
+      }),
+    ];
+    await checkAddressExpiry();
+    await checkAddressExpiry();
+    const [mailbox] = store.addresses as Address[];
+    expect(mailbox.renewalOutcomeUnknown).toBe(true);
+    expect(mailbox.renewalInProgressAt).toBeUndefined();
+    expect(mailbox.nextRetryAt).toBeUndefined();
+    expect(renewalCalls).toBe(staleMarker ? 0 : 1);
+  }
+);
 
 describe('per-state expiry notification flags', () => {
   test('an expiring-soon warning never suppresses the expired notification', async () => {
@@ -134,7 +171,7 @@ describe('per-state expiry notification flags', () => {
   test('user-configured pre-expiry window triggers auto-renew earlier', async () => {
     store.preExpiryWindowMinutes = 30;
     store.addresses = [
-      record({ autoExtend: true, token: 'tok', expiresAt: Date.now() + 25 * MIN }),
+      record({ autoExtend: true, token: storedToken, expiresAt: Date.now() + 25 * MIN }),
     ];
 
     // 25 min remaining is inside the 30-min window → renewal fires now.
@@ -151,7 +188,7 @@ describe('per-state expiry notification flags', () => {
 
   test('default pre-expiry window does not renew 25 minutes early', async () => {
     store.addresses = [
-      record({ autoExtend: true, token: 'tok', expiresAt: Date.now() + 25 * MIN }),
+      record({ autoExtend: true, token: storedToken, expiresAt: Date.now() + 25 * MIN }),
     ];
 
     // 25 min remaining is outside the default 1-min window → no renewal,
@@ -168,7 +205,7 @@ describe('per-state expiry notification flags', () => {
     store.addresses = [
       record({
         autoExtend: true,
-        token: 'tok',
+        token: storedToken,
         expiresAt: Date.now() + 1 * MIN,
         expiringSoonNotified: true,
         expiryNotified: true,
@@ -190,7 +227,9 @@ describe('per-state expiry notification flags', () => {
   });
 
   test('expired auto-renew failures auto-archive while exponential retries continue', async () => {
-    store.addresses = [record({ autoExtend: true, token: 'tok', expiresAt: Date.now() - MIN })];
+    store.addresses = [
+      record({ autoExtend: true, token: storedToken, expiresAt: Date.now() - MIN }),
+    ];
     failRenewals = true;
 
     await checkAddressExpiry(); // failure 1 → 'expired' notified once
@@ -221,7 +260,9 @@ describe('per-state expiry notification flags', () => {
   test('lead-window renewal failures do NOT repeat the notice on every retry', async () => {
     // The address is still LIVE (its expiry has not passed), so the failure
     // takes the lead-window branch - the one every backoff retry re-enters.
-    store.addresses = [record({ autoExtend: true, token: 'tok', expiresAt: Date.now() + 1 * MIN })];
+    store.addresses = [
+      record({ autoExtend: true, token: storedToken, expiresAt: Date.now() + 1 * MIN }),
+    ];
     failRenewals = true;
 
     await checkAddressExpiry(); // failure 1 → one notice
@@ -254,7 +295,7 @@ describe('per-state expiry notification flags', () => {
     store.addresses = [
       record({
         autoExtend: true,
-        token: 'tok',
+        token: storedToken,
         expiresAt: Date.now() + 1 * MIN,
         renewalFailCount: 4,
         lastFailureAt: Date.now() - 60 * MIN,
@@ -275,7 +316,7 @@ describe('per-state expiry notification flags', () => {
     store.addresses = [
       record({
         autoExtend: true,
-        token: 'tok',
+        token: storedToken,
         expiresAt: Date.now() - 1000,
         renewalFailCount: 1,
         lastFailureAt: Date.now(),
@@ -303,7 +344,7 @@ describe('per-state expiry notification flags', () => {
     store.addresses = [
       record({
         autoExtend: true,
-        token: 'tok',
+        token: storedToken,
         expiresAt: Date.now() - MIN,
         renewalFailCount: 1,
         lastFailureAt: Date.now(),
@@ -327,7 +368,9 @@ describe('per-state expiry notification flags', () => {
   });
 
   test('a successful auto-renew resets the failure streak', async () => {
-    store.addresses = [record({ autoExtend: true, token: 'tok', expiresAt: Date.now() - MIN })];
+    store.addresses = [
+      record({ autoExtend: true, token: storedToken, expiresAt: Date.now() - MIN }),
+    ];
     failRenewals = true;
 
     await checkAddressExpiry(); // failure 1
@@ -366,7 +409,7 @@ describe('per-state expiry notification flags', () => {
     store.addresses = [
       record({
         autoExtend: true,
-        token: 'tok',
+        token: storedToken,
         expiresAt: Date.now() - MIN,
         renewalFailCount: 2,
         lastFailureAt: Date.now() - 2 * HOUR,
@@ -556,7 +599,7 @@ describe('per-state expiry notification flags', () => {
 
     // Routine renewal (no prior failures): the window refreshes, no card.
     store.addresses = [
-      record({ autoExtend: true, token: 'tok', expiresAt: Date.now() + 25 * MIN }),
+      record({ autoExtend: true, token: storedToken, expiresAt: Date.now() + 25 * MIN }),
     ];
     await checkAddressExpiry();
     expect((store.addresses as Address[])[0].renewalCount).toBe(1);
@@ -566,7 +609,7 @@ describe('per-state expiry notification flags', () => {
     store.addresses = [
       record({
         autoExtend: true,
-        token: 'tok',
+        token: storedToken,
         expiresAt: Date.now() - MIN,
         renewalFailCount: 2,
         lastFailureAt: Date.now(),
@@ -596,6 +639,6 @@ describe('per-state expiry notification flags', () => {
     await checkAddressExpiry();
     expect(notificationCalls).toBe(2);
 
-    expect(notificationIds).toEqual(['address-expiry:inbox-1', 'address-expiry:inbox-1']);
+    expect(notificationIds).toEqual(['address-expiry:open:inbox-1', 'address-expiry:open:inbox-1']);
   });
 });

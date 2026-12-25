@@ -1,6 +1,6 @@
 
 <script lang="ts">
-import { onDestroy, tick } from 'svelte';
+import { onDestroy, tick, untrack } from 'svelte';
 import { get } from 'svelte/store';
 import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
@@ -13,6 +13,7 @@ import {
   selectIdentity,
 } from '@/features/identities/identity-actions.js';
 import { registerEscapeTier, topEscapeTierId } from '@/features/keyboard-shortcuts/escape-stack.js';
+import ActiveFilterChips from '@/ui/components/composites/ActiveFilterChips.svelte';
 import ButtonGroup from '@/ui/components/composites/ButtonGroup.svelte';
 import EmptyState from '@/ui/components/composites/EmptyState.svelte';
 import SearchBar from '@/ui/components/composites/SearchBar.svelte';
@@ -40,6 +41,7 @@ import {
   isRandomActivePreferredEmail,
   PREFERRED_EMAIL_RANDOM_ACTIVE,
 } from '@/utils/provider/blocked-temp-mail-sites.js';
+import { restoreScopedRefinements } from '@/utils/search/scoped-search-filters.js';
 import { decrypt, encrypt, VaultLockedError } from '@/utils/security/crypto.js';
 import { getEmailMaps } from '@/utils/storage/storage-keys.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
@@ -52,9 +54,12 @@ import { observeDialogDensity } from '@/utils/ui/dialog-density.js';
 import { beginDialogLifecycle } from '@/utils/ui/dialog-lifecycle.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
 import { createHoldController } from '@/utils/ui/gesture-selection.js';
+import { horizontalRowScroll } from '@/utils/ui/horizontal-row-scroll.js';
+import { beginItemDrag, endItemDrag } from '@/utils/ui/item-drag.js';
 import { keyboardReorder } from '@/utils/ui/keyboard-reorder.js';
 import { NAV_FLOAT_CONTENT_WIDTH_CSS } from '@/utils/ui/nav-layout.js';
 import { PORTAL_Z, PORTAL_Z_CLASS, portalDialogAction } from '@/utils/ui/portal-layers.js';
+import { type IdentityRefinements, identityMatchesRefinements } from '@/utils/ui/record-filters.js';
 import { observeResizeOnFrame } from '@/utils/ui/resize-observer.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import {
@@ -464,6 +469,51 @@ let filterCountry = $state('');
 let filterDobFrom = $state('');
 let filterDobTo = $state('');
 let filterEmail = $state('');
+let refinements = $state<IdentityRefinements>({ usage: 'any', default: 'any', email: 'any' });
+const usageOptions = $derived([
+  { value: 'any', label: $t('common.all') },
+  { value: 'used', label: $t('listRefinements.used') },
+  { value: 'unused', label: $t('listRefinements.unused') },
+]);
+const defaultOptions = $derived([
+  { value: 'any', label: $t('common.all') },
+  { value: 'default', label: $t('identities.defaultBadge') },
+  { value: 'other', label: $t('listRefinements.otherIdentities') },
+]);
+const emailModeOptions = $derived([
+  { value: 'any', label: $t('common.all') },
+  { value: 'pinned', label: $t('listRefinements.pinnedEmail') },
+  { value: 'unpinned', label: $t('listRefinements.unpinnedEmail') },
+]);
+const usedIdentityIds = $derived(
+  new Set(savedLogins.map((login) => login.identityId).filter(Boolean))
+);
+const identityFilterChips = $derived.by(() => {
+  const chips: Array<{ id: string; label: string }> = [];
+  if (filterCountry) chips.push({ id: 'country', label: filterCountry });
+  if (filterEmail) chips.push({ id: 'email', label: filterEmail });
+  if (filterDobFrom)
+    chips.push({ id: 'from', label: `${$t('identities.filterDobFrom')}: ${filterDobFrom}` });
+  if (filterDobTo)
+    chips.push({ id: 'to', label: `${$t('identities.filterDobTo')}: ${filterDobTo}` });
+  for (const [id, value, options] of [
+    ['usage', refinements.usage, usageOptions],
+    ['default', refinements.default, defaultOptions],
+    ['emailMode', refinements.email, emailModeOptions],
+  ] as const) {
+    if (value !== 'any')
+      chips.push({ id, label: options.find((option) => option.value === value)?.label || '' });
+  }
+  return chips;
+});
+function removeIdentityFilter(id: string) {
+  if (id === 'country') filterCountry = '';
+  else if (id === 'email') filterEmail = '';
+  else if (id === 'from') filterDobFrom = '';
+  else if (id === 'to') filterDobTo = '';
+  else if (id === 'usage' || id === 'default') refinements[id] = 'any';
+  else if (id === 'emailMode') refinements.email = 'any';
+}
 let showIdentityFilters = $state(false);
 
 $effect(() => {
@@ -494,7 +544,11 @@ const identityEmails = $derived.by(() => {
 });
 
 const hasActiveIdentityFilters = $derived(
-  !!filterCountry || !!filterDobFrom || !!filterDobTo || !!filterEmail
+  !!filterCountry ||
+    !!filterDobFrom ||
+    !!filterDobTo ||
+    !!filterEmail ||
+    Object.values(refinements).some((value) => value !== 'any')
 );
 
 // Multi-select state
@@ -512,6 +566,7 @@ const filteredIdentities = $derived.by(() => {
   const query = searchQuery.toLowerCase().trim();
   const emailQ = filterEmail.toLowerCase().trim();
   return identities.filter((i: Identity) => {
+    if (!identityMatchesRefinements(i, usedIdentityIds.has(i.id), refinements)) return false;
     if (query) {
       const hay = [i.name, i.firstNames, i.lastNames, i.phone, i.country, i.preferredEmail]
         .filter(Boolean)
@@ -540,16 +595,30 @@ const filteredIdentities = $derived.by(() => {
 
 const reorderBlocked = $derived(!!searchQuery.trim() || hasActiveIdentityFilters || selectionMode);
 
+$effect(() => {
+  const visible = new Set(filteredIdentities.map((i) => i.id));
+  untrack(() => {
+    selectedIds = new Set([...selectedIds].filter((id) => visible.has(id)));
+  });
+});
+
 // Drag-and-drop state
 let draggedIdentityId = $state<string | null>(null);
 let dropTargetIdentityId = $state<string | null>(null);
 
 function handleIdentityDragStart(e: DragEvent, identityId: string) {
-  if (reorderBlocked) {
+  if (reorderBlocked && !selectionMode) {
     e.preventDefault();
     return;
   }
   draggedIdentityId = identityId;
+  const ids = selectionMode ? new Set([...selectedIds, identityId]) : new Set([identityId]);
+  if (selectionMode) selectedIds = ids;
+  beginItemDrag(
+    e,
+    'identities',
+    identities.filter((i) => ids.has(i.id)).map((i) => ({ id: i.id, label: i.name }))
+  );
   if (e.dataTransfer) {
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', identityId);
@@ -583,6 +652,7 @@ async function handleIdentityDrop(e: DragEvent, targetId: string) {
 }
 
 function clearIdentityFilters() {
+  refinements = { usage: 'any', default: 'any', email: 'any' };
   filterCountry = '';
   filterDobFrom = '';
   filterDobTo = '';
@@ -590,6 +660,7 @@ function clearIdentityFilters() {
 }
 
 function handleIdentityDragEnd() {
+  endItemDrag();
   draggedIdentityId = null;
   dropTargetIdentityId = null;
 }
@@ -1205,7 +1276,8 @@ const selectionState = $derived.by<ListSelectionState>(() => ({
   active: selectionMode && selectedIds.size > 0,
   count: selectedIds.size,
   actions: identitiesSelectionActions,
-  allMatched: filteredIdentities.length > 0 && selectedIds.size >= filteredIdentities.length,
+  allMatched:
+    filteredIdentities.length > 0 && filteredIdentities.every((i) => selectedIds.has(i.id)),
   matchingTotal: filteredIdentities.length,
   universeCounted: true,
 }));
@@ -1217,7 +1289,8 @@ const selectionApi: SelectionApi = {
   cancel: () => exitSelectionMode(),
   selectAll: () => selectAllVisibleIdentities(),
   deselectAll: () => exitSelectionMode(),
-  run: (action) => {
+  run: (action, draggedIds) => {
+    if (draggedIds) selectedIds = new Set(draggedIds);
     switch (action) {
       case 'duplicate':
         return bulkDuplicateSelected();
@@ -1509,9 +1582,14 @@ loadIdentitiesData();
     }}
   >
     <!-- Search + filters -->
-      <div class="pt-3 pb-1 space-y-2">
+      <div class="pt-1 pb-1 space-y-2">
         <SearchFilterHeader
           scope="identities"
+      refinements={hasActiveIdentityFilters ? JSON.stringify({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements }) : undefined}
+      onApplyRefinements={(preset) => {
+        const defaults: {filterCountry:string; filterDobFrom:string; filterDobTo:string; filterEmail:string; refinements:IdentityRefinements} = {filterCountry:'', filterDobFrom:'', filterDobTo:'', filterEmail:'', refinements:{usage:'any',default:'any',email:'any'}};
+        ({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements } = restoreScopedRefinements(preset, defaults));
+      }}
           bind:value={searchQuery}
           placeholder={$t('identities.searchPlaceholder')}
           animatedPlaceholders={[
@@ -1529,15 +1607,6 @@ loadIdentitiesData();
           {#snippet filterControl()}
             <button
               type="button"
-              class="h-9 w-9 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 hover:bg-md-surface-variant active:brightness-95 transition-colors"
-              aria-label={$t('identities.exportCsv')}
-              title={$t('identities.exportCsv')}
-              onclick={handleExportCSV}
-            >
-              <Icon name="download" class="w-4 h-4" />
-            </button>
-            <button
-              type="button"
               id="button-identities-filter"
               class="h-9 w-9 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors active:brightness-95 {controlSurface(
                 showIdentityFilters || hasActiveIdentityFilters
@@ -1552,7 +1621,10 @@ loadIdentitiesData();
           {/snippet}
         </SearchFilterHeader>
         {#if showIdentityFilters}
-          <div class="rounded-xl border border-md-outline-variant/40 bg-md-surface-container/40 p-2.5 space-y-2">
+          <div class="rounded-xl border border-md-outline-variant/40 bg-md-surface-container/40 p-2 space-y-2 max-h-[40vh] overflow-y-auto">
+            <Dropdown label={$t('listRefinements.usage')} ariaLabel={$t('listRefinements.usage')} options={usageOptions} bind:value={refinements.usage} />
+            <Dropdown label={$t('identities.defaultBadge')} ariaLabel={$t('identities.defaultBadge')} options={defaultOptions} bind:value={refinements.default} />
+            <Dropdown label={$t('identities.preferredEmail')} ariaLabel={$t('identities.preferredEmail')} options={emailModeOptions} bind:value={refinements.email} />
             <div>
               <label class="text-xs font-semibold text-md-on-surface/50 mb-1 block" for="id-filter-email">{$t('identities.filterEmail')}</label>
               <Dropdown
@@ -1618,6 +1690,7 @@ loadIdentitiesData();
       </div>
 
       <!-- Identity List -->
+      <ActiveFilterChips filters={identityFilterChips} onRemove={removeIdentityFilter} onClear={clearIdentityFilters} />
       <div class="border-t border-md-outline-variant/30 divide-y divide-md-outline-variant/50">
         {#if identities.length === 0}
           <EmptyState
@@ -1646,15 +1719,18 @@ loadIdentitiesData();
             : $t('identities.usedLoginCount_other', { values: { n: usedCount } })}
           {@const identitySurface = rowSurfaceState({
             selected: selectionMode && isChecked,
-            active: selectedIdentityId === identity.id && !selectionMode,
           })}
           {@const ink = (role: RowInkRole) => rowInk(role, identitySurface)}
           <div
-            class="density-row relative min-h-[60px] px-2.5 py-2 flex flex-col justify-center transition-colors duration-150 {selectionMode && isChecked ? 'rounded-lg' : 'rounded-none'} {rowSurface({ selected: selectionMode && isChecked, active: selectedIdentityId === identity.id && !selectionMode })} {isDragging ? 'opacity-50' : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''}"
+            class="density-row relative min-h-[60px] px-2.5 py-2 flex flex-col justify-center transition-colors duration-150 {selectionMode && isChecked ? 'rounded-lg' : 'rounded-none'} {rowSurface({ selected: selectionMode && isChecked })} {isDragging ? 'opacity-50' : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''}"
             role="listitem"
+            use:horizontalRowScroll={selectionMode ? null : { delete: () => void deleteIdentityHandler(identity.id) }}
             data-selectable-row={identity.id}
             tabindex="-1"
-            draggable={!reorderBlocked}
+            draggable={selectionMode || !reorderBlocked}
+            data-drag-target={!reorderBlocked ? identity.name : undefined}
+            data-drag-mode="before"
+            data-drag-surface="identities"
             use:keyboardReorder={{ id: identity.id, ids: () => identities.map(i => i.id), disabled: reorderBlocked, hint: `${$t('identities.dragHandle')} · ${$t('keyboardShortcuts.fixedReorderRow')}`, moveBefore: async (sourceId, targetId) => {
               await reorderIdentities(browser, identitySetters, sourceId, targetId);
             } }}
@@ -1677,17 +1753,7 @@ loadIdentitiesData();
               onpointerdown={() => { if (!selectionMode) startHold(identity.id); }}
               onpointerup={() => cancelHold(identity.id)}
               onpointerleave={() => cancelHold(identity.id)}
-              onkeydown={(e: KeyboardEvent) => {
-                if (e.target !== e.currentTarget) return;
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  if (selectionMode) toggleSelect(identity.id);
-                  else void openIdentityEditor(identity);
-                }
-              }}
-              role="button"
-              data-row-primary
-              tabindex="0"
+              role="presentation"
             >
             <div class="flex items-center gap-2 flex-1 min-w-0 py-0.5">
               <!-- Avatar - clickable to select (AddressesView-style 3D flip) -->
@@ -1748,23 +1814,24 @@ loadIdentitiesData();
                   </span>
                 {/if}
               </button>
-              <div class="min-w-0 flex-1">
-                <div class="font-bold text-sm leading-tight mb-0.5 truncate {ink('primary')}">{identity.name}</div>
+              <button type="button" data-row-primary class="min-w-0 flex-1 text-start cursor-pointer">
+                <span class="block font-bold text-sm leading-tight mb-0.5 truncate {ink('primary')}">{identity.name}</span>
                 {#if isRandomActivePreferredEmail(identity.preferredEmail)}
-                  <div class="text-xs {ink('meta')} leading-tight truncate">{$t('identities.useRandomActiveMailbox')}</div>
+                  <span class="block text-xs {ink('meta')} leading-tight truncate">{$t('identities.useRandomActiveMailbox')}</span>
                 {:else if identity.preferredEmail}
-                  <div class="text-xs leading-tight truncate {prefIssue ? 'text-md-error' : ink('meta')}">{identity.preferredEmail}</div>
+                  <span class="block text-xs leading-tight truncate {prefIssue ? 'text-md-error' : ink('meta')}">{identity.preferredEmail}</span>
                 {:else}
-                  <div class="text-xs {ink('meta')} leading-tight truncate">{$t('identities.usesActiveMailbox')}</div>
+                  <span class="block text-xs {ink('meta')} leading-tight truncate">{$t('identities.usesActiveMailbox')}</span>
                 {/if}
                 {#if selectedIdentityId === identity.id && !selectionMode}
                   <span class="sr-only">{$t('identities.defaultBadge')}</span>
                 {/if}
-              </div>
+              </button>
             </div>
             </div>
             <div class="flex items-center shrink-0 gap-1">
               {#if !selectionMode}
+                {#if usedCount > 0}
                 <button
                   type="button"
                   class="rounded-full border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
@@ -1781,6 +1848,7 @@ loadIdentitiesData();
                     <span class="sr-only">{usedLabel}</span>
                   </Badge>
                 </button>
+                {/if}
                 <button
                   type="button"
                   class="flex items-center justify-center p-0.5 rounded-full bg-transparent border-0 {ink('icon')} hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
@@ -1865,17 +1933,12 @@ loadIdentitiesData();
        picker while that strip is active so the two controls do not compete. -->
   {#if !selectionState.active}
   <div bind:this={identityStripEl} class="absolute inset-x-0 z-10 flex justify-center transition-all duration-200" style="bottom: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + 4px);">
-    <!-- MD3 surface bar. No MD3 component is a "floating strip", so this is the
-         spec's plain elevated surface: 48dp tall (the MD3 minimum touch
-         target), large (16dp) shape, surface-container, elevation level 2 -
-         the same level the MD3 menu it opens uses. The control inside is an
-         MD3 Small menu button, inset 4dp so the radii stay concentric
-         (16 - 4 = 12dp, the MD3 medium shape). -->
-    <div class="h-12 min-w-0 max-w-full flex items-center box-border p-1 bg-md-surface-container {ELEVATION.level2} rounded-xl" style:width={NAV_FLOAT_CONTENT_WIDTH_CSS}>
+    <div class="identity-default-strip min-w-0 max-w-full flex items-center gap-1 px-1" style:width={NAV_FLOAT_CONTENT_WIDTH_CSS}>
       <Dropdown
         class="flex-1 min-w-0"
         size="button"
-        variant="elevated"
+        variant="outlined"
+        ariaLabel={$t('identities.defaultBadge')}
         placeholder={$t('identities.select')}
         value={selectedIdentityId ?? ''}
         disabled={identities.length === 0}
@@ -1885,17 +1948,13 @@ loadIdentitiesData();
           selectedIdentityId = id;
           selectIdentity(browser, id, identitySetters);
         }}
-      >
-        {#snippet leading()}
-          <!-- MD3 avatar: 24dp circle on the secondary-container role. -->
-          <span
-            class="flex items-center justify-center w-6 h-6 rounded-full bg-md-secondary-container text-md-on-secondary-container shrink-0"
-            aria-hidden="true"
-          >
-            <Icon name="person" class="w-4 h-4" />
-          </span>
-        {/snippet}
-      </Dropdown>
+      />
+      <Btn variant="secondary" class="rounded-full! px-2! shrink-0" icon="download" aria-label={$t('identities.exportCsv')} onclick={(event) => { event.stopPropagation(); handleExportCSV(); }}>
+        {$t('inbox.emailActions.download')}
+      </Btn>
+      <Btn variant="secondary" class="rounded-full! px-2! shrink-0" icon="upload" onclick={(event) => event.stopPropagation()}>
+        {$t('identities.importAction')}
+      </Btn>
     </div>
   </div>
   {/if}

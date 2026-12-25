@@ -34,6 +34,7 @@ let {
   onCreateAddress,
   onStartProductTour = () => {},
   onImportBackup = () => {},
+  onSkip = () => {},
   introBoundsEl = null,
 }: {
   onCreateAddress: (provider: string, preparationId?: string) => void | Promise<void>;
@@ -41,6 +42,7 @@ let {
   onStartProductTour?: () => void;
   /** Open full import backup dialog */
   onImportBackup?: () => void;
+  onSkip?: () => void;
   /** The shared app surface, including its header, covered during the welcome intro. */
   introBoundsEl?: HTMLElement | null;
 } = $props();
@@ -393,6 +395,9 @@ async function createFirstAddress(provider: string) {
     <div class="welcome-details scroll-edge flex items-center justify-center gap-2 shrink-0" role="group" aria-labelledby="onboarding-language-label">
       <span id="onboarding-language-label" class="text-sm text-start {LABEL_CLASS}">{$t('onboarding.chooseLanguage')}</span>
       <div class="shrink-0"><LanguageSwitcher /></div>
+      <button type="button" class="md-action ms-auto flex h-10 w-10 items-center justify-center rounded-full" aria-label={$t('common.close')} title={$t('common.close')} onclick={() => { stopPreparation(); onSkip(); }}>
+        <Icon name="close" class="h-5 w-5" />
+      </button>
     </div>
 
     <div bind:this={welcomeBodyEl} class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto">
@@ -544,6 +549,13 @@ async function createFirstAddress(provider: string) {
 {/if}
 
 <style>
+  .provider-comparison tr > th:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--md-surface);
+  }
+
   .provider-comparison tbody th,
   .provider-comparison tbody td {
     padding: 10px 8px;

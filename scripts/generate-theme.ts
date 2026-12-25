@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { DEFAULT_PRIMARY_COLOR } from '../src/utils/theme/color-utils.js';
 import {
   argbFromHex,
   type DynamicColor,
@@ -12,7 +13,7 @@ import {
 
 // ─── CONFIG ─────────────────────────────────────────────────────────────────
 // Change this seed color to regenerate the entire palette
-const SEED_HEX = '#63A002';
+const SEED_HEX = DEFAULT_PRIMARY_COLOR;
 // ─────────────────────────────────────────────────────────────────────────────
 
 const sourceHct = Hct.fromInt(argbFromHex(SEED_HEX));
@@ -41,7 +42,8 @@ function buildMaterialColors(scheme: DynamicScheme, isDark: boolean): Record<str
   const colors: Record<string, string> = {};
 
   // Primary
-  colors['--md-primary'] = resolve(mdc.primary(), scheme);
+  colors['--md-primary'] =
+    !isDark && scheme.contrastLevel === 0 ? SEED_HEX : resolve(mdc.primary(), scheme);
   colors['--md-on-primary'] = resolve(mdc.onPrimary(), scheme);
   colors['--md-primary-container'] = resolve(mdc.primaryContainer(), scheme);
   colors['--md-on-primary-container'] = resolve(mdc.onPrimaryContainer(), scheme);
@@ -68,7 +70,7 @@ function buildMaterialColors(scheme: DynamicScheme, isDark: boolean): Record<str
   colors['--md-background'] = resolve(mdc.background(), scheme);
   colors['--md-on-background'] = resolve(mdc.onBackground(), scheme);
   colors['--md-surface'] = resolve(mdc.surface(), scheme);
-  colors['--md-surface-tint'] = resolve(mdc.primary(), scheme);
+  colors['--md-surface-tint'] = colors['--md-primary'];
   colors['--md-on-surface'] = resolve(mdc.onSurface(), scheme);
   colors['--md-surface-variant'] = resolve(mdc.surfaceVariant(), scheme);
   colors['--md-on-surface-variant'] = resolve(mdc.onSurfaceVariant(), scheme);

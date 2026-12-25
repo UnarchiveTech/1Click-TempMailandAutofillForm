@@ -50,7 +50,7 @@ let {
   variant = 'compact',
   label,
   type = 'text',
-  value = $bindable('' as string | number),
+  value = $bindable(),
   placeholder = '',
   disabled = false,
   size = 'sm',

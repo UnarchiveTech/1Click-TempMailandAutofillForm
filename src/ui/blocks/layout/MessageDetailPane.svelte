@@ -1,7 +1,7 @@
 <script lang="ts">
 import { loadLazyComponent } from '@/ui/blocks/layout/lazy-view.svelte.js';
 import ViewFallback from '@/ui/blocks/layout/ViewFallback.svelte';
-import type { Email } from '@/utils/types.js';
+import type { Address, Email } from '@/utils/types.js';
 
 type DetailMode = 'split' | 'page';
 
@@ -11,19 +11,22 @@ let {
   selectedThread,
   hasPrev,
   hasNext,
+  prevMessage,
+  nextMessage,
   mailboxAddress,
+  allAddresses = [],
   messageScrollKey = '',
   scrollTop = 0,
   onScrollTopChange = () => {},
   onBack,
   onPrev,
   onNext,
-  onCreateRule,
   onMarkUnread,
   onArchive,
   onDelete,
   onSearchText,
   onManageLabels = () => {},
+  onCreateRule,
   showToast,
 }: {
   mode: DetailMode;
@@ -31,19 +34,22 @@ let {
   selectedThread: Email[];
   hasPrev: boolean;
   hasNext: boolean;
+  prevMessage?: Email;
+  nextMessage?: Email;
   mailboxAddress: string;
+  allAddresses?: Address[];
   messageScrollKey?: string;
   scrollTop?: number;
   onScrollTopChange?: (key: string, scrollTop: number) => void;
   onBack: () => void;
   onPrev: () => void;
   onNext: () => void;
-  onCreateRule: (from?: string) => void;
   onMarkUnread: () => void;
   onArchive: () => void;
   onDelete: () => void;
   onSearchText: (query: string) => void;
   onManageLabels?: () => void;
+  onCreateRule?: (from?: string, recipient?: string) => void;
   showToast: (message: string) => void;
 } = $props();
 
@@ -57,7 +63,10 @@ const mailView = loadLazyComponent(() => import('@/ui/views/mailbox/MailView.sve
     {selectedThread}
     {hasPrev}
     {hasNext}
+    {prevMessage}
+    {nextMessage}
     {mailboxAddress}
+    {allAddresses}
     {messageScrollKey}
     {scrollTop}
     {onScrollTopChange}
@@ -65,13 +74,13 @@ const mailView = loadLazyComponent(() => import('@/ui/views/mailbox/MailView.sve
     onBack={onBack}
     onPrev={onPrev}
     onNext={onNext}
-    onCreateRule={onCreateRule}
     onMarkUnread={onMarkUnread}
     onArchive={onArchive}
     onDelete={onDelete}
     showToast={showToast}
     onSearchText={onSearchText}
     onManageLabels={onManageLabels}
+    {onCreateRule}
   />
 {:else}
   <ViewFallback failed={mailView.failed} />

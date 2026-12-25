@@ -415,6 +415,30 @@ describe('detectOtpAndMagicLinks', () => {
     expect(result.magicLinks).toBeUndefined();
   });
 
+  it('rejects redirects carrying email content and falls back to local detection', async () => {
+    setOtpDetectionProvider('ai');
+    setAiConfig('https://api.example.com/v1', 'sk-test', 'redirect-test');
+    const fetchMock = mock(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      // Simulate Fetch's behavior for a body-preserving cross-origin redirect.
+      if (init?.redirect === 'error') throw new TypeError('Redirect rejected');
+      return Response.json({ choices: [{ message: { content: '{"otp":"123456"}' } }] });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const result = await detectOtpAndMagicLinks({
+      subject: 'Your verification code is 392811',
+      bodyHtml: '',
+      bodyPlain: 'Enter 392811 to verify your email.',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/v1/chat/completions',
+      expect.objectContaining({ method: 'POST', redirect: 'error' })
+    );
+    expect(result.otp).toBe('392811');
+  });
+
   it('falls back to the local algorithm when AI is selected but not configured', async () => {
     setOtpDetectionProvider('ai');
     const result = await detectOtpAndMagicLinks({
@@ -461,9 +485,10 @@ describe('detectOtpAndMagicLinksBatch', () => {
 
 describe('AI detection cache', () => {
   // The blob signature is a fingerprint of the config, never the raw key.
-  const SIG = contentHash('https://api.example.com/v1', 'sk-cache-test', 'cache-model');
+  let SIG: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    SIG = await contentHash('https://api.example.com/v1', 'sk-cache-test', 'cache-model');
     setOtpDetectionProvider('ai');
     setAiConfig('https://api.example.com/v1', 'sk-cache-test', 'cache-model');
     for (const k of Object.keys(store)) delete store[k];
@@ -476,9 +501,16 @@ describe('AI detection cache', () => {
     });
   }
 
+  it('separates messages that collided under the old fingerprint', async () => {
+    const first = await contentHash('Audit', '', 'test body 3wvtdn', 'sender@example.test');
+    const second = await contentHash('Audit', '', 'test body -5yzyc7', 'sender@example.test');
+    expect(first).not.toBe(second);
+    expect(first).toHaveLength(64);
+  });
+
   it('reuses cached results without calling the API', async () => {
     const email = { subject: 'Your code is 482901', bodyHtml: '', bodyPlain: '' };
-    const hash = contentHash(email.subject, email.bodyHtml, email.bodyPlain);
+    const hash = await contentHash(email.subject, email.bodyHtml, email.bodyPlain);
     store.aiDetectionCache = {
       sig: SIG,
       entries: { [hash]: { o: '482901', t: Date.now() } },
@@ -505,7 +537,7 @@ describe('AI detection cache', () => {
 
     expect(results[0].otp).toBe('111111');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const hash = contentHash(email.subject, email.bodyHtml, email.bodyPlain);
+    const hash = await contentHash(email.subject, email.bodyHtml, email.bodyPlain);
     const blob = store.aiDetectionCache as {
       sig: string;
       entries: Record<string, { o?: string }>;
@@ -516,9 +548,9 @@ describe('AI detection cache', () => {
 
   it('ignores cached entries from a different config signature', async () => {
     const email = { subject: 'Your code is 333333', bodyHtml: '', bodyPlain: '' };
-    const hash = contentHash(email.subject, email.bodyHtml, email.bodyPlain);
+    const hash = await contentHash(email.subject, email.bodyHtml, email.bodyPlain);
     store.aiDetectionCache = {
-      sig: contentHash('https://api.example.com/v1', 'sk-cache-test', 'other-model'),
+      sig: await contentHash('https://api.example.com/v1', 'sk-cache-test', 'other-model'),
       entries: { [hash]: { o: 'STALE', t: Date.now() } },
     };
     const fetchMock = mock(async () =>
@@ -535,7 +567,7 @@ describe('AI detection cache', () => {
   it('mixes cache hits and fresh calls within one batch', async () => {
     const cachedEmail = { subject: 'Your code is 111111', bodyHtml: '', bodyPlain: '' };
     const freshEmail = { subject: 'Your code is 999999', bodyHtml: '', bodyPlain: '' };
-    const cachedHash = contentHash(
+    const cachedHash = await contentHash(
       cachedEmail.subject,
       cachedEmail.bodyHtml,
       cachedEmail.bodyPlain
@@ -558,7 +590,7 @@ describe('AI detection cache', () => {
 
   it('reuses a cached negative verdict without bypass (the bug re-scan must defeat)', async () => {
     const email = { subject: 'Your code is 482901', bodyHtml: '', bodyPlain: '' };
-    const hash = contentHash(email.subject, email.bodyHtml, email.bodyPlain);
+    const hash = await contentHash(email.subject, email.bodyHtml, email.bodyPlain);
     store.aiDetectionCache = {
       sig: SIG,
       entries: { [hash]: { o: undefined, t: Date.now() } },
@@ -581,7 +613,7 @@ describe('AI detection cache', () => {
       bodyPlain: '',
       from: 'noreply@github.com',
     };
-    const hash = contentHash(email.subject, email.bodyHtml, email.bodyPlain, email.from);
+    const hash = await contentHash(email.subject, email.bodyHtml, email.bodyPlain, email.from);
     store.aiDetectionCache = {
       sig: SIG,
       entries: { [hash]: { o: undefined, t: Date.now() } },

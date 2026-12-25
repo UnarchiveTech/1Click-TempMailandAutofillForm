@@ -58,10 +58,13 @@ export async function markAddressMutation(area?: StorageWriteArea): Promise<stri
 }
 
 /** Is an undo created under `issued` still describing the newest lifecycle state? */
-export async function isUndoCurrent(issued: string): Promise<boolean> {
+export async function isUndoCurrent(
+  issued: string,
+  area?: Pick<ReturnType<typeof resolveLocalArea>, 'get'>
+): Promise<boolean> {
   if (!issued) return false;
   try {
-    const current = await resolveLocalArea().get([UNDO_GENERATION_KEY]);
+    const current = await (area ?? resolveLocalArea()).get([UNDO_GENERATION_KEY]);
     return current[UNDO_GENERATION_KEY] === issued;
   } catch (error) {
     logError('Failed to verify shared undo generation', error);

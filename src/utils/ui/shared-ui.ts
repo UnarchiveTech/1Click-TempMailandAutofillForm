@@ -20,6 +20,8 @@ export interface ConfirmDialogState {
   secondaryLabel?: string;
   onSecondary?: () => void;
   note?: string;
+  /** Inbox deletions inspect current dependencies before enabling confirmation. */
+  dependencyAddressIds?: string[];
   /**
    * Paint the confirm button in the error (destructive) palette. Defaults to
    * the neutral primary action so ordinary confirms do not look like deletes.

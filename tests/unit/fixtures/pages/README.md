@@ -10,11 +10,11 @@ bunx serve tests/fixtures/pages -p 4173
 
 Then open:
 
-| URL | Expect |
-|-----|--------|
-| http://localhost:4173/signup-basic.html | Field icons + **Autofill All** |
-| http://localhost:4173/login-only.html | Field icons maybe; **no** Autofill All |
-| http://localhost:4173/otp-wait.html | OTP fill / Wait-for-OTP panel |
+| URL                                     | Expect                                 |
+| --------------------------------------- | -------------------------------------- |
+| http://localhost:4173/signup-basic.html | Field icons + **Autofill All**         |
+| http://localhost:4173/login-only.html   | Field icons maybe; **no** Autofill All |
+| http://localhost:4173/otp-wait.html     | OTP fill / Wait-for-OTP panel          |
 
 ## In-extension playground
 

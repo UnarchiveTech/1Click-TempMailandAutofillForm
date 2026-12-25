@@ -553,6 +553,18 @@ describe('computeNavLayout - primary-items preference', () => {
     expect(forced.moreItems).toHaveLength(7);
   });
 
+  test('a single overflow item is shown directly in Minimal navigation', () => {
+    const pages = new Set(['mailbox', 'addresses', 'settings', 'about']);
+    const layout = computeNavLayout(360, [], wide, 3, {}, (view) => pages.has(view));
+    expect(layout.primaryNav.map(({ view }) => view)).toEqual([
+      'mailbox',
+      'addresses',
+      'settings',
+      'about',
+    ]);
+    expect(layout.moreItems).toEqual([]);
+  });
+
   test('forced count still respects the shell width (fewer only when they do not fit)', () => {
     // Ultra-narrow shell that cannot even fit 3 items.
     const forced = computeNavLayout(220, [], wide, 3);
@@ -664,7 +676,9 @@ describe('floating pill geometry - one source per number', () => {
   test('icon indicators share rendering across the pill, More menu and sidebar', () => {
     const src = read('src/ui/blocks/layout/Footer.svelte');
     const sidebar = read('src/ui/blocks/layout/SidebarNav.svelte');
-    expect(src.match(/<NavIconIndicator /g)?.length).toBe(2);
+    expect(src).toContain('anchor="label"');
+    expect(src).toContain('isActive && (countText || labelDot');
+    expect(src).toContain('!isActive && (countText || labelDot');
     expect(sidebar.match(/<NavIconIndicator /g)?.length).toBe(2);
     expect(src).toContain('extraChromePx');
     expect(src).not.toContain('width: calc(var(--nav-icon-size) + 8px)');
@@ -823,13 +837,14 @@ describe('floating pill geometry - one source per number', () => {
     // its own ink (`.nav-label { overflow-x: clip }`), so nothing here needed the
     // item-level clip.
     expect(badgeItem).not.toContain('overflow');
-    expect(cssBlock(src, '.nav-label')).toContain('overflow-x: clip');
+    expect(cssBlock(src, '.nav-label')).toContain('overflow-x: visible');
+    expect(cssBlock(src, '.nav-label-text')).toContain('overflow: clip');
     expect(src).toContain('--nav-item-pad-x: {navPadX}px; --nav-item-pad-x-end: {navPadXEnd}px;');
     expect(src).not.toMatch(/var\(--nav-item-pad-x[a-z-]*,\s*[\d.]+px\)/);
 
     // A label can never paint outside the button whose box the pill matches.
-    const label = cssBlock(src, '.nav-label');
-    expect(label).toContain('overflow-x: clip');
+    const label = cssBlock(src, '.nav-label-text');
+    expect(label).toContain('overflow: clip');
     expect(label).toContain('min-width: 0');
 
     // The nav↔FAB gap is the Tailwind utility beside the pill: gap-1.5 = 6px,

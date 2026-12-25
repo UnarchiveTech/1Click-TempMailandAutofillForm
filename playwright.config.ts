@@ -14,10 +14,13 @@
  *  - timeout: 30s   - Extension startup + Svelte hydration can be slow in CI.
  */
 import { defineConfig, devices } from '@playwright/test';
+import { DEMO_FIXTURE_ORIGIN } from './tests/e2e/demo-origin';
+import { ignoredScreenshotSpecs, screenshotsEnabled } from './tests/e2e/screenshot-policy';
 
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch: '**/*.e2e.ts',
+  testIgnore: ignoredScreenshotSpecs,
 
   // Extensions cannot run in parallel - one persistent context at a time
   fullyParallel: false,
@@ -26,7 +29,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
 
-  reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']],
+  reporter: [
+    ['html', { outputFolder: 'playwright-report', open: 'never' }],
+    ['list'],
+    ['./tests/e2e/timing-reporter.ts'],
+  ],
 
   // Global timeout per test (extension startup is slow)
   timeout: 30_000,
@@ -36,16 +43,16 @@ export default defineConfig({
 
   webServer: {
     command: 'bun scripts/demo-server.ts',
-    url: 'http://localhost:5173/demo/signup-social.html',
+    url: `${DEMO_FIXTURE_ORIGIN}/demo/signup-social.html`,
     reuseExistingServer: !process.env.CI,
     timeout: 10_000,
   },
 
   use: {
     // No baseURL - tests use chrome-extension:// URLs resolved via fixtures.ts
-    trace: 'on-first-retry',
-    screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    trace: screenshotsEnabled ? 'on-first-retry' : 'off',
+    screenshot: screenshotsEnabled ? 'only-on-failure' : 'off',
+    video: screenshotsEnabled ? 'retain-on-failure' : 'off',
   },
 
   projects: [

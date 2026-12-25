@@ -1,6 +1,14 @@
-import { expect, test } from './fixtures';
+import { DEMO_FIXTURE_ORIGIN } from './demo-origin';
+import { expect, readStoredTestMail, test } from './fixtures';
 
 const negativeCases = [
+  { id: 'calendar-range', body: '<p>24 - 31 October</p>', oldOtp: '2431' },
+  { id: 'points-score', body: '<p>0 pts</p>', oldOtp: '0pts' },
+  { id: 'percentage', body: '<p>Up to 50% off</p>', oldOtp: 'to50' },
+  { id: 'year-first-date', body: '<p>Expires at 2026 Oct 22</p>', oldOtp: '2026' },
+  { id: 'clock-time', body: '<p>Sent at 21:56</p>', oldOtp: '2156' },
+  { id: 'social-handle', body: '<p>u/max564</p>', oldOtp: 'max564' },
+  { id: 'product-year', body: '<p>7-Year SGS warranty</p>', oldOtp: '7YearSGS' },
   { id: 'phone-area', body: '<p>Tel: (123) 4567</p>', oldOtp: '1234567' },
   { id: 'spanish-hours', body: '<div>24 horas</div>', oldOtp: '24horas' },
   { id: 'english-months', body: '<div>18 months</div>', oldOtp: '18months' },
@@ -48,27 +56,25 @@ test('duration and telephone corpus is rejected in stored results and both messa
     });
     if (!result?.success) throw new Error('Detection rescan failed');
   }, negativeCases);
-  const persisted = await page.evaluate(
-    async () =>
-      (await chrome.storage.local.get('storedEmailsByAddress_demo-inbox-1'))[
-        'storedEmailsByAddress_demo-inbox-1'
-      ]
-  );
+  const persisted = await readStoredTestMail(page);
   for (const item of negativeCases) {
-    const result = persisted.find((message: { id: string }) => message.id === item.id);
-    expect(result.otp).toBeNull();
-    expect(result.otpCandidate).toBeNull();
+    const result = persisted.find((message) => message.id === item.id);
+    expect(result?.otp).toBeNull();
+    expect(result?.otpCandidate).toBeNull();
   }
-  expect(persisted.find((message: { id: string }) => message.id === 'genuine').otp).toBe('482901');
+  expect(persisted.find((message) => message.id === 'genuine')?.otp).toBe('482901');
   await page.reload();
   for (const item of negativeCases) {
     const row = page.locator(`#email-item-${item.id}`);
     await expect(row).toHaveCount(1);
     await expect(row.locator('[id^="otp-badge-"]')).toHaveCount(0);
-    await page.locator(`#email-button-${item.id}`).click();
-    await expect(page.locator('[data-message-header] [data-otp-uncertain]')).toHaveCount(0);
-    await expect(page.locator('[data-message-header]')).not.toContainText('OTP:');
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await row.locator('[data-row-primary]').press('Enter');
+    const header = page.locator('[data-message-header]');
+    await expect(header).toContainText(`Verification notice ${item.id}`);
+    await expect(header.locator('[data-otp-uncertain]')).toHaveCount(0);
+    await expect(header).not.toContainText('OTP:');
+    await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+    await expect(header).toBeHidden();
   }
   await expect(page.locator('#otp-badge-genuine')).toContainText('482901');
 });
@@ -77,7 +83,7 @@ test('Deal badge is classified separately and Unsubscribe appears only in detail
   extensionPage: page,
   context,
 }, info) => {
-  const unsubscribeUrl = 'http://localhost:5173/demo/unsubscribe-test.html?token=test-token';
+  const unsubscribeUrl = `${DEMO_FIXTURE_ORIGIN}/demo/unsubscribe-test.html?token=test-token`;
   await page.setViewportSize({ width: 360, height: 640 });
   await page.evaluate(async (url) => {
     await chrome.storage.local.set({
@@ -104,12 +110,12 @@ test('Deal badge is classified separately and Unsubscribe appears only in detail
   }, unsubscribeUrl);
   await page.reload();
   const row = page.locator('#email-item-offer');
-  await expect(row.locator('.message-deal-badge')).toHaveText('Deal');
+  await expect(row.locator('.message-deal-badge')).toHaveText('Deal: 20% off');
   await expect(page.locator('[data-unsubscribe-badge]')).toHaveCount(0);
   await expect(row.locator('[id^="otp-badge-"]')).toHaveCount(0);
   await page.locator('#email-button-offer').click();
   const header = page.locator('[data-message-header]');
-  await expect(header.locator('.message-deal-badge')).toHaveText('Deal');
+  await expect(header.locator('.message-deal-badge')).toHaveText('Deal: 20% off');
   const unsubscribe = header.getByRole('button', { name: 'Unsubscribe', exact: true });
   await expect(unsubscribe).toHaveAttribute('title', /sender may require confirmation/);
   await page.screenshot({ path: info.outputPath('deal-unsubscribe.png'), animations: 'disabled' });

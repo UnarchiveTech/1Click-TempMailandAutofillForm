@@ -5,6 +5,7 @@
  * This service uses a DSL (Domain Specific Language) approach where provider
  * configurations are defined in JSON, making it easy to add new providers
  * without writing TypeScript code. */
+
 import {
   ApiError,
   BaseExtensionError,
@@ -18,10 +19,18 @@ import {
   ValidationError,
 } from '@/utils/errors.js';
 import { logDebug, logError, logWarn } from '@/utils/logger.js';
-import { validateFetchUrl } from '@/utils/provider/instance-validation.js';
+import {
+  resolveProviderInstanceUrl,
+  validateFetchUrl,
+} from '@/utils/provider/instance-validation.js';
 import { validateAllProviderConfigs } from '@/utils/provider/provider-validation.js';
 import { fetchWithValidatedRedirects } from '@/utils/security/safe-fetch.js';
-import { areaOf, writeWithRetry } from '@/utils/storage/storage-write.js';
+import {
+  areaOf,
+  removeAreaOf,
+  removeWithRetry,
+  writeWithRetry,
+} from '@/utils/storage/storage-write.js';
 import type { ProviderInstance } from '@/utils/types.js';
 import allProviders from '../../config/providers.jsonc';
 import { buildRequest, checkForErrors, extractPath, parseResponse } from '../dsl/email-fetcher.js';
@@ -270,7 +279,7 @@ export async function saveProviderOverridesToStorage(
   configs: ProviderConfig[] | null
 ): Promise<void> {
   if (!configs) {
-    await ext.storage.local.remove(PROVIDER_OVERRIDE_KEY);
+    await removeWithRetry(PROVIDER_OVERRIDE_KEY, removeAreaOf(ext));
     resetProviderConfigsToBundled();
     return;
   }
@@ -559,7 +568,16 @@ export interface OperationConfig {
   };
 }
 
+/** Only a single nonnegative integer explicitly reported by the provider is usable. */
+export function readProviderQuotaRemaining(headers: Headers): number | undefined {
+  const value = headers.get('ratelimit-remaining') ?? headers.get('x-ratelimit-remaining');
+  if (value === null || !/^\d+$/.test(value)) return undefined;
+  const remaining = Number(value);
+  return Number.isSafeInteger(remaining) ? remaining : undefined;
+}
+
 export interface EmailServiceContext {
+  onQuotaRemaining?: (remaining: number | undefined) => void;
   auth?: {
     token: string;
     jwt?: string;
@@ -569,6 +587,7 @@ export interface EmailServiceContext {
   };
   variables?: Record<string, unknown>;
   forceNewSession?: boolean;
+  singleAttempt?: boolean;
   instanceUrl?: string;
   sessionCookies?: Record<string, string>;
   sessionHeaders?: Record<string, string>;
@@ -758,7 +777,10 @@ export class EmailService {
   private getCookieUrl(context: EmailServiceContext): string {
     let apiUrl = this.config.apiUrl;
     if (context.instanceUrl && apiUrl.includes('{instanceUrl}')) {
-      apiUrl = apiUrl.replace('{instanceUrl}', context.instanceUrl);
+      apiUrl = apiUrl.replace(
+        '{instanceUrl}',
+        resolveProviderInstanceUrl(this.config.multiInstance?.instances, context.instanceUrl)
+      );
     }
     return apiUrl;
   }
@@ -918,7 +940,7 @@ export class EmailService {
     logDebug(`Executing operation: ${operationName}`);
 
     // Apply retry logic if configured
-    if (this.config.retry) {
+    if (this.config.retry && !context.singleAttempt) {
       return this.executeWithRetry(operation, context, operationName);
     }
 
@@ -956,6 +978,7 @@ export class EmailService {
 
     this.captureCookiesFromHeaders(response.headers);
     this.captureHeadersFromResponse(response.headers);
+    context.onQuotaRemaining?.(readProviderQuotaRemaining(response.headers));
 
     const statusHandling = operation.statusHandling || {};
     const ignoreStatus = statusHandling.ignoreStatus ?? false;

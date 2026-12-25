@@ -104,6 +104,20 @@ export function createBrowserNotification(
         { notificationId, title: options.title },
         error instanceof Error ? error : new Error(String(error))
       );
+      // Some browsers expose the event namespace yet reject action buttons.
+      // Keep the error in diagnostics and retry once as a clickable basic card.
+      if (options.buttons?.length) {
+        const { buttons: _buttons, ...basic } = options;
+        void Promise.resolve()
+          .then(() =>
+            notificationId === undefined
+              ? notifications.create(basic)
+              : notifications.create(notificationId, basic)
+          )
+          .catch((fallbackError) =>
+            logError('Failed to create basic notification fallback', fallbackError)
+          );
+      }
     });
   } catch (error) {
     logError(

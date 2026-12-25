@@ -1,6 +1,10 @@
 import { browser } from 'wxt/browser';
+import {
+  readAutomationStorage,
+  writeAutomationStorage,
+} from '@/features/automation/rule-storage.js';
 import { logError } from '../logger.js';
-import { withLock } from '../mutex.js';
+import { withAddressLock, withLock } from '../mutex.js';
 import {
   ARGON2ID_KDF,
   type Argon2idKdf,
@@ -13,7 +17,8 @@ import {
   MASTER_KEY_ID,
   reencryptCiphertextStores,
 } from '../security/crypto.js';
-import { writeWithRetry } from './storage-write.js';
+import { MIN_PROTECTION_PASSWORD_LENGTH } from '../security/password-policy.js';
+import { removeWithRetry, writeWithRetry } from './storage-write.js';
 
 export type VaultSecurityMode = 'standard' | 'password' | 'biometrics';
 
@@ -129,6 +134,8 @@ export async function isVaultLocked(): Promise<boolean> {
  * Encrypts current Master Key with user's password and deletes raw key from local storage.
  */
 export async function setupMasterPassword(password: string): Promise<boolean> {
+  if (typeof password !== 'string' || password.length < MIN_PROTECTION_PASSWORD_LENGTH)
+    return false;
   try {
     // 1. Get current master key JWK
     const key = await getOrCreateMasterKey();
@@ -239,32 +246,28 @@ async function unlockVaultWithPasswordUnlocked(password: string): Promise<{
       if (prevAttempts >= VAULT_MAX_ATTEMPTS) {
         const tier = Math.min(prevTier, VAULT_LOCKOUT_DURATIONS.length - 1);
         const duration = VAULT_LOCKOUT_DURATIONS[tier];
-        await browser.storage.local
-          .set({
-            [VAULT_LOCKOUT_KEY]: {
-              attempts: prevAttempts,
-              lockedUntil: now + duration,
-              // Next lockout escalates one tier (capped at the longest).
-              tier: Math.min(tier + 1, VAULT_LOCKOUT_DURATIONS.length - 1),
-            },
-          })
-          .catch(() => {});
-        return { success: false, lockedOutUntil: now + duration };
-      }
-      await browser.storage.local
-        .set({
+        await writeWithRetry({
           [VAULT_LOCKOUT_KEY]: {
             attempts: prevAttempts,
-            lockedUntil: 0,
-            tier: prevTier,
+            lockedUntil: now + duration,
+            // Next lockout escalates one tier (capped at the longest).
+            tier: Math.min(tier + 1, VAULT_LOCKOUT_DURATIONS.length - 1),
           },
-        })
-        .catch(() => {});
+        }).catch(() => {});
+        return { success: false, lockedOutUntil: now + duration };
+      }
+      await writeWithRetry({
+        [VAULT_LOCKOUT_KEY]: {
+          attempts: prevAttempts,
+          lockedUntil: 0,
+          tier: prevTier,
+        },
+      }).catch(() => {});
       return { success: false };
     }
 
     // ── Success: clear lockout, store key ─────────────────────────────────
-    await browser.storage.local.remove(VAULT_LOCKOUT_KEY as string).catch(() => {});
+    await removeWithRetry(VAULT_LOCKOUT_KEY as string).catch(() => {});
     await browser.storage.session.set({
       [MASTER_KEY_ID]: keyJson,
       [VAULT_LAST_ACTIVITY_KEY]: Date.now(),
@@ -526,7 +529,7 @@ export async function unlockVaultWithBiometrics(): Promise<boolean> {
           [MASTER_KEY_ID]: keyJson,
           [VAULT_LAST_ACTIVITY_KEY]: Date.now(),
         });
-        await browser.storage.local.remove(VAULT_LOCKOUT_KEY as string).catch(() => {});
+        await removeWithRetry(VAULT_LOCKOUT_KEY as string).catch(() => {});
         return true;
       } catch (error) {
         logError('Failed to unlock vault with biometrics', error);
@@ -550,15 +553,13 @@ async function recordBiometricUnlockFailure(
   const tier = Math.min(lockout?.tier ?? 0, VAULT_LOCKOUT_DURATIONS.length - 1);
   const locked = attempts >= VAULT_MAX_ATTEMPTS;
   const duration = locked ? VAULT_LOCKOUT_DURATIONS[tier] : 0;
-  await browser.storage.local
-    .set({
-      [VAULT_LOCKOUT_KEY]: {
-        attempts,
-        lockedUntil: locked ? now + duration : 0,
-        tier: locked ? Math.min(tier + 1, VAULT_LOCKOUT_DURATIONS.length - 1) : tier,
-      },
-    })
-    .catch((error: unknown) => logError('Failed to persist vault biometric lockout state', error));
+  await writeWithRetry({
+    [VAULT_LOCKOUT_KEY]: {
+      attempts,
+      lockedUntil: locked ? now + duration : 0,
+      tier: locked ? Math.min(tier + 1, VAULT_LOCKOUT_DURATIONS.length - 1) : tier,
+    },
+  }).catch((error: unknown) => logError('Failed to persist vault biometric lockout state', error));
 }
 
 /**
@@ -604,7 +605,7 @@ export async function rekeyVault(opts: {
    */
   prepareRollback?: boolean;
 }): Promise<{ success: boolean; error?: string }> {
-  return withLock('vault_rekey_lock', () => rekeyVaultUnlocked(opts));
+  return withAddressLock(() => withLock('vault_rekey_lock', () => rekeyVaultUnlocked(opts)));
 }
 
 async function rekeyVaultUnlocked(opts: {
@@ -614,7 +615,7 @@ async function rekeyVaultUnlocked(opts: {
 }): Promise<{ success: boolean; error?: string }> {
   try {
     const newPassword = opts?.newPassword || '';
-    if (newPassword.length < 6) {
+    if (newPassword.length < MIN_PROTECTION_PASSWORD_LENGTH) {
       return { success: false, error: 'password-too-short' };
     }
 
@@ -680,7 +681,7 @@ async function rekeyVaultUnlocked(opts: {
     );
 
     // 4. Atomic commit: migrated stores + the new vault config in ONE write.
-    await writeWithRetry({
+    await writeAutomationStorage({
       ...result.data,
       [VAULT_CONFIG_KEY]: {
         mode: 'password',
@@ -706,7 +707,7 @@ async function rekeyVaultUnlocked(opts: {
  * obsolete) and by the biometric fresh-lock verification path.
  */
 async function sweepRekeyStash(): Promise<void> {
-  await browser.storage.local.remove(VAULT_CONFIG_BACKUP_KEY).catch(() => {});
+  await removeWithRetry(VAULT_CONFIG_BACKUP_KEY).catch(() => {});
   await browser.storage.session
     .remove([VAULT_OLD_KEY_SESSION_KEY, VAULT_NEW_KEY_SESSION_KEY])
     .catch(() => {});
@@ -750,13 +751,18 @@ export async function createFreshKeyAndMigrateStores(): Promise<
     'encrypt',
     'decrypt',
   ]);
-  const stores = (await browser.storage.local.get([
+  const stores = (await readAutomationStorage([
     'loginInfo',
     'identities',
     'addresses',
     'passwordSettings',
     'aiApiKey',
+    'virusTotalApiKey',
     'webdavConfig',
+    'accountWorkspace_v1',
+    'addressTagRules',
+    'realModeSnapshot_v1',
+    'realModeUserDataSnapshot_v1',
   ])) as Record<string, unknown>;
   const migrated = await reencryptCiphertextStores(stores, oldKey, newKey);
   if (migrated.leftUntouched > 0) {
@@ -777,7 +783,7 @@ export async function commitFreshKeyToSession(newKey: CryptoKey): Promise<string
     [MASTER_KEY_ID]: newKeyJson,
     [VAULT_LAST_ACTIVITY_KEY]: Date.now(),
   });
-  await browser.storage.local.remove([MASTER_KEY_ID]);
+  await removeWithRetry([MASTER_KEY_ID]);
   clearCachedMasterKey();
   return newKeyJson;
 }
@@ -857,6 +863,10 @@ export async function verifyVaultRekey(newPassword: string): Promise<{
  * was closed before the change ever ran.
  */
 export async function cancelVaultRekey(): Promise<{ rolledBack: boolean }> {
+  return withAddressLock(() => withLock('vault_rekey_lock', cancelVaultRekeyUnlocked));
+}
+
+async function cancelVaultRekeyUnlocked(): Promise<{ rolledBack: boolean }> {
   try {
     const backup = (await browser.storage.local.get([VAULT_CONFIG_BACKUP_KEY]))[
       VAULT_CONFIG_BACKUP_KEY
@@ -907,13 +917,18 @@ async function rollbackVaultRekey(backup: VaultConfig): Promise<boolean> {
       ['encrypt', 'decrypt']
     );
 
-    const stores = (await browser.storage.local.get([
+    const stores = (await readAutomationStorage([
       'loginInfo',
       'identities',
       'addresses',
       'passwordSettings',
       'aiApiKey',
+      'virusTotalApiKey',
       'webdavConfig',
+      'accountWorkspace_v1',
+      'addressTagRules',
+      'realModeSnapshot_v1',
+      'realModeUserDataSnapshot_v1',
     ])) as Record<string, unknown>;
     const result = await reencryptCiphertextStores(stores, newKey, oldKey);
     if (result.leftUntouched > 0) {
@@ -922,13 +937,13 @@ async function rollbackVaultRekey(backup: VaultConfig): Promise<boolean> {
       return false;
     }
 
-    await writeWithRetry({ ...result.data, [VAULT_CONFIG_KEY]: backup });
+    await writeAutomationStorage({ ...result.data, [VAULT_CONFIG_KEY]: backup });
     await browser.storage.session.set({
       [MASTER_KEY_ID]: oldKeyJson,
       [VAULT_LAST_ACTIVITY_KEY]: Date.now(),
     });
     await browser.storage.session.remove([VAULT_OLD_KEY_SESSION_KEY, VAULT_NEW_KEY_SESSION_KEY]);
-    await browser.storage.local.remove(VAULT_CONFIG_BACKUP_KEY);
+    await removeWithRetry(VAULT_CONFIG_BACKUP_KEY);
     clearCachedMasterKey();
     return true;
   } catch (e) {
@@ -952,13 +967,18 @@ export async function preflightVaultReKey(): Promise<{
   checked: boolean;
 }> {
   try {
-    const stores = (await browser.storage.local.get([
+    const stores = (await readAutomationStorage([
       'loginInfo',
       'identities',
       'addresses',
       'passwordSettings',
       'aiApiKey',
+      'virusTotalApiKey',
       'webdavConfig',
+      'accountWorkspace_v1',
+      'addressTagRules',
+      'realModeSnapshot_v1',
+      'realModeUserDataSnapshot_v1',
     ])) as Record<string, unknown>;
     if (await isVaultLocked()) {
       const { migratable } = await inspectCiphertextStores(stores, null);
@@ -988,7 +1008,7 @@ export async function rotateVaultKey(opts: {
   currentPassword?: string;
   prepareRollback?: boolean;
 }): Promise<{ success: boolean; error?: string; migratable?: number }> {
-  return withLock('vault_rekey_lock', () => rotateVaultKeyUnlocked(opts));
+  return withAddressLock(() => withLock('vault_rekey_lock', () => rotateVaultKeyUnlocked(opts)));
 }
 
 async function rotateVaultKeyUnlocked(opts: {
@@ -1101,7 +1121,7 @@ async function rotateVaultKeyUnlocked(opts: {
     );
 
     // 5. Atomic commit: migrated stores + the new wrapped config (same mode).
-    await writeWithRetry({
+    await writeAutomationStorage({
       ...result.data,
       [VAULT_CONFIG_KEY]: {
         ...config,

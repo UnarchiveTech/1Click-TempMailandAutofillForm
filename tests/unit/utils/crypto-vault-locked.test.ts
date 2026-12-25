@@ -47,6 +47,7 @@ mock.module('wxt/browser', () => ({
 
 const { clearCachedMasterKey, decrypt, decryptSecret, encrypt, encryptSecret, VaultLockedError } =
   await import('@/utils/security/crypto.js');
+const { getAddresses } = await import('@/utils/storage/storage-keys.js');
 
 function setVaultMode(mode: 'password' | 'standard'): void {
   clearCachedMasterKey();
@@ -74,6 +75,28 @@ describe('crypto vault-lock type preservation', () => {
   test('decryptSecret still degrades to "" when locked (by-design soft API)', async () => {
     setVaultMode('password');
     await expect(decryptSecret('_enc_:AAAAAAAAAAAAAAAAAAAA')).resolves.toBe('');
+  });
+
+  test('decryptSecret refuses unencrypted values', async () => {
+    expect(await decryptSecret('plaintext')).toBe('');
+  });
+
+  test('address reads reject unmarked tokens and decrypt current-format tokens', async () => {
+    setVaultMode('standard');
+    localStore.addresses = [
+      {
+        id: 'one',
+        address: 'one@example.com',
+        provider: 'demo',
+        createdAt: 1,
+        expiresAt: 2,
+        token: 'plaintext',
+        sidToken: await encryptSecret('session'),
+      },
+    ];
+    const [address] = await getAddresses();
+    expect(address?.token).toBeUndefined();
+    expect(address?.sidToken).toBe('session');
   });
 
   test('standard mode still encrypts and round-trips (guards did not break normal flow)', async () => {

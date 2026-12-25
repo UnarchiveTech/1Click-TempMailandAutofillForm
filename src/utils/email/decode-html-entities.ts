@@ -14,8 +14,10 @@
  * decoding `&amp;` must not be interpreted as a second entity in this call.
  */
 
-/** Named entities commonly found in email subjects and anchor text. */
-const HTML_ENTITY_RE = /&(?:nbsp|amp|lt|gt|quot|apos);|&#(?:39|x27);|&#\d+;|&#x[0-9a-f]+;/gi;
+import { decodeHTMLStrict } from 'entities/decode';
+
+/** Semicolon-terminated HTML5 references, including multi-code-point names. */
+const HTML_ENTITY_RE = /&(?:[a-z][a-z0-9]*|#\d+|#x[0-9a-f]+);/gi;
 
 /**
  * Decode the named and numeric HTML entities in `text`.
@@ -26,27 +28,13 @@ export function decodeHtmlEntities(text: string): string {
   if (!text) return '';
   return text.replace(HTML_ENTITY_RE, (entity) => {
     const lower = entity.toLowerCase();
-    switch (lower) {
-      case '&nbsp;':
-        return ' ';
-      case '&amp;':
-        return '&';
-      case '&lt;':
-        return '<';
-      case '&gt;':
-        return '>';
-      case '&quot;':
-        return '"';
-      case '&apos;':
-      case '&#39;':
-      case '&#x27;':
-        return "'";
-      default:
-        if (lower.startsWith('&#x')) {
-          return safeFromCodePoint(Number.parseInt(lower.slice(3, -1), 16));
-        }
-        return safeFromCodePoint(Number.parseInt(lower.slice(2, -1), 10));
+    if (lower.startsWith('&#')) {
+      const code = lower.startsWith('&#x')
+        ? Number.parseInt(lower.slice(3, -1), 16)
+        : Number.parseInt(lower.slice(2, -1), 10);
+      if (!safeFromCodePoint(code)) return '';
     }
+    return decodeHTMLStrict(entity).replace(/\u00a0/g, ' ');
   });
 }
 

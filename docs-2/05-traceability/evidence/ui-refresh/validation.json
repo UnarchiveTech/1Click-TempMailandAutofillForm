@@ -1,0 +1,81 @@
+{
+  "observedAt": "2026-10-27T12:59:34.106Z",
+  "unit": {
+    "passed": 4173,
+    "failed": 0,
+    "files": 381,
+    "assertions": 24641
+  },
+  "audit": {
+    "passed": 28,
+    "failed": 0
+  },
+  "typecheck": "954 TypeScript-only files; Svelte 0 errors and 0 warnings",
+  "builds": [
+    {
+      "browser": "chrome",
+      "status": "passed",
+      "size": "4.36 MB"
+    },
+    {
+      "browser": "firefox",
+      "status": "passed",
+      "size": "4.36 MB"
+    },
+    {
+      "browser": "safari",
+      "status": "passed",
+      "size": "4.36 MB"
+    }
+  ],
+  "nativeChromium": {
+    "scenarios": 8,
+    "passed": 8,
+    "failed": 0,
+    "finalFocusRecheck": "passed"
+  },
+  "enginePreview": {
+    "mirror-firefox": {
+      "scheduled": 8,
+      "passed": 8,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "mirror-safari-webkit": {
+      "scheduled": 8,
+      "passed": 8,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "finalFocusPreview": {
+    "mirror-firefox": {
+      "scheduled": 1,
+      "passed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "mirror-safari-webkit": {
+      "scheduled": 1,
+      "passed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "qualification": "Native Chromium extension with synthetic data; Firefox and WebKit use production bundles with simulated browser APIs. These checks do not assert native Firefox/Safari extension permissions or live microphone recognition.",
+  "screenshots": [
+    "mailbox-idle.png",
+    "mailbox-hover.png",
+    "sidebar-expanded.png",
+    "sidebar-collapsed-languages.png",
+    "shortcuts-initial-focus.png",
+    "shortcuts-settings.png",
+    "onboarding-providers-de.png",
+    "onboarding-providers-ar-firefox.png",
+    "onboarding-providers-ar-webkit.png"
+  ]
+}

@@ -20,8 +20,8 @@ import { expect, test } from './fixtures';
 
 const SHEET_DIALOG = 'Keyboard Shortcuts';
 const GEAR_LABEL = 'Open keyboard shortcuts settings';
-/** Subtitle rendered only by the full Keyboard Shortcuts settings view. */
-const SETTINGS_SUBTITLE = 'Customize hotkeys for quick actions';
+/** Editable rows are unique to the settings view, not the cheat sheet. */
+const SETTINGS_ROW = '[data-shortcut-action="refreshMailbox"]';
 
 async function openCheatSheet(page: import('playwright').Page) {
   // Focus must not be inside an input, or the global '?' shortcut is suppressed.
@@ -52,11 +52,10 @@ test.describe('cheat-sheet gear → Keyboard Shortcuts settings', () => {
 
     // The overlay closes and the full-page settings view replaces it.
     await expect(sheet).toBeHidden({ timeout: 10_000 });
-    await expect(page.getByText(SETTINGS_SUBTITLE)).toBeVisible({ timeout: 10_000 });
-    // View-only markers that never appear on the cheat sheet:
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'System & Navigation Shortcuts' })
-    ).toBeVisible();
+    await expect(page.locator(SETTINGS_ROW)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: 'System & Navigation Shortcuts' })).toHaveCount(
+      0
+    );
     // The rows are editable (view renders an Edit action per shortcut).
     await expect(page.getByRole('button', { name: 'Edit' }).first()).toBeVisible();
   });
@@ -77,9 +76,12 @@ test.describe('cheat-sheet gear → Keyboard Shortcuts settings', () => {
     // Overlay closes; Keyboard Shortcuts settings appear docked beside a
     // Settings-surface main pane in the wide layout.
     await expect(sheet).toBeHidden({ timeout: 10_000 });
-    const detail = page.locator('[data-splitview]').filter({ hasText: SETTINGS_SUBTITLE }).first();
+    const detail = page
+      .locator('[data-splitview]')
+      .filter({ has: page.locator(SETTINGS_ROW) })
+      .first();
     await expect(detail).toBeVisible({ timeout: 10_000 });
-    await expect(detail.getByText(SETTINGS_SUBTITLE)).toBeVisible();
+    await expect(detail.locator(SETTINGS_ROW)).toBeVisible();
     await expect(detail.getByRole('button', { name: 'Edit' }).first()).toBeVisible();
   });
 });

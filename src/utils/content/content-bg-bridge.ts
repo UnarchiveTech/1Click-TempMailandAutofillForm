@@ -37,6 +37,7 @@ let sitePrivacyCache: SitePrivacySettings | null = null;
 let sitePrivacyCacheAt = 0;
 let sitePrivacyRequest: Promise<SitePrivacySettings | null> | null = null;
 let sitePrivacyCacheGeneration = 0;
+let sitePrivacyCheckout = false;
 
 export function invalidateSitePrivacySettingsCache(): void {
   sitePrivacyCacheGeneration += 1;
@@ -194,8 +195,7 @@ export async function encryptViaBg(text: string): Promise<string> {
  * carries ciphertext - the background loads it from extension storage itself.
  * This replaced the old text-carrying decryptData primitive (the fill flows
  * previously forwarded stored ciphertext through the page context). Throws on
- * failure so content can run its own fallbacks (legacy plaintext, vault-locked
- * chip) - the old bridge silently returned ''. After context invalidation the
+ * failure so content can show the vault-locked state. After context invalidation the
  * underlying send resolves `undefined`, which surfaces through this same
  * throw-and-fallback path.
  */
@@ -228,9 +228,28 @@ export async function generateIdentityViaBg(fieldType: string): Promise<string> 
 }
 
 /** Copy text to clipboard via background with optional auto-purge. */
-export async function copyToClipboardViaBg(text: string, purgeAfterMs?: number): Promise<void> {
-  await safeSendCall('copyToClipboard', () =>
+export async function copyToClipboardViaBg(text: string, purgeAfterMs?: number): Promise<boolean> {
+  const response = (await safeSendCall('copyToClipboard', () =>
     browser.runtime.sendMessage({ type: 'copyToClipboard', text, purgeAfterMs })
+  )) as { success?: boolean } | undefined;
+  return response?.success === true;
+}
+
+export async function completeOtpUseViaBg(
+  otp: string,
+  recipient: string,
+  source?: 'otp.copied' | 'otp.filled',
+  formType?: import('@/features/automation/fields.js').FormPageType
+): Promise<void> {
+  if (!recipient) return;
+  await safeSendCall('completeOtpUse', () =>
+    browser.runtime.sendMessage({
+      type: 'completeOtpUse',
+      otp,
+      recipient,
+      ...(source ? { source } : {}),
+      ...(formType && formType !== 'unknown' ? { formType } : {}),
+    })
   );
 }
 
@@ -282,9 +301,25 @@ export async function getIconSvgViaBg(
 }
 
 /** Record a successful autofill via background (offloads blocklist-learn.ts). */
-export async function recordAutofillSuccessViaBg(domain: string): Promise<void> {
-  await safeSendCall('recordAutofillSuccess', () =>
-    browser.runtime.sendMessage({ type: 'recordAutofillSuccess', domain })
+export async function recordAutofillSuccessViaBg(
+  domain: string,
+  details?: Pick<
+    Extract<import('@/utils/types.js').RuntimeMessage, { type: 'recordAutofillSuccess' }>,
+    'addressId' | 'email' | 'formType' | 'identityId'
+  >
+): Promise<boolean> {
+  const response = (await safeSendCall('recordAutofillSuccess', () =>
+    browser.runtime.sendMessage({ type: 'recordAutofillSuccess', domain, ...details })
+  )) as { success?: boolean; manualSubmit?: boolean } | undefined;
+  return response?.success !== true || response.manualSubmit === true;
+}
+
+export async function completeAccountWorkflowReviewViaBg(
+  runId: string,
+  attemptId: string
+): Promise<void> {
+  await safeSendCall('completeAccountWorkflowReview', () =>
+    browser.runtime.sendMessage({ type: 'completeAccountWorkflowReview', runId, attemptId })
   );
 }
 
@@ -342,10 +377,21 @@ export async function recordAutofillOutcomeViaBg(opts: {
 
 /** Check if replay should be preferred for a domain via background. */
 export async function shouldPreferReplayViaBg(domain: string): Promise<boolean> {
+  return (await getSiteAutofillPreferenceViaBg(domain)).preferReplay;
+}
+
+export async function getSiteAutofillPreferenceViaBg(domain: string, forSignup = false) {
   const resp = (await safeSendCall('shouldPreferReplay', () =>
-    browser.runtime.sendMessage({ type: 'shouldPreferReplay', domain })
-  )) as { success: true; result: boolean } | undefined;
-  return resp?.success ? resp.result : false;
+    browser.runtime.sendMessage({
+      type: 'shouldPreferReplay',
+      domain,
+      ...(forSignup ? { forSignup } : {}),
+    })
+  )) as { success: true; result: boolean; preferNewAddress?: boolean } | undefined;
+  return {
+    preferReplay: resp?.success === true && resp.result === true,
+    preferNewAddress: resp?.success === true && resp.preferNewAddress === true,
+  };
 }
 
 /** Pick the freshest identity for signup via background (offloads freshness.ts). */
@@ -569,16 +615,23 @@ export async function isSiteEmailAllowedViaBg(email: string): Promise<boolean> {
 /** Get storage values via background (offloads browser.storage from content). */
 export async function getStorageViaBg(
   keys: string | string[],
-  forSignup = false
+  forSignup = false,
+  identityId?: string
 ): Promise<Record<string, unknown>> {
   const resp = (await safeSendCall('getStorageViaBg', () =>
-    browser.runtime.sendMessage({ type: 'getStorageViaBg', keys, forSignup })
+    browser.runtime.sendMessage({ type: 'getStorageViaBg', keys, forSignup, identityId })
   )) as { success: true; data?: Record<string, unknown> } | undefined;
   return resp?.data || {};
 }
 
 /** Read privacy settings for the sender tab's own hostname. */
-export async function getSitePrivacySettingsViaBg(): Promise<SitePrivacySettings | null> {
+export async function getSitePrivacySettingsViaBg(
+  checkout = sitePrivacyCheckout
+): Promise<SitePrivacySettings | null> {
+  if (checkout !== sitePrivacyCheckout) {
+    invalidateSitePrivacySettingsCache();
+    sitePrivacyCheckout = checkout;
+  }
   if (sitePrivacyCache && Date.now() - sitePrivacyCacheAt < SITE_PRIVACY_CACHE_TTL_MS) {
     return sitePrivacyCache;
   }
@@ -586,13 +639,12 @@ export async function getSitePrivacySettingsViaBg(): Promise<SitePrivacySettings
   const generation = sitePrivacyCacheGeneration;
   const request = (async () => {
     const response = (await safeSendCall('getSitePrivacySettings', () =>
-      browser.runtime.sendMessage({ type: 'getSitePrivacySettings' })
+      browser.runtime.sendMessage({ type: 'getSitePrivacySettings', checkout })
     )) as { success?: boolean; settings?: SitePrivacySettings } | undefined;
-    if (!response?.success || !response.settings) return null;
-    if (generation === sitePrivacyCacheGeneration) {
-      sitePrivacyCache = response.settings;
-      sitePrivacyCacheAt = Date.now();
-    }
+    if (generation !== sitePrivacyCacheGeneration || !response?.success || !response.settings)
+      return null;
+    sitePrivacyCache = response.settings;
+    sitePrivacyCacheAt = Date.now();
     return response.settings;
   })();
   sitePrivacyRequest = request;

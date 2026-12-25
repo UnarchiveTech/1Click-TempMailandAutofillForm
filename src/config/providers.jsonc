@@ -451,7 +451,8 @@
           "id": "alphac",
           "name": "alphac",
           "displayName": "Alphac",
-          "apiUrl": "https://alphac.qzz.io/api/v2"
+          "apiUrl": "https://alphac.qd.je/api/v2",
+          "previousApiUrls": ["https://alphac.qzz.io/api/v2"]
         },
         {
           "id": "raceco",

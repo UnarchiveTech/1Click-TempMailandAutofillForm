@@ -1,6 +1,24 @@
 {
+  "mailActions": {
+    "renewNow": "立即续期",
+    "extendNow": "立即延长",
+    "openInbox": "打开收件箱"
+  },
   "automation": {
+    "fleetStopToast": "已达到地址数量上限。规则已停止。",
+    "quotaProtection": "邮件服务商配额保护",
+    "quotaAlert": "{address} 的剩余配额为 {remaining}。新邮件提醒已暂停。",
+    "inactiveInboxNotice": "在设定的无邮件期间，{address} 未收到邮件。",
+    "ruleStoppedBudget": "达到自动化操作上限后已停止",
+    "summaryTitle": "自动化摘要",
+    "summaryMessage": "{name} · 匹配数 {count}",
+    "switchProvider": "切换默认服务商",
+    "ruleTriggerOtpDetected": "检测到验证码",
+    "runActionsFailed": "失败的操作",
     "ruleLimit": "每个标签页最多保存40条规则。请先删除一条规则再添加。"
+  },
+  "backup": {
+    "vaultLockedWarning": "保险库已锁定。导出受保护的数据前，请解锁保险库或启用“排除机密信息”。"
   },
   "common": {
     "cancel": "取消",
@@ -106,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · 检测到注册表单 - 打开弹出窗口或自动填充此页面",
-    "tempMailAndAutofill": "1Click: 临时邮箱 & 自动填表",
+    "tempMailAndAutofill": "1Click 临时邮箱与表单自动填写",
     "contentReloadRequired": "重新加载此页面以重新连接 1Click"
   },
   "omnibox": {
@@ -289,5 +307,8 @@
     "today": "今天",
     "yesterday": "昨天",
     "never": "从不"
+  },
+  "toasts": {
+    "operationFailed": "操作失败"
   }
 }

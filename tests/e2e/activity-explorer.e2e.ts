@@ -194,14 +194,18 @@ test('Activity action rows fit the narrow popup in every supported language', as
         message: `${language} timeline must fit the popup`,
       })
       .toBeLessThanOrEqual(1);
-    const clipped = await explorer
-      .locator('[data-activity-event] button.md-action')
-      .evaluateAll((buttons) =>
-        buttons
-          .filter((button) => button.scrollWidth > button.clientWidth + 1)
-          .map((button) => button.textContent)
-      );
-    expect(clipped, `${language} actions must not clip their labels`).toEqual([]);
+    const actions = explorer.locator('[data-activity-event] button.md-action');
+    await expect
+      .poll(
+        () =>
+          actions.evaluateAll((buttons) =>
+            buttons
+              .filter((button) => button.scrollWidth > button.clientWidth + 1)
+              .map((button) => button.textContent)
+          ),
+        { message: `${language} actions must not clip their labels` }
+      )
+      .toEqual([]);
   }
 });
 
@@ -213,7 +217,9 @@ test('Activity website and failure actions navigate to filtered logins and Diagn
     .locator('[data-activity-event="site-event"]')
     .getByRole('button', { name: 'View logins', exact: true })
     .click();
-  await expect(page.getByRole('textbox').filter({ visible: true }).first()).toHaveValue(
+  // The mailbox remains visible in the wide split layout and has its own
+  // search box. Assert the destination's search, not the first visible input.
+  await expect(page.getByRole('textbox', { name: 'Search saved logins' })).toHaveValue(
     'github.com'
   );
   await page.goto(new URL('sidepanel.html?view=analytics', page.url()).href);

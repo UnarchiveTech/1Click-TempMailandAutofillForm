@@ -1,5 +1,6 @@
 import { replaceCurrentLocation } from '@/features/navigation/url-utils.js';
 import { isView, type View } from '@/features/types/view-types.js';
+import { removeAreaOf, removeWithRetry } from '@/utils/storage/storage-write.js';
 import type { Address } from '@/utils/types.js';
 
 /**
@@ -151,7 +152,9 @@ export async function applyOpenViewHandoff(
         if (hasRoute && !isFreshStoredHandoff(s.openViewAt)) {
           await deps.ext.storage.session.remove(HANDOFF_KEYS.filter((key) => s[key] !== undefined));
           const staleMirroredKeys = HANDOFF_KEYS.filter((key) => s[key] !== undefined);
-          if (staleMirroredKeys.length > 0) await deps.ext.storage.local.remove(staleMirroredKeys);
+          if (staleMirroredKeys.length > 0) {
+            await removeWithRetry(staleMirroredKeys, removeAreaOf(deps.ext));
+          }
         } else {
           openView = s.openView || '';
           openIdentityCreate = !!s.openIdentityCreate;
@@ -176,7 +179,7 @@ export async function applyOpenViewHandoff(
           // exclusively for those present in the consumed session payload.
           const mirroredKeys = HANDOFF_KEYS.filter((k) => s[k] !== undefined);
           if (mirroredKeys.length > 0) {
-            await deps.ext.storage.local.remove(mirroredKeys);
+            await removeWithRetry(mirroredKeys, removeAreaOf(deps.ext));
           }
         }
       }
@@ -204,7 +207,10 @@ export async function applyOpenViewHandoff(
     if (s.openExtensionTarget !== 'popup' || deps.context === 'popup') {
       const hasRoute = !!(s.openView || s.openIdentityCreate || s.openIdentityEditId);
       if (hasRoute && !isFreshStoredHandoff(s.openViewAt)) {
-        await deps.ext.storage.local.remove(HANDOFF_KEYS.filter((key) => s[key] !== undefined));
+        await removeWithRetry(
+          HANDOFF_KEYS.filter((key) => s[key] !== undefined),
+          removeAreaOf(deps.ext)
+        );
       } else {
         openView = s.openView || '';
         openIdentityCreate = !!s.openIdentityCreate;
@@ -212,14 +218,17 @@ export async function applyOpenViewHandoff(
         handoffAutofillTab = s.autofillTab || handoffAutofillTab;
       }
       if (openView || openIdentityCreate || openIdentityEditId) {
-        await deps.ext.storage.local.remove([
-          'openView',
-          'openIdentityCreate',
-          'openIdentityEditId',
-          'autofillTab',
-          'openExtensionTarget',
-          'openViewAt',
-        ]);
+        await removeWithRetry(
+          [
+            'openView',
+            'openIdentityCreate',
+            'openIdentityEditId',
+            'autofillTab',
+            'openExtensionTarget',
+            'openViewAt',
+          ],
+          removeAreaOf(deps.ext)
+        );
       }
     }
   }
@@ -247,7 +256,7 @@ export async function applyOpenViewHandoff(
         };
         tabPref = t.autofillTab || tabPref;
       }
-      await deps.ext.storage.local.remove(['autofillTab']);
+      await removeWithRetry(['autofillTab'], removeAreaOf(deps.ext));
     } catch {
       /* ignore */
     }

@@ -86,7 +86,7 @@ export function createDefaultIdentity(): Identity {
   const firstPick = DEFAULT_FIRST_NAMES[0] || 'D';
   return {
     id: `default_${Date.now()}`,
-    name: 'Default Identity',
+    name: 'Sample Identity',
     firstNames,
     lastNames,
     username: generateDefaultUsername(firstPick),
@@ -99,7 +99,7 @@ export function createDefaultIdentity(): Identity {
     // A user-created identity can still explicitly choose the random-active option.
     preferredEmail: '',
     // Fake profile picture so form file inputs can be filled immediately
-    profilePicture: generateDefaultAvatarDataUrl('Default Identity', firstPick[0]),
+    profilePicture: generateDefaultAvatarDataUrl('Sample Identity', firstPick[0]),
     isDefault: true,
     createdAt: Date.now(),
     updatedAt: Date.now(),

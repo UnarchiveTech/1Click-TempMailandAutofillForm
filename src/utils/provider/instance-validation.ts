@@ -352,49 +352,70 @@ export async function isSafeFetchUrlWithDns(
   ) {
     return { ok: true };
   }
-  try {
-    const queryTypes = ['A', 'AAAA'] as const;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
+  // The user-approved fallback receives hostnames only. Private answers and
+  // NODATA are terminal; resolver transport failures may try the second service.
+  for (const endpoint of ['https://dns.google/resolve', 'https://cloudflare-dns.com/dns-query']) {
     try {
-      const responses = await Promise.all(
-        queryTypes.map((type) =>
-          fetch(`https://dns.google/resolve?name=${encodeURIComponent(hostname)}&type=${type}`, {
-            signal: controller.signal,
-          })
-        )
-      );
-      let resolvedAddressCount = 0;
-      for (const response of responses) {
-        if (!response.ok) {
-          return { ok: false, error: 'errors.networkErrorGeneric' };
-        }
-        const data = (await response.json()) as {
-          Answer?: Array<{ type: number; data?: string }>;
-        };
-        const answers = data.Answer || [];
-        for (const answer of answers) {
-          if (answer.type === 1 || answer.type === 28) {
-            if (typeof answer.data !== 'string' || !isPublicIpAddress(answer.data)) {
-              return { ok: false, error: 'errors.webdavPrivateNetwork' };
+      const queryTypes = ['A', 'AAAA'] as const;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const responses = await Promise.allSettled(
+          queryTypes.map((type) =>
+            fetch(`${endpoint}?name=${encodeURIComponent(hostname)}&type=${type}`, {
+              signal: controller.signal,
+              credentials: 'omit',
+              redirect: 'error',
+              headers: { Accept: 'application/dns-json' },
+            })
+          )
+        );
+        let resolvedAddressCount = 0;
+        let unavailable = false;
+        for (const outcome of responses) {
+          if (outcome.status !== 'fulfilled' || !outcome.value.ok) {
+            unavailable = true;
+            continue;
+          }
+          let data: {
+            Answer?: Array<{ type: number; data?: string }>;
+          };
+          try {
+            data = await outcome.value.json();
+          } catch {
+            unavailable = true;
+            continue;
+          }
+          if (!data || !Array.isArray(data.Answer || [])) {
+            unavailable = true;
+            continue;
+          }
+          const answers = data.Answer || [];
+          for (const answer of answers) {
+            if (answer.type === 1 || answer.type === 28) {
+              if (typeof answer.data !== 'string' || !isPublicIpAddress(answer.data)) {
+                return { ok: false, error: 'errors.webdavPrivateNetwork' };
+              }
+              resolvedAddressCount += 1;
             }
-            resolvedAddressCount += 1;
           }
         }
+        if (unavailable) throw new Error('DNS resolver unavailable');
+        // An empty/NODATA response cannot establish that the browser's resolver
+        // will reach a public address (for example, split-horizon DNS). Fail
+        // closed instead of allowing the subsequent fetch to resolve unchecked.
+        if (resolvedAddressCount === 0) {
+          return { ok: false, error: 'errors.networkErrorGeneric' };
+        }
+      } finally {
+        clearTimeout(timeoutId);
       }
-      // An empty/NODATA response cannot establish that the browser's resolver
-      // will reach a public address (for example, split-horizon DNS). Fail
-      // closed instead of allowing the subsequent fetch to resolve unchecked.
-      if (resolvedAddressCount === 0) {
-        return { ok: false, error: 'errors.networkErrorGeneric' };
-      }
-    } finally {
-      clearTimeout(timeoutId);
+    } catch {
+      continue;
     }
-  } catch {
-    return { ok: false, error: 'errors.networkErrorGeneric' };
+    return { ok: true };
   }
-  return { ok: true };
+  return { ok: false, error: 'errors.networkErrorGeneric' };
 }
 
 /** How long a positive per-hostname DNS validation is trusted (ms).
@@ -514,4 +535,17 @@ export async function validateCustomInstanceUrl(url: string): Promise<void> {
     // translationKey so the handler payload stays renderable by the UI.
     throw new ValidationError(error ?? 'errors.invalidUrl', { field: 'instanceUrl' });
   }
+}
+
+/** Resolve previously configured endpoints using the bundled instance configuration. */
+export function resolveProviderInstanceUrl(
+  instances: readonly { apiUrl: string; previousApiUrls?: string[] }[] | undefined,
+  url: string
+): string {
+  const normalized = url.replace(/\/+$/, '');
+  return (
+    instances?.find((instance) =>
+      instance.previousApiUrls?.some((previous) => previous.replace(/\/+$/, '') === normalized)
+    )?.apiUrl ?? url
+  );
 }

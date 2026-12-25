@@ -1,9 +1,10 @@
 <script lang="ts">
-import { type ComponentProps, tick } from 'svelte';
+import { type ComponentProps, onMount, tick } from 'svelte';
 import { cubicOut } from 'svelte/easing';
 import { fly } from 'svelte/transition';
 import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import { workflowLaunchRequest } from '@/features/accounts/workflow-launch.js';
 import {
   flushQueuedEmailReadState,
   queueEmailReadStates,
@@ -14,8 +15,28 @@ import {
 } from '@/features/address/mailbox-read-state.js';
 import type { OpenedMessageTab } from '@/features/address/message-tabs.js';
 import type { FailoverState } from '@/features/address/provider-failover.js';
+import { parseSavedSearchFilters } from '@/features/address/use-email-filters.js';
 import type { SaveFilterInput } from '@/features/address/use-saved-search-filters.js';
-import { PRODUCT_TOUR_STEPS } from '@/features/product-tour/tour-steps.js';
+import {
+  type InlineSettingsPage,
+  isUtilityView,
+  type OpenedUtilityTab,
+  settingsPageFor,
+  type UtilityView,
+  utilityRoute,
+  utilityTabKey,
+} from '@/features/address/workspace-tabs.js';
+import { AUTOMATION_SEARCH_PARAM } from '@/features/automation/saved-search.js';
+import { PRODUCT_OVERVIEW_STEPS } from '@/features/product-tour/page-tours.js';
+import {
+  allowsView,
+  DEFAULT_FEATURES,
+  hasFeature,
+  PREVIEW_FEATURES,
+  type PreviewFeature,
+  saveFeatureMode,
+} from '@/features/settings/feature-mode.js';
+import { featureMode } from '@/features/settings/feature-mode-store.js';
 import type { PageZoomDirection, PageZoomSettings } from '@/features/settings/page-zoom.js';
 import type {
   SettingsDomain,
@@ -26,21 +47,23 @@ import type { ContrastLevel, ThemeMode } from '@/features/theme/theme-actions.js
 import { isView, type View } from '@/features/types/view-types.js';
 // --- Overlays / dialogs / feedback ---
 import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
-import CreateAddressDialog from '@/ui/blocks/dialogs/CreateAddressDialog.svelte';
-import TagDialog from '@/ui/blocks/dialogs/TagDialog.svelte';
+import LabelEditDialog from '@/ui/blocks/dialogs/LabelEditDialog.svelte';
+import PostUnsubscribeDialog from '@/ui/blocks/dialogs/PostUnsubscribeDialog.svelte';
 import ClipboardCountdown from '@/ui/blocks/feedback/ClipboardCountdown.svelte';
 import OfflineBanner from '@/ui/blocks/feedback/OfflineBanner.svelte';
 import ToastContainer from '@/ui/blocks/feedback/ToastContainer.svelte';
 import type { ToastType } from '@/ui/blocks/feedback/toast-types.js';
 // --- Shell child components (view router) ---
 import AddressDetailPane from '@/ui/blocks/layout/AddressDetailPane.svelte';
-import AddressesSplitView from '@/ui/blocks/layout/AddressesSplitView.svelte';
-import AutofillSplitView from '@/ui/blocks/layout/AutofillSplitView.svelte';
+import type AddressesSplitViewType from '@/ui/blocks/layout/AddressesSplitView.svelte';
+import type AutofillSplitViewType from '@/ui/blocks/layout/AutofillSplitView.svelte';
 import FloatingFooter from '@/ui/blocks/layout/FloatingFooter.svelte';
 import Header from '@/ui/blocks/layout/Header.svelte';
+import LazyOverlayFallback from '@/ui/blocks/layout/LazyOverlayFallback.svelte';
+import { loadLazyComponent } from '@/ui/blocks/layout/lazy-view.svelte.js';
 import MailboxSplitView from '@/ui/blocks/layout/MailboxSplitView.svelte';
-import SecondaryViews from '@/ui/blocks/layout/SecondaryViews.svelte';
-import SettingsView from '@/ui/blocks/layout/SettingsView.svelte';
+import type SecondaryViewsType from '@/ui/blocks/layout/SecondaryViews.svelte';
+import type SettingsViewType from '@/ui/blocks/layout/SettingsView.svelte';
 import SidebarNav from '@/ui/blocks/layout/SidebarNav.svelte';
 import type {
   OverlaySetters,
@@ -48,16 +71,22 @@ import type {
 } from '@/ui/blocks/layout/use-layout-overlays.svelte.js';
 import { useSelectionKeyboard } from '@/ui/blocks/layout/use-selection-keyboard.svelte.js';
 import { type ToastFn } from '@/ui/blocks/layout/use-toast.js';
+import ViewFallback from '@/ui/blocks/layout/ViewFallback.svelte';
+import WorkspaceHeader from '@/ui/blocks/layout/WorkspaceHeader.svelte';
+import type { SaveFilterFn } from '@/ui/blocks/mail/filter-list-props.js';
 import ListSelectionBar from '@/ui/blocks/mail/ListSelectionBar.svelte';
-import CommandPalette from '@/ui/blocks/overlays/CommandPalette.svelte';
-import KeyboardShortcutsCheatSheet from '@/ui/blocks/overlays/KeyboardShortcutsCheatSheet.svelte';
-import Onboarding from '@/ui/blocks/overlays/Onboarding.svelte';
-import ProductTour from '@/ui/blocks/overlays/ProductTour.svelte';
+import ItemDragFeedback from '@/ui/blocks/overlays/ItemDragFeedback.svelte';
+import type Onboarding from '@/ui/blocks/overlays/Onboarding.svelte';
+import PageTour from '@/ui/blocks/overlays/PageTour.svelte';
+import type ProductTour from '@/ui/blocks/overlays/ProductTour.svelte';
 import type { PaletteCommand } from '@/ui/blocks/overlays/palette-command-types.js';
 import AppLoadingSkeleton from '@/ui/components/composites/AppLoadingSkeleton.svelte';
 import EmptyState from '@/ui/components/composites/EmptyState.svelte';
+import ManagementDialog from '@/ui/components/composites/ManagementDialog.svelte';
+import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
+import Btn from '@/ui/components/primitives/Btn.svelte';
 import { addressTagsList } from '@/utils/address/address-tags.js';
 // --- Utilities used by inline handlers in the shell template ---
 import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';
@@ -91,6 +120,7 @@ import type {
 } from '@/utils/types.js';
 import { DEFAULT_KEYBINDINGS } from '@/utils/types.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
+import { draggedItems } from '@/utils/ui/item-drag.js';
 import { PORTAL_Z_CLASS, portalDialogAction } from '@/utils/ui/portal-layers.js';
 import { useReducedMotion } from '@/utils/ui/reduced-motion.svelte.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
@@ -99,12 +129,29 @@ import type { ConfirmDialogState } from '@/utils/ui/shared-ui.js';
 import { hostMatchesDomainScope, normalizeDomain } from '@/utils/validation.js';
 
 // --- Child prop types (single source of truth per component) ---
-type AddrProps = ComponentProps<typeof AddressesSplitView>;
+type AddrProps = ComponentProps<typeof AddressesSplitViewType>;
 type AddrDetailProps = ComponentProps<typeof AddressDetailPane>;
-type SettingsProps = ComponentProps<typeof SettingsView>;
-type SecondaryProps = ComponentProps<typeof SecondaryViews>;
+type SettingsProps = ComponentProps<typeof SettingsViewType>;
+type SecondaryProps = ComponentProps<typeof SecondaryViewsType>;
+const workspaceFilters = loadLazyComponent(() => import('@/ui/blocks/mail/FilterList.svelte'));
+const addressesRoute = loadLazyComponent(() => import('./AddressesSplitView.svelte'));
+const autofillRoute = loadLazyComponent(() => import('./AutofillSplitView.svelte'));
+const settingsRoute = loadLazyComponent(() => import('./SettingsView.svelte'));
+const secondaryRoute = loadLazyComponent(() => import('./SecondaryViews.svelte'));
 const motionPreference = useReducedMotion();
-type AutofillProps = ComponentProps<typeof AutofillSplitView>;
+const onboarding = loadLazyComponent(() => import('@/ui/blocks/overlays/Onboarding.svelte'));
+const createAddressDialog = loadLazyComponent(
+  () => import('@/ui/blocks/dialogs/CreateAddressDialog.svelte')
+);
+const tagDialog = loadLazyComponent(() => import('@/ui/blocks/dialogs/TagDialog.svelte'));
+const commandPalette = loadLazyComponent(
+  () => import('@/ui/blocks/overlays/CommandPalette.svelte')
+);
+const cheatSheet = loadLazyComponent(
+  () => import('@/ui/blocks/overlays/KeyboardShortcutsCheatSheet.svelte')
+);
+const productTour = loadLazyComponent(() => import('@/ui/blocks/overlays/ProductTour.svelte'));
+type AutofillProps = ComponentProps<typeof AutofillSplitViewType>;
 type MailProps = ComponentProps<typeof MailboxSplitView>;
 type SidebarProps = ComponentProps<typeof SidebarNav>;
 type HeaderProps = ComponentProps<typeof Header>;
@@ -124,7 +171,11 @@ type SettingsActions = {
   saveAutoRenewWindowMinutes: () => Promise<void>;
   handleColorChange: (color: string) => Promise<void>;
   loadProviderInstances: () => Promise<void>;
-  addCustomInstance: (name: string, url: string) => Promise<void>;
+  addCustomInstance: (
+    name: string,
+    url: string,
+    edit?: { provider: string; instanceId: string }
+  ) => undefined | Promise<boolean | undefined>;
   hardReset: () => Promise<void>;
 };
 
@@ -147,7 +198,7 @@ let selectionBarHeightPx = $state(0);
 
 // The strip's keys live here with the strip: one window listener, routed through
 // the registry to whichever list is on screen (`use-selection-keyboard`).
-useSelectionKeyboard();
+useSelectionKeyboard(() => settingsState.keybindings);
 
 type AnalyticsState = {
   createdAt: string | number | undefined;
@@ -171,6 +222,8 @@ type AppShellProps = {
   isOffline: boolean;
   offlineDismissed: boolean;
   isOnboardingShell: boolean;
+  onboardingSkipped: boolean;
+  onSkipOnboarding: () => void;
   contentBottomSafeAreaPx: number;
   themeMode: ThemeMode;
   contrastLevel: ContrastLevel;
@@ -206,6 +259,10 @@ type AppShellProps = {
   previousViewBeforeSubpage?: View | null;
   selectedThread?: Email[];
   openMessageTabs: OpenedMessageTab[];
+  utilityTabs: OpenedUtilityTab[];
+  openUtilityTab: (view: UtilityView) => void;
+  expandUtilityPage: (view: UtilityView) => void;
+  activeUtilityView: UtilityView | null;
   activeMessageTabKey: string;
   selectMessageTab: (key: string) => void;
   closeMessageTab: (key: string) => void;
@@ -306,6 +363,8 @@ type AppShellProps = {
   onDensityChange?: (value: UiDensity) => void;
   hasPrevMessage: boolean;
   hasNextMessage: boolean;
+  prevMessage?: Email;
+  nextMessage?: Email;
   analytics: AnalyticsState;
   analyticsLoading: boolean;
   savedSearchFilters: SavedSearchFilter[];
@@ -380,12 +439,14 @@ type AppShellProps = {
   markSelectedThreadUnreadAndClose: (mode: 'split' | 'page') => void;
   archiveSelectedThread: (mode: 'split' | 'page') => void;
   deleteSelectedThread: (mode: 'split' | 'page') => void;
-  createRuleFromMessage: (from?: string) => void;
   searchFromMessage: (query: string) => void;
   navigateToPrevMessage: () => void;
   navigateToNextMessage: () => void;
   autofillForm: () => Promise<void>;
-  copyOtpFromMessage: (otp: string) => Promise<void>;
+  copyOtpFromMessage: (otp: string, email?: Email) => Promise<void>;
+  otpArchiveOfferOpen: boolean;
+  otpArchiveOfferSaving: boolean;
+  respondToOtpArchiveOffer: (enable: boolean) => Promise<void>;
   applySearchQuery: (v: string) => void;
   clearFilters: () => void;
   archiveSelectedEmails: (items: Email[]) => Promise<void>;
@@ -405,7 +466,11 @@ type AppShellProps = {
   saveAutoRenewWindowMinutes: () => Promise<void>;
   handleColorChange: (color: string) => Promise<void>;
   loadProviderInstances: () => Promise<void>;
-  addCustomInstance: (name: string, url: string) => Promise<void>;
+  addCustomInstance: (
+    name: string,
+    url: string,
+    edit?: { provider: string; instanceId: string }
+  ) => undefined | Promise<boolean | undefined>;
   hardReset: () => Promise<void>;
   updateAutoRefreshInterval: (intervalMs: number) => Promise<void>;
   openMailProviderSettings: () => void;
@@ -495,6 +560,8 @@ let {
   isOffline,
   offlineDismissed,
   isOnboardingShell,
+  onboardingSkipped,
+  onSkipOnboarding,
   contentBottomSafeAreaPx,
   themeMode,
   contrastLevel,
@@ -529,6 +596,10 @@ let {
   previousViewBeforeSubpage = $bindable<View | null>(null),
   selectedThread = $bindable<Email[]>([]),
   openMessageTabs,
+  utilityTabs,
+  openUtilityTab,
+  expandUtilityPage,
+  activeUtilityView,
   activeMessageTabKey,
   selectMessageTab,
   closeMessageTab,
@@ -614,6 +685,8 @@ let {
   splitPaneCollapsed,
   hasPrevMessage,
   hasNextMessage,
+  prevMessage,
+  nextMessage,
   analytics,
   analyticsLoading,
   savedSearchFilters,
@@ -686,12 +759,14 @@ let {
   markSelectedThreadUnreadAndClose,
   archiveSelectedThread,
   deleteSelectedThread,
-  createRuleFromMessage,
   searchFromMessage,
   navigateToPrevMessage,
   navigateToNextMessage,
   autofillForm,
   copyOtpFromMessage,
+  otpArchiveOfferOpen,
+  otpArchiveOfferSaving,
+  respondToOtpArchiveOffer,
   applySearchQuery,
   clearFilters,
   archiveSelectedEmails,
@@ -756,6 +831,287 @@ let {
 const selectionReplacesFooter = $derived(
   $activeSelectionStore !== null && !layoutWide && !hideFloatingFooterForDetail
 );
+let mailboxSearchOpen = $state(false);
+let workspaceSearchFocused = $state(false);
+const previewLabels = {
+  autofill: 'nav.autofill',
+  organize: 'nav.organize',
+  automation: 'nav.automation',
+} as const;
+const previewDescriptions = {
+  autofill: 'featureMode.autofillDescription',
+  organize: 'featureMode.organizeDescription',
+  automation: 'featureMode.automationDescription',
+} as const;
+const pendingPreviewKey = 'pendingPopupFeaturePreview';
+let featurePreview = $state<PreviewFeature | null>(null);
+let previewDecision = $state<PreviewFeature | null>(null);
+let savingPreviewDecision = $state(false);
+
+onMount(() => {
+  if (context !== 'app') return;
+  const id = new URL(window.location.href).searchParams.get(AUTOMATION_SEARCH_PARAM);
+  if (!id) return;
+  let mounted = true;
+  void browser.storage.local
+    .get(['savedSearchFilters'])
+    .then(({ savedSearchFilters }) => {
+      if (!mounted) return;
+      const filter = parseSavedSearchFilters(savedSearchFilters).find((item) => item.id === id);
+      if (filter) return applyOrganizeFilter(filter);
+    })
+    .catch((error) => logError('Could not open automation saved search', error));
+  return () => {
+    mounted = false;
+  };
+});
+
+onMount(() => {
+  if (context !== 'popup' || !browser.storage.session) return;
+  let mounted = true;
+  void browser.storage.session
+    .get(pendingPreviewKey)
+    .then((stored) => {
+      const pending = PREVIEW_FEATURES.find((feature) => feature === stored[pendingPreviewKey]);
+      if (mounted && pending && !featurePreview) previewDecision = pending;
+    })
+    .catch((error) => logError('Could not restore feature preview', error));
+  return () => {
+    mounted = false;
+  };
+});
+
+// Make the scroll surface reachable even in browsers that do not focus it natively.
+function focusablePreviewScroll(node: HTMLElement) {
+  node.tabIndex = 0;
+}
+
+function openFeaturePreview(event: MouseEvent, feature: PreviewFeature) {
+  event.stopPropagation();
+  if (hasFeature($featureMode, feature)) {
+    currentView = feature;
+    return;
+  }
+  featurePreview = feature;
+  if (context === 'popup')
+    void browser.storage.session
+      ?.set({ [pendingPreviewKey]: feature })
+      .catch((error) => logError('Could not remember feature preview', error));
+}
+
+function closeFeaturePreview() {
+  previewDecision = featurePreview;
+  featurePreview = null;
+}
+
+async function resolveFeaturePreview(choice: 'one' | 'all' | 'none') {
+  if (!previewDecision || savingPreviewDecision) return;
+  const feature = previewDecision;
+  savingPreviewDecision = true;
+  try {
+    if (choice === 'one') await saveFeatureMode({ minimalFeatures: { [feature]: true } });
+    if (choice === 'all') await saveFeatureMode({ mode: 'extended', features: DEFAULT_FEATURES });
+    if (context === 'popup') await browser.storage.session?.remove(pendingPreviewKey);
+    previewDecision = null;
+  } catch (error) {
+    logError('Could not save feature preview choice', error);
+    showToast($t('toasts.operationFailed'), 'error');
+  } finally {
+    savingPreviewDecision = false;
+  }
+}
+
+let managementView = $state<'organize' | 'automation' | null>(null);
+$effect(() => {
+  if (managementView && !allowsView($featureMode, managementView)) closeManagement();
+});
+let directRuleEditor = $state(false);
+let ruleMessageRecipient = $state('');
+let managementOpener: HTMLElement | null = null;
+const sidebarVisible = $derived(
+  layoutWide && !(isOffline && !offlineDismissed) && !isOnboardingShell
+);
+$effect(() => {
+  if (!sidebarVisible) workspaceSearchFocused = false;
+});
+
+function openManagement(view: 'organize' | 'automation', directEditor = false) {
+  if (!allowsView($featureMode, view)) return;
+  if (!sidebarVisible && !directEditor) {
+    currentView = view;
+    return;
+  }
+  managementOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  directRuleEditor = directEditor;
+  managementView = view;
+}
+
+function closeManagement(restoreFocus = true) {
+  const opener = managementOpener;
+  const view = managementView;
+  managementOpener = null;
+  managementView = null;
+  if (directRuleEditor) {
+    automationInitialSender = '';
+    ruleMessageRecipient = '';
+  }
+  directRuleEditor = false;
+  tagCreateSignal = 0;
+  labelCreateSignal = 0;
+  filterCreateSignal = 0;
+  if (restoreFocus)
+    void tick().then(() => {
+      const fallback = layoutRootEl?.querySelector<HTMLElement>(
+        `[data-sidebar-destination="${view}"]`
+      );
+      (opener?.isConnected && layoutRootEl?.contains(opener) ? opener : fallback)?.focus({
+        preventScroll: true,
+      });
+    });
+}
+
+function createRuleInWorkspace(from?: string, recipient?: string) {
+  automationInitialSender = from || '';
+  ruleMessageRecipient = recipient || selectedEmail;
+  openManagement('automation', true);
+}
+let filterCreateSignal = $state(0);
+let editingMailboxLabel = $state<string | null>(null);
+let mailboxSearchPrevious: {
+  query: string;
+  sort: string;
+  otp: boolean;
+  unread: boolean;
+  attachment: boolean;
+  domain: string;
+  senderEmail: string;
+  recipient: string;
+  subject: string;
+  notDomain: string;
+  notSender: string;
+  notRecipient: string;
+  notSubject: string;
+  senders: string[];
+  from: string;
+  to: string;
+} | null = null;
+function setMailboxSearchOpen(open: boolean) {
+  if (open && !mailboxSearchOpen) {
+    mailboxSearchPrevious = {
+      query: searchQuery,
+      sort: sortBy,
+      otp: otpOnly,
+      unread: unreadOnly,
+      attachment: hasAttachment,
+      domain: senderDomain,
+      senderEmail,
+      recipient,
+      subject,
+      notDomain: notSenderDomain,
+      notSender: notSenderEmail,
+      notRecipient,
+      notSubject,
+      senders: [...selectedSenders],
+      from: dateFrom,
+      to: dateTo,
+    };
+  } else if (!open && mailboxSearchOpen && mailboxSearchPrevious) {
+    const previous = mailboxSearchPrevious;
+    mailboxSearchPrevious = null;
+    applySearchQuery(previous.query);
+    sortBy = previous.sort;
+    otpOnly = previous.otp;
+    unreadOnly = previous.unread;
+    hasAttachment = previous.attachment;
+    senderDomain = previous.domain;
+    senderEmail = previous.senderEmail;
+    recipient = previous.recipient;
+    subject = previous.subject;
+    notSenderDomain = previous.notDomain;
+    notSenderEmail = previous.notSender;
+    notRecipient = previous.notRecipient;
+    notSubject = previous.notSubject;
+    selectedSenders = previous.senders;
+    dateFrom = previous.from;
+    dateTo = previous.to;
+  }
+  mailboxSearchOpen = open;
+}
+
+const saveMailboxFilter: SaveFilterFn = (
+  name,
+  sq,
+  otp,
+  att,
+  sd,
+  df,
+  dt,
+  senders,
+  sort,
+  rec,
+  subj,
+  unread
+) => {
+  void saveFilter({
+    name,
+    searchQuery: sq,
+    hasOTP: otp,
+    hasAttachment: att,
+    unreadOnly: unread,
+    senderDomain: sd,
+    senderEmail,
+    dateFrom: df,
+    dateTo: dt,
+    selectedSenders: senders,
+    sortBy: sort,
+    recipient: rec || '',
+    subject: subj || '',
+    notSenderDomain,
+    notSenderEmail,
+    notRecipient,
+    notSubject,
+  });
+};
+
+const mailboxFilters = $derived({
+  searchQuery,
+  sortBy,
+  otpOnly,
+  unreadOnly,
+  hasAttachment,
+  senderDomain,
+  senderEmail,
+  recipient,
+  subject,
+  notSenderDomain,
+  notSenderEmail,
+  notRecipient,
+  notSubject,
+  selectedSenders,
+  dateFrom,
+  dateTo,
+  emails,
+  savedSearchFilters: hasFeature($featureMode, 'organize') ? savedSearchFilters : [],
+  onSearchChange: applySearchQuery,
+  onSortChange: (value: string) => (sortBy = value),
+  onOtpOnlyChange: (value: boolean) => (otpOnly = value),
+  onUnreadOnlyChange: (value: boolean) => (unreadOnly = value),
+  onHasAttachmentChange: (value: boolean) => (hasAttachment = value),
+  onSenderDomainChange: (value: string) => (senderDomain = value),
+  onSelectedSendersChange: (value: string[]) => (selectedSenders = value),
+  onDateFromChange: (value: string) => (dateFrom = value),
+  onDateToChange: (value: string) => (dateTo = value),
+  onClearFilters: clearFilters,
+  onSaveFilter: saveMailboxFilter,
+  onLoadFilter: loadFilter,
+  onRenameFilter: renameFilter,
+  onDeleteFilter: deleteFilter,
+});
+
+function activateWorkspaceSearch() {
+  currentView = 'mailbox';
+  setMailboxSearchOpen(true);
+}
 
 // --- Quota banner numbers: measured when the banner shows, so the {used} /
 // {limit} slots render real values through formatBytes (the single byte
@@ -785,11 +1141,21 @@ function handleAboutBack() {
   currentView = target;
 }
 
-function openOrganizeTab(tab: 'tags' | 'labels') {
+function openOrganizeTab(tab: 'tags' | 'labels' | 'filters') {
   accountSelectorDropdownOpen = false;
   organizeTabValue = tab;
   organizeTabSignal += 1;
-  currentView = 'organize';
+  openManagement('organize');
+}
+
+function settingsDetail(view: View, inPane: boolean) {
+  if (inPane && isUtilityView(view)) openUtilityTab(view);
+  else if (layoutSplit || layoutVerticalSplit) splitSecondaryView = view;
+  else currentView = view;
+}
+function utilityBack(inPane: boolean, fallback: View) {
+  if (inPane && activeUtilityView) closeMessageTab(utilityTabKey(activeUtilityView));
+  else currentView = fallback;
 }
 
 let initialSiteDomain = $state('');
@@ -930,12 +1296,8 @@ const providerProps = $derived.by(() => ({
   -->
   <div
     bind:this={layoutRootEl}
-    class="relative bg-md-surface flex transition-all duration-300 ease-in-out overflow-x-hidden box-border
-      {layoutWide
-        ? (sidebarPosition === 'left') !== isRTL($locale || 'en')
-          ? 'flex-row'
-          : 'flex-row-reverse'
-        : 'flex-col'}
+    inert={!!managementView}
+    class="relative bg-md-surface flex flex-col transition-all duration-300 ease-in-out overflow-x-hidden box-border
       {context === 'popup'
         ? 'w-[360px] max-w-[360px] min-w-[360px] h-[600px] min-h-[600px] max-h-[600px] page-inset py-2 rounded-none shadow-none overflow-x-auto'
         : layoutWide
@@ -943,26 +1305,56 @@ const providerProps = $derived.by(() => ({
           : 'w-full max-w-none h-full min-h-0 max-h-none flex-1 page-inset py-2 rounded-none shadow-none'}"
     style="--footer-safe: {layoutWide ? '12px' : `${contentBottomSafeAreaPx}px`}; --bottom-safe-area: {layoutWide ? '12px' : selectionReplacesFooter ? '0px' : `${contentBottomSafeAreaPx}px`}; --selection-bar-offset: {selectionBarHeightPx}px;"
   >
-    {#if layoutWide && !(isOffline && !offlineDismissed) && !isOnboardingShell}
+    {#if sidebarVisible}
+      <WorkspaceHeader
+        alignWithSidebar={!sidebarCollapsed && uiDensity !== 'minimised' && sidebarPosition === (isRTL($locale || 'en') ? 'right' : 'left')}
+        themeMode={themeMode === 'system' ? 'auto' : themeMode}
+        onThemeChange={(mode) => setThemeMode(mode === 'auto' ? 'system' : mode)}
+        {contrastLevel}
+        onContrastChange={(level) => void setContrastLevel(level)}
+        onLogoClick={() => {
+          accountSelectorDropdownOpen = false;
+          currentView = 'about';
+        }}
+        {selectedEmail}
+        notificationsEnabled={settingsState.notificationsEnabled}
+        onToggleNotifications={toggleNotifications}
+        {showToast}
+      >
+        {#snippet search()}
+          {#if workspaceFilters.component}
+            {@const WorkspaceFilters = workspaceFilters.component}
+            <WorkspaceFilters
+              inHeader
+              expanded={mailboxSearchOpen}
+              {...mailboxFilters}
+              currentAddress={selectedEmail}
+              onSearchActivate={activateWorkspaceSearch}
+              onSearchDismiss={() => setMailboxSearchOpen(false)}
+              onFilterClick={() => { currentView = 'mailbox'; }}
+              onSearchFocus={() => (workspaceSearchFocused = true)}
+              onSearchBlur={() => (workspaceSearchFocused = false)}
+            />
+          {/if}
+        {/snippet}
+      </WorkspaceHeader>
+    {/if}
+    <div class="flex min-h-0 min-w-0 flex-1 {layoutWide
+      ? ((sidebarPosition === 'left') !== isRTL($locale || 'en') ? 'flex-row' : 'flex-row-reverse')
+      : 'flex-col'}">
+    {#if sidebarVisible}
       <SidebarNav
         {currentView}
+        activeUtilityRoute={currentView === 'mailbox' && activeUtilityView ? utilityRoute(activeUtilityView) : undefined}
         context={context}
         collapsed={sidebarCollapsed}
         position={sidebarPosition}
         onToggleCollapse={onToggleSidebarCollapse}
         onDensityChange={onDensityChange}
-        themeMode={themeMode === 'system' ? 'auto' : themeMode}
-        onThemeChange={(mode) => setThemeMode(mode === 'auto' ? 'system' : mode)}
-        {contrastLevel}
-        onContrastChange={(level) => void setContrastLevel(level)}
         onNavigate={(view) => {
           accountSelectorDropdownOpen = false;
-          currentView = view;
-        }}
-        onLogoClick={() => {
-          if (isOnboardingShell) return;
-          accountSelectorDropdownOpen = false;
-          currentView = 'about';
+          if (view === 'organize' || view === 'automation') openManagement(view);
+          else currentView = view;
         }}
         onExpandApp={expandCurrentView}
         organizeTab={organizeTabValue}
@@ -972,24 +1364,28 @@ const providerProps = $derived.by(() => ({
         onMailboxListTab={(tab) => {
           mailboxListTab = tab as typeof mailboxListTab;
         }}
-        mailboxLabels={sidebarMailboxLabels}
+        mailboxLabels={hasFeature($featureMode, 'organize') ? sidebarMailboxLabels : []}
         mailboxLabelCounts={mailboxLabelCounts}
         activeMailboxLabel={activeMailboxLabel}
         onMailboxLabel={(lab) => {
           activeMailboxLabel = lab;
         }}
+        onEditMailboxLabel={(label) => (editingMailboxLabel = label)}
         onMailboxFolderDrop={(tab) => {
+          const items = draggedItems('mailbox');
+          if (!items) return;
+          const ids = items.map(item => item.id);
           if (tab === 'archived') {
-            void selectionFor('mailbox')?.api.run('archive');
+            void selectionFor('mailbox')?.api.run('archive', ids);
             mailboxListTab = 'archived';
             activeMailboxLabel = null;
           } else if (tab === 'deleted') {
-            void selectionFor('mailbox')?.api.run('delete');
+            void selectionFor('mailbox')?.api.run('delete', ids);
             mailboxListTab = 'deleted';
             activeMailboxLabel = null;
           } else if (tab === 'inbox') {
             if (mailboxListTab === 'archived' || mailboxListTab === 'deleted') {
-              void selectionFor('mailbox')?.api.run('restore');
+              void selectionFor('mailbox')?.api.run('restore', ids);
             }
             mailboxListTab = 'inbox';
             activeMailboxLabel = null;
@@ -1002,12 +1398,10 @@ const providerProps = $derived.by(() => ({
           }
         }}
         onMailboxLabelDrop={(lab) => {
-          void selectionFor('mailbox')?.api.applyTag?.(lab);
+          const items = draggedItems('mailbox');
+          if (!items) return;
+          void selectionFor('mailbox')?.api.applyTag?.(lab, items.map(item => item.id));
           activeMailboxLabel = lab;
-        }}
-        onOrganizeTab={(tab) => {
-          organizeTabValue = tab;
-          organizeTabSignal += 1;
         }}
         onAutofillTab={(tab) => {
           autofillTabValue = tab;
@@ -1031,9 +1425,6 @@ const providerProps = $derived.by(() => ({
         mailboxFolderCounts={mailboxFolderCounts}
         liveCount={sidebarLiveCount}
         inactiveCount={sidebarInactiveCount}
-        tagCount={sidebarTagCount}
-        labelCount={sidebarLabelCount}
-        filterCount={sidebarFilterCount}
         profileCount={sidebarProfileCount}
         credentialCount={sidebarCredentialCount}
         onFabClick={(kind) => {
@@ -1055,16 +1446,17 @@ const providerProps = $derived.by(() => ({
             tagCreateSignal += 1;
             organizeTabValue = 'tags';
             organizeTabSignal += 1;
-            if (currentView !== 'organize') currentView = 'organize';
+            openManagement('organize');
           } else if (kind === 'createLabel') {
             labelCreateSignal += 1;
             organizeTabValue = 'labels';
             organizeTabSignal += 1;
-            if (currentView !== 'organize') currentView = 'organize';
+            openManagement('organize');
           } else if (kind === 'createFilter') {
+            filterCreateSignal += 1;
             organizeTabValue = 'filters';
             organizeTabSignal += 1;
-            if (currentView !== 'organize') currentView = 'organize';
+            openManagement('organize');
             // Filters are created from mailbox search; open filters tab for management
           } else if (kind === 'ghostLogin') {
             autofillTabValue = 'credentials';
@@ -1096,7 +1488,7 @@ const providerProps = $derived.by(() => ({
     >
     {#if isOffline && !offlineDismissed}
       <OfflineBanner onDismiss={() => { offlineDismissed = true; }} />
-    {:else if !layoutWide && addressBootstrapReady}
+    {:else if (!layoutWide || (mailboxSearchOpen && !sidebarVisible)) && addressBootstrapReady}
       <!-- Header title + More chrome are driven by the shared nav layout
            (computeNavLayout), so they always mirror the real More menu. -->
       <Header
@@ -1119,7 +1511,8 @@ const providerProps = $derived.by(() => ({
     {/if}
 
     <!-- Main content - floats under the floating nav; each view has its own end-of-list spacer -->
-    <ClipboardCountdown />
+    <ClipboardCountdown presentation="controller" />
+    <PostUnsubscribeDialog />
     <div class="flex-1 min-h-0 overflow-hidden overflow-x-hidden relative grid grid-cols-1 [grid-template-rows:minmax(0,1fr)]">
   {#if !addressBootstrapReady}
     <AppLoadingSkeleton
@@ -1127,13 +1520,10 @@ const providerProps = $derived.by(() => ({
       ariaLabel={$t('common.loading')}
     />
   {:else}
-  {#key currentView}
-  <div
-    class="view-crossfade col-start-1 row-start-1 min-h-0 min-w-0 flex flex-col overflow-hidden"
-    transition:fly={{ y: 4, duration: motionPreference.enabled ? 0 : 180, easing: cubicOut }}
-  >
-
-  {#if currentView === 'addresses'}
+  {#snippet routeContent(view: View, inPane = false, inlineSettingsPage: InlineSettingsPage | null = null, managed = false)}
+  {#if view === 'addresses'}
+    {#if addressesRoute.component}
+    {@const AddressesSplitView = addressesRoute.component}
     <AddressesSplitView
       {layoutSplit}
       {layoutVerticalSplit}
@@ -1165,7 +1555,6 @@ const providerProps = $derived.by(() => ({
       onBack={() => {
         currentView = 'mailbox';
         selectedAddresses = new Set();
-        mgmtSearch = '';
         currentEmailDetail = null;
       }}
       onDetailBack={() => { currentEmailDetail = null; }}
@@ -1197,6 +1586,13 @@ const providerProps = $derived.by(() => ({
         );
       }}
       onTagSelected={openAddressViewTagDialogForSelected}
+      onOpenMailbox={async (account) => {
+        const selection = selectAddress(account.address);
+        currentEmailDetail = null;
+        selectedAddresses = new Set();
+        currentView = 'mailbox';
+        await selection;
+      }}
       onOpenAddressView={openAddressView}
       onArchiveAddress={archiveAddress}
       onUnarchiveAddress={unarchiveAddress}
@@ -1250,8 +1646,10 @@ const providerProps = $derived.by(() => ({
       onWidthChange={(value) => (splitListWidthPx = value)}
       onExpandSplitPane={expandSplitPane}
     />
-
-  {:else if currentView === 'addressView'}
+    {:else}
+      <ViewFallback failed={addressesRoute.failed} />
+    {/if}
+  {:else if view === 'addressView'}
     <AddressDetailPane
       mode="page"
       onOpenSite={openSiteOverview}
@@ -1295,13 +1693,17 @@ const providerProps = $derived.by(() => ({
       showToast={addressDetailToast}
     />
 
-  {:else if currentView === 'settings'}
+  {:else if view === 'settings'}
+    {#if settingsRoute.component}
+    {@const SettingsView = settingsRoute.component}
     <SettingsView
       {context}
       {...providerProps}
-      initialSubpage={settingsSubpage}
-      onSubpageBack={handleSettingsSubpageBack}
+      initialSubpage={inPane ? inlineSettingsPage : settingsSubpage}
+      onOpenSubpage={inPane ? (page: InlineSettingsPage) => openUtilityTab(`settings:${page}`) : undefined}
+      onSubpageBack={inPane ? () => utilityBack(true, 'settings') : handleSettingsSubpageBack}
       onBack={() => {
+        if (inPane) { utilityBack(true, 'mailbox'); return; }
         settingsSubpage = null;
         if (previousViewBeforeSubpage && previousViewBeforeSubpage !== 'settings') {
           currentView = previousViewBeforeSubpage;
@@ -1362,66 +1764,57 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       keybindings={settingsState.keybindings}
       onSetKeybindings={settingsSetters.setKeybindings}
       onNavigateToKeybindings={() => {
-        if (layoutSplit || layoutVerticalSplit) { splitSecondaryView = 'keybindings'; }
-        else { currentView = 'keybindings'; }
+        settingsDetail('keybindings', inPane);
       }}
-      onNavigateToTagManagement={() => {
-        organizeTabValue = 'tags';
-        organizeTabSignal += 1;
-        currentView = 'organize';
-      }}
-      onNavigateToFiltersManagement={() => {
-        organizeTabValue = 'filters';
-        organizeTabSignal += 1;
-        currentView = 'organize';
-      }}
+      onNavigateToTagManagement={() => { openOrganizeTab('tags'); }}
+      onNavigateToFiltersManagement={() => { openOrganizeTab('filters'); }}
       onNavigateToMailProvider={() => {
-        if (layoutSplit || layoutVerticalSplit) { splitSecondaryView = 'mailProvider'; }
-        else { openMailProviderSettings(); }
+        if (inPane) settingsDetail('mailProvider', true);
+        else if (layoutSplit || layoutVerticalSplit) splitSecondaryView = 'mailProvider';
+        else openMailProviderSettings();
       }}
       onNavigateToStoragePerformance={() => {
-        if (layoutSplit || layoutVerticalSplit) { splitSecondaryView = 'storagePerformance'; }
-        else { currentView = 'storagePerformance'; }
+        settingsDetail('storagePerformance', inPane);
       }}
       onNavigateToAddressAccentColors={() => {
-        if (layoutSplit || layoutVerticalSplit) { splitSecondaryView = 'addressAccentColors'; }
-        else { currentView = 'addressAccentColors'; }
+        settingsDetail('addressAccentColors', inPane);
       }}
-      onNavigateToLabelManagement={() => {
-        organizeTabValue = 'labels';
-        organizeTabSignal += 1;
-        currentView = 'organize';
-      }}
+      onNavigateToLabelManagement={() => { openOrganizeTab('labels'); }}
       onNavigateToAddresses={() => { currentView = 'addresses'; }}
-      onNavigateToAutomation={() => { currentView = 'automation'; }}
+      onNavigateToAutomation={() => openManagement('automation')}
       onNavigateToConstantsSettings={() => {
-        if (layoutSplit || layoutVerticalSplit) { splitSecondaryView = 'constantsSettings'; }
-        else { currentView = 'constantsSettings'; }
+        settingsDetail('constantsSettings', inPane);
       }}
       onNavigateToDiagnostics={() => {
-        if (layoutSplit || layoutVerticalSplit) { splitSecondaryView = 'diagnostics'; }
-        else { currentView = 'diagnostics'; }
+        settingsDetail('diagnostics', inPane);
       }}
       {allAddresses}
       {autofillBlocklist}
       onRemoveFromBlocklist={removeFromAutofillBlocklist}
       onAddToBlocklist={addToAutofillBlocklistSetting}
       onToggleBlocklist={toggleAutofillBlocklistSetting}
-      {layoutSplit}
-      {layoutVerticalSplit}
+      layoutSplit={!inPane && layoutSplit}
+      layoutVerticalSplit={!inPane && layoutVerticalSplit}
       {splitModeFlash}
-      {showSplitPane}
+      showSplitPane={!inPane && showSplitPane}
       {splitPaneCollapsed}
       {splitListWidthPx}
-      {splitSecondaryView}
+      splitSecondaryView={inPane ? null : splitSecondaryView}
       onToggleSplitPane={toggleSplitPane}
       onWidthChange={(value) => (splitListWidthPx = value)}
       onExpandSplitPane={expandSplitPane}
       onCloseSecondary={() => (splitSecondaryView = null)}
     />
-  {:else if currentView === 'analytics'}
+    {:else}
+      <ViewFallback failed={settingsRoute.failed} />
+    {/if}
+  {:else if view === 'analytics'}
+    {#if secondaryRoute.component}
+    {@const SecondaryViews = secondaryRoute.component}
     <SecondaryViews
       currentView="analytics"
+      active={!inPane || activeUtilityView === 'analytics'}
+      titleInShell={!inPane && !layoutWide && isMoreOnlyPage && !showHeaderBack && !(isOffline && !offlineDismissed)}
       onOpenActivityEvent={openActivityEvent}
       onOpenOrganizeAddress={async (address) => { await openAddressView(address); }}
       onOpenOrganizeMessage={(email) => openMessageDetail([email])}
@@ -1432,6 +1825,8 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       {selectedThread}
       {hasPrevMessage}
       {hasNextMessage}
+      {prevMessage}
+      {nextMessage}
       {selectedEmail}
       {analytics}
       {analyticsLoading}
@@ -1442,10 +1837,12 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       {organizeTabSignal}
       {tagCreateSignal}
       {labelCreateSignal}
+      {filterCreateSignal}
+      onFilterCreateHandled={() => (filterCreateSignal = 0)}
       faviconCaching={settingsState.faviconCaching}
       emailRetentionDays={settingsState.emailRetentionDays}
-      onBackToMailbox={() => (currentView = 'mailbox')}
-      onBackToSettings={() => (currentView = 'settings')}
+      onBackToMailbox={() => utilityBack(inPane, 'mailbox')}
+      onBackToSettings={() => { if (inPane) utilityBack(true, 'settings'); else currentView = 'settings'; }}
       onLoadAnalytics={loadAnalytics}
       onResetAnalytics={handleResetAnalytics}
       onSetKeybindings={settingsSetters.setKeybindings}
@@ -1459,7 +1856,6 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       onMailBack={() => { currentView = 'mailbox'; selectedThread = []; }}
       onPrevMessage={navigateToPrevMessage}
       onNextMessage={navigateToNextMessage}
-      onCreateRuleFromMessage={createRuleFromMessage}
       onMarkUnread={() => markSelectedThreadUnreadAndClose('page')}
       onArchiveMessage={() => archiveSelectedThread('page')}
       onDeleteMessage={() => deleteSelectedThread('page')}
@@ -1468,12 +1864,16 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       {showToast}
       onStartProductTour={startProductTour}
       onOpenKeyboardShortcuts={() => overlaySetters.setCheatSheetOpen(true)}
-      onOpenDiagnostics={() => (currentView = 'diagnostics')}
-      onAboutBack={handleAboutBack}
+      onOpenDiagnostics={hasFeature($featureMode, 'advanced') ? () => (currentView = 'diagnostics') : undefined}
+      onAboutBack={() => inPane ? utilityBack(true, 'mailbox') : handleAboutBack()}
       {automationInitialSender}
     />
-
-  {:else if currentView === 'autofill' || currentView === 'loginInfo' || currentView === 'identities'}
+    {:else}
+      <ViewFallback failed={secondaryRoute.failed} />
+    {/if}
+  {:else if view === 'autofill' || view === 'loginInfo' || view === 'identities'}
+    {#if autofillRoute.component}
+    {@const AutofillSplitView = autofillRoute.component}
     <AutofillSplitView
       {context}
       {layoutSplit}
@@ -1517,20 +1917,28 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       onWidthChange={(value) => (splitListWidthPx = value)}
       onExpandSplitPane={expandSplitPane}
     />
-
-  {:else if currentView === 'keybindings' || currentView === 'organize' || currentView === 'tagManagement' || currentView === 'labelManagement' || currentView === 'filtersManagement' || currentView === 'mailProvider' || currentView === 'storagePerformance' || currentView === 'addressAccentColors' || currentView === 'constantsSettings' || currentView === 'diagnostics' || currentView === 'mailView' || currentView === 'automation' || currentView === 'playground' || currentView === 'about'}
+    {:else}
+      <ViewFallback failed={autofillRoute.failed} />
+    {/if}
+  {:else if view === 'keybindings' || view === 'organize' || view === 'tagManagement' || view === 'labelManagement' || view === 'filtersManagement' || view === 'mailProvider' || view === 'storagePerformance' || view === 'addressAccentColors' || view === 'constantsSettings' || view === 'diagnostics' || view === 'mailView' || view === 'automation' || view === 'playground' || view === 'about'}
+    {#if secondaryRoute.component}
+    {@const SecondaryViews = secondaryRoute.component}
     <SecondaryViews
-      {currentView}
+      currentView={view}
+      directEditor={managed && directRuleEditor}
+      initialRuleRecipient={managed && directRuleEditor ? ruleMessageRecipient : ''}
       onOpenActivityEvent={openActivityEvent}
-      onOpenOrganizeAddress={async (address) => { await openAddressView(address); }}
-      onOpenOrganizeMessage={(email) => openMessageDetail([email])}
-      onApplyOrganizeFilter={applyOrganizeFilter}
+      onOpenOrganizeAddress={async (address) => { await openAddressView(address); if (managed) closeManagement(false); }}
+      onOpenOrganizeMessage={(email) => { if (managed) closeManagement(false); openMessageDetail([email]); }}
+      onApplyOrganizeFilter={async (filter) => { await applyOrganizeFilter(filter); if (managed) closeManagement(false); }}
       {context}
       {...providerProps}
       {version}
       {selectedThread}
       {hasPrevMessage}
       {hasNextMessage}
+      {prevMessage}
+      {nextMessage}
       {selectedEmail}
       {analytics}
       {analyticsLoading}
@@ -1541,10 +1949,12 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       {organizeTabSignal}
       {tagCreateSignal}
       {labelCreateSignal}
+      {filterCreateSignal}
+      onFilterCreateHandled={() => (filterCreateSignal = 0)}
       faviconCaching={settingsState.faviconCaching}
       emailRetentionDays={settingsState.emailRetentionDays}
-      onBackToMailbox={() => (currentView = 'mailbox')}
-      onBackToSettings={() => (currentView = 'settings')}
+      onBackToMailbox={() => utilityBack(inPane, 'mailbox')}
+      onBackToSettings={() => { if (inPane) utilityBack(true, 'settings'); else currentView = 'settings'; }}
       onLoadAnalytics={loadAnalytics}
       onResetAnalytics={handleResetAnalytics}
       onSetKeybindings={settingsSetters.setKeybindings}
@@ -1558,22 +1968,27 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       onMailBack={() => { currentView = 'mailbox'; selectedThread = []; }}
       onPrevMessage={navigateToPrevMessage}
       onNextMessage={navigateToNextMessage}
-      onCreateRuleFromMessage={createRuleFromMessage}
       onMarkUnread={() => markSelectedThreadUnreadAndClose('page')}
       onArchiveMessage={() => archiveSelectedThread('page')}
       onDeleteMessage={() => deleteSelectedThread('page')}
       onSearchText={searchFromMessage}
+      onCreateMessageRule={hasFeature($featureMode, 'automation') ? createRuleInWorkspace : undefined}
       {showToast}
       onStartProductTour={startProductTour}
       onOpenKeyboardShortcuts={() => overlaySetters.setCheatSheetOpen(true)}
-      onOpenDiagnostics={() => (currentView = 'diagnostics')}
-      onAboutBack={handleAboutBack}
-      {automationInitialSender}
+      onOpenDiagnostics={hasFeature($featureMode, 'advanced') ? () => settingsDetail('diagnostics', inPane) : undefined}
+      onAboutBack={() => inPane ? utilityBack(true, 'mailbox') : handleAboutBack()}
+      automationInitialSender={managed && !directRuleEditor ? '' : automationInitialSender}
     />
-
-  {:else if addressBootstrapReady && accounts.length === 0 && !loadingAddresses && allAddresses.length === 0}
+    {:else}
+      <ViewFallback failed={secondaryRoute.failed} />
+    {/if}
+  {:else if addressBootstrapReady && !onboardingSkipped && accounts.length === 0 && !loadingAddresses && allAddresses.length === 0}
+    {#if onboarding.component}
+    {@const Onboarding = onboarding.component}
     <Onboarding
       introBoundsEl={layoutRootEl}
+      onSkip={onSkipOnboarding}
       onCreateAddress={async (provider, preparationId) => {
         if (preparationId) {
           const prepared = await browser.runtime.sendMessage({ type: 'adoptOnboardingAddress', sessionId: preparationId, provider }) as { success?: boolean; unavailable?: boolean; address?: string; error?: string };
@@ -1603,6 +2018,9 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
         overlayState.showImportBackupDialog = true;
       }}
     />
+    {:else}
+      <ViewFallback failed={onboarding.failed} />
+    {/if}
 
   {:else}
     <!-- Floor for an unrenderable view id: the handoff layer validates ids,
@@ -1620,7 +2038,7 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
         />
       </div>
     {:else}
-    {#if currentView === 'mailbox' && contentReloadRequiredTabId !== null}
+    {#if hasFeature($featureMode, 'autofill') && currentView === 'mailbox' && contentReloadRequiredTabId !== null}
       <section
         role="status"
         aria-live="polite"
@@ -1639,34 +2057,11 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
         </button>
       </section>
     {/if}
-    {#if currentView === 'mailbox' && humanVerificationRequired}
+    {#if hasFeature($featureMode, 'autofill') && currentView === 'mailbox' && humanVerificationRequired}
       <section role="status" aria-live="polite" class="shrink-0 mx-1 mb-2 p-3 rounded-xl bg-md-tertiary-container text-md-on-tertiary-container flex items-start gap-2">
         <Icon name="warning" class="w-5 h-5 shrink-0" />
         <p class="text-body-md">{$t('contentAutofill.humanVerificationRequired')}</p>
       </section>
-    {/if}
-    {#if !retentionCleanupDismissed && oldEmailCount > 0}
-      <div class="shrink-0 mx-1 mb-1 px-3 py-2 bg-md-primary/10 border border-md-primary/20 rounded-xl flex items-center gap-2 text-xs">
-        <Icon name="schedule" class="w-4 h-4 text-md-primary flex-shrink-0" />
-        <span class="flex-1 text-md-on-surface">
-          {$t('inbox.retentionCleanupPrompt', { values: { count: oldEmailCount } })}
-        </span>
-        <div class="flex flex-nowrap items-center gap-2 shrink-0" use:responsiveButtonLayout data-action-tier="XS">
-          <button
-            class="h-8 rounded-lg bg-md-primary text-md-on-primary font-semibold hover:bg-md-primary/90 active:brightness-95 transition-colors"
-            onclick={(e) => { e.stopPropagation(); void cleanupOldEmailsNow(); }}
-          >
-            {$t('common.delete')}
-          </button>
-          <button
-            class="h-8 flex items-center justify-center rounded-full hover:bg-md-secondary-container active:bg-md-secondary-container-pressed transition-colors"
-            onclick={(e) => { e.stopPropagation(); void dismissRetentionCleanup(); }}
-            aria-label={$t('common.close')}
-          >
-            <Icon name="close" class="w-4 h-4 text-md-on-surface/60" />
-          </button>
-        </div>
-      </div>
     {/if}
     {#if showQuotaBanner}
       <div class="shrink-0 mx-1 mb-1 px-3 py-2 bg-md-error/10 border border-md-error/20 rounded-xl flex items-center gap-2 text-xs">
@@ -1691,19 +2086,69 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
         </div>
       </div>
     {/if}
+    {#snippet featurePreviewPanel()}
+      <div class="px-3 py-2">
+        <p class="text-xs font-medium text-md-on-surface-variant">{$t('featureMode.previewQuestion')}</p>
+        <div class="grid grid-cols-3 gap-1">
+          {#each PREVIEW_FEATURES as feature (feature)}
+            <button type="button" class="md-action min-h-9 min-w-0 rounded-full px-1 truncate text-xs font-medium text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30" onclick={(event) => openFeaturePreview(event, feature)}>{$t(previewLabels[feature])}</button>
+          {/each}
+        </div>
+      </div>
+    {/snippet}
+    {#snippet otpArchivePanel()}
+      <div data-otp-archive-offer class="px-3 py-2">
+        <p class="ui-support text-md-on-surface">{$t('automation.otpArchiveOffer')}</p>
+        <div class="mt-2 flex flex-wrap justify-end gap-2">
+          <Btn size="sm" variant="ghost" disabled={otpArchiveOfferSaving} onclick={(event) => { event.stopPropagation(); void respondToOtpArchiveOffer(false); }}>{$t('automation.otpArchiveKeepOff')}</Btn>
+          <Btn size="sm" variant="tonal" disabled={otpArchiveOfferSaving} onclick={(event) => { event.stopPropagation(); void respondToOtpArchiveOffer(true); }}>{$t('automation.otpArchiveEnable')}</Btn>
+        </div>
+      </div>
+    {/snippet}
+    {#snippet retentionCleanupPanel()}
+      <div class="px-3 py-2 flex items-center gap-2 text-xs">
+        <Icon name="schedule" class="w-4 h-4 text-md-primary flex-shrink-0" />
+        <span class="flex-1 text-md-on-surface">
+          {$t('inbox.retentionCleanupPrompt', { values: { count: oldEmailCount } })}
+        </span>
+        <div class="flex flex-nowrap items-center gap-2 shrink-0" use:responsiveButtonLayout data-action-tier="XS">
+          <button
+            class="h-8 rounded-lg bg-md-primary text-md-on-primary font-semibold hover:bg-md-primary/90 active:brightness-95 transition-colors"
+            onclick={(e) => { e.stopPropagation(); void cleanupOldEmailsNow(); }}
+          >
+            {$t('common.apply')}
+          </button>
+          <button
+            class="h-8 flex items-center justify-center rounded-full hover:bg-md-secondary-container active:bg-md-secondary-container-pressed transition-colors"
+            onclick={(e) => { e.stopPropagation(); void dismissRetentionCleanup(); }}
+            aria-label={$t('common.close')}
+          >
+            <Icon name="close" class="w-4 h-4 text-md-on-surface/60" />
+          </button>
+        </div>
+      </div>
+    {/snippet}
     <MailboxSplitView
+      featurePrompt={currentView === 'mailbox' && $featureMode.mode === 'minimal' && allAddresses.length > 0 && !mailboxSearchOpen ? featurePreviewPanel : undefined}
+      otpArchivePrompt={currentView === 'mailbox' && otpArchiveOfferOpen && hasFeature($featureMode, 'automation') ? otpArchivePanel : undefined}
+      retentionPrompt={currentView === 'mailbox' && !retentionCleanupDismissed && oldEmailCount > 0 ? retentionCleanupPanel : undefined}
       {context}
       {...providerProps}
+      {...mailboxFilters}
       {layoutWide}
       {layoutSplit}
       {layoutVerticalSplit}
       {splitModeFlash}
       {showSplitPane}
+      hideDetailForSearch={mailboxSearchOpen}
       {splitPaneCollapsed}
       hideDetailWhileSelecting={layoutVerticalSplit && currentView === 'mailbox' && $activeSelectionStore?.surface === 'mailbox'}
       {splitListWidthPx}
       {selectedThread}
       {openMessageTabs}
+      {utilityTabs}
+      {activeUtilityView}
+      utilityContent={utilityContent}
       {activeMessageTabKey}
       onSelectMessageTab={selectMessageTab}
       onCloseMessageTab={closeMessageTab}
@@ -1713,6 +2158,8 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       {mailProviderSplitOpen}
       {hasPrevMessage}
       {hasNextMessage}
+      {prevMessage}
+      {nextMessage}
       onToggleSplitPane={toggleSplitPane}
       onWidthChange={(value) => (splitListWidthPx = value)}
       onExpandSplitPane={expandSplitPane}
@@ -1731,34 +2178,20 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       dropdownOpen={accountSelectorDropdownOpen}
       accounts={accounts}
       loading={loading || loadingEmails}
-      searchQuery={searchQuery}
-      sortBy={sortBy}
-      otpOnly={otpOnly}
-      unreadOnly={unreadOnly}
-      hasAttachment={hasAttachment}
-      senderDomain={senderDomain}
-      senderEmail={senderEmail}
-      recipient={recipient}
-      subject={subject}
-      notSenderDomain={notSenderDomain}
-      notSenderEmail={notSenderEmail}
-      notRecipient={notRecipient}
-      notSubject={notSubject}
-      selectedSenders={selectedSenders}
-      dateFrom={dateFrom}
-      dateTo={dateTo}
+      onSearchModeChange={setMailboxSearchOpen}
+      workspaceSearch={sidebarVisible}
+      workspaceSearchActive={mailboxSearchOpen}
+      {workspaceSearchFocused}
       activeThreadMessageId={selectedThread[0]?.id || ''}
       activeThreadInbox={selectedThread[0]?.original_inbox || selectedEmail}
       filteredEmails={filteredEmails}
-      emails={emails}
       allStoredEmails={allStoredEmails}
       latestOtp={latestOtp}
       latestOtpSender={latestOtpSender}
       latestOtpSenderName={latestOtpSenderName}
       otpContext={otpContext}
-      formDetected={formDetected}
-      savedSearchFilters={savedSearchFilters}
-      savedLogins={savedLogins}
+      formDetected={hasFeature($featureMode, 'autofill') && formDetected}
+      savedLogins={hasFeature($featureMode, 'autofill') ? savedLogins : []}
       openSection={archivedSectionOpen}
       onOpenMagicLink={(url, address) => {
         void (async () => {
@@ -1842,12 +2275,16 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
         try {
           const success = await copyToClipboardAndSchedulePurge(displayedEmail || selectedEmail, 60000);
           if (success) showToast($t('toasts.emailCopiedToClipboard'));
+          return success;
         } catch (e) {
           logError('Failed to copy email', e);
+          return false;
         }
       }}
       onOpenQrDialog={openQrDialog}
       onCreateAddress={openCreateAddressDialog}
+      onCreateAddressWithProvider={handleCreateAddressWithProvider}
+      onOpenProviderSettings={openMailProviderSettings}
       showToast={(message, type, undo) =>
         showToast(
           message,
@@ -1857,7 +2294,7 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
         )}
       showConfirm={(message, onConfirm, options) => showConfirm(message, onConfirm, options)}
       onRefreshMailbox={refreshMailbox}
-      onToggleNotifications={toggleNotifications}
+      onAddressDrop={(action, addresses) => action === 'archive' ? archiveAddressesBulk(addresses) : deleteAddressesDirect(addresses)}
       onArchiveAddress={archiveAddress}
       onUnarchiveAddress={unarchiveAddress}
       onRemoveAddress={removeAddress}
@@ -1875,45 +2312,10 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       scrollChromeHidden={scrollChromeHidden}
       onScrollDirection={handleScrollDirection}
       onOpenMessageDetail={openMessageDetail}
-      onSearchChange={(v) => {
-        applySearchQuery(v);
-      }}
-      onSortChange={(v) => sortBy = v}
-      onOtpOnlyChange={(v) => otpOnly = v}
-      onUnreadOnlyChange={(v) => unreadOnly = v}
-      onHasAttachmentChange={(v) => hasAttachment = v}
-      onSenderDomainChange={(v) => senderDomain = v}
-      onSelectedSendersChange={(v) => selectedSenders = v}
-      onDateFromChange={(v) => dateFrom = v}
-      onDateToChange={(v) => dateTo = v}
-      onClearFilters={clearFilters}
+      onEditMailboxLabel={(label) => (editingMailboxLabel = label)}
       onArchiveEmails={archiveSelectedEmails}
       onDeleteEmails={deleteSelectedEmails}
       onRestoreEmails={restoreSelectedEmails}
-      onSaveFilter={(name, sq, otp, att, sd, df, dt, senders, sort, rec, subj, unread) => {
-        void saveFilter({
-          name,
-          searchQuery: sq,
-          hasOTP: otp,
-          hasAttachment: att,
-          unreadOnly: unread,
-          senderDomain: sd,
-          senderEmail,
-          dateFrom: df,
-          dateTo: dt,
-          selectedSenders: senders,
-          sortBy: sort,
-          recipient: rec || '',
-          subject: subj || '',
-          notSenderDomain,
-          notSenderEmail,
-          notRecipient,
-          notSubject,
-        });
-      }}
-      onLoadFilter={loadFilter}
-      onRenameFilter={renameFilter}
-      onDeleteFilter={deleteFilter}
       onNavigateToManage={() => {
         accountSelectorDropdownOpen = false;
         // Safety: remove any portaled account-selector overlay left on document.body
@@ -1929,26 +2331,70 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
         await saveAutoRenew();
       }}
       onCopyOtpFromMessage={copyOtpFromMessage}
-      onCreateRuleFromEmail={(from) => {
-        automationInitialSender = from || '';
-        selectedThread = [];
-        currentView = 'automation';
-      }}
+      onCreateRuleFromEmail={hasFeature($featureMode, 'automation') ? createRuleInWorkspace : undefined}
       onManageTags={() => openOrganizeTab('tags')}
       onManageLabels={() => openOrganizeTab('labels')}
     />
   {/if}
-    {/if}
-
-  </div>
+  {/if}
+  {/snippet}
+  {#snippet utilityContent(view: UtilityView)}
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      {@render routeContent(utilityRoute(view), true, settingsPageFor(view))}
+      <button type="button" class="md-action absolute bottom-4 end-4 rounded-full bg-md-primary text-md-on-primary px-4 py-2 {ELEVATION.level2} flex items-center gap-2" onclick={() => expandUtilityPage(view)}>
+        <Icon name="openInNew" class="w-4 h-4" />
+        {$t('common.expand')}
+      </button>
+    </div>
+  {/snippet}
+  {#key currentView}
+    <div
+      class="view-crossfade col-start-1 row-start-1 min-h-0 min-w-0 flex flex-col overflow-hidden"
+      transition:fly={{ y: 4, duration: motionPreference.enabled ? 0 : 180, easing: cubicOut }}
+    >
+      {@render routeContent(currentView)}
+    </div>
   {/key}
+  {#if featurePreview && $featureMode.mode === 'minimal'}
+    <ModalDialog open={true} activityDialogKey="dialog:other" maxWidth="lg" title={$t(previewLabels[featurePreview])} onClose={closeFeaturePreview}>
+      <p class="mb-2 text-sm text-md-on-surface-variant">{$t(previewDescriptions[featurePreview])} {$t('featureMode.previewReadOnly')}</p>
+      <div use:focusablePreviewScroll class="max-h-[50vh] overflow-auto rounded-lg border border-md-outline-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-md-primary" role="region" aria-label={$t(previewLabels[featurePreview])}>
+        <div inert class="flex min-h-[22rem] flex-col">
+          {@render routeContent(featurePreview, false, null, true)}
+        </div>
+      </div>
+      {#snippet footer()}
+        <Btn variant="tonal" onclick={(event) => { event.stopPropagation(); closeFeaturePreview(); }}>{$t('common.back')}</Btn>
+      {/snippet}
+    </ModalDialog>
+  {/if}
+  {#if previewDecision && $featureMode.mode === 'minimal'}
+    <ModalDialog open={true} activityDialogKey="dialog:other" maxWidth="sm" title={$t('featureMode.previewDecision')} onClose={() => void resolveFeaturePreview('none')}>
+      {#snippet footer()}
+        <div class="flex flex-wrap justify-end gap-2">
+          <Btn variant="ghost" disabled={savingPreviewDecision} onclick={(event) => { event.stopPropagation(); void resolveFeaturePreview('none'); }}>{$t('featureMode.keepMinimal')}</Btn>
+          <Btn variant="tonal" disabled={savingPreviewDecision} onclick={(event) => { event.stopPropagation(); void resolveFeaturePreview('one'); }}>{$t('featureMode.enablePreviewFeature', { values: { feature: $t(previewLabels[previewDecision!]) } })}</Btn>
+          <Btn variant="primary" disabled={savingPreviewDecision} onclick={(event) => { event.stopPropagation(); void resolveFeaturePreview('all'); }}>{$t('featureMode.enableExtended')}</Btn>
+        </div>
+      {/snippet}
+    </ModalDialog>
+  {/if}
+  {#if managementView}
+    <ManagementDialog
+      title={managementView === 'organize' ? $t('nav.organize') : $t('nav.automation')}
+      directEditor={directRuleEditor}
+      onClose={closeManagement}
+    >
+      {@render routeContent(managementView, false, null, true)}
+    </ManagementDialog>
+  {/if}
   {/if}
 
-        <!-- Toasts are position:fixed; offline strip replaces header (above) -->
-        <ToastContainer />
+        <!-- Toasts share the shell's position so they stay aligned with its footer. -->
+        <ToastContainer demoModeActive={overlayState.demoModeActive} />
 
       <!-- Footer - hidden in wide sidebar layout -->
-      {#if addressBootstrapReady && !layoutWide && !hideFloatingFooterForDetail && !selectionReplacesFooter && (accounts.length > 0 || allAddresses.length > 0) && !isOnboardingShell}
+      {#if addressBootstrapReady && !layoutWide && !mailboxSearchOpen && !hideFloatingFooterForDetail && !selectionReplacesFooter && (onboardingSkipped || accounts.length > 0 || allAddresses.length > 0) && !isOnboardingShell}
         <FloatingFooter
           bind:rootElement={bottomFloatingLayerEl}
           {currentView}
@@ -1993,6 +2439,7 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
             if (currentView !== 'organize') currentView = 'organize';
           }}
           onCreateFilter={() => {
+            filterCreateSignal += 1;
             organizeTabValue = 'filters';
             organizeTabSignal += 1;
             if (currentView !== 'organize') currentView = 'organize';
@@ -2032,10 +2479,16 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
            have hidden it from. Its measured height rides out as
            `--selection-bar-offset` so a list's own bottom chrome lifts above it. -->
       <ListSelectionBar onMeasure={(heightPx: number) => (selectionBarHeightPx = heightPx)} />
+      <ItemDragFeedback />
       </div><!-- content area -->
       </div><!-- main column (header/content/footer) -->
+    </div><!-- workspace row -->
     </div><!-- shell -->
   </div><!-- outer -->
+
+  {#if editingMailboxLabel}
+    <LabelEditDialog name={editingMailboxLabel} onClose={() => (editingMailboxLabel = null)} />
+  {/if}
 
   {#if overlayState.QrDialogComponent}
     {@const QrDialogComponent = overlayState.QrDialogComponent}
@@ -2049,6 +2502,9 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
     />
   {/if}
 
+  {#if overlayState.createAddressDialogOpen || createAddressDialog.resolved}
+  {#if createAddressDialog.component}
+  {@const CreateAddressDialog = createAddressDialog.component}
   <CreateAddressDialog
     open={overlayState.createAddressDialogOpen}
     onClose={() => {
@@ -2058,14 +2514,16 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
     onCreate={handleCreateAddress}
     providerConfig={overlayState.pendingCreateProviderConfig}
   />
+  {:else if overlayState.createAddressDialogOpen}<LazyOverlayFallback failed={createAddressDialog.failed} onClose={() => { overlayState.createAddressDialogOpen = false; overlayState.pendingCreateProviderConfig = undefined; }} />{/if}
+  {/if}
 
   <ConfirmDialog {confirmDialog} onClose={closeConfirm} />
   <!-- Tag dialog for non-split EmailDetail (full mainview) -->
   {#if addressViewTagDialogOpen && !(layoutSplit || layoutVerticalSplit)}
+    {#if tagDialog.component}
+    {@const TagDialog = tagDialog.component}
     <TagDialog
       open={addressViewTagDialogOpen}
-      currentTag={addressViewTagTargets.length > 1 ? null : (addressViewTagTarget?.tag ?? null)}
-      currentTagColor={addressViewTagTargets.length > 1 ? null : (addressViewTagTarget?.tagColor ?? null)}
       currentTags={addressViewTagTargets.length > 1 ? [] : addressTagsList(addressViewTagTarget)}
       existingTags={allExistingTags}
       tagColors={allTagColors}
@@ -2075,11 +2533,20 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       onSaveTags={saveAddressViewTags}
       portal={true}
     />
+    {:else}<LazyOverlayFallback failed={tagDialog.failed} onClose={closeAddressViewTagDialog} />{/if}
   {/if}
 
-  <CommandPalette bind:open={overlayState.commandPaletteOpen} commands={paletteCommands} />
+  {#if overlayState.commandPaletteOpen || commandPalette.resolved}
+    {#if commandPalette.component}
+      {@const CommandPalette = commandPalette.component}
+      <CommandPalette bind:open={overlayState.commandPaletteOpen} commands={paletteCommands} onRunWorkflow={hasFeature($featureMode, 'automation') ? (id) => { accountSelectorDropdownOpen = false; workflowLaunchRequest.set({ id }); openManagement('automation'); } : undefined} />
+    {:else if overlayState.commandPaletteOpen}<LazyOverlayFallback failed={commandPalette.failed} onClose={() => (overlayState.commandPaletteOpen = false)} />{/if}
+  {/if}
 
   <!-- Keyboard Shortcuts Cheat Sheet Overlay -->
+  {#if overlayState.cheatSheetOpen || cheatSheet.resolved}
+  {#if cheatSheet.component}
+  {@const KeyboardShortcutsCheatSheet = cheatSheet.component}
   <KeyboardShortcutsCheatSheet
     open={overlayState.cheatSheetOpen}
     keybindings={settingsState.keybindings}
@@ -2087,15 +2554,14 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
     onOpenSettings={() => {
       overlayState.cheatSheetOpen = false;
       if (layoutSplit || layoutVerticalSplit) {
-        // The Keyboard Shortcuts editor docks into the Settings split host, so
-        // make sure we are on a surface that renders it (mirrors openMailProviderSettings).
-        splitSecondaryView = 'keybindings';
-        if (currentView !== 'settings') currentView = 'settings';
+        openUtilityTab('keybindings');
       } else {
         currentView = 'keybindings';
       }
     }}
   />
+  {:else if overlayState.cheatSheetOpen}<LazyOverlayFallback failed={cheatSheet.failed} onClose={() => (overlayState.cheatSheetOpen = false)} />{/if}
+  {/if}
 
   <!-- Interactive Export & Backup Wizard (email formats) -->
   {#if overlayState.ExportWizardDialogComponent && overlayState.exportWizardOpen}
@@ -2110,9 +2576,12 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
   {/if}
 
   <!-- Interactive product tour (spotlight) -->
+  {#if overlayState.productTourOpen || productTour.resolved}
+  {#if productTour.component}
+  {@const ProductTour = productTour.component}
   <ProductTour
     open={overlayState.productTourOpen}
-    steps={PRODUCT_TOUR_STEPS}
+    steps={PRODUCT_OVERVIEW_STEPS}
     currentView={currentView}
     onNavigate={async (view) => {
       currentView = view;
@@ -2124,8 +2593,11 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       void skipProductTour();
     }}
   />
+  {:else if overlayState.productTourOpen}<LazyOverlayFallback failed={productTour.failed} onClose={() => (overlayState.productTourOpen = false)} />{/if}
+  {/if}
 
   <!-- Full extension backup export/import (lazy-loaded; see AppLayout) -->
+  <PageTour currentView={currentView === 'mailbox' && activeUtilityView ? utilityRoute(activeUtilityView) : currentView} section={currentView === 'autofill' ? autofillTabValue : currentView === 'organize' ? organizeTabValue : undefined} ready={addressBootstrapReady && !isOnboardingShell && (currentView !== 'mailbox' || !!activeUtilityView || allAddresses.length > 0)} blocked={overlayState.productTourOpen} />
   {#if overlayState.ExportBackupDialogComponent && overlayState.showExportBackupDialog}
     {@const ExportBackupDialog = overlayState.ExportBackupDialogComponent}
     <ExportBackupDialog
@@ -2183,7 +2655,9 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
               showToast($t('toasts.undoSuperseded'), 'warning');
               return;
             }
-            void restoreImportUndo(browser).finally(() => {
+            void restoreImportUndo(browser, undoRevision).then((restored) => {
+              if (!restored) showToast($t('toasts.undoSuperseded'), 'warning');
+            }).finally(() => {
               void loadAddresses();
             });
           }

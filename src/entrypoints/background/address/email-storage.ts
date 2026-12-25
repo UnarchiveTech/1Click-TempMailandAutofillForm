@@ -8,9 +8,29 @@ import {
   detectOtpAndMagicLinksBatch,
 } from '@/entrypoints/background/parsing/ai-detection.js';
 import { matchesAddressTerm } from '@/features/address/email-filters.js';
-import { addActivityEvent } from '@/utils/activity/activity-tracker.js';
+import { isAutomationQuietNow } from '@/features/automation/execution-policy.js';
+import {
+  observeIncomingMail,
+  retainedIncomingEvents,
+} from '@/features/automation/incoming-mail.js';
+import {
+  type IncomingMailEvent,
+  queueOtpUse,
+  runDurableIncomingMailboxRules,
+  withIncomingMailJournal,
+} from '@/features/automation/read-journal.js';
+import {
+  notificationBatches,
+  type RuleNotificationPreference,
+} from '@/features/intelligence/notification-rule.js';
+import { type ActivityEventInput, addActivityEvents } from '@/utils/activity/activity-tracker.js';
 import { copyToClipboardFromBackground } from '@/utils/clipboard/clipboard.js';
 import { CONSTANTS } from '@/utils/constants.js';
+import {
+  needsEmailDisplayEvidence,
+  withEmailDisplayEvidence,
+} from '@/utils/email/display-evidence.js';
+import { cleanupEmail, parseMailCleanupSettings } from '@/utils/email/mail-cleanup.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
 import { log, logError, logWarn } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';
@@ -19,9 +39,15 @@ import {
   playNotificationSound,
   playNotificationSoundIfEnabled,
 } from '@/utils/notifications/notification-sound.js';
-import { classifyEmailCodes } from '@/utils/otp/email-code-evidence.js';
+import {
+  classifyEmailCodes,
+  codeClassificationStamp,
+  EMAIL_CODE_CLASSIFIER_VERSION,
+} from '@/utils/otp/email-code-evidence.js';
 import { maybeAutoCopyOtp } from '@/utils/otp/otp-auto-copy.js';
 import { isRealOtp } from '@/utils/otp/otp-code.js';
+import { isMailboxRecordKey } from '@/utils/storage/mailbox-record-storage.js';
+import { inspectStorageSizes } from '@/utils/storage/storage-inspection.js';
 import {
   getAddressIdForEmailAddress,
   getAddressIdFromIndex,
@@ -39,11 +65,16 @@ import {
   setLogicalEmailMapsUnlockedForLockedCaller,
   setStoredEmailsForAddress,
 } from '@/utils/storage/storage-keys.js';
-import { isQuotaStorageError } from '@/utils/storage/storage-write.js';
+import {
+  isQuotaStorageError,
+  removeWithRetry,
+  writeWithRetry,
+} from '@/utils/storage/storage-write.js';
 import { safeStorageSet } from '@/utils/storage/storageMonitor.js';
 import { toMs } from '@/utils/time/time.js';
 import { timeAgo } from '@/utils/time/time-format.js';
 import type { Address, Email, EmailFilters, NotificationSettings } from '@/utils/types.js';
+import { invalidateAnalyticsCache } from './analytics.js';
 import { broadcastOtpToTabs } from './otp-broadcast.js';
 
 // Check if storage quota is exceeded. Delegates to the shared classifier that
@@ -97,53 +128,10 @@ export async function getStoredEmails(address: string, _isRetry = false): Promis
   }
 }
 
-function enforceMaxArchivedEmailsLimit(archivedEmails: Record<string, Email[]>): void {
-  const allArchived = Object.values(archivedEmails).flat();
-  if (allArchived.length > CONSTANTS.MAX_ARCHIVED_EMAILS) {
-    const before = allArchived.length;
-    allArchived.sort((a, b) => {
-      // archived_at is stored in ms today, but normalize through toMs (like
-      // received_at) so a seconds-valued value (e.g. a backup import) can't
-      // invert the newest-wins sort.
-      const tA =
-        toMs((a as Email & { archived_at?: number }).archived_at ?? 0) || toMs(a.received_at);
-      const tB =
-        toMs((b as Email & { archived_at?: number }).archived_at ?? 0) || toMs(b.received_at);
-      return tB - tA;
-    });
-    // Keep the newest MAX records by object identity, NOT by email id: provider
-    // ids are reused across addresses, so deduping by id would keep every copy
-    // of a reused id and silently exceed the cap.
-    const kept = new Set(allArchived.slice(0, CONSTANTS.MAX_ARCHIVED_EMAILS));
-    // The hard cap is NOT a user setting (unlike retention days), so an
-    // eviction must leave a trace instead of silently dropping oldest mail.
-    const evicted = before - kept.size;
-    if (evicted > 0) {
-      logWarn('Archived-mail hard cap evicted oldest messages', {
-        max: CONSTANTS.MAX_ARCHIVED_EMAILS,
-        before,
-        kept: kept.size,
-        evicted,
-      });
-    }
-    for (const address of Object.keys(archivedEmails)) {
-      const keptInBag = archivedEmails[address].filter((e) => kept.has(e));
-      if (keptInBag.length > 0) {
-        archivedEmails[address] = keptInBag;
-      } else {
-        delete archivedEmails[address];
-      }
-    }
-  }
-}
-
 export async function clearStoredEmails(address: string, skipLock = false): Promise<void> {
   const archive = async (): Promise<void> => {
     const addressId = await getAddressIdForEmailAddress(address);
     if (addressId) {
-      // Use the logical aggregate adapter for this lifecycle move so the
-      // global archived cap is enforced across all ID-keyed addresses, not
-      // independently once per mailbox.
       const { storedEmails, archivedEmails } = await getEmailMaps();
       const storedKey = resolveBagKey(storedEmails, address);
       const archivedKey = resolveBagKey(archivedEmails, address);
@@ -160,7 +148,6 @@ export async function clearStoredEmails(address: string, skipLock = false): Prom
       }));
       delete storedEmails[storedKey];
       archivedEmails[archivedKey] = [...archived, ...emailsToArchive];
-      enforceMaxArchivedEmailsLimit(archivedEmails);
       await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
       log(`Archived ${emailsToArchive.length} emails for expired inbox: ${address}`);
       return;
@@ -185,7 +172,6 @@ export async function clearStoredEmails(address: string, skipLock = false): Prom
       archivedCount = emailsToArchive.length;
       delete storedEmails[storedKey];
     }
-    enforceMaxArchivedEmailsLimit(archivedEmails);
     await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
     if (archivedCount > 0) log(`Archived ${archivedCount} emails for expired inbox: ${address}`);
   };
@@ -217,7 +203,10 @@ export async function clearStoredEmails(address: string, skipLock = false): Prom
  * deletion. `addresses` must be the validated raw records so encrypted tokens
  * remain ciphertext while the combined commit is written.
  */
-export async function archiveStoredEmailsAndCommitAddresses(addresses: Address[]): Promise<void> {
+export async function archiveStoredEmailsAndCommitAddresses(
+  addresses: Address[],
+  patch: Record<string, unknown> = {}
+): Promise<void> {
   await withLock('emails_storage_lock', async () => {
     const { storedEmails, archivedEmails } = await getEmailMaps();
     const archivedAt = Date.now();
@@ -246,8 +235,8 @@ export async function archiveStoredEmailsAndCommitAddresses(addresses: Address[]
       archivedEmails[archivedKey] = [...archived, ...emailsToArchive];
     }
 
-    enforceMaxArchivedEmailsLimit(archivedEmails);
     await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails, {
+      ...patch,
       addresses,
     });
   });
@@ -376,24 +365,28 @@ export async function cleanupOldStoredEmails(
   // setting can only be 0 or a clamped positive day count (see
   // getEmailRetentionDays), so negatives only arrive from a corrupted record or
   // a direct caller; normalizing them to keep-all is the safe direction.
-  if (activeRetentionDays <= 0 && archivedRetentionDays <= 0) {
-    return;
-  }
-
   const task = async () => {
     const { storedEmails, archivedEmails } = await getEmailMaps();
+    const { mailCleanupSettings } = await browser.storage.local.get('mailCleanupSettings');
+    const cleanupSettings = parseMailCleanupSettings(mailCleanupSettings);
+    const now = Date.now();
 
     const activeThreshold =
-      activeRetentionDays <= 0 ? null : Date.now() - activeRetentionDays * 24 * 60 * 60 * 1000;
+      activeRetentionDays <= 0 ? null : now - activeRetentionDays * 24 * 60 * 60 * 1000;
     const archivedThreshold =
-      archivedRetentionDays <= 0 ? null : Date.now() - archivedRetentionDays * 24 * 60 * 60 * 1000;
+      archivedRetentionDays <= 0 ? null : now - archivedRetentionDays * 24 * 60 * 60 * 1000;
     let totalCleaned = 0;
+    let changed = false;
+    const cleanBag = (emails: Email[], threshold: number | null, archivedBag = false) =>
+      emails.flatMap((email) => {
+        const next = cleanupEmail(email, threshold, cleanupSettings, now, archivedBag);
+        if (next !== email) changed = true;
+        return next ? [next] : [];
+      });
 
     for (const [address, emails] of Object.entries(storedEmails)) {
-      const filteredEmails = emails.filter((email: Email & { stored_at?: number }) => {
-        const emailAge = email.stored_at || toMs(email.received_at);
-        return activeThreshold === null || emailAge > activeThreshold;
-      });
+      const filteredEmails = cleanBag(emails, activeThreshold);
+      storedEmails[address] = filteredEmails;
 
       if (filteredEmails.length === 0) {
         // Delete the bag entirely when nothing survives - retaining `[]` would
@@ -408,13 +401,8 @@ export async function cleanupOldStoredEmails(
     }
 
     for (const [address, emails] of Object.entries(archivedEmails)) {
-      const filteredEmails = emails.filter(
-        (email: Email & { archived_at?: number; stored_at?: number }) => {
-          const emailAge =
-            (email as Email & { archived_at?: number }).archived_at || toMs(email.received_at);
-          return archivedThreshold === null || emailAge > archivedThreshold;
-        }
-      );
+      const filteredEmails = cleanBag(emails, archivedThreshold, true);
+      archivedEmails[address] = filteredEmails;
 
       if (filteredEmails.length === 0) {
         if (emails.length > 0) totalCleaned += emails.length;
@@ -425,23 +413,17 @@ export async function cleanupOldStoredEmails(
       }
     }
 
-    const originalCount = Object.values(archivedEmails).flat().length;
-    enforceMaxArchivedEmailsLimit(archivedEmails);
-    const newCount = Object.values(archivedEmails).flat().length;
-    if (originalCount !== newCount) {
-      totalCleaned += originalCount - newCount;
-    }
-
-    if (totalCleaned > 0) {
+    if (changed || totalCleaned > 0) {
       try {
         await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
-        log(`Cleaned up ${totalCleaned} old/excess emails`);
+        log(`Cleaned up ${totalCleaned} expired emails`);
       } catch (error) {
         logError(
           'Failed to persist cleaned email bags',
           { totalCleaned },
           error instanceof Error ? error : new Error(String(error))
         );
+        throw error;
       }
     }
   };
@@ -476,197 +458,191 @@ export async function storeNewMessages(address: string, newMessages: Email[]): P
     const classification = classifyEmailCodes(
       message.subject,
       message.body_html || message.body_plain || message.body,
-      message.otp || message.otpCandidate
+      message.otp || message.otpCandidate,
+      message.raw_source,
+      message.from,
+      message
     );
-    return { ...message, ...classification, isOtp: !!classification.otp };
+    const classified = {
+      ...message,
+      subject: message.subject?.trim(),
+      ...classification,
+      // Stamped so rendering reads this verdict instead of recomputing it; a
+      // classifier change bumps EMAIL_CODE_CLASSIFIER_VERSION and every older
+      // record falls back to recomputation.
+      classificationVersion: EMAIL_CODE_CLASSIFIER_VERSION,
+      isOtp: !!classification.otp,
+    };
+    return withEmailDisplayEvidence({ ...classified, ...codeClassificationStamp(classified) });
   });
-  const messagesToProcess = await withLock('emails_storage_lock', async () => {
-    const addressId = await getAddressIdForEmailAddress(address);
-    if (!addressId) {
-      logError('Cannot store messages without a registered address id', { address });
-      return;
-    }
-    // Every 3.0 mailbox has one stable ID-keyed bag. The logical maps below
-    // are only an in-memory adapter for shared cleanup/dedup code; they are
-    // never persisted as aggregate storage keys.
-    let addressStored = await getStoredEmailsForAddress(addressId);
-    const addressArchived = await getArchivedEmailsForAddress(addressId);
-    const storedEmails: Record<string, Email[]> = { [address]: addressStored };
-    const storedKey = address;
+  const messagesToProcess = await withIncomingMailJournal(
+    (subscribed, journalPatch) =>
+      withLock('emails_storage_lock', async () => {
+        const addressId = await getAddressIdForEmailAddress(address);
+        if (!addressId) {
+          logError('Cannot store messages without a registered address id', { address });
+          return;
+        }
+        // Every 3.0 mailbox has one stable ID-keyed bag. The logical maps below
+        // are only an in-memory adapter for shared cleanup/dedup code; they are
+        // never persisted as aggregate storage keys.
+        let addressStored = await getStoredEmailsForAddress(addressId);
+        const addressArchived = await getArchivedEmailsForAddress(addressId);
+        const storedEmails: Record<string, Email[]> = { [address]: addressStored };
+        const storedKey = address;
 
-    // Deduplicate per-inbox only: same message ID may appear in different addresses
-    // (e.g. same sender sends to multiple addresses). Checking across ALL addresses
-    // would incorrectly suppress a message in inbox B just because it exists in inbox A.
-    const existingIds = new Set<string>();
-    for (const e of addressStored) if (e.id) existingIds.add(String(e.id));
-    for (const e of addressArchived) if (e.id) existingIds.add(String(e.id));
+        // Deduplicate per-inbox only: same message ID may appear in different addresses
+        // (e.g. same sender sends to multiple addresses). Checking across ALL addresses
+        // would incorrectly suppress a message in inbox B just because it exists in inbox A.
+        const existingIds = new Set<string>();
+        for (const e of addressStored) if (e.id) existingIds.add(String(e.id));
+        for (const e of addressArchived) if (e.id) existingIds.add(String(e.id));
 
-    // Durable seen-ID set: once an email has been processed it must never re-enter
-    // the "new" pipeline, even if it fell out of the capped bag while the provider
-    // still lists it. Without this, evicted mail was re-fetched, re-detected,
-    // re-notified, and re-broadcast on every poll - and retention cleanup fought a
-    // losing battle with the re-add loop.
-    const seenEmailIds = await getSeenEmailIds();
-    const seenKey = resolveBagKey(seenEmailIds, address);
-    const seenBefore = seenEmailIds[seenKey] || [];
-    for (const id of seenBefore) if (id) existingIds.add(String(id));
+        // Durable seen-ID set: once an email has been processed it must never re-enter
+        // the "new" pipeline, even if the retention policy removed it while the provider
+        // still lists it. Without this, evicted mail was re-fetched, re-detected,
+        // re-notified, and re-broadcast on every poll - and retention cleanup fought a
+        // losing battle with the re-add loop.
+        const seenEmailIds = await getSeenEmailIds();
+        const seenKey = resolveBagKey(seenEmailIds, address);
+        const seenBefore = seenEmailIds[seenKey] || [];
+        for (const id of seenBefore) if (id) existingIds.add(String(id));
 
-    const batchIds = new Set<string>();
-    const uniqueNewMessages = newMessages.filter((msg: Email) => {
-      const id = String(msg.id);
-      if (existingIds.has(id) || batchIds.has(id)) return false;
-      batchIds.add(id);
-      return true;
-    });
-
-    if (uniqueNewMessages.length > 0) {
-      for (const msg of uniqueNewMessages) {
-        if (!msg.original_inbox) msg.original_inbox = address;
-      }
-      // Remember the newly-seen IDs (capped) so later eviction can't resurrect them.
-      seenEmailIds[seenKey] = addSeenIds(seenBefore, uniqueNewMessages);
-
-      storedEmails[storedKey].push(...uniqueNewMessages);
-      storedEmails[storedKey].sort((a: Email, b: Email) => b.received_at - a.received_at);
-
-      if (storedEmails[storedKey].length > CONSTANTS.MAX_STORED_EMAILS_PER_INBOX) {
-        addressStored = storedEmails[storedKey] = storedEmails[storedKey].slice(
-          0,
-          CONSTANTS.MAX_STORED_EMAILS_PER_INBOX
-        );
-      }
-
-      let success = false;
-      try {
-        // Persist the mailbox bag and its durable de-duplication IDs in one
-        // storage.set call. A split write could leave either half behind if
-        // the worker is stopped between operations.
-        await setStoredEmailsForAddress(addressId, address, addressStored, { seenEmailIds });
-        success = true;
-      } catch (error) {
-        logError('Failed to persist new messages before retry', {
-          address,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        success = false;
-      }
-      if (!success) {
-        logError('Storage quota exceeded, attempting cleanup before retry', { address });
-        const emailRetentionDays = await getEmailRetentionDays();
-        await cleanupOldStoredEmails(emailRetentionDays, emailRetentionDays * 3, true);
-
-        // Re-read stored emails after cleanup so we merge our new messages into the cleaned list
-        const refreshedMaps = await getEmailMaps();
-        const refreshedStored = refreshedMaps.storedEmails;
-        const refreshedKey = resolveBagKey(refreshedStored, address);
-        if (!refreshedStored[refreshedKey]) refreshedStored[refreshedKey] = [];
-        // Dedup against cleaned list again (also excluding already-seen IDs)
-        const currentIds = new Set(refreshedStored[refreshedKey].map((e: Email) => String(e.id)));
-        for (const id of seenBefore) if (id) currentIds.add(String(id));
-        const retryBatchIds = new Set<string>();
-        const refreshedUnique = newMessages.filter((msg: Email) => {
+        const batchIds = new Set<string>();
+        let uniqueNewMessages = newMessages.filter((msg: Email) => {
           const id = String(msg.id);
-          if (currentIds.has(id) || retryBatchIds.has(id)) return false;
-          retryBatchIds.add(id);
+          if (existingIds.has(id) || batchIds.has(id)) return false;
+          batchIds.add(id);
           return true;
         });
-        // Remember anything that only became "new" after cleanup freed space.
-        seenEmailIds[seenKey] = addSeenIds(seenEmailIds[seenKey], refreshedUnique);
-        refreshedStored[refreshedKey].push(...refreshedUnique);
-        refreshedStored[refreshedKey].sort((a: Email, b: Email) => b.received_at - a.received_at);
-        if (refreshedStored[refreshedKey].length > CONSTANTS.MAX_STORED_EMAILS_PER_INBOX) {
-          refreshedStored[refreshedKey] = refreshedStored[refreshedKey].slice(
-            0,
-            CONSTANTS.MAX_STORED_EMAILS_PER_INBOX
-          );
-        }
 
-        try {
-          await setLogicalEmailMapsUnlockedForLockedCaller(
-            refreshedStored,
-            refreshedMaps.archivedEmails,
-            undefined,
-            { seenEmailIds }
-          );
-          success = true;
-        } catch (error) {
-          logError('Failed to persist new messages after retention cleanup', {
-            address,
-            error: error instanceof Error ? error.message : String(error),
+        const events: IncomingMailEvent[] = [];
+        const changed = new Map<string, Email>();
+        const incomingById = new Map(newMessages.map((mail) => [String(mail.id), mail]));
+        if (subscribed.size) {
+          addressStored = storedEmails[storedKey] = addressStored.map((before) => {
+            const incoming = incomingById.get(String(before.id));
+            if (!incoming) return before;
+            const observed = observeIncomingMail(incoming, subscribed, before);
+            if (observed.message !== before) changed.set(String(before.id), observed.message);
+            events.push(...observed.events);
+            return observed.message;
           });
-          success = false;
+          uniqueNewMessages = uniqueNewMessages.map((incoming) => {
+            const observed = observeIncomingMail(incoming, subscribed);
+            changed.set(String(incoming.id), observed.message);
+            events.push(...observed.events);
+            return observed.message;
+          });
         }
-        if (!success) {
-          // Last resort: aggressively trim the newest-message inbox (drop the
-          // OLDEST emails beyond a small floor) so newly-received mail is never
-          // silently dropped on quota exhaustion. Prefer dropping old mail over
-          // losing the brand-new message the user is waiting for.
-          logError('Storage quota exceeded after retention cleanup - trimming oldest emails', {
-            address,
-          });
-          const floor = Math.min(CONSTANTS.MAX_STORED_EMAILS_PER_INBOX, 20);
-          let trimmedStored = refreshedStored[refreshedKey] || [];
-          if (trimmedStored.length > floor) {
-            trimmedStored = trimmedStored.slice(0, floor);
-            refreshedStored[refreshedKey] = trimmedStored;
-          }
-          try {
-            await setLogicalEmailMapsUnlockedForLockedCaller(
-              refreshedStored,
-              refreshedMaps.archivedEmails,
-              undefined,
-              { seenEmailIds }
+        const automationPatch = (messages: Email[]) =>
+          journalPatch(addressId, retainedIncomingEvents(messages, events));
+
+        // Lazy upgrade under the existing mail lock. Read-only hydration never
+        // writes a stale snapshot back. A normal provider poll upgrades old stored
+        // records once, without marking them new or replaying rules/notifications.
+        const needsDisplay = addressStored.some(needsEmailDisplayEvidence);
+        if (needsDisplay) {
+          const prepared: Email[] = [];
+          for (let offset = 0; offset < addressStored.length; offset += 8) {
+            prepared.push(
+              ...addressStored
+                .slice(offset, offset + 8)
+                .map((message) =>
+                  needsEmailDisplayEvidence(message) ? withEmailDisplayEvidence(message) : message
+                )
             );
-            success = true;
-          } catch (error) {
-            logError('Failed to persist trimmed new messages', {
-              address,
-              error: error instanceof Error ? error.message : String(error),
-            });
-            success = false;
+            if (offset + 8 < addressStored.length)
+              await new Promise((resolve) => setTimeout(resolve, 0));
           }
-          if (!success) {
-            logError('Failed to store new messages even after trimming', { address });
+          // No originals are replaced in memory until preparation is complete.
+          addressStored = storedEmails[storedKey] = prepared;
+          if (!uniqueNewMessages.length && !changed.size) {
+            try {
+              await setStoredEmailsForAddress(addressId, address, addressStored);
+            } catch (error) {
+              // Optional cache write: preserve every original record on quota/error.
+              logWarn('Display cache migration deferred; original mailbox retained', error);
+            }
           }
         }
-        if (!success) {
-          // Do not report side effects until both the message bag and seen-ID
-          // durability have succeeded; otherwise later polls can re-notify mail.
-          logError('Could not durably persist seen email IDs; suppressing side effects', {
-            address,
-          });
-          // Keep the bag and seen-ID set consistent. If this batch remains in
-          // the bag without durable seen IDs, it will be hidden on the next
-          // poll but can re-enter the side-effect pipeline after bag eviction.
-          // Removing it lets a later provider poll retry the whole operation.
-          const failedBatchIds = new Set(uniqueNewMessages.map((msg) => String(msg.id)));
-          const retryStored = (refreshedStored[refreshedKey] || []).filter(
-            (msg) => !failedBatchIds.has(String(msg.id))
-          );
-          try {
-            await setStoredEmailsForAddress(addressId, address, retryStored);
-          } catch (error) {
-            logError('Failed to roll back messages without durable seen IDs', {
-              address,
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-          return null;
-        }
-      }
-      if (CONSTANTS.DEBUG && success)
-        log(`Stored ${uniqueNewMessages.length} new emails for ${address}`);
 
-      // Defer side effects to outside the lock so slow tab communication
-      // never blocks mailbox polling, cleanup, or other email mutations.
-      return uniqueNewMessages;
-    }
-    return null;
-  });
+        if (!uniqueNewMessages.length && changed.size) {
+          await setStoredEmailsForAddress(
+            addressId,
+            address,
+            addressStored,
+            automationPatch(addressStored)
+          );
+        }
+        if (uniqueNewMessages.length > 0) {
+          for (const msg of uniqueNewMessages) {
+            if (!msg.original_inbox) msg.original_inbox = address;
+          }
+          // Remember the newly-seen IDs (capped) so later cleanup cannot resurrect them.
+          seenEmailIds[seenKey] = addSeenIds(seenBefore, uniqueNewMessages);
+
+          storedEmails[storedKey].push(...uniqueNewMessages);
+          storedEmails[storedKey].sort((a: Email, b: Email) => b.received_at - a.received_at);
+
+          const persist = (bag: Email[]) =>
+            setStoredEmailsForAddress(addressId, address, bag, {
+              seenEmailIds,
+              ...automationPatch(bag),
+            });
+          // Derived display data can be regenerated. Keep original mail when
+          // reclaiming cache space or retrying a quota-constrained publication.
+          const compact = (bag: Email[]) =>
+            bag.map(({ displayEvidence: _display, ...original }) => original);
+          try {
+            await persist(addressStored);
+          } catch (error) {
+            if (!isQuotaStorageError(error)) throw error;
+            try {
+              await persist(compact(addressStored));
+            } catch (compactError) {
+              if (!isQuotaStorageError(compactError)) throw compactError;
+              const days = await getEmailRetentionDays();
+              await cleanupOldStoredEmails(days, days * 3, true);
+
+              const current = await getStoredEmailsForAddress(addressId, address);
+              const retained = current.map((mail) => {
+                if (mail.local_deleted || mail.local_archived) return mail;
+                return changed.get(String(mail.id)) ?? mail;
+              });
+              const currentIds = new Set(current.map((mail) => String(mail.id)));
+              const retry = retained.concat(
+                uniqueNewMessages.filter((mail) => !currentIds.has(String(mail.id)))
+              );
+              retry.sort((a, b) => b.received_at - a.received_at);
+              // A final failure leaves the existing committed bag and seen IDs
+              // intact. The caller reports the failure and polling can retry.
+              await persist(compact(retry));
+            }
+          }
+          if (CONSTANTS.DEBUG) log(`Stored ${uniqueNewMessages.length} new emails for ${address}`);
+
+          // Defer side effects to outside the lock so slow tab communication
+          // never blocks mailbox polling, cleanup, or other email mutations.
+          return {
+            messages: uniqueNewMessages,
+            addressId,
+            holdReceipt: subscribed.has('mail.received'),
+          };
+        }
+        return null;
+      }),
+    true
+  );
 
   // Process side effects (notifications, OTP broadcast, rules) outside the lock.
-  if (messagesToProcess?.length) {
-    await processNewMessages(address, messagesToProcess);
+  if (messagesToProcess?.messages.length) {
+    await processNewMessages(
+      address,
+      messagesToProcess.messages,
+      messagesToProcess.addressId,
+      messagesToProcess.holdReceipt
+    );
   }
 }
 
@@ -726,8 +702,23 @@ export function filterMessages(messages: Email[], filters: EmailFilters = {}): E
   return filteredMessages;
 }
 
-async function processNewMessages(address: string, uniqueNewMessages: Email[]): Promise<void> {
+async function processNewMessages(
+  address: string,
+  uniqueNewMessages: Email[],
+  addressId: string,
+  holdReceipt: boolean
+): Promise<void> {
   if (uniqueNewMessages.length === 0) return;
+  const automationQuiet = await isAutomationQuietNow().catch((error) => {
+    logError('Could not read automation notification quiet hours', error);
+    return false;
+  });
+  const quotaMuted = await import('@/features/automation/quota-protection.js')
+    .then(({ providerQuotaSilencesMail }) => providerQuotaSilencesMail(addressId))
+    .catch((error) => {
+      logError('Could not read the provider quota protection policy', error);
+      return false;
+    });
 
   try {
     const { addresses = [] } = (await browser.storage.local.get(['addresses'])) as {
@@ -737,18 +728,24 @@ async function processNewMessages(address: string, uniqueNewMessages: Email[]): 
     // Case-insensitive: a provider re-casing the address (or a backup restore)
     // must not make this lookup miss - that would silently kill notifications,
     // activity events, and the unread badge for the whole mailbox.
-    const record = addresses.find((i) => i.address.toLowerCase() === address.toLowerCase());
+    const record = addresses.find(
+      (i) => i.id === addressId && i.address.toLowerCase() === address.toLowerCase()
+    );
 
     // Inbox rules (sender/subject/body match → tag · auto-archive · silence):
     // applied early so silenced messages never reach the notification path, and
     // OTP delivery (step 1) always stays live even for silenced senders.
     const ruleSilenced = new Set<string>();
+    let ruleNotificationPreferences = new Map<string, RuleNotificationPreference>();
     try {
       const { applyMailboxRulesToNewMessages } = await import(
         '@/features/address/mailbox-rules.js'
       );
-      const ruleResult = await applyMailboxRulesToNewMessages(record, uniqueNewMessages);
-      if (ruleResult.silencedIds.size > 0) {
+      const ruleResult = holdReceipt
+        ? await runDurableIncomingMailboxRules(addressId, uniqueNewMessages)
+        : await applyMailboxRulesToNewMessages(record, uniqueNewMessages);
+      ruleNotificationPreferences = ruleResult?.notificationPreferences ?? new Map();
+      if (ruleResult?.silencedIds.size) {
         for (const id of ruleResult.silencedIds) ruleSilenced.add(id);
       }
     } catch (rulesError) {
@@ -756,6 +753,36 @@ async function processNewMessages(address: string, uniqueNewMessages: Email[]): 
       // must not be indistinguishable from an unmatched rule (Automation
       // match-stats would silently show zero).
       logError('Failed to apply mailbox rules', rulesError);
+    }
+    if (record?.id) {
+      try {
+        const { loadAddressLifecycleMap } = await import('@/features/intelligence/storage.js');
+        const { executeSiteRule } = await import('@/features/intelligence/site-rules.js');
+        const sites = (await loadAddressLifecycleMap())[record.id]?.sitesUsed;
+        // A shared inbox has no single website whose notification policy can
+        // safely apply to every delivered message.
+        if (sites?.length === 1) {
+          const count = uniqueNewMessages.filter(
+            ({ id }) => (ruleNotificationPreferences.get(id)?.mode ?? 'inherit') === 'inherit'
+          ).length;
+          const mode = (await executeSiteRule(sites[0], 'notifications', count))?.rule
+            .notifications;
+          if (mode) {
+            for (const email of uniqueNewMessages) {
+              const preference = ruleNotificationPreferences.get(email.id);
+              if (preference && preference.mode !== 'inherit') continue;
+              ruleNotificationPreferences.set(email.id, {
+                mode,
+                silent: preference?.silent ?? false,
+                separate: preference?.separate ?? false,
+              });
+              if (mode === 'silence') ruleSilenced.add(email.id);
+            }
+          }
+        }
+      } catch (error) {
+        logError('Failed to resolve site notification rule', error);
+      }
     }
 
     // 1. Send OTP from new messages to active tab
@@ -815,8 +842,16 @@ async function processNewMessages(address: string, uniqueNewMessages: Email[]): 
       await maybeAutoCopyOtp({
         otp: latestNewMessageWithOtp.otp,
         sender: latestNewMessageWithOtp.from || '',
-        copy: (text) => copyToClipboardFromBackground(text),
+        copy: async (text) => {
+          const copied = await copyToClipboardFromBackground(text);
+          if (copied)
+            await queueOtpUse(latestNewMessageWithOtp, address, 'otp.copied').catch((error) =>
+              logError('Could not record successful automatic OTP copy', error)
+            );
+          return copied;
+        },
         notify: (ok) => {
+          if (automationQuiet || quotaMuted) return;
           try {
             // Audible confirmation for the auto-copy event - same custom sound
             // as new-email alerts, gated by the soundEnabled toggle.
@@ -841,26 +876,34 @@ async function processNewMessages(address: string, uniqueNewMessages: Email[]): 
       });
     }
 
-    // 2. Track activity events for new emails
+    // 2. Track activity events for new emails - one write for the whole batch
     if (record) {
+      const received: ActivityEventInput[] = [];
       for (const msg of uniqueNewMessages) {
-        await addActivityEvent('email_received', {
-          address: record.address,
-          emailId: msg.id,
-          sender: msg.from_name || msg.from,
-          subject: msg.subject,
+        received.push({
+          type: 'email_received',
+          data: {
+            address: record.address,
+            emailId: msg.id,
+            sender: msg.from_name || msg.from,
+            subject: msg.subject,
+          },
         });
 
         if (msg.otp) {
-          await addActivityEvent('otp_detected', {
-            address: record.address,
-            emailId: msg.id,
-            otp: '••••',
-            sender: msg.from_name || msg.from,
-            subject: msg.subject,
+          received.push({
+            type: 'otp_detected',
+            data: {
+              address: record.address,
+              emailId: msg.id,
+              otp: '••••',
+              sender: msg.from_name || msg.from,
+              subject: msg.subject,
+            },
           });
         }
       }
+      await addActivityEvents(received);
     }
 
     // 3. Update last message timestamp
@@ -916,7 +959,7 @@ async function processNewMessages(address: string, uniqueNewMessages: Email[]): 
       result.notificationSettings
     );
 
-    if (notificationSettings.enabled && record) {
+    if (notificationSettings.enabled && record && !automationQuiet && !quotaMuted) {
       // Per-address snooze: skip OS notifications while muted for this mailbox
       let snoozedUntil = 0;
       try {
@@ -944,7 +987,14 @@ async function processNewMessages(address: string, uniqueNewMessages: Email[]): 
           const { filterEmailsForNotification } = await import(
             '@/features/intelligence/notification-policy.js'
           );
-          const decision = await filterEmailsForNotification(uniqueNewMessages);
+          const decision = await filterEmailsForNotification(uniqueNewMessages, {
+            automationQuiet,
+            notifyIds: new Set(
+              [...ruleNotificationPreferences]
+                .filter(([, preference]) => preference.mode === 'notify')
+                .map(([id]) => id)
+            ),
+          });
           if (!decision.allow) {
             toNotify = [];
           } else {
@@ -971,88 +1021,106 @@ async function processNewMessages(address: string, uniqueNewMessages: Email[]): 
         }
 
         if (toNotify.length > 0) {
-          if (notificationSettings.soundEnabled) {
+          const batches = notificationBatches(
+            toNotify,
+            ruleNotificationPreferences,
+            useDigest,
+            notificationSettings.soundEnabled
+          );
+          if (batches.some((batch) => batch.sound)) {
             void playNotificationSound();
           }
-
-          if (useDigest && toNotify.length > 1) {
-            const otpN = toNotify.filter((m) => m.otp || m.isOtp).length;
-            const notificationId = `email-digest:${record.id}`;
-            createBrowserNotification(notificationId, {
-              type: 'basic',
-              iconUrl: 'icons/icon48.png',
-              title: tSync('notifications.digestTitle', {
-                count: toNotify.length,
-                address: record.address,
-              }),
-              message:
-                otpN === toNotify.length
-                  ? tSync('notifications.digestMessageOtpOnly', { otp: otpN })
-                  : otpN > 0
-                    ? tSync('notifications.digestMessageOtp', {
-                        otp: otpN,
-                        other: toNotify.length - otpN,
-                      })
-                    : toNotify
-                        .slice(0, 3)
-                        .map((m) => m.subject || m.from_name || tSync('notifications.mail'))
-                        .join(' · '),
-              priority: 0,
-              contextMessage: tSync('notifications.clickToOpenMailbox'),
-              // Respect the soundEnabled toggle: mute the OS notification chime
-              // when the user disabled sounds (custom AudioContext sound doesn't
-              // run in the service worker anyway).
-              silent: !notificationSettings.soundEnabled,
-            });
-            notificationsSentDelta += 1;
-            await addActivityEvent('notification_sent', {
-              address: record.address,
-              message: `digest:${toNotify.length}`,
-            });
-          } else {
-            toNotify.forEach((msg: Email) => {
-              // magicLinks[] is the validated path (http(s)-only, detector
-              // hard-rejects). The legacy flat `magicLinkUrl` field was read
-              // here as a fallback but is written by NOTHING in the codebase
-              // - and as an unvalidated string it would have bypassed every
-              // detector rule if a restored backup ever carried it. Removed.
-              const magicUrl = msg.magicLinks?.[0]?.url;
-              // The magic URL itself must NOT be embedded in the id: SSO/magic
-              // URLs routinely approach Chrome's 500-char notification-id limit
-              // on their own (worse after encodeURIComponent), which fails
-              // creation with "The notification's ID should be 500 characters
-              // or less". The click handler re-resolves the URL from the
-              // stored message instead.
-              const notificationId = magicUrl
-                ? `magiclink:${msg.id}:${record.id}`
-                : `email:${msg.id}:${record.id}`;
+          // One write for every notification in this delivery, not one per batch
+          // entry (the single-event call rewrote the timeline once per message).
+          const notificationEvents: ActivityEventInput[] = [];
+          for (const batch of batches) {
+            const toNotify = batch.emails;
+            if (batch.digest) {
+              const otpN = toNotify.filter((m) => m.otp || m.isOtp).length;
+              const notificationId = `email-digest:${record.id}`;
               createBrowserNotification(notificationId, {
                 type: 'basic',
                 iconUrl: 'icons/icon48.png',
-                title: magicUrl
-                  ? tSync('notifications.magicLinkTitle', { address: record.address })
-                  : tSync('notifications.newEmailTitle', { address: record.address }),
-                message: `${msg.from_name || tSync('notifications.unknownSender')}: ${
-                  msg.subject || tSync('notifications.noSubject')
-                }`,
+                title: tSync('notifications.digestTitle', {
+                  count: toNotify.length,
+                  address: record.address,
+                }),
+                message:
+                  otpN === toNotify.length
+                    ? tSync('notifications.digestMessageOtpOnly', { otp: otpN })
+                    : otpN > 0
+                      ? tSync('notifications.digestMessageOtp', {
+                          otp: otpN,
+                          other: toNotify.length - otpN,
+                        })
+                      : toNotify
+                          .slice(0, 3)
+                          .map((m) => m.subject || m.from_name || tSync('notifications.mail'))
+                          .join(' · '),
                 priority: 0,
-                contextMessage: magicUrl
-                  ? tSync('notifications.clickToOpenMagicLink')
-                  : tSync('notifications.clickToViewEmail'),
-                // Respect the soundEnabled toggle: mute the OS notification chime.
-                silent: !notificationSettings.soundEnabled,
+                contextMessage: tSync('notifications.clickToOpenMailbox'),
+                // Respect the soundEnabled toggle: mute the OS notification chime
+                // when the user disabled sounds (custom AudioContext sound doesn't
+                // run in the service worker anyway).
+                silent: !batch.sound,
               });
-            });
-            notificationsSentDelta += toNotify.length;
-            for (const msg of toNotify) {
-              await addActivityEvent('notification_sent', {
-                address: record.address,
-                emailId: msg.id,
-                sender: msg.from_name || msg.from,
-                subject: msg.subject,
+              notificationsSentDelta += 1;
+              notificationEvents.push({
+                type: 'notification_sent',
+                data: {
+                  address: record.address,
+                  message: `digest:${toNotify.length}`,
+                },
               });
+            } else {
+              toNotify.forEach((msg: Email) => {
+                // magicLinks[] is the validated path (http(s)-only, detector
+                // hard-rejects). The legacy flat `magicLinkUrl` field was read
+                // here as a fallback but is written by NOTHING in the codebase
+                // - and as an unvalidated string it would have bypassed every
+                // detector rule if a restored backup ever carried it. Removed.
+                const magicUrl = msg.magicLinks?.[0]?.url;
+                // The magic URL itself must NOT be embedded in the id: SSO/magic
+                // URLs routinely approach Chrome's 500-char notification-id limit
+                // on their own (worse after encodeURIComponent), which fails
+                // creation with "The notification's ID should be 500 characters
+                // or less". The click handler re-resolves the URL from the
+                // stored message instead.
+                const notificationId = magicUrl
+                  ? `magiclink:${msg.id}:${record.id}`
+                  : `email:${msg.id}:${record.id}`;
+                createBrowserNotification(notificationId, {
+                  type: 'basic',
+                  iconUrl: 'icons/icon48.png',
+                  title: magicUrl
+                    ? tSync('notifications.magicLinkTitle', { address: record.address })
+                    : tSync('notifications.newEmailTitle', { address: record.address }),
+                  message: `${msg.from_name || tSync('notifications.unknownSender')}: ${
+                    msg.subject || tSync('notifications.noSubject')
+                  }`,
+                  priority: 0,
+                  contextMessage: magicUrl
+                    ? tSync('notifications.clickToOpenMagicLink')
+                    : tSync('notifications.clickToViewEmail'),
+                  // Respect the soundEnabled toggle: mute the OS notification chime.
+                  silent: !batch.sound,
+                });
+              });
+              notificationsSentDelta += toNotify.length;
+              for (const msg of toNotify) {
+                notificationEvents.push({
+                  type: 'notification_sent',
+                  data: {
+                    address: record.address,
+                    emailId: msg.id,
+                    sender: msg.from_name || msg.from,
+                    subject: msg.subject,
+                  },
+                });
+              }
             }
           }
+          await addActivityEvents(notificationEvents);
         }
       } // end not-snoozed
 
@@ -1079,6 +1147,8 @@ async function processNewMessages(address: string, uniqueNewMessages: Email[]): 
         analytics.notificationsSent = (analytics.notificationsSent || 0) + notificationsSentDelta;
       }
       await safeStorageSet(browser, { analytics });
+      // This write bypasses the analytics module's read-through cache.
+      invalidateAnalyticsCache();
     });
   } catch (error: unknown) {
     logError('Error processing new messages side effects:', error);
@@ -1091,7 +1161,7 @@ export async function getStorageUsage(): Promise<{
   breakdown: Record<string, number>;
   categories: { emails: number; settings: number; cached: number; other: number };
 }> {
-  const result = await browser.storage.local.get(null);
+  const result = await inspectStorageSizes(browser.storage.local);
   let totalBytes = 0;
   const breakdown: Record<string, number> = {};
   let emailsBytes = 0;
@@ -1099,13 +1169,12 @@ export async function getStorageUsage(): Promise<{
   let cachedBytes = 0;
   let otherBytes = 0;
 
-  for (const [key, value] of Object.entries(result)) {
-    const size = new Blob([JSON.stringify(value)]).size;
+  for (const [key, size] of Object.entries(result)) {
     totalBytes += size;
     breakdown[key] = size;
 
     // Categorize by key prefix
-    if (key === 'readEmails' || isEmailStorageBagKey(key)) {
+    if (key === 'readEmails' || isEmailStorageBagKey(key) || isMailboxRecordKey(key)) {
       emailsBytes += size;
     } else if (
       key.startsWith('settings_') ||
@@ -1118,6 +1187,7 @@ export async function getStorageUsage(): Promise<{
       key === 'developerSettings' ||
       key === 'enableLogging' ||
       key === 'emailRetentionDays' ||
+      key === 'mailCleanupSettings' ||
       key === 'useCustomPassword' ||
       key === 'customPassword' ||
       key === 'useCustomName' ||
@@ -1160,22 +1230,25 @@ export async function getEmailsToBeDeleted(
   const { storedEmails, archivedEmails } = await getEmailMaps();
 
   const threshold = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+  const { mailCleanupSettings } = await browser.storage.local.get('mailCleanupSettings');
+  const settings = parseMailCleanupSettings(mailCleanupSettings);
+  const now = Date.now();
   let activeEmailsToDelete = 0;
   let archivedEmailsToDelete = 0;
 
   for (const [_address, emails] of Object.entries(storedEmails)) {
     const filteredEmails = emails.filter((email: Email & { stored_at?: number }) => {
-      const emailAge = email.stored_at || toMs(email.received_at);
-      return emailAge <= threshold;
+      return !email.local_deleted && cleanupEmail(email, threshold, settings, now) !== email;
     });
     activeEmailsToDelete += filteredEmails.length;
   }
 
   for (const [_address, emails] of Object.entries(archivedEmails)) {
     const filteredEmails = emails.filter((email: Email & { archived_at?: number }) => {
-      const emailAge =
-        (email as Email & { archived_at?: number }).archived_at || toMs(email.received_at);
-      return emailAge <= threshold;
+      return (
+        !email.local_deleted &&
+        cleanupEmail(email, now - retentionDays * 3 * 86400000, settings, now, true) !== email
+      );
     });
     archivedEmailsToDelete += filteredEmails.length;
   }
@@ -1203,7 +1276,7 @@ export async function clearAllOtps(): Promise<void> {
       }
     }
     await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
-    await withLock('latest_otp_lock', () => browser.storage.local.remove('latestOtp'));
+    await withLock('latest_otp_lock', () => removeWithRetry('latestOtp'));
   });
 }
 
@@ -1233,7 +1306,7 @@ interface RescanSnapshotItem {
 /** Remove the persisted re-scan progress marker (finished / failed / no-op). */
 async function clearAiRescanProgress(): Promise<void> {
   try {
-    await browser.storage.local.remove('aiRescanProgress');
+    await removeWithRetry('aiRescanProgress');
   } catch (error) {
     logWarn('Failed to clear AI rescan progress marker', error);
   }
@@ -1292,11 +1365,11 @@ export async function rescanStoredEmails(
     {
       bypassCache: true,
       onProgress: (done, total) => {
-        void browser.storage.local
-          .set({ aiRescanProgress: { done, total, at: Date.now() } })
-          .catch(() => {
-            /* best-effort progress */
-          });
+        // Best-effort progress: a hiccup must not fail the scan, but the retry
+        // policy still gets its chance at the counter before it is dropped.
+        void writeWithRetry({ aiRescanProgress: { done, total, at: Date.now() } }).catch(() => {
+          /* best-effort progress */
+        });
       },
     }
   );
@@ -1332,25 +1405,44 @@ export async function rescanStoredEmails(
         const classification = classifyEmailCodes(
           m.subject,
           m.body_html || m.body_plain || m.body,
-          d.otp
+          d.otp,
+          m.raw_source,
+          m.from
         );
         const detectedOtp = classification.otp;
+        if (m.classificationVersion !== EMAIL_CODE_CLASSIFIER_VERSION) {
+          m.classificationVersion = EMAIL_CODE_CLASSIFIER_VERSION;
+          changed = true;
+        }
         if (
           m.otpCandidate !== classification.otpCandidate ||
           m.couponCode !== classification.couponCode ||
+          JSON.stringify(m.couponCodes) !== JSON.stringify(classification.couponCodes) ||
           m.isReminder !== classification.isReminder ||
-          m.isDeal !== classification.isDeal
+          m.isDeal !== classification.isDeal ||
+          JSON.stringify(m.dealSummary) !== JSON.stringify(classification.dealSummary) ||
+          m.offerExpiresAt !== classification.offerExpiresAt ||
+          m.isNewsletter !== classification.isNewsletter
         ) {
           m.otpCandidate = classification.otpCandidate;
           m.couponCode = classification.couponCode;
+          m.couponCodes = classification.couponCodes;
           m.isReminder = classification.isReminder;
           m.isDeal = classification.isDeal;
+          m.dealSummary = classification.dealSummary;
+          m.offerExpiresAt = classification.offerExpiresAt;
+          m.isNewsletter = classification.isNewsletter;
           changed = true;
         }
         if (detectedOtp !== (m.otp || null) || !!detectedOtp !== !!m.isOtp) {
           m.otp = detectedOtp;
           m.isOtp = !!detectedOtp;
           if (detectedOtp) otpsDetected += 1;
+          changed = true;
+        }
+        const stamp = codeClassificationStamp(m);
+        if (m.classificationFingerprint !== stamp.classificationFingerprint) {
+          Object.assign(m, stamp);
           changed = true;
         }
         const detectedLinks = d.magicLinks || [];
@@ -1364,11 +1456,26 @@ export async function rescanStoredEmails(
           if (hasDetectedLinks) magicLinksDetected += 1;
           changed = true;
         }
+        const display = withEmailDisplayEvidence(m).displayEvidence;
+        if (m.displayEvidence?.fingerprint !== display?.fingerprint) {
+          m.displayEvidence = display;
+          changed = true;
+        }
       }
     }
 
     if (changed) {
-      await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
+      try {
+        await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
+      } catch {
+        // Display hints must not prevent the requested classification rescan
+        // from being saved when the original records still fit in storage.
+        for (const map of [storedEmails, archivedEmails])
+          for (const messages of Object.values(map))
+            for (const message of messages) delete message.displayEvidence;
+        await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
+        logWarn('Display cache omitted while saving rescan results');
+      }
     }
 
     // Reconcile the cached latestOtp with the resulting bags. A rescan may
@@ -1415,7 +1522,7 @@ export async function rescanStoredEmails(
         return;
       }
       if (!newestOtp?.otp) {
-        if (cached) await browser.storage.local.remove('latestOtp');
+        if (cached) await removeWithRetry('latestOtp');
         return;
       }
       if (!candidateIsCached) {

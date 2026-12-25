@@ -1,0 +1,31 @@
+{
+  "status": "IMPLEMENTED source data; not proof of remote rejection",
+  "source": "src/utils/provider/site-email-domains.ts",
+  "patterns": {
+    "rejection": {
+      "body": "(?:disposable|temporary|temp[- ]?mail|throwaway).{0,80}(?:not\\s+(?:accepted|allowed|supported|permitted)|blocked|banned|reject)|(?:not\\s+(?:accepted|allowed|supported|permitted)|block|ban|reject).{0,80}(?:disposable|temporary|temp[- ]?mail|throwaway)|(?:email|e-mail|domain|provider).{0,140}(?:not\\s+(?:accepted|allowed|supported|permitted)|blocked|banned|rejected)|(?:不支持|不允许|拒绝).{0,40}(?:邮箱|邮件)|(?:メール|ドメイン).{0,40}(?:拒否|使用できません)|(?:Wegwerf|Einweg).{0,60}(?:nicht|abgelehnt)|(?:jetable|temporaire).{0,60}(?:refus|interdit)|(?:desechable|temporal).{0,60}(?:rechaz|permit)|(?:مؤقت|مؤقتة).{0,60}(?:غير|مرفوض)|(?:ชั่วคราว).{0,60}(?:ไม่|ปฏิเสธ)",
+      "flags": "i"
+    },
+    "negation": {
+      "body": "\\b(?:not|never)\\s+(?:blocked|banned|rejected|block|ban|reject)\\b",
+      "flags": "i"
+    },
+    "namedDomains": {
+      "body": "[a-z0-9-]+(?:\\.[a-z0-9-]+)+",
+      "flags": "g",
+      "input": "lowercased text"
+    },
+    "unnamedCategory": {
+      "body": "disposable|temporary|temp[- ]?mail|throwaway|Wegwerf|Einweg|jetable|temporaire|desechable|temporal|مؤقت|ชั่วคราว",
+      "flags": "i"
+    }
+  },
+  "limits": {
+    "hostCharacters": 253,
+    "emailCharacters": 512,
+    "rejectionTextCharacters": 600,
+    "sites": 300,
+    "domainsPerSite": 32,
+    "retentionMsExclusive": 7776000000
+  }
+}

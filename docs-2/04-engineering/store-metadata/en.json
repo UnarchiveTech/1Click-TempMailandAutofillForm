@@ -1,0 +1,30 @@
+{
+  "detail": "Stop retyping emails, OTP codes, and passwords. Generate disposable temporary email addresses, receive verification codes instantly, and let 1Click autofill them into signup and login forms - right in your browser. Your real inbox stays private; addresses expire when you're done with them. Works with GitHub, Linear, shopping checkouts, trial signups, and anywhere else you don't want to hand over your primary email.",
+  "screenshots": [
+    {
+      "name": "mailbox-overview",
+      "file": "mailbox-overview-light.png",
+      "caption": "Instant temporary inbox - verification codes arrive in real time"
+    },
+    {
+      "name": "autofill",
+      "file": "autofill-light.png",
+      "caption": "One click fills email, OTP and password fields across any site"
+    },
+    {
+      "name": "organize",
+      "file": "organize-light.png",
+      "caption": "Tags and filters keep disposable addresses organized per service"
+    },
+    {
+      "name": "settings-data",
+      "file": "settings-data-light.png",
+      "caption": "Backup and restore your addresses and settings in one place"
+    },
+    {
+      "name": "mailbox-detail",
+      "file": "mailbox-detail-light.png",
+      "caption": "Read threads and copy OTP codes with a single tap"
+    }
+  ]
+}

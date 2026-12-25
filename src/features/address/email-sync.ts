@@ -1,8 +1,8 @@
 import { displayLabels } from '@/features/address/display-labels.js';
-import { extractLatestOtp, mapEmailsForDisplay } from '@/utils/email/email-mapper.js';
+import { extractLatestOtp, mapEmailsForDisplayAsync } from '@/utils/email/email-mapper.js';
 import { loadProviderConfig } from '@/utils/email/email-service.js';
 import { logError } from '@/utils/logger.js';
-import { isOtpCacheFresh } from '@/utils/otp/otp-cache.js';
+import { hasUnavailableOtpSource, isOtpCacheFresh } from '@/utils/otp/otp-cache.js';
 import { getStoredEmailsForAddress } from '@/utils/storage/storage-keys.js';
 import type { Address, Email } from '@/utils/types.js';
 
@@ -22,6 +22,7 @@ export interface EmailSyncDeps {
   setLatestOtpSenderName: (v: string) => void;
   setOtpContext: (v: string) => void;
   refreshUnreadCounts: () => Promise<boolean>;
+  onError?: (error: unknown) => void;
 }
 
 export type EmailSyncReason = 'change' | 'poll' | 'initial';
@@ -123,20 +124,23 @@ export async function syncEmailsFromStorage(
     }
 
     if (!isCurrent() || deps.getSelectedEmail() !== forAddress) return;
-    deps.setEmails([
-      ...mapEmailsForDisplay(addressEmails, readEmails, key || forAddress, {
-        labels: await displayLabels(),
-        messageRetentionMs: retentionMs,
-      }),
-    ]);
+    const mapped = await mapEmailsForDisplayAsync(addressEmails, readEmails, key || forAddress, {
+      labels: await displayLabels(),
+      messageRetentionMs: retentionMs,
+    });
+    if (!isCurrent() || deps.getSelectedEmail() !== forAddress) return;
+    deps.setEmails([...mapped]);
     const latestRecipient = latestOtp?.recipient?.trim().toLowerCase();
     const isSelectedRecipient = [key, forAddress, forAlias]
       .filter((address): address is string => !!address)
       .some((address) => address.trim().toLowerCase() === latestRecipient);
     const otpResult =
-      latestOtp?.otp && isSelectedRecipient && isOtpCacheFresh(latestOtp)
+      latestOtp?.otp &&
+      isSelectedRecipient &&
+      isOtpCacheFresh(latestOtp) &&
+      !hasUnavailableOtpSource(latestOtp, addressEmails)
         ? latestOtp
-        : extractLatestOtp({ [key]: addressEmails }, deps.context);
+        : extractLatestOtp({ [key]: addressEmails });
     if (!isCurrent()) return;
     if (otpResult) {
       deps.setLatestOtp(otpResult.otp);
@@ -150,6 +154,7 @@ export async function syncEmailsFromStorage(
       deps.setOtpContext('');
     }
   } catch (e) {
-    logError(`Error syncing emails from storage (${reason})`, e);
+    logError(`Error syncing emails from storage (${deps.context}, ${reason})`, e);
+    if (isCurrent()) deps.onError?.(e);
   }
 }

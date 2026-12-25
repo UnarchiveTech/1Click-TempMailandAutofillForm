@@ -740,6 +740,19 @@ export async function handleAsyncError<T>(
   }
 }
 
+/**
+ * Normalize a caught value to an `Error`.
+ *
+ * `catch` binds `unknown`, and everything a caller does next - log it, wrap it
+ * as `originalError`, rethrow it - wants an `Error`. This is the ONE place that
+ * conversion lives, so "an Error passes through unchanged, anything else becomes
+ * an Error carrying its string form" cannot drift between modules.
+ */
+export function toError(error: unknown): Error {
+  if (error instanceof Error) return error;
+  return new Error(typeof error === 'string' ? error : String(error));
+}
+
 // Standardized error message extraction
 export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {

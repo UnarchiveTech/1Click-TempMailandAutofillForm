@@ -131,6 +131,34 @@ describe('hostname and name validation', () => {
 });
 
 describe('isSafeFetchUrlWithDns', () => {
+  test('falls back to Cloudflare only when the primary resolver is unavailable', async () => {
+    const calls: string[] = [];
+    globalThis.fetch = mock(async (input) => {
+      const url = new URL(String(input));
+      calls.push(url.hostname);
+      if (url.hostname === 'dns.google') throw new Error('unreachable');
+      return new Response(
+        JSON.stringify({
+          Answer: url.searchParams.get('type') === 'A' ? [{ type: 1, data: '8.8.8.8' }] : [],
+        })
+      );
+    }) as unknown as typeof fetch;
+    expect((await isSafeFetchUrlWithDns('https://redditmail.com/favicon.ico')).ok).toBe(true);
+    expect(calls).toEqual(['dns.google', 'dns.google', 'cloudflare-dns.com', 'cloudflare-dns.com']);
+  });
+  test('a private answer is terminal even when the other DNS query fails', async () => {
+    const calls: string[] = [];
+    globalThis.fetch = mock(async (input) => {
+      const url = new URL(String(input));
+      calls.push(url.hostname);
+      if (url.searchParams.get('type') === 'A') throw new Error('unreachable');
+      return new Response(JSON.stringify({ Answer: [{ type: 28, data: '::1' }] }));
+    }) as unknown as typeof fetch;
+    expect((await isSafeFetchUrlWithDns('https://rebind.example.com/favicon.ico')).error).toBe(
+      'errors.webdavPrivateNetwork'
+    );
+    expect(calls).toHaveLength(2);
+  });
   test('accepts a public hostname whose DNS answers are public', async () => {
     globalThis.fetch = mock(async (input) => {
       const isIpv6Query = new URL(String(input)).searchParams.get('type') === 'AAAA';

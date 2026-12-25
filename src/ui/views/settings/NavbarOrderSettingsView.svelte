@@ -2,6 +2,8 @@
 import { onMount } from 'svelte';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import indicatorCapabilities from '@/config/nav-indicator-capabilities.json';
+import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
 import SubpageShell from '@/ui/components/composites/SubpageShell.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
@@ -31,6 +33,12 @@ let {
  * view only reads from it, so the reorder UI can never drift from the real nav.
  */
 type NavItemId = (typeof DEFAULT_NAV_ORDER)[number];
+function indicatorOptions(id: NavItemId): NavIndicatorMode[] {
+  const capabilities: Record<string, string[]> = indicatorCapabilities;
+  return (capabilities[id] || []).filter(
+    (mode): mode is NavIndicatorMode => mode === 'dot' || mode === 'count'
+  );
+}
 
 /** The choices for how many items stay primary before the rest collapse into More. */
 const PREFS: PrimaryItemsPref[] = ['auto', 1, 2, 3];
@@ -42,6 +50,7 @@ let minPrimary = $state<PrimaryItemsPref>('auto');
 
 /** Submenu-only auto-arrange for fewer rows (pill order never changes). */
 let autoArrange = $state(true);
+let resetConfirmOpen = $state(false);
 let navIndicatorModes = $state<Record<string, NavIndicatorMode>>(
   normalizeNavIndicatorModes(undefined)
 );
@@ -136,12 +145,17 @@ async function saveOrder() {
 }
 
 async function resetOrder() {
-  navOrder = [...DEFAULT_NAV_ORDER];
-  navIndicatorModes = normalizeNavIndicatorModes(undefined);
+  const defaultIndicators = normalizeNavIndicatorModes(undefined);
   await writeWithRetry({
     customNavOrder: DEFAULT_NAV_ORDER,
-    navIndicatorModes: $state.snapshot(navIndicatorModes),
+    navIndicatorModes: defaultIndicators,
+    minPrimaryItems: 'auto',
+    autoArrangeMore: true,
   });
+  navOrder = [...DEFAULT_NAV_ORDER];
+  navIndicatorModes = defaultIndicators;
+  minPrimary = 'auto';
+  autoArrange = true;
   showToast($t('common.reset'));
 }
 </script>
@@ -151,12 +165,11 @@ async function resetOrder() {
   title={$t('settings.navbarOrderTitle')}
   hint={$t('settings.navbarOrderHint')}
   resetLabel={$t('common.reset')}
-  onReset={() => void resetOrder()}
+  onReset={() => { resetConfirmOpen = true; }}
 >
     <!-- Items list -->
     <div class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
-        <Icon name="dragHandle" class="w-4 h-4 text-md-primary" />
         <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('settings.primaryNavItems')}</span>
       </div>
       <p class="text-xs text-md-on-surface/50">
@@ -173,24 +186,26 @@ async function resetOrder() {
             <span class="text-sm font-medium text-md-on-surface truncate">{$t(item.labelKey)}</span>
           </div>
           <div class="flex items-center gap-1 ms-auto">
+            {#if indicatorOptions(id).length > 0}
             <div
               role="group"
               aria-label={$t('settings.navIndicatorFor', { values: { item: $t(item.labelKey) } })}
               class="flex gap-0.5 p-0.5 rounded-lg bg-md-surface-container border border-md-outline-variant/20 me-1"
             >
-              {#each ['dot', 'count'] as mode (mode)}
+              {#each indicatorOptions(id) as mode (mode)}
                 <button
                   type="button"
                   aria-pressed={navIndicatorModes[id] === mode}
                   class="px-2 py-1 rounded-md ui-label transition-colors {navIndicatorModes[id] === mode
                     ? 'bg-md-primary text-md-on-primary'
                     : 'text-md-on-surface/70 hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70'}"
-                  onclick={() => void selectIndicatorMode(id, mode as NavIndicatorMode)}
+                  onclick={() => void selectIndicatorMode(id, mode)}
                 >
                   {$t(mode === 'dot' ? 'settings.navIndicatorDot' : 'settings.navIndicatorCount')}
                 </button>
               {/each}
             </div>
+            {/if}
             <div class="flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="XS">
               <button
                 type="button"
@@ -220,7 +235,6 @@ async function resetOrder() {
     <!-- Primary items preference -->
     <div class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
-        <Icon name="dragHandle" class="w-4 h-4 text-md-primary" />
         <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('settings.primaryItemsPrefTitle')}</span>
       </div>
       <div
@@ -247,7 +261,6 @@ async function resetOrder() {
     <!-- More-submenu auto-arrange -->
     <div class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
-        <Icon name="dragHandle" class="w-4 h-4 text-md-primary" />
         <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('settings.autoArrangeMoreTitle')}</span>
       </div>
       <div
@@ -278,3 +291,11 @@ async function resetOrder() {
   </div>
 
 </SubpageShell>
+<ConfirmDialog
+  confirmDialog={resetConfirmOpen ? {
+    message: $t('settings.navbarOrderResetConfirm'),
+    confirmLabel: $t('common.reset'),
+    onConfirm: () => { void resetOrder(); },
+  } : null}
+  onClose={() => { resetConfirmOpen = false; }}
+/>

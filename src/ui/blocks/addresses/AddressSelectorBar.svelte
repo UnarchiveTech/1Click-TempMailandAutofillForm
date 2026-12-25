@@ -4,14 +4,12 @@ import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import AddressSelectorOverlay from '@/ui/blocks/addresses/AddressSelectorDrawer.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
-import { Btn } from '@/ui/components/primitives';
 import Badge from '@/ui/components/primitives/Badge.svelte';
 import { getLifecycleStatus, isLive } from '@/utils/address/address-status.js';
 import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';
 import { loadProviderConfig } from '@/utils/email/email-service.js';
 import { pluralKey } from '@/utils/i18n/i18n-plural.js';
 import { logError } from '@/utils/logger.js';
-import { parseNumberRecord, updateStoredObject } from '@/utils/storage/rmw.js';
 import { domainIndexKey } from '@/utils/storage/storage-keys.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import {
@@ -22,11 +20,10 @@ import {
 import { isUndoCurrent, markAddressMutation } from '@/utils/storage/undo-generation.js';
 import { formatDurationRemaining } from '@/utils/time/time-format.js';
 import { useCurrentTime } from '@/utils/time/time-store.js';
-import type { Address } from '@/utils/types.js';
-import { anchoredFlyout } from '@/utils/ui/anchored-flyout.js';
-import { ELEVATION } from '@/utils/ui/elevation.js';
+import type { Address, ProviderInstance } from '@/utils/types.js';
+import { createFrameCoalescer } from '@/utils/ui/frame-coalescer.js';
 import { computeOpticalCenterOffset } from '@/utils/ui/optical-center.js';
-import { PORTAL_Z_CLASS } from '@/utils/ui/portal-layers.js';
+import type { AddressDropHandler } from '@/utils/ui/selection-api.js';
 
 let {
   selectedEmail = '',
@@ -36,6 +33,9 @@ let {
   onSelectAddress = () => {},
   onEditAddress = () => {},
   onCreateAddress = () => {},
+  onCreateAddressWithProvider,
+  onOpenProviderSettings,
+  providerInstances = [],
   onNavigateToManage = () => {},
   onReloadAddresses = async () => {},
   onToggleAutoExtend = () => {},
@@ -43,6 +43,7 @@ let {
   onUnarchiveAddress = () => {},
   onRemoveAddress = () => {},
   onRestoreAddress = () => {},
+  onAddressDrop,
   onTagAddress = () => {},
   onManageTags = () => {},
   onMarkAllRead = async (_account: Address) => {},
@@ -51,9 +52,6 @@ let {
   onDropdownOpenChange = () => {},
   showToast = (_message: string, _type?: string, _undo?: (() => void | Promise<void>) | null) => {},
   defaultDomain = '',
-  /** Notifications control */
-  notificationsEnabled = true,
-  onToggleNotifications = () => {},
   /** Swipe left/right on pill for next/prev when gestures enabled */
   gesturesEnabled = true,
 }: {
@@ -64,13 +62,17 @@ let {
   onSelectAddress?: (address: string) => void;
   onEditAddress?: (account: Address) => void;
   onCreateAddress?: (provider?: string, instanceId?: string) => void;
+  onCreateAddressWithProvider?: (provider: string, instanceId?: string) => void | Promise<void>;
+  onOpenProviderSettings?: () => void;
+  providerInstances?: ProviderInstance[];
   onNavigateToManage?: () => void;
   onReloadAddresses?: () => Promise<void>;
-  onToggleAutoExtend?: (account: Address) => void;
+  onToggleAutoExtend?: (account: Address) => void | Promise<void>;
   onArchiveAddress?: (account: Address) => void;
   onUnarchiveAddress?: (account: Address) => void;
   onRemoveAddress?: (address: string) => void;
   onRestoreAddress?: (address: string) => void;
+  onAddressDrop?: AddressDropHandler;
   onTagAddress?: (account: Address) => void;
   onManageTags?: () => void;
   onMarkAllRead?: (account: Address) => void | Promise<void>;
@@ -79,24 +81,107 @@ let {
   onDropdownOpenChange?: (open: boolean) => void;
   showToast?: (message: string, type?: string, undo?: (() => void | Promise<void>) | null) => void;
   defaultDomain?: string;
-  notificationsEnabled?: boolean;
-  onToggleNotifications?: () => void;
   gesturesEnabled?: boolean;
 } = $props();
 
+let providerMenuPoint = $state<{ x: number; y: number } | null>(null);
+
+let preparationPort: ReturnType<typeof browser.runtime.connect> | undefined;
+let preparedSession: Promise<string | undefined> | undefined;
+
+function closeProviderMenu() {
+  providerMenuPoint = null;
+  const port = preparationPort;
+  preparationPort = undefined;
+  port?.disconnect();
+  preparedSession = undefined;
+}
+
+async function pickProvider(provider: string, instanceId?: string) {
+  const port = preparationPort;
+  providerMenuPoint = null;
+  let adoptedAddress: string | undefined;
+  try {
+    const sessionId = await preparedSession;
+    if (sessionId) {
+      const result = await browser.runtime.sendMessage({
+        type: 'adoptOnboardingAddress',
+        sessionId,
+        provider,
+        instanceId,
+      });
+      if (result?.success && result.address) {
+        adoptedAddress = result.address;
+      }
+    }
+  } catch (error) {
+    logError('Prepared address adoption failed', error);
+  } finally {
+    if (preparationPort === port) closeProviderMenu();
+  }
+  if (adoptedAddress) {
+    await onReloadAddresses();
+    onSelectAddress(adoptedAddress);
+    return;
+  }
+  if (onCreateAddressWithProvider) await onCreateAddressWithProvider(provider, instanceId);
+  else onCreateAddress(provider, instanceId);
+}
+
+function openProviderMenu(event: MouseEvent | KeyboardEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+  closeProviderMenu();
+  try {
+    const port = browser.runtime.connect({ name: 'mailbox-address-preparation' });
+    preparationPort = port;
+    preparedSession = new Promise((resolve) => {
+      const timeout = setTimeout(() => resolve(undefined), 1500);
+      const finish = (sessionId?: string) => {
+        clearTimeout(timeout);
+        resolve(sessionId);
+      };
+      port.onMessage.addListener((message) => finish(message.sessionId));
+      port.onDisconnect.addListener(() => {
+        if (preparationPort === port) preparationPort = undefined;
+        finish();
+      });
+    });
+  } catch {
+    // The picker can still create on demand when no preparation port is available.
+  }
+  const trigger = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const rtl = getComputedStyle(event.currentTarget as HTMLElement).direction === 'rtl';
+  const menuWidth = Math.min(280, window.innerWidth - 16);
+  providerMenuPoint = { x: rtl ? trigger.left : trigger.right - menuWidth, y: trigger.bottom + 4 };
+}
+
 let currentDomainIndex = $state(0);
-let notifSnoozeOpen = $state(false);
-let snoozeUntil = $state(0);
-let selectedSnoozeOption = $state<'5m' | '30m' | '1d' | 'custom' | null>(null);
-let snoozeCustomMin = $state(0);
-let snoozeCustomHrs = $state(0);
-let snoozeCustomDays = $state(0);
 let pillSwipeStartX = 0;
 let pillSwiping = false;
+let wheelDistance = 0;
+let wheelResetTimer: ReturnType<typeof setTimeout> | undefined;
 
 // Derived values for email display
 let emailParts = $derived.by(() => displayedEmail.split('@'));
 let username = $derived.by(() => emailParts[0] || '');
+let addressTextBox = $state<HTMLSpanElement>();
+let naturalAddressText = $state<HTMLSpanElement>();
+let addressFits = $state(true);
+
+$effect(() => {
+  const box = addressTextBox;
+  const text = naturalAddressText;
+  if (!box || !text) return;
+  const measure = () => {
+    addressFits = text.getBoundingClientRect().width <= box.getBoundingClientRect().width;
+  };
+  const observer = new ResizeObserver(measure);
+  observer.observe(box);
+  observer.observe(text);
+  measure();
+  return () => observer.disconnect();
+});
 let domain = $derived.by(() => emailParts[1] || '');
 let multiDomainList = $derived.by((): string[] => {
   const account = allAddresses.find(
@@ -106,7 +191,9 @@ let multiDomainList = $derived.by((): string[] => {
   try {
     const cfg = loadProviderConfig(account.provider);
     if (!cfg.multiDomain?.enabled) return [];
-    return (cfg.multiDomain.domains || []).filter(Boolean);
+    const domains = (cfg.multiDomain.domains || []).filter(Boolean);
+    const selectedDomain = selectedEmail.split('@')[1]?.toLowerCase();
+    return domains.some((item) => item.toLowerCase() === selectedDomain) ? domains : [];
   } catch {
     /* ignore */
     return [];
@@ -146,7 +233,11 @@ $effect(() => {
   }
   const providerConfig = loadProviderConfig(account.provider);
   const multiDomain = providerConfig.multiDomain;
-  if (!multiDomain?.enabled) {
+  const selectedDomain = selectedEmail.split('@')[1]?.toLowerCase();
+  if (
+    !multiDomain?.enabled ||
+    !multiDomain.domains?.some((item) => item.toLowerCase() === selectedDomain)
+  ) {
     currentDomainIndex = 0;
     untrack(() => {
       if (displayedEmail !== selectedEmail) displayedEmail = selectedEmail;
@@ -180,7 +271,7 @@ $effect(() => {
       resolvedIndex = stored;
     } else if (defaultDomain) {
       const defaultIndex = domains.indexOf(defaultDomain);
-      resolvedIndex = defaultIndex >= 0 ? defaultIndex : 0;
+      resolvedIndex = Math.max(defaultIndex, 0);
     }
     resolveDisplayed(resolvedIndex);
   });
@@ -292,11 +383,7 @@ function formatTimeAgo(minutes: number): string {
       { values: { n: minutes } }
     );
   }
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  const duration = mins
-    ? $t('time.durationHM', { values: { h: hours, m: mins } })
-    : $t('time.durationH', { values: { h: hours } });
+  const duration = formatDurationRemaining(minutes);
   return $t('time.durationAgo', { values: { duration } });
 }
 
@@ -511,11 +598,12 @@ function layout() {
   }
 }
 
+const layoutFrames = createFrameCoalescer(layout);
 let resizeObserver: ResizeObserver | null = null;
 $effect(() => {
   if (containerEl) {
     resizeObserver = new ResizeObserver(() => {
-      requestAnimationFrame(layout);
+      layoutFrames.schedule();
     });
     resizeObserver.observe(containerEl);
   }
@@ -533,10 +621,7 @@ $effect(() => {
   void expiredAgoMinutes;
   void $t;
   if (containerEl) {
-    requestAnimationFrame(() => {
-      layout();
-      requestAnimationFrame(layout);
-    });
+    layoutFrames.scheduleSettled();
   }
 });
 
@@ -544,7 +629,7 @@ $effect(() => {
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     document.fonts.ready.then(() => {
       if (containerEl) {
-        requestAnimationFrame(layout);
+        layoutFrames.schedule();
       }
     });
   }
@@ -553,30 +638,35 @@ $effect(() => {
 // Copy email address to clipboard
 async function copyEmailToClipboard() {
   try {
-    await copyToClipboardAndSchedulePurge(selectedEmail);
+    const copied = await copyToClipboardAndSchedulePurge(selectedEmail);
+    showToast(
+      $t(copied ? 'toasts.emailAddressCopied' : 'inbox.copyFailed'),
+      copied ? 'success' : 'error'
+    );
   } catch (err) {
     logError('Failed to copy email', err);
+    showToast($t('inbox.copyFailed'), 'error');
   }
 }
 
 let clickTimeout: ReturnType<typeof setTimeout> | null = null;
 onDestroy(() => {
+  closeProviderMenu();
+  layoutFrames.dispose();
   if (clickTimeout) clearTimeout(clickTimeout);
-  // A late storage read must not write the snooze bell into an unmounted bar.
-  loadSnoozeGeneration++;
+  if (wheelResetTimer) clearTimeout(wheelResetTimer);
 });
-let triggerElement: HTMLElement | null = null;
-
-function handleSingleClick() {
+function handleSingleClick(event: MouseEvent) {
   if (clickTimeout) {
     clearTimeout(clickTimeout);
     clickTimeout = null;
   }
-  clickTimeout = setTimeout(() => {
-    triggerElement = document.activeElement as HTMLElement;
-    onDropdownOpenChange(!dropdownOpen);
+  const toggle = () => {
+    onDropdownOpenChange(true);
     clickTimeout = null;
-  }, 250);
+  };
+  if (event.detail === 0) toggle();
+  else if (event.detail === 1) clickTimeout = setTimeout(toggle, 250);
 }
 
 function handleDoubleClick() {
@@ -584,25 +674,50 @@ function handleDoubleClick() {
     clearTimeout(clickTimeout);
     clickTimeout = null;
   }
-  copyEmailToClipboard();
-  showToast($t('toasts.emailAddressCopied'));
+  void copyEmailToClipboard();
 }
 
 function openAddressMenu(e: MouseEvent) {
   e.preventDefault();
   e.stopPropagation();
-  triggerElement = e.currentTarget as HTMLElement;
   onDropdownOpenChange(true);
 }
 
+let touchStart: { id: number; x: number; y: number } | undefined;
+let previousBlankTap: { at: number; x: number; y: number } | undefined;
+let lastTouchCopyAt = -Infinity;
+
 function onPillPointerDown(e: PointerEvent) {
+  touchStart =
+    e.pointerType === 'touch' && e.isPrimary && !(e.target as Element)?.closest('button')
+      ? { id: e.pointerId, x: e.clientX, y: e.clientY }
+      : undefined;
+  if (!touchStart && e.pointerType === 'touch') previousBlankTap = undefined;
   if (!gesturesEnabled) return;
-  if ((e.target as HTMLElement)?.closest?.('button')) return;
+  const button = (e.target as HTMLElement)?.closest?.('button');
+  if (button && !button.hasAttribute('data-address-trigger')) return;
   pillSwiping = true;
   pillSwipeStartX = e.clientX;
 }
 
 function onPillPointerUp(e: PointerEvent) {
+  const start = touchStart;
+  touchStart = undefined;
+  if (start?.id === e.pointerId) {
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 10) {
+      const at = performance.now();
+      const last = previousBlankTap;
+      if (last && at - last.at <= 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) <= 20) {
+        previousBlankTap = undefined;
+        lastTouchCopyAt = at;
+        handleDoubleClick();
+      } else {
+        previousBlankTap = { at, x: e.clientX, y: e.clientY };
+      }
+    } else {
+      previousBlankTap = undefined;
+    }
+  }
   if (!gesturesEnabled || !pillSwiping) return;
   pillSwiping = false;
   const dx = e.clientX - pillSwipeStartX;
@@ -616,105 +731,21 @@ function onPillPointerUp(e: PointerEvent) {
   else goToPrev();
 }
 
-let loadSnoozeGeneration = 0;
-
-async function loadSnooze() {
-  // Generation token: a slow read (cold-start mirror hydration, storage stall)
-  // must not paint a stale address's snooze over the one now selected -
-  // flipping addresses fast used to let the FIRST read resolve LAST and win.
-  const generation = ++loadSnoozeGeneration;
-  const addr = selectedEmail || currentAddress?.address || '';
-  if (!addr) {
-    snoozeUntil = 0;
-    return;
-  }
-  // Anti-flash: sync-first via the shared prefs mirror - the bell badge is
-  // correct at first paint when the mirror is warm.
-  const warmMap = peekStoredJsonSync<Record<string, number>>('notificationSnoozeByAddress');
-  if (warmMap) {
-    const until = warmMap[addr] || warmMap[addr.toLowerCase()] || 0;
-    snoozeUntil = until > Date.now() ? until : 0;
-    return;
-  }
-  try {
-    const res = (await browser.storage.local.get(['notificationSnoozeByAddress'])) as {
-      notificationSnoozeByAddress?: Record<string, number>;
-    };
-    if (generation !== loadSnoozeGeneration) return;
-    const map = res.notificationSnoozeByAddress || {};
-    const until = map[addr] || map[addr.toLowerCase()] || 0;
-    snoozeUntil = until > Date.now() ? until : 0;
-  } catch {
-    /* ignore */
-    if (generation === loadSnoozeGeneration) snoozeUntil = 0;
-  }
+function onPillWheel(event: WheelEvent) {
+  if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+  if (currentStatusAddresses.length < 2) return;
+  event.preventDefault();
+  wheelDistance += event.deltaX;
+  if (wheelResetTimer) clearTimeout(wheelResetTimer);
+  wheelResetTimer = setTimeout(() => {
+    wheelDistance = 0;
+  }, 180);
+  if (Math.abs(wheelDistance) < 30) return;
+  const rtl = getComputedStyle(event.currentTarget as HTMLElement).direction === 'rtl';
+  if (wheelDistance > 0 !== rtl) goToNext();
+  else goToPrev();
+  wheelDistance = 0;
 }
-
-async function applyBellSnooze(ms: number) {
-  const addr = selectedEmail || currentAddress?.address || '';
-  if (!addr) return;
-  const until = Date.now() + ms;
-  let saved = false;
-  try {
-    // Serialized RMW: this map is written from BOTH snooze surfaces (this bar
-    // and the mailbox's snooze menu), so a whole-key write of a map read before
-    // the other surface's write landed erased that address's snooze.
-    const next = await updateStoredObject(
-      'notificationSnoozeByAddress',
-      (current) => ({ ...current, [addr]: until }),
-      parseNumberRecord
-    );
-    updateStoredJsonMirror('notificationSnoozeByAddress', next);
-    snoozeUntil = until;
-    saved = true;
-  } catch (error) {
-    logError('Failed to save notification snooze', error);
-    selectedSnoozeOption = null;
-    showToast($t('toasts.operationFailed'), 'error');
-  }
-  if (saved) notifSnoozeOpen = false;
-}
-
-async function applyCustomSnooze() {
-  const min = Math.max(0, Number(snoozeCustomMin) || 0);
-  const hrs = Math.max(0, Number(snoozeCustomHrs) || 0);
-  const days = Math.max(0, Number(snoozeCustomDays) || 0);
-  const ms = ((days * 24 + hrs) * 60 + min) * 60 * 1000;
-  if (ms <= 0) return;
-  await applyBellSnooze(ms);
-}
-
-async function clearBellSnooze() {
-  const addr = selectedEmail || currentAddress?.address || '';
-  if (!addr) return;
-  let cleared = false;
-  try {
-    // Serialized RMW - same pair as applyBellSnooze, and both casings of the
-    // address are removed from the map storage last held.
-    const next = await updateStoredObject(
-      'notificationSnoozeByAddress',
-      (current) => {
-        const map = { ...current };
-        delete map[addr];
-        delete map[addr.toLowerCase()];
-        return map;
-      },
-      parseNumberRecord
-    );
-    updateStoredJsonMirror('notificationSnoozeByAddress', next);
-    snoozeUntil = 0;
-    cleared = true;
-  } catch (error) {
-    logError('Failed to clear notification snooze', error);
-    showToast($t('toasts.operationFailed'), 'error');
-  }
-  if (cleared) notifSnoozeOpen = false;
-}
-
-$effect(() => {
-  void selectedEmail;
-  void loadSnooze();
-});
 
 /**
  * Persist the domain index mirror-first (the anti-flash contract). On failure
@@ -748,7 +779,7 @@ async function persistDomainIndex(
 // storage never kept, with the mirror agreeing with the UI and disagreeing
 // with storage.
 async function cycleDomain() {
-  if (!currentAddress) return;
+  if (!currentAddress || !isMultiDomain) return;
   const providerConfig = loadProviderConfig(currentAddress.provider);
   if (!providerConfig.multiDomain?.enabled) return;
   const domains = providerConfig.multiDomain.domains;
@@ -808,7 +839,14 @@ async function cycleDomain() {
     bind:this={containerEl}
     onpointerdown={onPillPointerDown}
     onpointerup={onPillPointerUp}
-    onpointercancel={() => (pillSwiping = false)}
+    onpointercancel={() => { pillSwiping = false; touchStart = undefined; previousBlankTap = undefined; }}
+    onwheel={onPillWheel}
+    ondblclick={(event) => {
+      const button = (event.target as Element)?.closest('button');
+      if (button && !button.hasAttribute('data-address-trigger')) return;
+      event.stopPropagation();
+      if (performance.now() - lastTouchCopyAt > 350) handleDoubleClick();
+    }}
   >
     {#if currentAddress && currentLifecycleStatus !== 'deleted'}
       <svg class="absolute inset-0 w-full h-full pointer-events-none" style="overflow:visible; z-index:0;">
@@ -839,22 +877,11 @@ async function cycleDomain() {
     <div
       style="position:relative; z-index:1;"
       class="flex items-center gap-0 px-1 py-1.5 rounded-full border {currentLifecycleStatus === 'active' ? 'border-transparent' : (currentLifecycleStatus === 'expired' || currentLifecycleStatus === 'deleted') ? 'border-md-error/30' : 'border-md-outline-variant'} {(currentLifecycleStatus === 'expired' || currentLifecycleStatus === 'deleted') ? 'bg-md-error/10' : 'bg-transparent'} flex-1 min-w-0 overflow-hidden"
-      onclick={handleSingleClick}
-      ondblclick={handleDoubleClick}
-      onkeydown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          handleSingleClick();
-        }
-      }}
-      role="button"
-      tabindex="0"
-      aria-label={$t('common.copy')}
     >
       <!-- Prev button -->
       <button
         id="button-prev-address"
-        class="shrink-0 w-5 h-5 flex items-center justify-center rounded text-md-primary hover:text-md-primary/80 transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
+        class="shrink-0 w-6 h-6 flex items-center justify-center rounded text-md-primary hover:text-md-primary/80 transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
         onclick={(e) => { e.stopPropagation(); goToPrev(); }}
         disabled={currentIndexInStatus <= 0}
         aria-label={$t('address.prevAddress')}
@@ -864,35 +891,45 @@ async function cycleDomain() {
       </button>
 
       <!-- Email display -->
-      <!-- Email display: NOT a second activation surface. The outer pill owns
-        click/double-click/keyboard; handlers here used to fire handleSingleClick
-        a second time per click (inner, then bubbled to the outer) and nested
-        role=button inside role=button. Keeps its id + tooltip only. -->
       <div
-        class="flex items-center min-w-0 flex-1 gap-0.5 cursor-pointer overflow-hidden select-none"
+        class="flex items-center min-w-0 flex-1 gap-0.5 overflow-hidden select-none"
         style="direction: ltr; unicode-bidi: isolate; user-select: none;"
         id="button-select-email"
-        title={username && domain
-          ? `${String(username).trim()}@${String(domain).trim()}\n${$t('address.tooltipClickOpen')}\n${$t('address.tooltipDoubleTapCopy')}`
-          : (selectedEmail || '').replace(/\s+@/g, '@').replace(/@\s+/g, '@')}
       >
-        <span class="font-medium text-sm text-md-on-surface truncate min-w-0 select-none pointer-events-none" style="user-select:none;-webkit-user-select:none;">{username}</span>
+        <button
+          type="button"
+          data-address-trigger
+          class="md-action rounded-sm min-w-0 min-h-6 flex flex-1 items-center gap-0 text-start cursor-pointer overflow-hidden"
+          aria-label={`${$t('address.openAddressList')}: ${selectedEmail}`}
+          aria-haspopup="dialog"
+          aria-expanded={dropdownOpen}
+          title={username && domain
+            ? `${String(username).trim()}@${String(domain).trim()}\n${$t('address.tooltipClickOpen')}\n${$t('address.tooltipDoubleTapCopy')}`
+            : (selectedEmail || '').replace(/\s+@/g, '@').replace(/@\s+/g, '@')}
+          onclick={(e) => { e.stopPropagation(); handleSingleClick(e); }}
+        >
+          <span bind:this={addressTextBox} class="relative flex w-full min-w-0 font-medium text-sm text-md-on-surface select-none pointer-events-none">
+            <span bind:this={naturalAddressText} aria-hidden="true" class="invisible absolute start-0 top-0 w-max whitespace-nowrap">{isMultiDomain ? username : `${username}@${domain}`}</span>
+            {#if addressFits || isMultiDomain}
+              <span class="truncate">{isMultiDomain ? username : `${username}@${domain}`}</span>
+            {:else}
+              <span class="min-w-0 truncate">{username}</span>
+              <span class="min-w-0 truncate">@{domain}</span>
+            {/if}
+          </span>
+        </button>
         {#if isMultiDomain}
-          <span
+          <button
+            type="button"
             class="inline-flex items-center gap-1 pe-1 py-0.5 text-xs font-medium rounded-md bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 transition-colors cursor-pointer overflow-hidden min-w-[calc(5ch+1.5rem)] select-none"
             style="direction: ltr;"
             title={(multiDomainList || []).map((d) => `@${d}`).join('\n') || $t('address.cycleDomain')}
             onclick={(e) => { e.stopPropagation(); cycleDomain(); }}
-            onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); cycleDomain(); } }}
-            role="button"
-            tabindex="0"
             aria-label={$t('address.cycleDomain')}
           >
             <span class="truncate flex-1 min-w-0 select-none">@{domain}</span>
             <Icon name="globe" class="w-3 h-3 shrink-0" />
-          </span>
-        {:else}
-          <span class="font-medium text-sm text-md-on-surface shrink-0 select-none pointer-events-none">@{domain}</span>
+          </button>
         {/if}
       </div>
 
@@ -904,7 +941,7 @@ async function cycleDomain() {
       <!-- Next button -->
       <button
         id="button-next-address"
-        class="shrink-0 w-5 h-5 flex items-center justify-center rounded text-md-primary hover:text-md-primary/80 transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
+        class="shrink-0 w-6 h-6 flex items-center justify-center rounded text-md-primary hover:text-md-primary/80 transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
         onclick={(e) => { e.stopPropagation(); goToNext(); }}
         disabled={currentIndexInStatus >= currentStatusAddresses.length - 1}
         aria-label={$t('address.nextAddress')}
@@ -919,10 +956,12 @@ async function cycleDomain() {
       <!-- Dropdown chevron -->
       <button
         id="button-open-dropdown"
-        class="shrink-0 p-0.5 text-md-primary hover:text-md-primary/80 transition-colors"
+        class="shrink-0 w-6 h-6 flex items-center justify-center text-md-primary hover:text-md-primary/80 transition-colors"
         onclick={(e) => { e.stopPropagation(); onDropdownOpenChange(!dropdownOpen); }}
         oncontextmenu={openAddressMenu}
         aria-label={$t('address.openAddressList')}
+        aria-haspopup="dialog"
+        aria-expanded={dropdownOpen}
       >
         <Icon name="chevronDown" class="w-4 h-4" />
       </button>
@@ -1024,92 +1063,34 @@ async function cycleDomain() {
     {/if}
   </div>
 
-  <!-- Notifications bell -->
-  <div class="relative shrink-0">
-    <button
-      id="button-account-notifications"
-      class="relative w-8 h-8 flex items-center justify-center rounded-full border-0 shrink-0 transition-colors {notificationsEnabled ? 'bg-md-warning/20 hover:bg-md-warning/30 active:bg-md-warning/40' : 'bg-md-surface-variant/40 hover:bg-md-surface-variant active:bg-md-surface-variant/80'} {snoozeUntil > Date.now() ? 'ring-1 ring-md-primary/40' : ''}"
-      aria-label={notificationsEnabled ? $t('inbox.disableNotifications') : $t('inbox.enableNotifications')}
-      title={notificationsEnabled ? $t('inbox.disableNotifications') : $t('inbox.enableNotifications')}
-      oncontextmenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        notifSnoozeOpen = !notifSnoozeOpen;
-        void loadSnooze();
-      }}
-      onclick={(e) => {
-        e.stopPropagation();
-        onToggleNotifications();
-      }}
-    >
-      <Icon name={notificationsEnabled ? 'notifications' : 'notificationsOff'} class="w-4 h-4 {notificationsEnabled ? 'text-md-warning' : 'text-md-on-surface/50'}" />
-    </button>
-    {#if notifSnoozeOpen}
-      <button type="button" class="fixed inset-0 {PORTAL_Z_CLASS.accountSelector} cursor-default bg-transparent" aria-label={$t('common.close')} onclick={() => (notifSnoozeOpen = false)}></button>
-      <div use:anchoredFlyout={{ placement: 'bottom-end', onClose: () => { notifSnoozeOpen = false; } }} class="absolute top-full end-0 mt-1 {PORTAL_Z_CLASS.menu} min-w-[292px] max-w-[min(340px,90vw)] rounded-xl border border-md-outline-variant bg-md-surface-container {ELEVATION.level2} overflow-hidden p-2" role="menu">
-        <div class="px-1 py-1 text-sm font-semibold text-md-on-surface">{$t('inbox.snoozeNotifications')}</div>
-        <p class="px-1 pb-2 text-xs text-md-on-surface/40 truncate max-w-full" style="direction:ltr">{selectedEmail}</p>
+  <button
+    type="button"
+    id="button-mailbox-create-address"
+    class="md-action size-8 shrink-0 rounded-full grid place-items-center bg-md-primary text-md-on-primary"
+    aria-label={$t('address.newMailAddress')}
+    title={$t('address.newMailAddress')}
+    aria-haspopup="menu"
+    aria-expanded={providerMenuPoint !== null}
+    oncontextmenu={openProviderMenu}
+    onkeydown={(event) => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) openProviderMenu(event); }}
+    onclick={(event) => { event.stopPropagation(); onCreateAddress(); }}
+  ><Icon name="add" class="size-4" /></button>
 
-        <div class="grid grid-cols-4 rounded-xl border border-md-outline-variant/50 overflow-hidden" role="group" aria-label={$t('inbox.snoozeNotifications')}>
-          <button
-            type="button"
-            class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors {selectedSnoozeOption === '5m' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-            role="menuitemradio"
-            aria-checked={selectedSnoozeOption === '5m'}
-            onclick={() => { selectedSnoozeOption = '5m'; void applyBellSnooze(5 * 60 * 1000); }}
-          >{$t('inbox.snooze5m')}</button>
-          <button
-            type="button"
-            class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption === '30m' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-            role="menuitemradio"
-            aria-checked={selectedSnoozeOption === '30m'}
-            onclick={() => { selectedSnoozeOption = '30m'; void applyBellSnooze(30 * 60 * 1000); }}
-          >{$t('inbox.snooze30m')}</button>
-          <button
-            type="button"
-            class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption === '1d' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-            role="menuitemradio"
-            aria-checked={selectedSnoozeOption === '1d'}
-            onclick={() => { selectedSnoozeOption = '1d'; void applyBellSnooze(24 * 60 * 60 * 1000); }}
-          >{$t('inbox.snooze1d')}</button>
-          <button
-            type="button"
-            class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption === 'custom' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-            role="menuitemradio"
-            aria-checked={selectedSnoozeOption === 'custom'}
-            aria-expanded={selectedSnoozeOption === 'custom'}
-            onclick={() => (selectedSnoozeOption = 'custom')}
-          >{$t('inbox.snoozeCustom')}</button>
-        </div>
-
-        {#if selectedSnoozeOption === 'custom'}
-          <div class="mt-2 rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low p-2.5" role="group" aria-label={$t('inbox.snoozeCustom')}>
-            <div class="grid grid-cols-3 gap-2">
-              <label class="min-w-0 text-sm text-md-on-surface-variant">
-                <span class="block mb-1 truncate">{$t('inbox.snoozeUnitMin')}</span>
-                <input type="number" min="0" max="999" bind:value={snoozeCustomMin} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomMin')} />
-              </label>
-              <label class="min-w-0 text-sm text-md-on-surface-variant">
-                <span class="block mb-1 truncate">{$t('inbox.snoozeUnitHrs')}</span>
-                <input type="number" min="0" max="999" bind:value={snoozeCustomHrs} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomHrs')} />
-              </label>
-              <label class="min-w-0 text-sm text-md-on-surface-variant">
-                <span class="block mb-1 truncate">{$t('inbox.snoozeUnitDays')}</span>
-                <input type="number" min="0" max="365" bind:value={snoozeCustomDays} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomDays')} />
-              </label>
-            </div>
-            <Btn variant="primary" size="sm" class="w-full mt-2" role="menuitem" onclick={() => void applyCustomSnooze()}>{$t('common.apply')}</Btn>
-          </div>
-        {/if}
-
-        {#if snoozeUntil > Date.now()}
-          <div class="border-t border-md-outline-variant/40 mt-2 pt-1"></div>
-          <button type="button" class="w-full text-start px-2 min-h-10 rounded-lg text-sm font-medium text-md-primary hover:bg-md-surface-variant active:brightness-95 transition-colors" role="menuitem" onclick={() => { selectedSnoozeOption = null; void clearBellSnooze(); }}>{$t('inbox.clearSnooze')}</button>
-        {/if}
-      </div>
-    {/if}
-  </div>
 </div>
+
+{#if providerMenuPoint}
+  {#await import('@/ui/components/composites/ProviderCreateMenu.svelte') then { default: ProviderCreateMenu }}
+    <ProviderCreateMenu
+      open
+      x={providerMenuPoint.x}
+      y={providerMenuPoint.y}
+      {providerInstances}
+      {onOpenProviderSettings}
+      onClose={closeProviderMenu}
+      onPick={(provider, instanceId) => void pickProvider(provider, instanceId)}
+    />
+  {/await}
+{/if}
 
 <!-- Extracted Overlay Dialog Component -->
 <AddressSelectorOverlay
@@ -1128,6 +1109,7 @@ async function cycleDomain() {
   {onUnarchiveAddress}
   {onRemoveAddress}
   {onRestoreAddress}
+  {onAddressDrop}
   {onTagAddress}
   {onManageTags}
   {onMarkAllRead}

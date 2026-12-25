@@ -100,7 +100,11 @@ export function mountSitePrivacyControls(): () => void {
     checkbox.type = 'checkbox';
     checkbox.style.cssText =
       'width:16px;height:16px;accent-color:var(--md-primary,#6750a4);cursor:pointer;flex:none;';
-    checkbox.addEventListener('change', async () => {
+    checkbox.addEventListener('change', async (event) => {
+      if (!event.isTrusted) {
+        await refresh();
+        return;
+      }
       if (busy) {
         await refresh();
         return;
@@ -136,7 +140,8 @@ export function mountSitePrivacyControls(): () => void {
     controls.push(checkbox);
   }
 
-  trigger.addEventListener('click', () => {
+  trigger.addEventListener('click', (event) => {
+    if (!event.isTrusted) return;
     const open = panel.hidden;
     panel.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));

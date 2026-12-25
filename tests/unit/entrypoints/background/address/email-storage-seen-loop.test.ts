@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -128,6 +129,39 @@ beforeEach(() => {
 });
 
 describe('seen-email dedup in storeNewMessages', () => {
+  test('a duplicate poll upgrades legacy display data once without replaying new-mail side effects', async () => {
+    const key = storedEmailsByAddressKey('inbox-1');
+    const original = email('legacy-display', {
+      body_plain: `${'保留完整内容 🌍 '.repeat(1000)}last-search-needle`,
+    });
+    store.emailStorageAddressIndex = { 'inbox-1': 'a@test.com' };
+    store[key] = [original];
+    store.seenEmailIds = { 'a@test.com': [original.id] };
+    await storeNewMessages('a@test.com', [original]);
+    const [saved] = await readTestMailbox(store, key);
+    const { displayEvidence, ...unchanged } = saved;
+    expect(unchanged).toEqual(original);
+    expect(displayEvidence?.bodyEncoding).toBe('deflate-base64');
+    expect(notificationCalls).toBe(0);
+    expect(sentMessages.filter((message) => message.type === 'fillOTP')).toHaveLength(0);
+    const writes = storageSetCalls.length;
+    await storeNewMessages('a@test.com', [original]);
+    expect(storageSetCalls.length).toBe(writes);
+    expect((await readTestMailbox(store, key)).map((message) => message.id)).toEqual([original.id]);
+  });
+
+  test('optional display migration failure preserves legacy mail without retention cleanup', async () => {
+    const key = storedEmailsByAddressKey('inbox-1');
+    const original = email('quota-display', { body_plain: 'Original text '.repeat(1000) });
+    store.emailStorageAddressIndex = { 'inbox-1': 'a@test.com' };
+    store[key] = [original];
+    store.seenEmailIds = { 'a@test.com': [original.id] };
+    failedBagWritesRemaining = 20;
+    await storeNewMessages('a@test.com', [original]);
+    expect(await readTestMailbox(store, key)).toEqual([original]);
+    expect(notificationCalls).toBe(0);
+  });
+
   test('evicted mail is never re-stored, re-notified, or re-broadcast', async () => {
     // Mail "evicted": not in the bag anymore (retention/cap dropped it) but the
     // durable seen set still remembers it - exactly what the provider list
@@ -160,8 +194,11 @@ describe('seen-email dedup in storeNewMessages', () => {
     const fresh = email('new-1', { otp: '654321', body_plain: 'Your verification code: 654321' });
     await storeNewMessages('a@test.com', [fresh]);
 
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(stored?.map((e) => e.id)).toEqual(['new-1']);
+    // Ingest stamps the verdict so display can skip re-classifying it.
+    const { EMAIL_CODE_CLASSIFIER_VERSION } = await import('@/utils/otp/email-code-evidence.js');
+    expect(stored?.[0].classificationVersion).toBe(EMAIL_CODE_CLASSIFIER_VERSION);
 
     expect(notificationCalls).toBe(1);
     const otpBroadcasts = sentMessages.filter((m) => m.type === 'fillOTP');
@@ -195,15 +232,76 @@ describe('seen-email dedup in storeNewMessages', () => {
     const retryWrite = storageSetCalls.find((items) => bagKey in items);
     expect(retryWrite).toBeDefined();
     expect(retryWrite).toHaveProperty('seenEmailIds');
-    expect((store[bagKey] as Email[]).map((message) => message.id)).toEqual(['retry-1']);
+    expect((await readTestMailbox(store, bagKey)).map((message) => message.id)).toEqual([
+      'retry-1',
+    ]);
     expect((store.seenEmailIds as Record<string, string[]>)['a@test.com']).toContain('retry-1');
+  });
+
+  test('a 101st email preserves mail older than two days and writes only the new body', async () => {
+    const now = Date.now();
+    const initial = Array.from({ length: 100 }, (_, i) =>
+      email(`kept-${i}`, {
+        received_at: now - i * 30 * 60 * 1000,
+        body_plain: 'Evidence text '.repeat(1024),
+      })
+    );
+    await storeNewMessages('a@test.com', initial);
+    storageSetCalls.length = 0;
+    await storeNewMessages('a@test.com', [email('arrival', { received_at: now + 1 })]);
+    const bagKey = storedEmailsByAddressKey('inbox-1');
+    const mailWrites = storageSetCalls.filter(
+      (items) =>
+        bagKey in items || Object.keys(items).some((key) => key.startsWith('emailRecord_v2_'))
+    );
+    const recordKeys = mailWrites
+      .flatMap(Object.keys)
+      .filter((key) => key.startsWith('emailRecord_v2_'));
+    expect(recordKeys).toHaveLength(1);
+    const publication = mailWrites.find((items) => bagKey in items);
+    expect(publication).toHaveProperty('seenEmailIds');
+    expect(publication).toHaveProperty('emailStorageMetadata');
+    const actual = await readTestMailbox(store, bagKey);
+    expect(actual.map((message) => message.id)).toEqual([
+      'arrival',
+      ...initial.map((message) => message.id),
+    ]);
+    expect(
+      (store.emailStorageMetadata as Record<string, { messageCount: number }>)['inbox-1']
+        .messageCount
+    ).toBe(101);
+    const writtenBytes = mailWrites.reduce(
+      (sum, items) => sum + new TextEncoder().encode(JSON.stringify(items)).length,
+      0
+    );
+    expect(writtenBytes).toBeLessThan(
+      new TextEncoder().encode(JSON.stringify(initial)).length / 10
+    );
+  });
+
+  test('a full mailbox retains committed mail and retries an uncommitted arrival later', async () => {
+    const key = storedEmailsByAddressKey('inbox-1');
+    const retained = Array.from({ length: 25 }, (_, i) => email(`retained-${i}`));
+    await storeNewMessages('a@test.com', retained);
+    const committed = await readTestMailbox(store, key);
+    const seen = structuredClone(store.seenEmailIds);
+    const notifications = notificationCalls;
+    failedBagWritesRemaining = 20;
+    const arrival = email('pending');
+    await expect(storeNewMessages('a@test.com', [arrival])).rejects.toThrow();
+    expect(await readTestMailbox(store, key)).toEqual(committed);
+    expect(store.seenEmailIds).toEqual(seen);
+    expect(notificationCalls).toBe(notifications);
+    failedBagWritesRemaining = 0;
+    await storeNewMessages('a@test.com', [arrival]);
+    expect(await readTestMailbox(store, key)).toHaveLength(retained.length + 1);
   });
 
   test('unlabelled code remains manually available without OTP broadcast or cache', async () => {
     await storeNewMessages('a@test.com', [
       email('uncertain', { otp: '654321', body_plain: '654321' }),
     ]);
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(stored[0]).toMatchObject({ otp: null, otpCandidate: '654321', isOtp: false });
     expect(sentMessages.filter((message) => message.type === 'fillOTP')).toHaveLength(0);
     expect(store.latestOtp).toBeUndefined();
@@ -213,7 +311,7 @@ describe('seen-email dedup in storeNewMessages', () => {
     await storeNewMessages('a@test.com', [
       email('coupon', { subject: 'Reminder', otp: 'SAVE20', body_plain: 'Coupon code: SAVE20' }),
     ]);
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(stored[0]).toMatchObject({
       otp: null,
       otpCandidate: null,
@@ -233,7 +331,7 @@ describe('seen-email dedup in storeNewMessages', () => {
 
     await storeNewMessages('a@test.com', [email('m1', { otp: '111111' }), email('m3')]);
 
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(stored?.map((e) => e.id).sort()).toEqual(['m2', 'm3']);
     expect(notificationCalls).toBe(1); // only m3
     expect((store.analytics as { emailsReceived: number }).emailsReceived).toBe(1);

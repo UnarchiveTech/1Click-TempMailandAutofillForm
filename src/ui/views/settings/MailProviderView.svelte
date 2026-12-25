@@ -28,6 +28,7 @@ import { logError } from '@/utils/logger.js';
 import { BLOCKED_TEMP_MAIL_SITES } from '@/utils/provider/blocked-temp-mail-sites.js';
 import {
   getDisabledInstances,
+  getProviderInstancesWithCustom,
   setDisabledInstances,
   toggleDisabledInstance,
 } from '@/utils/provider/instance-manager.js';
@@ -37,6 +38,7 @@ import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import { isUndoCurrent, markAddressMutation } from '@/utils/storage/undo-generation.js';
 import { formatMilliseconds, timeAgo } from '@/utils/time/time-format.js';
 import type { Address, EmailPreviewMode, ProviderInstance } from '@/utils/types.js';
+import { horizontalRowScroll } from '@/utils/ui/horizontal-row-scroll.js';
 import { PORTAL_Z } from '@/utils/ui/portal-layers.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import { toastStore } from '@/utils/ui/toastStore.js';
@@ -62,7 +64,7 @@ let {
   onSetAutoRefreshInterval = undefined as ((v: number) => void) | undefined,
   onSetEmailPreviewMode = undefined as ((v: EmailPreviewMode) => void) | undefined,
   onSetProviderInstance = (_id: string) => {},
-  onAddCustomInstance = (_name: string, _url: string) => {},
+  onAddCustomInstance = () => undefined,
   onLoadProviderInstances = async () => {},
   onSetDefaultDomain = undefined as ((v: string) => void) | undefined,
   onSaveSettings = () => {},
@@ -88,20 +90,33 @@ let {
   onSetAutoRefreshInterval?: (v: number) => void;
   onSetEmailPreviewMode?: (v: EmailPreviewMode) => void;
   onSetProviderInstance?: (id: string) => void;
-  onAddCustomInstance?: (name: string, url: string) => void;
+  onAddCustomInstance?: (
+    name: string,
+    url: string,
+    edit?: { provider: string; instanceId: string }
+  ) => undefined | Promise<boolean | undefined>;
   onLoadProviderInstances?: () => void | Promise<void>;
   onSetDefaultDomain?: (v: string) => void;
   onSaveSettings?: () => void;
   onNavigateTo?: (view: View) => void;
 } = $props();
 
-let allProviders = $derived.by((): ProviderConfig[] => getAllProviderConfigs());
-let activeTabProviderId = $state<string>('tempmail.lol');
-$effect(() => {
-  if (selectedProvider) {
-    activeTabProviderId = selectedProvider;
+let selectedConfig = $derived(loadProviderConfig(selectedProvider));
+const selectedCheckedAt = $derived.by(() =>
+  Math.max(
+    checkedAt[selectedProvider] || 0,
+    ...providerInstances.map((instance) => checkedAt[instance.id] || 0)
+  )
+);
+const selectedWebsite = $derived.by(() => {
+  try {
+    const url = new URL(selectedConfig.websiteUrl || '');
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+  } catch {
+    return '';
   }
 });
+let allProviders = $derived.by((): ProviderConfig[] => getAllProviderConfigs());
 // Provider select moved to the shared <Dropdown> primitive. Ping latency is
 // embedded in the label so it stays visible on the collapsed trigger too
 // (matches the old button which showed ping inline for the selected provider).
@@ -117,9 +132,14 @@ let providerOptions = $derived(
   })
 );
 let showCustomInstanceForm = $state(false);
+let editingInstance = $state<{ provider: string; instanceId: string }>();
+let removal = $state<{ provider: string; instance: ProviderInstance }>();
+let instanceSaving = $state(false);
 let customInstanceName = $state('');
 let customInstanceUrl = $state('');
 let pinging = $state(false);
+let checkedAt = $state<Record<string, number>>({});
+let checkingIds = $state<Set<string>>(new Set());
 let providerPingResults = $state(new Map<string, Map<string, number | 'timeout'>>());
 /** Disabled (blacklist) instance ids for the active provider - checkbox pool. */
 let disabledInstances = $state<Set<string>>(new Set());
@@ -139,21 +159,42 @@ $effect(() => {
   void selectedProviderInstance;
 });
 
+async function checkProvider(providerId: string, instance?: ProviderInstance) {
+  const config = loadProviderConfig(providerId);
+  const instances = instance ? [instance] : await getProviderInstancesWithCustom(providerId);
+  const ids = instances.length ? instances.map((item) => item.id) : [providerId];
+  if (ids.some((id) => checkingIds.has(id))) return;
+  checkingIds = new Set([...checkingIds, ...ids]);
+  try {
+    PingService.clearProviderPingCache(ids);
+    const results = await PingService.probeProviderInstances(config, instances);
+    const next = new Map(providerPingResults);
+    const merged = new Map(next.get(providerId) ?? []);
+    for (const [id, result] of results) {
+      merged.set(id, result.ping);
+      checkedAt = { ...checkedAt, [id]: Date.now() };
+    }
+    next.set(providerId, merged);
+    providerPingResults = next;
+  } catch (error) {
+    logError('Provider check failed', error);
+    toastStore.error($t('toasts.operationFailed'));
+  } finally {
+    const next = new Set(checkingIds);
+    for (const id of ids) next.delete(id);
+    checkingIds = next;
+  }
+}
+
 async function pingAllProviders() {
   if (pinging) return;
   pinging = true;
-  const results = new Map<string, Map<string, number | 'timeout'>>();
-  for (const provider of allProviders) {
-    const config = loadProviderConfig(provider.id);
-    const pingResults = await PingService.pingProviderInstances(
-      config,
-      config.multiInstance?.enabled && providerInstances.length > 0 ? providerInstances : []
-    );
-    results.set(provider.id, pingResults);
+  try {
+    await Promise.all(allProviders.map((provider) => checkProvider(provider.id)));
+    await loadProviderHealth();
+  } finally {
+    pinging = false;
   }
-  providerPingResults = results;
-  await loadProviderHealth();
-  pinging = false;
 }
 
 function getPingDot(ping: number | 'timeout'): string {
@@ -238,6 +279,7 @@ async function loadLastInstanceFailover() {
 }
 
 async function handleProviderChange(provider: string) {
+  hideCustomInstanceForm();
   await writeWithRetry({ selectedProvider: provider });
   await browser.runtime.sendMessage({ type: 'setProvider', provider });
   onProviderChange(provider);
@@ -248,23 +290,81 @@ async function handleProviderChange(provider: string) {
 }
 
 function showAddCustomInstance() {
+  editingInstance = undefined;
   showCustomInstanceForm = true;
   customInstanceName = '';
   customInstanceUrl = '';
 }
 
 function hideCustomInstanceForm() {
+  editingInstance = undefined;
   showCustomInstanceForm = false;
   customInstanceName = '';
   customInstanceUrl = '';
 }
 
-function saveCustomInstance() {
+function editInstance(instance: ProviderInstance) {
+  editingInstance = { provider: selectedProvider, instanceId: instance.id };
+  customInstanceName = instance.displayName;
+  customInstanceUrl = instance.apiUrl;
+  showCustomInstanceForm = true;
+}
+
+async function saveCustomInstance() {
   const name = customInstanceName.trim();
   const url = customInstanceUrl.trim();
-  if (!name || !url) return;
-  onAddCustomInstance(name, url);
-  hideCustomInstanceForm();
+  if (!name || !url || instanceSaving) return;
+  const editedId = editingInstance?.instanceId;
+  instanceSaving = true;
+  try {
+    if (await onAddCustomInstance(name, url, editingInstance)) {
+      if (editedId) {
+        const next = { ...checkedAt };
+        delete next[editedId];
+        checkedAt = next;
+        const results = new Map(providerPingResults.get(selectedProvider));
+        results.delete(editedId);
+        providerPingResults = new Map(providerPingResults).set(selectedProvider, results);
+      }
+      hideCustomInstanceForm();
+    }
+  } catch (error) {
+    logError('Custom instance save failed', error);
+    toastStore.error($t('toasts.operationFailed'));
+  } finally {
+    instanceSaving = false;
+  }
+}
+
+async function removeInstance() {
+  if (!removal || instanceSaving) return;
+  instanceSaving = true;
+  try {
+    const { provider, instance } = removal;
+    const result = await browser.runtime.sendMessage({
+      type: 'removeCustomInstance',
+      provider,
+      instanceId: instance.id,
+    });
+    if (!result?.success) {
+      toastStore.error(
+        $t(
+          result?.error === 'mailProvider.minOneInstance'
+            ? 'mailProvider.minOneInstance'
+            : 'toasts.operationFailed'
+        )
+      );
+      return;
+    }
+    removal = undefined;
+    await onLoadProviderInstances();
+    await loadDisabledInstances();
+  } catch (error) {
+    logError('Custom instance removal failed', error);
+    toastStore.error($t('toasts.operationFailed'));
+  } finally {
+    instanceSaving = false;
+  }
 }
 
 // Domain override state - username -> effective domain string
@@ -539,7 +639,7 @@ async function applyDomainSwitch() {
       const prev = (await browser.storage.local.get([key])) as Record<string, number | undefined>;
       if (typeof prev[key] === 'number') undoSnapshot[key] = prev[key] as number;
       else undoSnapshot[key] = 0;
-      storageUpdates[key] = pendingIndex >= 0 ? pendingIndex : 0;
+      storageUpdates[key] = Math.max(pendingIndex, 0);
     }
     if (Object.keys(storageUpdates).length > 0) {
       await writeWithRetry(storageUpdates);
@@ -603,11 +703,13 @@ async function applyDomainSwitch() {
       <p class="text-xs text-md-on-surface/50">{$t('mailProvider.subtitle')}</p>
     </div>
     <button
-      class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-md-secondary-container active:bg-md-secondary-container-pressed transition-colors"
-      onclick={() => { providerPingResults = new Map(); pingAllProviders(); }}
+      class="min-h-10 px-3 flex items-center justify-center gap-1 rounded-xl md-action text-md-primary"
+      disabled={pinging}
+      onclick={() => { void pingAllProviders(); }}
       aria-label={$t('mailProvider.rep')}
     >
-      <Icon name="refresh" class="w-4 h-4" />
+      <Icon name="refresh" class="w-4 h-4 {pinging ? 'animate-spin' : ''}" />
+      <span class="ui-label">{$t('mailProvider.rep')}</span>
     </button>
   </div>
 
@@ -623,6 +725,7 @@ async function applyDomainSwitch() {
         <div class="text-xs font-medium text-md-on-surface/60">{$t('mailProvider.title')}</div>
         <Dropdown
           variant="outlined"
+          disabled={instanceSaving}
           value={selectedProvider}
           ariaLabel={$t('mailProvider.selectMailProvider')}
           options={providerOptions}
@@ -630,21 +733,32 @@ async function applyDomainSwitch() {
         />
       </div>
 
-      <!-- Programmatic Provider Tabs Row -->
-      <div class="flex items-center gap-1 overflow-x-auto py-1 scrollbar-none border-b border-md-outline-variant/20 mb-1">
-        {#each allProviders as provider (provider.id)}
-          {@const isActiveTab = activeTabProviderId === provider.id}
-          <button
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors {isActiveTab ? 'bg-md-primary text-md-on-primary shadow-xs' : 'bg-md-surface-variant/40 text-md-on-surface/70 hover:bg-md-surface-variant active:brightness-95'}"
-            onclick={() => activeTabProviderId = provider.id}
-          >
-            {provider.displayName}
-            {#if provider.id === selectedProvider}
-              <span class="ms-1 text-label-sm opacity-80" title={$t('common.active')}>★</span>
-            {/if}
-          </button>
-        {/each}
+
+
+      <div class="provider-overview rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="ui-label text-md-on-surface">{selectedConfig.displayName}</p>
+            <p class="ui-support text-md-on-surface-variant">
+              {#if selectedCheckedAt}{$t('mailProvider.checkedAt', { values: { time: new Date(selectedCheckedAt).toLocaleTimeString() } })}
+              {:else}{$t('mailProvider.checkHint')}{/if}
+            </p>
+          </div>
+          <Btn variant="secondary" size="sm" disabled={checkingIds.size > 0} onclick={() => void checkProvider(selectedProvider)}>{$t('mailProvider.checkSelected')}</Btn>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          {#if selectedConfig.customEmail?.supported}<Badge size="sm" variant="neutral" label={$t('inbox.customEmail')} />{/if}
+          {#if selectedConfig.expiry?.renewable}<Badge size="sm" variant="neutral" label={$t('address.autoRenew')} />{/if}
+          {#if selectedConfig.multiDomain?.enabled}<Badge size="sm" variant="neutral" label={$t('mailProvider.defaultDomain')} />{/if}
+          {#if selectedConfig.multiInstance?.enabled}<Badge size="sm" variant="neutral" label={$t('mailProvider.instance')} />{/if}
+        </div>
+        <details>
+          <summary class="ui-label cursor-pointer text-md-primary">{$t('mailProvider.providerDetails')}</summary>
+          <div class="mt-2 space-y-1 ui-support text-md-on-surface-variant break-all">
+            <p>{selectedConfig.apiUrl}</p>
+            {#if selectedWebsite}<a class="text-md-primary underline" href={selectedWebsite} target="_blank" rel="noopener noreferrer">{selectedWebsite}</a>{/if}
+          </div>
+        </details>
       </div>
 
       <!-- Instance Selection: checkbox pool - only ticked instances are used for generation -->
@@ -664,6 +778,7 @@ async function applyDomainSwitch() {
               {@const enabled = !disabledInstances.has(instance.id)}
               {@const pingResults = providerPingResults.get(selectedProvider)}
               {@const instancePing = pingResults?.get(instance.id)}
+              <div use:horizontalRowScroll={instance.isCustom && !instanceSaving ? { delete: () => { removal = { provider: selectedProvider, instance }; } } : null}>
               <button
                 type="button"
                 role="checkbox"
@@ -675,15 +790,22 @@ async function applyDomainSwitch() {
                   name={enabled ? 'checkBox' : 'checkBoxOutlineBlank'}
                   class="w-4 h-4 shrink-0 {enabled ? 'text-md-primary' : 'text-md-on-surface/25'}"
                 />
-                <span class="flex-1 min-w-0 truncate text-md-on-surface">
-                  {instance.displayName}{instance.isCustom ? $t('mailProvider.instanceCustom') : ''}
-                </span>
+                <span class="flex-1 min-w-0 text-md-on-surface"><span class="block">{instance.displayName}{instance.isCustom ? $t('mailProvider.instanceCustom') : ''}</span><span class="block ui-support text-md-on-surface-variant break-all" dir="ltr">{instance.apiUrl}</span></span>
                 {#if instancePing !== undefined && instancePing !== null}
                   <span class="text-xs text-md-on-surface/50 shrink-0">{getPingDot(instancePing)} {formatPing(instancePing)}</span>
                 {:else}
                   <span class="text-xs text-md-on-surface/50 shrink-0">⏳</span>
                 {/if}
               </button>
+              <div class="flex flex-wrap justify-end gap-2 items-center">
+                {#if checkedAt[instance.id]}<span class="ui-support text-md-on-surface-variant">{$t('mailProvider.checkedAt', { values: { time: new Date(checkedAt[instance.id]).toLocaleTimeString() } })}</span>{/if}
+                {#if instance.isCustom}
+                  <Btn variant="ghost" size="sm" disabled={instanceSaving} onclick={() => editInstance(instance)}>{$t('common.edit')}</Btn>
+                  <Btn variant="ghost" size="sm" disabled={instanceSaving} onclick={() => { removal = { provider: selectedProvider, instance }; }} >{$t('common.remove')}</Btn>
+                {/if}
+                <Btn variant="ghost" size="sm" disabled={checkingIds.has(instance.id)} onclick={() => void checkProvider(selectedProvider, instance)}>{$t('mailProvider.checkInstance')}</Btn>
+              </div>
+              </div>
             {/each}
           </div>
         </div>
@@ -696,16 +818,16 @@ async function applyDomainSwitch() {
           <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3">
             <div>
               <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">{$t('mailProvider.instanceName')}</div>
-              <InputField placeholder={$t('mailProvider.instanceNamePlaceholder')} bind:value={customInstanceName} />
+              <InputField label={$t('mailProvider.instanceName')} placeholder={$t('mailProvider.instanceNamePlaceholder')} bind:value={customInstanceName} />
             </div>
             <div class="border-t border-md-outline-variant/30"></div>
             <div>
               <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">{$t('mailProvider.apiUrl')}</div>
-              <InputField type="url" placeholder={$t('mailProvider.apiUrlPlaceholder')} bind:value={customInstanceUrl} />
+              <InputField type="url" label={$t('mailProvider.apiUrl')} placeholder={$t('mailProvider.apiUrlPlaceholder')} bind:value={customInstanceUrl} />
             </div>
             <div class="flex flex-nowrap gap-3" use:responsiveButtonLayout data-action-tier="S">
-              <Btn variant="primary" size="md" class="flex-1" onclick={saveCustomInstance}>{$t('common.save')}</Btn>
-              <Btn variant="secondary" size="md" class="flex-1" onclick={hideCustomInstanceForm}>{$t('common.cancel')}</Btn>
+              <Btn variant="primary" size="md" class="flex-1" disabled={instanceSaving} onclick={() => void saveCustomInstance()}>{$t('common.save')}</Btn>
+              <Btn variant="secondary" size="md" class="flex-1" disabled={instanceSaving} onclick={hideCustomInstanceForm}>{$t('common.cancel')}</Btn>
             </div>
           </div>
         {/if}
@@ -753,7 +875,8 @@ async function applyDomainSwitch() {
         <Icon name="shield" class="w-4 h-4 text-md-primary" />
         <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('mailProvider.blockedSitesTitle')}</span>
       </div>
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2">
+      <details class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2">
+        <summary class="ui-label cursor-pointer">{$t('mailProvider.blockedSitesTitle')}</summary>
         <p class="text-xs text-md-on-surface/60 leading-relaxed">
           {$t('mailProvider.blockedSitesDescription')}
         </p>
@@ -769,7 +892,7 @@ async function applyDomainSwitch() {
         <p class="ui-support text-md-on-surface-variant">
           {$t('mailProvider.blockedSitesNote')}
         </p>
-      </div>
+      </details>
     </section>
 
     <!-- Provider Health Dashboard -->
@@ -818,41 +941,14 @@ async function applyDomainSwitch() {
 
       <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2">
         <p class="text-xs text-md-on-surface/60">{$t('mailProvider.healthSubtitle')}</p>
-        <div class="space-y-1.5">
-          {#each providerHealth ?? [] as row (row.providerId)}
-            {@const h = row.health}
-            {@const hasData = h.createAttempts + h.fetchAttempts > 0}
-            {@const createRate = successRate(h.createAttempts, h.createSuccesses)}
-            {@const fetchRate = successRate(h.fetchAttempts, h.fetchSuccesses)}
-            {@const lat = avgLatency(h.createLatencyMs)}
-            <div class="flex items-center gap-3 bg-md-surface-variant/40 rounded-xl px-3 py-2">
-              <div class="flex-1 min-w-0">
-                <div class="text-sm font-medium text-md-on-surface truncate">{providerDisplayName(row.providerId)}</div>
-                <div class="text-xs text-md-on-surface/50 mt-0.5">
-                  {#if h.lastFailureAt}
-                    <span class="text-md-error">{timeAgo(h.lastFailureAt)}</span>
-                  {:else if !hasData}
-                    <span>{$t('mailProvider.healthNoData')}</span>
-                  {:else}
-                    <span class="text-md-success">✓</span>
-                  {/if}
-                </div>
-              </div>
-              {#if lat}
-                <span class="text-xs text-md-on-surface/70 shrink-0" title={$t('mailProvider.healthLatency')}>⏱ {lat}</span>
-              {/if}
-              {#if createRate}
-                <span class="text-xs text-md-on-surface/70 shrink-0" title={$t('mailProvider.healthCreateSuccess')}>↑ {createRate}</span>
-              {/if}
-              {#if fetchRate}
-                <span class="text-xs text-md-on-surface/70 shrink-0" title={$t('mailProvider.healthFetchSuccess')}>↓ {fetchRate}</span>
-              {/if}
-              <span class="text-sm font-bold shrink-0 {hasData ? healthScoreColor(row.score) : 'text-md-on-surface/40'}">{hasData ? row.score : '-'}</span>
-            </div>
-          {/each}
-        </div>
-        {#if providerHealth === null}
-          <div class="text-xs text-md-on-surface/50">{$t('mailProvider.healthNoData')}</div>
+        {@render healthRow(providerHealth?.find((row) => row.providerId === selectedProvider), selectedProvider)}
+        {#if providerHealth?.some((row) => row.providerId !== selectedProvider)}
+          <details class="space-y-2">
+            <summary class="cursor-pointer ui-label text-md-primary">{$t('mailProvider.compareProviders')}</summary>
+            {#each providerHealth.filter((row) => row.providerId !== selectedProvider) as row (row.providerId)}
+              {@render healthRow(row, row.providerId)}
+            {/each}
+          </details>
         {/if}
       </div>
     </section>
@@ -939,6 +1035,36 @@ async function applyDomainSwitch() {
     ></div>
   </div>
 </div>
+
+{#snippet healthRow(row: RankedProvider | undefined, providerId: string)}
+  {@const health = row?.health}
+  <article class="rounded-xl bg-md-surface-variant/40 p-3 space-y-2">
+    <h3 class="ui-label text-md-on-surface">{providerDisplayName(providerId)}</h3>
+    {#if row && health && health.createAttempts + health.fetchAttempts > 0}
+      <dl class="grid grid-cols-2 gap-2 ui-support text-md-on-surface-variant">
+        <div><dt>{$t('mailProvider.healthCreateSuccess')}</dt><dd>{successRate(health.createAttempts, health.createSuccesses) ?? '—'}</dd></div>
+        <div><dt>{$t('mailProvider.healthFetchSuccess')}</dt><dd>{successRate(health.fetchAttempts, health.fetchSuccesses) ?? '—'}</dd></div>
+        <div><dt>{$t('mailProvider.healthLatency')}</dt><dd>{avgLatency(health.createLatencyMs) ?? '—'}</dd></div>
+        <div><dt>{$t('mailProvider.providerScore')}</dt><dd class={healthScoreColor(row.score)}>{row.score}</dd></div>
+      </dl>
+      {#if health.lastFailureAt}
+        <p class="ui-support text-md-error">{$t('mailProvider.lastFailure', { values: { time: timeAgo(health.lastFailureAt) } })}</p>
+      {/if}
+    {:else}
+      <p class="ui-support text-md-on-surface-variant">{$t('mailProvider.healthNoData')}</p>
+    {/if}
+  </article>
+{/snippet}
+
+{#if removal}
+  <ModalDialog open title={$t('common.remove')} onClose={() => { if (!instanceSaving) removal = undefined; }}>
+    <p>{$t('mailProvider.removeInstanceConfirm', { values: { name: removal.instance.displayName } })}</p>
+    {#snippet footer()}
+      <Btn variant="secondary" disabled={instanceSaving} onclick={() => { removal = undefined; }}>{$t('common.cancel')}</Btn>
+      <Btn variant="dangerOutline" disabled={instanceSaving} onclick={() => void removeInstance()}>{$t('common.remove')}</Btn>
+    {/snippet}
+  </ModalDialog>
+{/if}
 
 <!-- Domain Switch Dialog -->
 {#if domainSwitchDialog}

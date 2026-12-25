@@ -110,12 +110,10 @@ describe('webmcpTool page-context gate', () => {
     });
   });
 
-  test('page-context senders on an opted-in host pass the gate', async () => {
+  test('old host-only consent cannot disclose inboxes without an explicit inbox binding', async () => {
     store.webmcpAccessList = ['example.com'];
     const resp = await callWebmcpTool({ tool: 'list_addresses', args: {} }, pageSender);
-    // Reached the tool: the empty address list proves the opt-in gate passed
-    // and listAddresses ran (a denial would return the opt-in error instead).
-    expect(resp).toEqual({ success: true, result: { count: 0, addresses: [] } });
+    expect(resp).toEqual({ success: false, error: expect.stringContaining('not approved') });
   });
 
   test('rejects a page-context sender whose tab URL yields no hostname', async () => {

@@ -1,0 +1,51 @@
+[
+  {
+    "view": "mailbox",
+    "left": "8px",
+    "right": "8px",
+    "bodyTop": "8px",
+    "headerTop": "8px"
+  },
+  {
+    "view": "addresses",
+    "left": "8px",
+    "right": "8px",
+    "bodyTop": "8px",
+    "headerTop": "8px"
+  },
+  {
+    "view": "autofill",
+    "left": "8px",
+    "right": "8px",
+    "bodyTop": null,
+    "headerTop": null
+  },
+  {
+    "view": "organize",
+    "left": "8px",
+    "right": "8px",
+    "bodyTop": "8px",
+    "headerTop": "8px"
+  },
+  {
+    "view": "automation",
+    "left": "8px",
+    "right": "8px",
+    "bodyTop": "8px",
+    "headerTop": "8px"
+  },
+  {
+    "view": "activity",
+    "left": "8px",
+    "right": "8px",
+    "bodyTop": null,
+    "headerTop": null
+  },
+  {
+    "view": "settings",
+    "left": "8px",
+    "right": "8px",
+    "bodyTop": null,
+    "headerTop": null
+  }
+]

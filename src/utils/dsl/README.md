@@ -217,11 +217,7 @@ Configuration for error detection:
 Everything is exported from the single module:
 
 ```typescript
-import {
-  buildRequest,
-  fetchEmails,
-  resolveTemplateValue,
-} from '@/utils/dsl/email-fetcher.js';
+import { buildRequest, fetchEmails, resolveTemplateValue } from '@/utils/dsl/email-fetcher.js';
 ```
 
 All configuration comes from `providers.jsonc`; nothing here is

@@ -6,22 +6,23 @@ import { extensionUrl } from './preview-harness';
 
 // Private backup files are supplied locally, never committed as test fixtures.
 // Keep provider/AI/WebDAV endpoints unreachable during this restore audit.
-test.use({ chromiumArgs: ['--host-resolver-rules=MAP * ~NOTFOUND'] });
+test.use({ chromiumArgs: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
+test.skip(!process.env.BACKUP_AUDIT_FILE, 'Set BACKUP_AUDIT_FILE to a local backup to audit.');
 
 test('local backup restores through the real import dialog', async ({ context, extensionId }) => {
-  test.skip(!process.env.BACKUP_AUDIT_FILE, 'Set BACKUP_AUDIT_FILE to a local backup to audit.');
   test.setTimeout(120_000);
   const file = path.resolve(process.env.BACKUP_AUDIT_FILE || '');
   const backup = JSON.parse(await readFile(file, 'utf8'));
   const page = await context.newPage();
   const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.name));
+  page.on('pageerror', (error) => errors.push(error.stack || error.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(extensionUrl(extensionId, 'app.html'));
   await page.evaluate(async () =>
     chrome.storage.local.set({ developerSettings: { enableLogging: true } })
   );
-  await page.reload();
+  // Do not abort the first boot's lazy imports with a setup-only reload.
+  // Firefox reports that cancelled module request as a page error.
   await page.getByRole('button', { name: en.backup.importTitle, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: en.backup.importTitle, exact: true });
   await expect(dialog).toBeVisible();
@@ -41,6 +42,16 @@ test('local backup restores through the real import dialog', async ({ context, e
     const storage = await chrome.storage.local.get(null);
     const addresses = storage.addresses || [];
     const index = storage.emailStorageAddressIndex || {};
+    const readMessages = (id: string) => {
+      const wire = storage[`storedEmailsByAddress_${encodeURIComponent(id)}`];
+      if (Array.isArray(wire)) return wire;
+      if (wire?.format !== 'email-records-v2') return [];
+      return wire.keys.map((key: string) => {
+        const message = storage[key];
+        if (!message) throw new Error('Imported mailbox record is missing');
+        return message;
+      });
+    };
     const recordDifferences = (name: 'identities' | 'loginInfo', excluded: string[]) => {
       const differences: Record<string, number> = {};
       for (const source of expected[name] || []) {
@@ -55,7 +66,7 @@ test('local backup restores through the real import dialog', async ({ context, e
     };
     const comparisons = Object.entries(expected.storedEmails || {}).map(([owner, input]) => {
       const id = Object.keys(index).find((key) => index[key].toLowerCase() === owner.toLowerCase());
-      const actual = storage[`storedEmailsByAddress_${encodeURIComponent(id || '')}`] || [];
+      const actual = readMessages(id || '');
       const originals = input as Array<Record<string, unknown>>;
       const byId = new Map(
         actual.map((message: Record<string, unknown>) => [String(message.id), message])
@@ -97,7 +108,7 @@ test('local backup restores through the real import dialog', async ({ context, e
       comparisons,
       totalEmails: comparisons.reduce((sum, bag) => sum + bag.actual, 0),
       cachedOtps: Object.keys(index)
-        .flatMap((id) => storage[`storedEmailsByAddress_${encodeURIComponent(id)}`] || [])
+        .flatMap(readMessages)
         .filter((message: { otp?: string }) => !!message.otp).length,
     };
   }, backup.data);
@@ -120,7 +131,10 @@ test('local backup restores through the real import dialog', async ({ context, e
     expect(bag.mismatches).toEqual({});
   }
   expect(errors).toEqual([]);
-  await dialog.getByRole('button', { name: en.common.close, exact: true }).click();
+  // Imports without reauthentication may already have closed after 1.8s.
+  // Dismiss a remaining completed/reauthentication dialog through its keyboard contract.
+  if (await dialog.isVisible()) await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden({ timeout: 5000 });
   await page.goto(extensionUrl(extensionId, 'app.html?view=mailbox'));
   await expect(page.locator('[data-mainview]')).toBeVisible();
   await expect
@@ -128,11 +142,28 @@ test('local backup restores through the real import dialog', async ({ context, e
       page.evaluate(async () => {
         const state = await chrome.storage.local.get(null);
         return Object.entries(state)
-          .filter(([key]) => key.startsWith('storedEmailsByAddress_'))
-          .reduce((sum, [, value]) => sum + (Array.isArray(value) ? value.length : 0), 0);
+          .filter(
+            ([key]) =>
+              key.startsWith('storedEmailsByAddress_') || key.startsWith('archivedEmailsByAddress_')
+          )
+          .reduce(
+            (sum, [, value]) =>
+              sum +
+              (Array.isArray(value)
+                ? value.length
+                : value &&
+                    typeof value === 'object' &&
+                    'format' in value &&
+                    value.format === 'email-records-v2' &&
+                    'keys' in value &&
+                    Array.isArray(value.keys)
+                  ? value.keys.length
+                  : 0),
+            0
+          );
       })
     )
-    .toBe(0);
+    .toBe(audit.totalEmails);
   const start = Date.now();
   const rescan = await page.evaluate(async () =>
     chrome.runtime.sendMessage({ type: 'rescanEmailsForDetection', includeArchived: true })
@@ -142,6 +173,16 @@ test('local backup restores through the real import dialog', async ({ context, e
   const detection = await page.evaluate(async (expected) => {
     const state = await chrome.storage.local.get(null);
     const index = state.emailStorageAddressIndex || {};
+    const readMessages = (key: string) => {
+      const wire = state[key];
+      if (Array.isArray(wire)) return wire;
+      if (wire?.format !== 'email-records-v2') return [];
+      return wire.keys.map((ref: string) => {
+        const message = state[ref];
+        if (!message) throw new Error('Rescanned mailbox record is missing');
+        return message;
+      });
+    };
     let otps = 0,
       invalidatedCachedOtps = 0,
       links = 0,
@@ -150,8 +191,8 @@ test('local backup restores through the real import dialog', async ({ context, e
     for (const [owner, source] of Object.entries(expected.storedEmails || {})) {
       const id = Object.keys(index).find((key) => index[key].toLowerCase() === owner.toLowerCase());
       const bag = [
-        ...(state[`storedEmailsByAddress_${encodeURIComponent(id || '')}`] || []),
-        ...(state[`archivedEmailsByAddress_${encodeURIComponent(id || '')}`] || []),
+        ...readMessages(`storedEmailsByAddress_${encodeURIComponent(id || '')}`),
+        ...readMessages(`archivedEmailsByAddress_${encodeURIComponent(id || '')}`),
       ];
       count += bag.length;
       for (const original of source as Array<{ id: string; otp?: string }>) {
@@ -167,9 +208,9 @@ test('local backup restores through the real import dialog', async ({ context, e
         ([key]) =>
           key.startsWith('storedEmailsByAddress_') || key.startsWith('archivedEmailsByAddress_')
       )
-      .map(([key, value]) => ({
+      .map(([key]) => ({
         archived: key.startsWith('archived'),
-        count: Array.isArray(value) ? value.length : -1,
+        count: readMessages(key).length,
       }));
     return {
       count,

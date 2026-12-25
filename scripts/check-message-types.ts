@@ -56,6 +56,8 @@
 
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import ts from 'typescript';
+import { collectCallables } from './check-undo-guards';
 import { collectAbsoluteFiles } from './source-files';
 import { analyzeSource, stripComments } from './source-lexer';
 
@@ -295,16 +297,19 @@ const ALLOWED_UNHANDLED: Record<string, 'content' | 'ui' | 'offscreen' | 'broadc
   fillOTP: 'content',
   checkFormDetected: 'content',
   startSignup: 'content',
+  reviewSignup: 'content',
   ping: 'content',
   rescanForms: 'content',
   autofillBlocklistChanged: 'content',
   sitePrivacySettingsChanged: 'content',
+  webmcpAccessChanged: 'content',
   refillSavedLogin: 'content',
   // Dev-only perf report: background asks the tab's content script for its
   // perf ring (received in content/index.ts's onMessage listener).
   collectPerfMarks: 'content',
   // Extension-page UI listeners (background → AppLayout / AppShell)
   navigateView: 'ui',
+  automationToast: 'ui',
   otpCopied: 'ui',
   otpAutoCopied: 'ui',
   vaultLocked: 'ui',
@@ -339,7 +344,7 @@ const CONTENT_DIR = join(SRC_DIR, 'entrypoints', 'content');
 /**
  * Literal message types consumed by content-script `onMessage` listeners.
  * Parses every `runtime.onMessage.addListener(...)` callback under
- * src/entrypoints/content/ and collects `X.type === '...'` / `case '...':`
+ * src/entrypoints/content/ plus WXT *.content.ts entrypoints, and collects `X.type === '...'` / `case '...':`
  * literals inside the callback bodies (comments/strings excluded via mask).
  */
 function collectContentHandledTypes(): Set<string> {
@@ -348,17 +353,37 @@ function collectContentHandledTypes(): Set<string> {
   const typeCompareRe = /\b[A-Za-z_$][\w$]*\.type\??\s*===?\s*'([^']+)'/g;
   const caseRe = /\bcase\s+'([^']+)'\s*:/g;
 
-  for (const file of collectAbsoluteFiles(CONTENT_DIR, SRC_EXTS)) {
+  const contentFiles = [
+    ...collectAbsoluteFiles(CONTENT_DIR, SRC_EXTS),
+    ...collectAbsoluteFiles(join(SRC_DIR, 'entrypoints'), SRC_EXTS, { flat: true }).filter((file) =>
+      file.endsWith('.content.ts')
+    ),
+  ];
+  for (const file of contentFiles) {
     const src = readFileSync(file, 'utf8');
     const { inCode } = analyzeSource(src);
+    const callables = collectCallables(
+      ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true)
+    );
     let lm: RegExpExecArray | null;
     listenerRe.lastIndex = 0;
     for (lm = listenerRe.exec(src); lm !== null; lm = listenerRe.exec(src)) {
       const openIdx = lm.index + lm[0].length - 1;
       const closeIdx = matchBalanced(src, openIdx);
       if (closeIdx < 0) continue;
-      const body = src.slice(openIdx + 1, closeIdx);
-      const base = openIdx + 1;
+      let body = src.slice(openIdx + 1, closeIdx);
+      let base = openIdx + 1;
+      const named = callables.get(body.trim());
+      if (
+        named &&
+        (ts.isArrowFunction(named) ||
+          ts.isFunctionExpression(named) ||
+          ts.isFunctionDeclaration(named)) &&
+        named.body
+      ) {
+        base = named.body.getStart();
+        body = named.body.getText();
+      }
       for (const re of [typeCompareRe, caseRe]) {
         let tm: RegExpExecArray | null;
         re.lastIndex = 0;

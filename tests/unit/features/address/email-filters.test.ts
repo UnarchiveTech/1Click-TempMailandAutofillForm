@@ -18,6 +18,25 @@ function makeEmail(overrides: Partial<Email> = {}): Email {
   } as Email;
 }
 
+test('HTML-only raw records remain searchable and same-length edits invalidate the body index', () => {
+  const mail = makeEmail({
+    body_html: '<p>Complete text with tail-needle-69 🌍</p>',
+    displayEvidence: {
+      version: 1,
+      fingerprint: 'untrusted',
+      body: 'Wrong cached body',
+      subject: 'Wrong subject',
+      senderName: 'Wrong sender',
+      magicLinks: [],
+    },
+  });
+  expect(filterEmails([mail], { searchQuery: 'tail-needle-69' })).toEqual([mail]);
+  expect(filterEmails([mail], { searchQuery: 'wrong cached body' })).toEqual([]);
+  mail.body_html = '<p>Complete text with tail-needle-70 🌍</p>';
+  expect(filterEmails([mail], { searchQuery: 'tail-needle-69' })).toEqual([]);
+  expect(filterEmails([mail], { searchQuery: 'tail-needle-70' })).toEqual([mail]);
+});
+
 const all = (): Email[] => [
   makeEmail({
     id: 'a',
@@ -75,6 +94,35 @@ describe('filterEmails', () => {
       emailLabelsById: { x: ['vip'] },
     });
     expect(out.map((e) => e.id)).toEqual(['x']);
+  });
+
+  test('search falls back to labels and preserves subject matches', () => {
+    const subject = makeEmail({ id: 'subject', subject: 'VIP offer' });
+    const label = makeEmail({ id: 'label', subject: 'Other' });
+    expect(
+      filterEmails([subject, label], {
+        searchQuery: 'vip',
+        emailLabelsById: { label: ['VIP'] },
+        sortBy: 'subjectAsc',
+      }).map((email) => email.id)
+    ).toEqual(['label', 'subject']);
+  });
+
+  test('date filtering and non-date sorting retain the input order and data', () => {
+    const input = all();
+    const snapshot = [...input];
+    expect(filterEmails(input, { sortBy: 'subjectAsc' }).map((email) => email.id)).toEqual([
+      'c',
+      'b',
+      'a',
+    ]);
+    expect(
+      filterEmails(input, {
+        dateFrom: new Date(2000 * 1000).toISOString(),
+        sortBy: 'subjectAsc',
+      }).map((email) => email.id)
+    ).toEqual(['c', 'b']);
+    expect(input).toEqual(snapshot);
   });
 
   test('message labels do not bleed across inboxes with colliding provider IDs', () => {

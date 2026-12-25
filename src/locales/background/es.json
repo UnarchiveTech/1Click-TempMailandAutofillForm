@@ -1,6 +1,24 @@
 {
+  "mailActions": {
+    "renewNow": "Renovar ahora",
+    "extendNow": "Ampliar ahora",
+    "openInbox": "Abrir buzón"
+  },
   "automation": {
+    "fleetStopToast": "Se alcanzó el límite de direcciones. La regla se ha detenido.",
+    "quotaProtection": "Protección de cuota del proveedor",
+    "quotaAlert": "La cuota restante de {address} es {remaining}. Los avisos de correo nuevo están en pausa.",
+    "inactiveInboxNotice": "No llegó correo a {address} durante el periodo de inactividad configurado.",
+    "ruleStoppedBudget": "Se detuvo al alcanzar el límite de acciones de automatización",
+    "summaryTitle": "Resumen de automatización",
+    "summaryMessage": "{name} · coincidencias {count}",
+    "switchProvider": "Cambiar proveedor predeterminado",
+    "ruleTriggerOtpDetected": "Código de verificación detectado",
+    "runActionsFailed": "Acciones fallidas",
     "ruleLimit": "Puedes guardar hasta 40 reglas por pestaña. Elimina una antes de añadir otra."
+  },
+  "backup": {
+    "vaultLockedWarning": "La bóveda está bloqueada. Desbloquéala o activa «Excluir secretos» antes de exportar datos protegidos."
   },
   "common": {
     "cancel": "Cancelar",
@@ -106,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · Formulario de registro detectado - abre la ventana emergente o auto-rellena esta página",
-    "tempMailAndAutofill": "1Click: Correo Temp y Autofill",
+    "tempMailAndAutofill": "Correo temporal y autorrelleno de 1Click",
     "contentReloadRequired": "Actualiza esta página para volver a conectar 1Click"
   },
   "omnibox": {
@@ -289,5 +307,8 @@
     "today": "Hoy",
     "yesterday": "Ayer",
     "never": "Nunca"
+  },
+  "toasts": {
+    "operationFailed": "La operación falló"
   }
 }

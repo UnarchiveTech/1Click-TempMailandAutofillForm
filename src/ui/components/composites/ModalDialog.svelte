@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onDestroy, type Snippet, tick } from 'svelte';
+import { getContext, onDestroy, type Snippet, tick, untrack } from 'svelte';
 import { t } from 'svelte-i18n';
 import {
   cancelTopEscapeTier,
@@ -18,6 +18,7 @@ import {
   portalToBody,
   portalToTriggerContainer,
 } from '@/utils/ui/portal-layers.js';
+import { MANAGEMENT_DIALOG, type ManagementDialogContext } from './management-dialog-context.js';
 
 interface Props {
   open: boolean;
@@ -42,6 +43,13 @@ interface Props {
   progress?: ProgressProps | null;
   /** Stable Activity category; unclassified dialogs are still counted. */
   activityDialogKey?: ActivityDialogKey;
+  /** Use the larger management surface and keep its backdrop non-dismissible. */
+  management?: boolean;
+  /** Render this editor as a step if it is opened inside a management dialog. */
+  managementStep?: boolean;
+  draft?: () => unknown;
+  dirty?: () => boolean;
+  busy?: () => boolean;
 }
 
 let {
@@ -62,10 +70,30 @@ let {
   dialogRef = $bindable(null),
   progress,
   activityDialogKey = 'dialog:other',
+  management = false,
+  managementStep = false,
+  draft,
+  dirty,
+  busy,
 }: Props = $props();
 
+const manager = getContext<ManagementDialogContext | undefined>(MANAGEMENT_DIALOG);
+const inline = $derived(!!manager && managementStep);
+$effect(() => {
+  if (!inline || !open || !manager) return;
+  const originalDraft = untrack(() => JSON.stringify(draft?.()));
+  return manager.register({
+    title: () => title,
+    subtitle: () => subtitle,
+    content: () => children,
+    footer: () => footer,
+    close: () => onClose(),
+    dirty: () => dirty?.() ?? JSON.stringify(draft?.()) !== originalDraft,
+    busy: () => busy?.() ?? false,
+  });
+});
+
 let overlayEl = $state<HTMLElement | null>(null);
-let innerRef = $state<HTMLElement | null>(null);
 let dialogLifecycle = $state<ReturnType<typeof beginDialogLifecycle> | null>(null);
 let useBottomSheet = $state(false);
 const instanceId = $props.id();
@@ -101,7 +129,7 @@ const maxWidthClasses: Record<NonNullable<Props['maxWidth']>, string> = {
 
 // Portal handling
 $effect(() => {
-  if (!open || useBottomSheet || !overlayEl) return;
+  if (!open || inline || useBottomSheet || !overlayEl) return;
   if (triggerElement) {
     const { destroy } = portalToTriggerContainer(overlayEl, triggerElement);
     return destroy;
@@ -122,10 +150,10 @@ onDestroy(() => {
 
 // Focus trap, body scroll locking, and focus restoration share one lifecycle.
 $effect(() => {
-  if (!open || useBottomSheet) return;
+  if (!open || inline || useBottomSheet) return;
   const lifecycle = beginDialogLifecycle();
   dialogLifecycle = lifecycle;
-  void tick().then(() => lifecycle.attach(dialogRef || innerRef));
+  void tick().then(() => lifecycle.attach(dialogRef));
   return () => {
     lifecycle.cleanup();
     if (dialogLifecycle === lifecycle) dialogLifecycle = null;
@@ -135,14 +163,14 @@ $effect(() => {
 // Only the topmost modal owns Escape. This prevents a nested dialog from
 // closing itself and its parent during the same key event.
 $effect(() => {
-  if (!open || useBottomSheet) return;
-  return registerEscapeTier(escapeTierId, onClose);
+  if (!open || inline || useBottomSheet) return;
+  return registerEscapeTier(escapeTierId, () => onClose());
 });
 </script>
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === 'Escape' && open && !useBottomSheet && topEscapeTierId() === escapeTierId) {
+    if (e.key === 'Escape' && open && !inline && !useBottomSheet && topEscapeTierId() === escapeTierId) {
       e.preventDefault();
       e.stopImmediatePropagation();
       cancelTopEscapeTier();
@@ -150,7 +178,7 @@ $effect(() => {
   }}
 />
 
-{#if open}
+{#if open && !inline}
   {#if useBottomSheet}
     <BottomSheet
       open={true}
@@ -158,7 +186,10 @@ $effect(() => {
       {wrapTitle}
       subtitle={subtitle}
       showCloseButton={showCloseButton}
-      maxWidth={bottomSheetMaxWidth[maxWidth]}
+      maxWidth={management ? 'full' : bottomSheetMaxWidth[maxWidth]}
+      surfaceClass={management ? 'h-[85dvh] max-w-[840px]' : undefined}
+      contentClass={management ? 'flex-1' : undefined}
+      dismissOnBackdrop={!management}
       ariaLabel={ariaLabel}
       {activityDialogKey}
       bind:dialogRef
@@ -192,14 +223,14 @@ $effect(() => {
       aria-hidden="true"
       onclick={(e) => {
         e.stopPropagation();
-        onClose();
+        if (!management) onClose();
       }}
     ></div>
 
     <!-- Modal Card -->
     <div
-      bind:this={innerRef}
-      class="dialog-surface dialog-layout dialog-block-padding {compact ? 'dialog-compact' : ''} scroll-frame dialog-enter bg-md-surface-container-high rounded-2xl {ELEVATION.level3} w-full min-w-[280px] relative my-auto z-10 max-h-[calc(100dvh-2rem)] {maxWidthClasses[maxWidth]}"
+      bind:this={dialogRef}
+      class="dialog-surface dialog-layout dialog-block-padding {compact ? 'dialog-compact' : ''} scroll-frame dialog-enter bg-md-surface-container-high rounded-2xl {ELEVATION.level3} w-full relative my-auto z-10 max-h-[calc(100dvh-2rem)] {management ? 'h-[min(740px,calc(100dvh-2rem))] max-w-[840px]' : `min-w-[280px] ${maxWidthClasses[maxWidth]}`}"
       tabindex="-1"
     >
       <!-- Header -->
@@ -243,7 +274,7 @@ $effect(() => {
 
       <!-- Body Content -->
       {#if children}
-        <div class="dialog-inset min-w-0 min-h-0 {bodyScroll ? 'scroll-body scroll-body-framed overflow-y-auto' : 'flex flex-col overflow-hidden'}">
+        <div class="dialog-inset min-w-0 min-h-0 {bodyScroll ? 'scroll-body scroll-body-framed overflow-y-auto' : 'flex flex-col overflow-hidden'}" class:flex-1={management}>
           {@render children()}
         </div>
       {/if}

@@ -23,7 +23,7 @@ mock.module('wxt/browser', () => ({
           const keyArr = Array.isArray(keys) ? keys : [keys];
           const result: Record<string, unknown> = {};
           for (const k of keyArr) {
-            if (k in storageStore) result[k] = storageStore[k];
+            if (k in storageStore) result[k] = structuredClone(storageStore[k]);
           }
           return result;
         },
@@ -50,6 +50,7 @@ mock.module('wxt/browser', () => ({
 
 const {
   CACHE_DURATION,
+  FAVICON_RESOLUTION_VERSION,
   FAVICON_CACHE_KEY,
   GOOGLE_DEFAULT_HASH,
   __resetFaviconMemoryMirrorForTests,
@@ -60,14 +61,33 @@ const {
   getFaviconCacheStats,
   getFaviconErrorCache,
   getFaviconRequestUrl,
+  getFaviconCandidates,
   getGoogleFaviconUrl,
   getStrippedDomain,
   peekCachedFaviconEntrySync,
   resolveFaviconEntryUrl,
   setFaviconCacheSuccess,
+  setFaviconCacheError,
+  hasRecentFaviconError,
   warmFaviconMemoryMirror,
 } = await import('@/utils/ui/favicon');
 const { getRootDomain } = await import('@/utils/security/root-domain');
+
+test('concurrent cache results preserve every domain and remove only the recovered error', async () => {
+  const domains = ['one.test', 'two.test', 'three.test', 'four.test'];
+  await Promise.all(domains.map((domain) => setFaviconCacheError(domain)));
+  for (const domain of domains) expect(await hasRecentFaviconError(domain)).toBe(true);
+  await Promise.all(
+    domains
+      .slice(0, 3)
+      .map((domain) => setFaviconCacheSuccess(domain, 'data:image/png;base64,eA=='))
+  );
+  for (const domain of domains.slice(0, 3)) {
+    expect(await getCachedFaviconUrl(domain)).toBe('data:image/png;base64,eA==');
+    expect(await hasRecentFaviconError(domain)).toBe(false);
+  }
+  expect(await hasRecentFaviconError('four.test')).toBe(true);
+});
 
 beforeEach(() => {
   for (const key of Object.keys(storageStore)) delete storageStore[key];
@@ -79,6 +99,12 @@ beforeEach(() => {
 // ── getDomainFromEmail ──────────────────────────────────────────────────────
 
 describe('getDomainFromEmail', () => {
+  test('old failed chains retry, while failures of the current chain retain their backoff', async () => {
+    storageStore.favicon_error_cache = { 'foxnews.com': { timestamp: Date.now() } };
+    expect(await hasRecentFaviconError('foxnews.com')).toBe(false);
+    await setFaviconCacheError('foxnews.com');
+    expect(await hasRecentFaviconError('foxnews.com')).toBe(true);
+  });
   test('extracts domain from email address', () => {
     expect(getDomainFromEmail('user@example.com')).toBe('example.com');
   });
@@ -162,6 +188,15 @@ describe('getRootDomain', () => {
 // ── getStrippedDomain ───────────────────────────────────────────────────────
 
 describe('getStrippedDomain', () => {
+  test('valid full-host icons survive fallback upgrades and restored cache records', () => {
+    expect(
+      resolveFaviconEntryUrl({
+        timestamp: Date.now(),
+        resolutionVersion: 3,
+        url: 'data:image/png;base64,YQ==',
+      })
+    ).toBe('data:image/png;base64,YQ==');
+  });
   test('strips dash and preceding word', () => {
     expect(getStrippedDomain('email-staples.co.uk')).toBe('staples.co.uk');
   });
@@ -170,8 +205,43 @@ describe('getStrippedDomain', () => {
     expect(getStrippedDomain('example.com')).toBe('example.com');
   });
 
-  test('strips only first dash segment', () => {
-    expect(getStrippedDomain('a-b-c.example.com')).toBe('b-c.example.com');
+  test('does not strip arbitrary subdomain text or personal mail providers', () => {
+    for (const host of [
+      'a-b-c.example.com',
+      'mail.example.com',
+      'gmail.com',
+      'hotmail.co.uk',
+      'protonmail.com',
+      '127.0.0.1',
+    ])
+      expect(getStrippedDomain(host)).toBe(host);
+  });
+  test('removes mail only from the registrable label while preserving the suffix', () => {
+    expect(getStrippedDomain('redditmail.com')).toBe('reddit.com');
+    expect(getStrippedDomain('mail-abc.com')).toBe('abc.com');
+    expect(getStrippedDomain('inbox.redditmail.co.uk')).toBe('reddit.co.uk');
+    expect(getStrippedDomain('mail.com')).toBe('mail.com');
+  });
+  test('exact-host Google lookup precedes every root-domain fallback', () => {
+    expect(getFaviconCandidates('gemini.google.com').map((item) => item.url)).toEqual([
+      getFaviconRequestUrl('gemini.google.com'),
+      getGoogleFaviconUrl('gemini.google.com'),
+      getFaviconRequestUrl('google.com'),
+      getFaviconRequestUrl('www.google.com'),
+      getGoogleFaviconUrl('google.com'),
+    ]);
+  });
+  test('mail-removal is tried after original-host options, without duplicate requests', () => {
+    const urls = getFaviconCandidates('redditmail.com').map((item) => item.url);
+    expect(urls).toEqual([
+      getFaviconRequestUrl('redditmail.com'),
+      getGoogleFaviconUrl('redditmail.com'),
+      getFaviconRequestUrl('www.redditmail.com'),
+      getFaviconRequestUrl('reddit.com'),
+      getFaviconRequestUrl('www.reddit.com'),
+      getGoogleFaviconUrl('reddit.com'),
+    ]);
+    expect(new Set(urls).size).toBe(urls.length);
   });
 });
 
@@ -311,7 +381,11 @@ describe('favicon memory mirror', () => {
 
   test('webp-only entries resolve through the mirror (no url field)', async () => {
     storageStore[FAVICON_CACHE_KEY] = {
-      'webp.test': { timestamp: Date.now(), webpDataUrl: 'data:image/webp;base64,xx' },
+      'webp.test': {
+        timestamp: Date.now(),
+        resolutionVersion: FAVICON_RESOLUTION_VERSION,
+        webpDataUrl: 'data:image/webp;base64,xx',
+      },
     };
     await warmFaviconMemoryMirror();
 
@@ -345,10 +419,15 @@ describe('favicon memory mirror', () => {
     expect(
       resolveFaviconEntryUrl({
         timestamp: 1,
+        resolutionVersion: FAVICON_RESOLUTION_VERSION,
         webpDataUrl: 'data:image/webp;base64,xx',
         url: 'data:image/png;base64,yy',
       })
     ).toBe('data:image/webp;base64,xx');
+    // Legacy root-shared cache entries cannot establish the original host's icon.
+    expect(
+      resolveFaviconEntryUrl({ timestamp: Date.now(), url: 'data:image/png;base64,old' })
+    ).toBeNull();
     expect(
       resolveFaviconEntryUrl({ timestamp: 1, url: 'https://legacy.test/favicon.ico' })
     ).toBeNull();

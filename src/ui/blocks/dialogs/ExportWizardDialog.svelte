@@ -25,7 +25,7 @@ let {
   onExecuteExport?: (format: string) => Promise<void>;
 } = $props();
 
-let selectedFormat = $state<'json' | 'eml' | 'mbox' | 'bitwarden-csv' | 'identities-csv'>('json');
+let selectedFormat = $state<'json' | 'eml' | 'mbox'>('json');
 let isProcessing = $state(false);
 let progressPercent = $state(0);
 let isDone = $state(false);

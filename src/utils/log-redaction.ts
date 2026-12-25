@@ -34,6 +34,8 @@ export const REDACTED_MESSAGE_FIELDS = [
   // Ciphertext/plaintext round-trip payloads, blanked for the same reason.
   'encrypted',
   'decrypted',
+  // Remote email images and verification links can carry per-recipient tokens.
+  'url',
 ] as const;
 
 /**

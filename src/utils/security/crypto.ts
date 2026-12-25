@@ -1,3 +1,7 @@
+import {
+  readAutomationStorage,
+  writeAutomationStorage,
+} from '@/features/automation/rule-storage.js';
 /**
  * Cryptographic utilities for secure password storage using Web Crypto API
  * Uses AES-GCM encryption with a key derived from a master secret
@@ -12,7 +16,7 @@ import { browser } from 'wxt/browser';
 import { CONSTANTS } from '../constants.js';
 import { DecryptionError, EncryptionError, KeyRotationError } from '../errors.js';
 import { logError } from '../logger.js';
-import { withLock } from '../mutex.js';
+import { withAddressLock, withLock } from '../mutex.js';
 import { writeWithRetry } from '../storage/storage-write.js';
 
 /**
@@ -302,6 +306,22 @@ async function getKeyMetadata(): Promise<KeyMetadata | null> {
   }
 }
 
+function isCiphertextEnvelope(value: string): boolean {
+  // Twelve IV bytes and a sixteen-byte authentication tag, encoded as base64.
+  // Printable encrypted bytes are just as valid as high-entropy-looking bytes.
+  return value.length >= 40 && value.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(value);
+}
+
+/** Old demo sessions used synthetic placeholders, not provider credentials. */
+function isDemoPlaceholderToken(record: Record<string, unknown>, value: string): boolean {
+  return (
+    record.provider === 'demo' &&
+    typeof record.id === 'string' &&
+    /^demo-inbox-[1-9]\d*$/.test(record.id) &&
+    /^demo-token-[1-9]\d*$/.test(value)
+  );
+}
+
 /**
  * Re-encrypt every master-key ciphertext store (login passwords, identity
  * custom passwords, inbox tokens, settings custom password, the AI API key,
@@ -312,8 +332,7 @@ async function getKeyMetadata(): Promise<KeyMetadata | null> {
  *
  * Guarantees:
  *  - Never mutates its input - returns a new bag (`data`).
- *  - Values that don't look like ciphertext (legacy plaintext) pass through
- *    untouched.
+ *  - Every nonempty secret must authenticate under the source key.
  *  - Values that FAIL to decrypt with `sourceKey` pass through untouched and
  *    are counted in `leftUntouched` so callers can abort before persisting a
  *    mixed-key state.
@@ -336,9 +355,10 @@ export async function reencryptCiphertextStores(
     if (typeof value !== 'string' || value === '') return value;
     const prefixed = prefix !== '' && value.startsWith(prefix);
     const body = prefixed ? value.slice(prefix.length) : value;
-    // The persisted marker is authoritative. Random valid ciphertext can
-    // fall below the legacy plaintext-vs-ciphertext heuristic's entropy floor.
-    if (!prefixed && !looksLikeCiphertext(body)) return value;
+    if (prefix && !prefixed) {
+      leftUntouched++;
+      return value;
+    }
     try {
       const plain = await decryptWithKey(body, sourceKey);
       swapped++;
@@ -377,7 +397,7 @@ export async function reencryptCiphertextStores(
     );
   }
 
-  // addresses[].token / sidToken (`_enc_:` prefixed)
+  // Address secrets use the same master-key envelope as inbox tokens.
   if (Array.isArray(out.addresses)) {
     out.addresses = await Promise.all(
       (out.addresses as Array<Record<string, unknown>>).map(async (item) => {
@@ -385,11 +405,26 @@ export async function reencryptCiphertextStores(
         const copy = { ...item };
         for (const k of ['token', 'sidToken'] as const) {
           if (typeof copy[k] === 'string') {
+            if (isDemoPlaceholderToken(copy, copy[k] as string)) {
+              delete copy[k];
+              continue;
+            }
             copy[k] = await swap(copy[k] as string, '_enc_:');
           }
         }
+        if (typeof copy.automationNote === 'string')
+          copy.automationNote = await swap(copy.automationNote, '_enc_:');
         return copy;
       })
+    );
+  }
+  if (Array.isArray(out.addressTagRules)) {
+    out.addressTagRules = await Promise.all(
+      out.addressTagRules.map(async (rule) =>
+        rule && typeof rule.noteCipher === 'string'
+          ? { ...rule, noteCipher: await swap(rule.noteCipher, '_enc_:') }
+          : rule
+      )
     );
   }
 
@@ -411,6 +446,9 @@ export async function reencryptCiphertextStores(
   if (typeof out.aiApiKey === 'string') {
     out.aiApiKey = await swap(out.aiApiKey as string, '_enc_:');
   }
+  if (typeof out.virusTotalApiKey === 'string') {
+    out.virusTotalApiKey = await swap(out.virusTotalApiKey, '_enc_:');
+  }
 
   // webdavConfig.passwordEnc / backupPasswordEnc (`_enc_:`-prefixed)
   if (
@@ -427,6 +465,32 @@ export async function reencryptCiphertextStores(
     out.webdavConfig = wc;
   }
 
+  if (out.accountWorkspace_v1 && typeof out.accountWorkspace_v1 === 'object') {
+    const workspace = { ...(out.accountWorkspace_v1 as Record<string, unknown>) };
+    if (workspace.notes && typeof workspace.notes === 'object' && !Array.isArray(workspace.notes)) {
+      const notes = { ...(workspace.notes as Record<string, unknown>) };
+      for (const [domain, value] of Object.entries(notes)) {
+        if (typeof value === 'string') notes[domain] = await swap(value, '_enc_:');
+      }
+      workspace.notes = notes;
+    }
+    out.accountWorkspace_v1 = workspace;
+  }
+  for (const [snapshotKey, fields] of [
+    ['realModeSnapshot_v1', ['addresses']],
+    ['realModeUserDataSnapshot_v1', ['identities', 'loginInfo']],
+  ] as const) {
+    const snapshot = out[snapshotKey];
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) continue;
+    const saved = snapshot as Record<string, unknown>;
+    const subset = Object.fromEntries(
+      fields.filter((field) => field in saved).map((field) => [field, saved[field]])
+    );
+    const result = await reencryptCiphertextStores(subset, sourceKey, targetKey);
+    swapped += result.swapped;
+    leftUntouched += result.leftUntouched;
+    out[snapshotKey] = { ...saved, ...result.data };
+  }
   return { data: out, swapped, leftUntouched };
 }
 
@@ -455,9 +519,10 @@ export async function inspectCiphertextStores(
     if (typeof value !== 'string' || value === '') return;
     const prefixed = prefix !== '' && value.startsWith(prefix);
     const body = prefixed ? value.slice(prefix.length) : value;
-    // Match the migration boundary: explicitly marked values must be checked,
-    // including malformed/foreign-key values that the caller must not mix in.
-    if (!prefixed && !looksLikeCiphertext(body)) return;
+    if ((prefix && !prefixed) || !isCiphertextEnvelope(body)) {
+      undecryptable++;
+      return;
+    }
     if (!key) {
       migratable++;
       return;
@@ -489,9 +554,16 @@ export async function inspectCiphertextStores(
       if (!item || typeof item !== 'object') continue;
       for (const k of ['token', 'sidToken'] as const) {
         if (typeof item[k] === 'string') {
+          if (isDemoPlaceholderToken(item, item[k] as string)) continue;
           await inspect(item[k] as string, '_enc_:');
         }
       }
+      if (typeof item.automationNote === 'string') await inspect(item.automationNote, '_enc_:');
+    }
+  }
+  if (Array.isArray(data.addressTagRules)) {
+    for (const rule of data.addressTagRules) {
+      if (rule && typeof rule.noteCipher === 'string') await inspect(rule.noteCipher, '_enc_:');
     }
   }
   if (
@@ -507,6 +579,9 @@ export async function inspectCiphertextStores(
   if (typeof data.aiApiKey === 'string') {
     await inspect(data.aiApiKey as string, '_enc_:');
   }
+  if (typeof data.virusTotalApiKey === 'string') {
+    await inspect(data.virusTotalApiKey, '_enc_:');
+  }
   if (
     data.webdavConfig &&
     typeof data.webdavConfig === 'object' &&
@@ -520,6 +595,26 @@ export async function inspectCiphertextStores(
     }
   }
 
+  const workspace = data.accountWorkspace_v1 as { notes?: unknown } | undefined;
+  if (workspace?.notes && typeof workspace.notes === 'object' && !Array.isArray(workspace.notes)) {
+    for (const value of Object.values(workspace.notes)) {
+      if (typeof value === 'string') await inspect(value, '_enc_:');
+    }
+  }
+  for (const [snapshotKey, fields] of [
+    ['realModeSnapshot_v1', ['addresses']],
+    ['realModeUserDataSnapshot_v1', ['identities', 'loginInfo']],
+  ] as const) {
+    const snapshot = data[snapshotKey];
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) continue;
+    const saved = snapshot as Record<string, unknown>;
+    const subset = Object.fromEntries(
+      fields.filter((field) => field in saved).map((field) => [field, saved[field]])
+    );
+    const result = await inspectCiphertextStores(subset, key);
+    migratable += result.migratable;
+    undecryptable += result.undecryptable;
+  }
   return { migratable, undecryptable };
 }
 
@@ -552,7 +647,7 @@ export async function shouldRotateKey(): Promise<boolean> {
  * itself, which the extension does not retain after unlock.
  */
 export async function rotateEncryptionKey(): Promise<void> {
-  await withLock('vault_rekey_lock', rotateEncryptionKeyUnlocked);
+  await withAddressLock(() => withLock('vault_rekey_lock', rotateEncryptionKeyUnlocked));
 }
 
 async function rotateEncryptionKeyUnlocked(): Promise<void> {
@@ -574,13 +669,18 @@ async function rotateEncryptionKeyUnlocked(): Promise<void> {
     //    that can't be decrypted with the old key ABORTS the rotation so we
     //    never persist a mix of old-key and new-key ciphertext. ─────────────
     const oldKey = await getOrCreateMasterKey();
-    const stores = (await browser.storage.local.get([
+    const stores = (await readAutomationStorage([
       'passwordSettings',
       'addresses',
       'loginInfo',
       'identities',
       'aiApiKey',
+      'virusTotalApiKey',
       'webdavConfig',
+      'accountWorkspace_v1',
+      'addressTagRules',
+      'realModeSnapshot_v1',
+      'realModeUserDataSnapshot_v1',
     ])) as Record<string, unknown>;
     const result = await reencryptCiphertextStores(stores, oldKey, newKey);
     if (result.leftUntouched > 0) {
@@ -605,7 +705,7 @@ async function rotateEncryptionKeyUnlocked(): Promise<void> {
 
     // Multi-key set stays ATOMIC through the retry wrapper (one set call per
     // attempt) - a retry can never split the payloads from the new key.
-    await writeWithRetry({
+    await writeAutomationStorage({
       ...result.data,
       [MASTER_KEY_ID]: newKeyJson,
       [KEY_METADATA_ID]: newMetadataJson,
@@ -692,13 +792,11 @@ export async function encryptSecret(plaintext: string): Promise<string> {
 }
 
 /**
- * Decrypt a `_enc_:`-prefixed secret, or return the value unchanged when it
- * has no prefix (legacy plaintext) or the vault is locked/unavailable.
- * Returns '' only for an empty input.
+ * Decrypt a `_enc_:`-prefixed secret; return '' for an invalid or locked value.
  */
 export async function decryptSecret(value: string): Promise<string> {
   if (!value) return '';
-  if (!value.startsWith('_enc_:')) return value;
+  if (!value.startsWith('_enc_:')) return '';
   try {
     return await decrypt(value.slice(6));
   } catch {
@@ -870,13 +968,13 @@ export async function verifyPassword(password: string, storedHash: string): Prom
  * punctuation; AES-GCM base64 output is a contiguous run of base64 chars
  * (A-Za-z0-9+/=) with no spaces and is usually >40 chars for our payload size.
  *
- * Lives here so `rotateEncryptionKey` can find every legacy ciphertext store
+ * Lives here so `rotateEncryptionKey` can find every ciphertext store
  * (login passwords / identity custom passwords were saved without a `_enc_:`
  * prefix). Re-exported by `saved-login-credentials.ts` for existing callers.
  *
  * ACCEPTED LIMITATION: the heuristic misclassifies long (>=40 char) random
  * base64-charset credentials - API keys / tokens a user saved as a password
- * are byte-for-byte indistinguishable from legacy ciphertext (both decode to
+ * are byte-for-byte indistinguishable from ciphertext (both decode to
  * ~62% binary). This is information-theoretic, not a tuning gap: those stores
  * are unprefixed BY DESIGN (that is why shape detection exists), and a
  * foreign-key ciphertext blob (pinned by crypto-reencrypt.test.ts
@@ -917,7 +1015,7 @@ export function looksLikeCiphertext(value: string): boolean {
   return false;
 }
 
-async function deriveArgon2id(
+export async function deriveArgon2id(
   password: string,
   salt: Uint8Array,
   kdf: Argon2idKdf = ARGON2ID_KDF

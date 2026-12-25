@@ -31,6 +31,7 @@ const {
   isWebmcpAccessAllowed,
   clearWebmcpOnce,
   persistentWebmcpAccess,
+  getWebmcpInboxScope,
 } = await import('@/utils/browser/webmcp-access.js');
 beforeEach(() => {
   for (const key of Object.keys(local)) delete local[key];
@@ -74,5 +75,16 @@ describe('site email-tool consent', () => {
     expect(await isWebmcpAccessAllowed(7, 'invalid')).toBe(false);
     tab.status = 'loading';
     await expect(setWebmcpAccessChoice(7, tab.url, 'once')).rejects.toThrow('site-changed');
+  });
+  test('consent captures its inbox and never follows later selection changes', async () => {
+    local.activeAddressId = 'inbox-a';
+    await setWebmcpAccessChoice(7, tab.url, 'always');
+    local.activeAddressId = 'inbox-b';
+    expect(await getWebmcpInboxScope(7, tab.url)).toBe('inbox-a');
+    await setWebmcpAccessChoice(7, tab.url, 'once');
+    expect(await getWebmcpInboxScope(7, tab.url)).toBe('inbox-b');
+    expect(await getWebmcpInboxScope(8, tab.url)).toBeNull();
+    await clearWebmcpOnce(7);
+    expect(await getWebmcpInboxScope(7, tab.url)).toBeNull();
   });
 });

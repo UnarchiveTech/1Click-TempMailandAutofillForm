@@ -1,13 +1,20 @@
+<script module lang="ts">
+const savedAddressScroll = new Map<string, number>();
+</script>
+
 <script lang="ts">
+import { tick, untrack } from 'svelte';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import { type AddressListOrder, orderAddressList } from '@/features/address/address-list-order.js';
 import { canUnarchive } from '@/features/address/address-management.js';
+import { renderAddressNote } from '@/features/automation/templates.js';
 import { registerEscapeTier } from '@/features/keyboard-shortcuts/escape-stack.js';
+import { hasFeature } from '@/features/settings/feature-mode.js';
+import { featureMode } from '@/features/settings/feature-mode-store.js';
+import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
 import ActiveFilterChips from '@/ui/components/composites/ActiveFilterChips.svelte';
-import DragHint from '@/ui/components/composites/DragHint.svelte';
 import EmptyState from '@/ui/components/composites/EmptyState.svelte';
-import MenuList from '@/ui/components/composites/MenuList.svelte';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import SearchBar from '@/ui/components/composites/SearchBar.svelte';
 import SearchFilterHeader from '@/ui/components/composites/SearchFilterHeader.svelte';
@@ -26,16 +33,30 @@ import {
   tagColorFor,
   tagUsageInfo,
 } from '@/utils/address/address-tags.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';
+import {
+  getAllProviderConfigs,
+  loadProviderConfig,
+  tryLoadProviderConfig,
+} from '@/utils/email/email-service.js';
 import { getDomainAvatarStack } from '@/utils/email/sender-avatars.js';
+import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
+import { getProviderInstancesWithCustom } from '@/utils/provider/instance-manager.js';
 import { effectivePreExpiryWindowMs } from '@/utils/provider/provider-expiry.js';
+import { instanceHostOf, instanceLabelFor } from '@/utils/provider/provider-instance.js';
+import { restoreScopedRefinements } from '@/utils/search/scoped-search-filters.js';
+import { decryptSecret } from '@/utils/security/crypto.js';
+import { addressTagCatalogStore } from '@/utils/storage/address-tag-catalog-store.js';
 import { getMailboxReadState } from '@/utils/storage/mailbox-read-state.js';
 import { getTagInkColor as tagInkColor } from '@/utils/theme/color-utils.js';
 import { formatDurationLeft } from '@/utils/time/time-format.js';
+import { useCurrentTime } from '@/utils/time/time-store.js';
 import type { Address, Email } from '@/utils/types.js';
 import { AVATAR_BOX, AVATAR_INK } from '@/utils/ui/avatar-size.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
 import { createHoldController } from '@/utils/ui/gesture-selection.js';
+import { horizontalRowScroll } from '@/utils/ui/horizontal-row-scroll.js';
+import { beginItemDrag, draggedItems, endItemDrag } from '@/utils/ui/item-drag.js';
 import { keyboardReorder } from '@/utils/ui/keyboard-reorder.js';
 import {
   collectIntersectingIds,
@@ -45,10 +66,12 @@ import {
   normalizeMarquee,
 } from '@/utils/ui/marquee-selection.js';
 import {
+  PORTAL_Z,
   PORTAL_Z_CLASS,
   portalDialogAction,
   portalFlyoutAction,
 } from '@/utils/ui/portal-layers.js';
+import { type AddressRefinements, addressMatchesRefinements } from '@/utils/ui/record-filters.js';
 import {
   controlSurface,
   type RowInkRole,
@@ -63,6 +86,7 @@ import type {
 } from '@/utils/ui/selection-api.js';
 import { publishSelectionSurface } from '@/utils/ui/selection-registry.js';
 import { focusedRowId, moveRowCursor } from '@/utils/ui/selection-row-cursor.js';
+import { toastStore } from '@/utils/ui/toastStore.js';
 
 const tabsIdPrefix = $props.id();
 
@@ -152,6 +176,8 @@ function renewalRetryCaption(
   account: Address,
   now: number
 ): { key: string; values: Record<string, string | number> } | null {
+  if (account.renewalOutcomeUnknown)
+    return { key: 'addressView.renewalOutcomeUnknown', values: {} };
   if (!account.autoExtend) return null;
   const acc = account as Address & { renewalFailCount?: number; nextRetryAt?: number };
   const failCount = acc.renewalFailCount ?? 0;
@@ -204,6 +230,7 @@ let {
   onMarkSelectedRead = () => {},
   onMarkSelectedUnread = () => {},
   onTagSelected = () => {},
+  onOpenMailbox = () => {},
   onOpenAddressView = () => {},
   onArchiveAddress = () => {},
   onUnarchiveAddress = () => {},
@@ -246,6 +273,7 @@ let {
   onMarkSelectedRead?: () => void;
   onMarkSelectedUnread?: () => void;
   onTagSelected?: () => void;
+  onOpenMailbox?: (account: Address) => void | Promise<void>;
   onOpenAddressView?: (account: Address) => void;
   onArchiveAddress?: (account: Address) => void;
   onUnarchiveAddress?: (account: Address) => void;
@@ -273,7 +301,6 @@ let {
 
 let draggedAddressId = $state<string | null>(null);
 let dropTargetAddressId = $state<string | null>(null);
-let dragHintDismissed = $state(false);
 let listRootEl = $state<HTMLElement | null>(null);
 const ADDRESS_SKELETON_ROW_HEIGHT = 60;
 let addressSkeletonCount = $state(3);
@@ -299,7 +326,6 @@ $effect(() => {
   return () => window.removeEventListener('resize', updateSkeletonCount);
 });
 let rowMenuOpenId = $state<string | null>(null);
-let rowMenuPos = $state({ top: 0, left: 0 });
 let marqueeActive = $state(false);
 let marqueeStart = $state<{ x: number; y: number } | null>(null);
 let marqueeRect = $state<{ left: number; top: number; right: number; bottom: number } | null>(null);
@@ -311,6 +337,7 @@ function handleAddressListScroll(event: Event) {
   const el = event.currentTarget as HTMLElement | null;
   if (!el) return;
   const top = el.scrollTop;
+  savedAddressScroll.set(mgmtTab, top);
   const delta = top - lastAddressScrollTop;
   if (Math.abs(delta) <= 4) return;
   onScrollDirection(delta > 0 ? 'down' : 'up', top <= 24);
@@ -362,6 +389,31 @@ let filterAutoRenew = $state(false);
 let filterHasTags = $state(false);
 let filterProvider = $state<string>('all');
 let filterInstance = $state<string>('all');
+
+$effect(() => {
+  void mgmtTab;
+  filterProvider = 'all';
+  filterInstance = 'all';
+});
+const filterClock = useCurrentTime();
+let refinements = $state<AddressRefinements>({ expiry: 'any', problem: 'any', mail: 'any' });
+const expiryOptions = $derived([
+  { value: 'any', label: $t('common.all') },
+  { value: 'soon', label: $t('listRefinements.expiringSoon') },
+  { value: 'expired', label: $t('address.expiredStatus') },
+  { value: 'never', label: $t('listRefinements.noExpiry') },
+]);
+const problemOptions = $derived([
+  { value: 'any', label: $t('common.all') },
+  { value: 'fetch', label: $t('listRefinements.fetchFailed') },
+  { value: 'renewal', label: $t('listRefinements.renewalFailed') },
+  { value: 'retry', label: $t('listRefinements.retryScheduled') },
+]);
+const mailOptions = $derived([
+  { value: 'any', label: $t('common.all') },
+  { value: 'unread', label: $t('listRefinements.hasUnread') },
+  { value: 'empty', label: $t('listRefinements.emptyInbox') },
+]);
 let listOrder = $state<AddressListOrder>('custom');
 let addressSearchInput: HTMLInputElement | null = null;
 const activeAddressFilters = $derived.by(() => {
@@ -372,9 +424,18 @@ const activeAddressFilters = $derived.by(() => {
       id: 'provider',
       label: `${$t('address.filterProvider')}: ${loadProviderConfig(filterProvider).name || filterProvider}`,
     });
-  if (filterInstance !== 'all') filters.push({ id: 'instance', label: filterInstance });
+  if (filterInstance !== 'all')
+    filters.push({ id: 'instance', label: instanceDisplayName(filterInstance, filterProvider) });
   if (filterAutoRenew) filters.push({ id: 'renew', label: $t('address.filterAutoRenew') });
   if (filterHasTags) filters.push({ id: 'tags', label: $t('address.filterHasTags') });
+  for (const [id, value, options] of [
+    ['expiry', refinements.expiry, expiryOptions],
+    ['problem', refinements.problem, problemOptions],
+    ['mail', refinements.mail, mailOptions],
+  ] as const) {
+    if (value !== 'any')
+      filters.push({ id, label: options.find((option) => option.value === value)?.label || '' });
+  }
   if (filterDateRange !== 'any') {
     const label =
       filterDateRange === '7'
@@ -400,6 +461,7 @@ function removeAddressFilter(id: string) {
   if (id === 'renew') filterAutoRenew = false;
   if (id === 'tags') filterHasTags = false;
   if (id === 'date') filterDateRange = 'any';
+  if (id === 'expiry' || id === 'problem' || id === 'mail') refinements[id] = 'any';
 }
 
 let hasActiveExtraFilters = $derived(
@@ -407,7 +469,8 @@ let hasActiveExtraFilters = $derived(
     filterAutoRenew ||
     filterHasTags ||
     filterProvider !== 'all' ||
-    filterInstance !== 'all'
+    filterInstance !== 'all' ||
+    Object.values(refinements).some((value) => value !== 'any')
 );
 
 function accountCreatedAt(account: Address): number {
@@ -439,16 +502,103 @@ function effectiveRenewalMinutes(account: Address): number | null {
 }
 
 // Derive unique provider list and instance list for filter dropdowns
+const sectionAddresses = $derived(
+  allAddresses.filter((address) => isInactiveAddress(address) === (mgmtTab !== 'active'))
+);
+const hasLiveAddresses = $derived(allAddresses.some((address) => !isInactiveAddress(address)));
+const renewableInactiveCount = $derived(
+  allAddresses.filter((address) => canRenewInactiveAddress(address)).length
+);
+const showProviderTabs = $derived(
+  new Set(
+    allAddresses.map((address) =>
+      JSON.stringify([address.provider, address.instanceUrl?.replace(/\/+$/, '') || ''])
+    )
+  ).size > 1
+);
 let availableProviders = $derived.by(() => {
   const set = new Set<string>();
-  for (const a of mgmtAddresses as Address[]) {
+  for (const a of sectionAddresses) {
     if (a.provider) set.add(a.provider);
   }
   return Array.from(set).sort();
 });
+let instanceNames = $state<Record<string, string>>({});
+$effect(() => {
+  let active = true;
+  void Promise.all(
+    availableProviders.map(async (provider) => {
+      const instances = await getProviderInstancesWithCustom(provider).catch(() => []);
+      return instances.map((instance) => [
+        JSON.stringify([provider, instance.apiUrl.replace(/\/+$/, '')]),
+        instance.displayName || instance.name,
+      ]);
+    })
+  ).then((entries) => {
+    if (active) instanceNames = Object.fromEntries(entries.flat());
+  });
+  return () => {
+    active = false;
+  };
+});
+function instanceDisplayName(url: string, provider: string): string {
+  const resolvedProvider =
+    provider === 'all' ? sectionAddresses.find((a) => a.instanceUrl === url)?.provider : provider;
+  const named = instanceNames[JSON.stringify([resolvedProvider, url.replace(/\/+$/, '')])];
+  return (
+    named || (resolvedProvider && instanceLabelFor(resolvedProvider, url)) || instanceHostOf(url)
+  );
+}
+
+const providerTabs = $derived.by(() => {
+  const groups = new Map<
+    string,
+    {
+      id: string;
+      label: string;
+      badge: number;
+      provider: string;
+      instance: string;
+      avatar: { domain: string; letter: string };
+    }
+  >();
+  for (const address of sectionAddresses) {
+    const instance = address.instanceUrl || 'all';
+    const id = JSON.stringify([address.provider, instance]);
+    const group = groups.get(id);
+    if (group) {
+      group.badge++;
+      continue;
+    }
+    const config = loadProviderConfig(address.provider);
+    const providerName = config.displayName || config.name || address.provider;
+    const instanceName = instance === 'all' ? '' : instanceDisplayName(instance, address.provider);
+    groups.set(id, {
+      id,
+      provider: address.provider,
+      instance,
+      label: instanceName ? `${providerName} [${instanceName}]` : providerName,
+      badge: 1,
+      avatar: {
+        domain: instanceHostOf(instance === 'all' ? config.websiteUrl || '' : instance),
+        letter: providerName.charAt(0).toUpperCase(),
+      },
+    });
+  }
+  return [
+    {
+      id: 'all',
+      label: $t('common.all'),
+      badge: sectionAddresses.length,
+      provider: 'all',
+      instance: 'all',
+    },
+    ...groups.values(),
+  ];
+});
 let availableInstances = $derived.by(() => {
   const set = new Set<string>();
-  (mgmtAddresses as Address[]).forEach((a) => {
+  sectionAddresses.forEach((a) => {
     if (filterProvider !== 'all' && a.provider !== filterProvider) return;
     if (a.instanceUrl) set.add(a.instanceUrl);
   });
@@ -467,11 +617,7 @@ let displayedAddresses = $derived.by((): Address[] => {
     list = list.filter((a) => !!a.autoExtend);
   }
   if (filterHasTags) {
-    list = list.filter(
-      (a) =>
-        !!(a.tag && String(a.tag).trim()) ||
-        (Array.isArray(a.tags) && a.tags.some((t) => t?.name?.trim()))
-    );
+    list = list.filter((a) => Array.isArray(a.tags) && a.tags.some((t) => t?.name?.trim()));
   }
   if (filterDateRange !== 'any') {
     const days = Number(filterDateRange);
@@ -483,16 +629,43 @@ let displayedAddresses = $derived.by((): Address[] => {
       return t >= cutoff;
     });
   }
+  list = list.filter((a) =>
+    addressMatchesRefinements(a, asEmailList(storedEmails[a.address]), refinements, $filterClock)
+  );
   return orderAddressList(list, listOrder, storedEmails, unreadCount);
 });
 
+$effect(() => {
+  const visible = new Set(displayedAddresses.map((a) => a.id));
+  untrack(() => {
+    for (const id of selectedAddresses) if (!visible.has(id)) onToggleSelect(id);
+  });
+});
+
 function clearAddressFilters() {
+  refinements = { expiry: 'any', problem: 'any', mail: 'any' };
   filterDateRange = 'any';
   filterAutoRenew = false;
   filterHasTags = false;
   filterProvider = 'all';
   filterInstance = 'all';
 }
+
+let restoredAddressTab: string | null = null;
+$effect(() => {
+  const list = listRootEl;
+  const tab = mgmtTab;
+  const ready = !loadingAddresses && displayedAddresses.length > 0;
+  if (!list || !ready || restoredAddressTab === tab || highlightAddress) return;
+  let active = true;
+  void tick().then(() => {
+    if (!active) return;
+    list.scrollTop = savedAddressScroll.get(tab) ?? 0;
+    lastAddressScrollTop = list.scrollTop;
+    restoredAddressTab = tab;
+  });
+  return () => { active = false; };
+});
 
 $effect(() => {
   // Parent filtered list length is reflected by data-marquee-id nodes after paint
@@ -571,23 +744,6 @@ function openRowMenu(e: MouseEvent, accountId: string) {
     rowMenuOpenId = null;
     return;
   }
-  const btn = e.currentTarget as HTMLElement;
-  const r = btn.getBoundingClientRect();
-  const menuW = 200;
-  const menuH = 320;
-  // Leave room for floating footer nav (~72px) so menu never sits under it
-  const bottomSafe = 80;
-  let left = r.right - menuW;
-  let top = r.bottom + 4;
-  if (left < 8) left = 8;
-  if (left + menuW > window.innerWidth - 8) left = window.innerWidth - menuW - 8;
-  if (top + menuH > window.innerHeight - bottomSafe) {
-    top = Math.max(8, r.top - menuH - 4);
-  }
-  if (top + menuH > window.innerHeight - bottomSafe) {
-    top = Math.max(8, window.innerHeight - menuH - bottomSafe);
-  }
-  rowMenuPos = { top, left };
   rowMenuOpenId = accountId;
 }
 
@@ -604,10 +760,36 @@ function supportsRenew(account: Address): boolean {
       cfg.expiry.renewalMethod.length > 0
     );
   } catch {
-    /* ignore */
-    return !!(account as Address & { providerConfig?: { expiry?: { renewable?: boolean } } })
-      .providerConfig?.expiry?.renewable;
+    return false;
   }
+}
+
+function canRenewInactiveAddress(account: Address): boolean {
+  return (
+    isInactiveAddress(account) &&
+    account.status !== 'deleted' &&
+    account.accountStatus !== 'deleted' &&
+    Boolean(account.token || account.sidToken) &&
+    supportsRenew(account)
+  );
+}
+
+function renewalUnavailableKey(account: Address): string | null {
+  if (
+    !isInactiveAddress(account) ||
+    account.status === 'deleted' ||
+    account.accountStatus === 'deleted'
+  )
+    return null;
+  if (!tryLoadProviderConfig(account.provider)) return null;
+  if (!supportsRenew(account)) return 'errors.renewUnsupported';
+  if (account.token || account.sidToken) return null;
+  const encrypted = account as Address & {
+    __encryptedToken?: string;
+    __encryptedSidToken?: string;
+  };
+  if (encrypted.__encryptedToken || encrypted.__encryptedSidToken) return null;
+  return 'errors.renewNoToken';
 }
 
 function handleAutoRenewClick(account: Address) {
@@ -668,8 +850,9 @@ const selectionState = $derived.by<ListSelectionState>(() => ({
   active: selectionMode && selectedAddresses.size > 0,
   count: selectedAddresses.size,
   actions: addressSelectionActions(mgmtTab),
-  allMatched: mgmtAddresses.length > 0 && selectedAddresses.size >= mgmtAddresses.length,
-  matchingTotal: mgmtAddresses.length,
+  allMatched:
+    displayedAddresses.length > 0 && displayedAddresses.every((a) => selectedAddresses.has(a.id)),
+  matchingTotal: displayedAddresses.length,
   universeCounted: true,
 }));
 
@@ -678,20 +861,31 @@ function addressSelectionActions(tab: string): SelectionActionId[] {
   const actions: SelectionActionId[] = [
     tab === 'archived' || tab === 'expired' ? 'unarchive' : 'archive',
     'delete',
-    'tag',
     'export',
     'markRead',
     'markUnread',
   ];
+  if (hasFeature($featureMode, 'organize')) actions.splice(2, 0, 'tag');
   return actions;
 }
 
 /** Every action routes to the callback the list already received from the shell. */
 const selectionApi: SelectionApi = {
   cancel: () => exitSelectionMode(),
-  selectAll: () => onToggleSelectAll(),
+  selectAll: () => {
+    const ids = new Set(displayedAddresses.map((a) => a.id));
+    for (const id of selectedAddresses) if (!ids.has(id)) onToggleSelect(id);
+    for (const id of ids) if (!selectedAddresses.has(id)) onToggleSelect(id);
+    if (ids.size) selectionMode = true;
+  },
   deselectAll: () => exitSelectionMode(),
-  run: (action) => {
+  run: async (action, draggedIds) => {
+    if (draggedIds) {
+      const ids = new Set(draggedIds);
+      for (const id of selectedAddresses) if (!ids.has(id)) onToggleSelect(id);
+      for (const id of ids) if (!selectedAddresses.has(id)) onToggleSelect(id);
+      await tick();
+    }
     switch (action) {
       case 'archive':
         return onArchiveSelected();
@@ -731,10 +925,6 @@ $effect(() =>
   publishSelectionSurface({ surface: 'addresses', state: selectionState, api: selectionApi })
 );
 
-function handleAddressDragHintDismiss(): void {
-  dragHintDismissed = true;
-}
-
 function handleAddressDragStart(e: DragEvent, accountId: string) {
   // Allow drag while multi-selecting so selection-strip drop targets work
   if (mgmtSearch && !selectionMode) {
@@ -742,7 +932,6 @@ function handleAddressDragStart(e: DragEvent, accountId: string) {
     return;
   }
   draggedAddressId = accountId;
-  dragHintDismissed = true;
   // Ensure dragged row is part of selection when multi-select is active
   if (selectionMode && !selectedAddresses.has(accountId)) {
     onToggleSelect(accountId);
@@ -751,6 +940,13 @@ function handleAddressDragStart(e: DragEvent, accountId: string) {
     e.dataTransfer.effectAllowed = 'copyMove';
     e.dataTransfer.setData('text/plain', accountId);
   }
+  const ids = new Set(selectionMode ? selectedAddresses : [accountId]);
+  ids.add(accountId);
+  beginItemDrag(
+    e,
+    'addresses',
+    allAddresses.filter((a) => ids.has(a.id)).map((a) => ({ id: a.id, label: a.address }))
+  );
 }
 
 function handleAddressDragOver(e: DragEvent, accountId: string) {
@@ -770,6 +966,7 @@ function handleAddressDragLeave(accountId: string) {
 
 function handleAddressDrop(e: DragEvent, targetId: string) {
   e.preventDefault();
+  if (selectionMode) return;
   const sourceId = draggedAddressId;
   draggedAddressId = null;
   dropTargetAddressId = null;
@@ -780,6 +977,7 @@ function handleAddressDrop(e: DragEvent, targetId: string) {
 }
 
 function handleAddressDragEnd() {
+  endItemDrag();
   draggedAddressId = null;
   dropTargetAddressId = null;
 }
@@ -795,7 +993,7 @@ let tagAddressUsage = $derived(buildTagAddressUsage(allAddresses));
 
 // One color per tag, keyed case-insensitively like the usage map: this row's chip
 // cannot paint `banking` a different color than the row below paints `Banking`.
-let tagColors = $derived(buildTagColors(allAddresses));
+let tagColors = $derived(buildTagColors(allAddresses, $addressTagCatalogStore));
 
 /** Read through `$t` at the chip's own render, so the count cannot go stale. */
 function tagUsageFor(tag: string) {
@@ -824,13 +1022,12 @@ $effect(() => {
 });
 
 function accountsForDrag(sourceId: string): Address[] {
-  // If multi-selected and source is in selection, move all selected; else just source
-  if (selectionMode && selectedAddresses.size > 0 && selectedAddresses.has(sourceId)) {
-    return mgmtAddresses.filter((a: Address) => selectedAddresses.has(a.id));
+  const frozen = draggedItems('addresses');
+  if (frozen) {
+    const ids = new Set(frozen.map((item) => item.id));
+    return allAddresses.filter((a) => ids.has(a.id));
   }
-  const one =
-    mgmtAddresses.find((a: Address) => a.id === sourceId) ||
-    allAddresses.find((a: Address) => a.id === sourceId);
+  const one = displayedAddresses.find((a) => a.id === sourceId);
   return one ? [one] : [];
 }
 
@@ -908,28 +1105,127 @@ function anyRenewable(accounts: Address[]): boolean {
     (a) => a.status === 'expired' || (a.expiresAt != null && a.expiresAt <= Date.now())
   );
 }
+let reviewingAddress = $state<Address | null>(null);
+let addressing = $state<{ id: string; address: string; action: 'copy' | 'share' } | null>(null);
+let visibleNote = $state<{ address: string; text: string } | null>(null);
+let executingAddressAction = $state(false);
+const reviewActionLabels = $derived({
+  archive: $t('common.archive'),
+  delete: $t('common.delete'),
+  renew: $t('automation.addressRuleRenew'),
+  batch: $t('automation.scheduleAddresses'),
+  copy: $t('inbox.copyEmailAria'),
+  share: $t('inbox.shareAddress'),
+  switchProvider: $t('automation.switchProvider'),
+});
+async function showAddressNote(account: Address) {
+  const text = await decryptSecret(account.automationNote ?? '');
+  if (
+    text &&
+    allAddresses.some(
+      ({ id, automationNote }) => id === account.id && automationNote === account.automationNote
+    )
+  )
+    visibleNote = { address: account.address, text: renderAddressNote(text, account) };
+  else toastStore.error($t('toasts.operationFailed'));
+}
+
+async function executeAddressAction() {
+  const target = addressing;
+  if (!target || executingAddressAction) return;
+  if (
+    !allAddresses.some(
+      (account) =>
+        account.id === target.id &&
+        account.address === target.address &&
+        account.accountStatus !== 'deleted'
+    )
+  ) {
+    addressing = null;
+    toastStore.info($t('toasts.undoSuperseded'));
+    return;
+  }
+  executingAddressAction = true;
+  try {
+    if (target.action === 'copy') {
+      if (!(await copyToClipboardAndSchedulePurge(target.address))) {
+        toastStore.error($t('inbox.copyFailed'));
+        return;
+      }
+      toastStore.success($t('toasts.emailAddressCopied'));
+    } else {
+      const data = { text: target.address };
+      if (
+        typeof navigator.share !== 'function' ||
+        (navigator.canShare && !navigator.canShare(data))
+      ) {
+        toastStore.info($t('inbox.shareUnavailable'));
+        return;
+      }
+      await navigator.share(data);
+    }
+    addressing = null;
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'AbortError'))
+      toastStore.error($t('toasts.operationFailed'));
+  } finally {
+    executingAddressAction = false;
+  }
+}
+
+async function confirmAddressRule() {
+  const target = reviewingAddress;
+  reviewingAddress = null;
+  const review = target?.automationAddressReview;
+  if (!target || !review) return;
+  try {
+    const { claimAddressAutomationReview } = await import(
+      '@/features/address/address-automation.js'
+    );
+    const claimed = await claimAddressAutomationReview(target, review);
+    if (!claimed) {
+      toastStore.info($t('toasts.undoSuperseded'));
+      return;
+    }
+    if (review.action === 'archive') onArchiveAddresses([claimed]);
+    else if (review.action === 'renew') onRenewAddresses([claimed]);
+    else if (review.action === 'delete') onDeleteAddresses([claimed]);
+    else if (review.action === 'copy' || review.action === 'share')
+      addressing = { id: claimed.id, address: claimed.address, action: review.action };
+    else if (review.action === 'switchProvider')
+      toastStore.success($t('automation.providerSwitched'));
+    else toastStore.success($t('automation.ruleSaved'));
+  } catch {
+    toastStore.error($t('toasts.operationFailed'));
+  }
+}
 </script>
 
-<div class="scroll-frame flex flex-col h-full relative min-h-0">
+<div class="scroll-frame flex flex-col h-full relative min-h-0 w-full min-w-0">
 <!-- Tabs - pill style with drag-and-drop support -->
-<div class="scroll-edge pt-3 pb-2 shrink-0" data-tour="manage-tabs">
+<div class="address-status-tabs scroll-edge pt-3 pb-1 shrink-0" data-tour="manage-tabs">
   <Tabs
     idPrefix={tabsIdPrefix}
     ariaLabel={$t('address.manageAddresses')}
     variant="pill"
+    compact
     fullWidth
     showInSidebar={true}
+    sidebarView="addresses"
     activeTab={mgmtTab === 'active' ? 'live' : 'inactive'}
     dropTargetId={tabDropTarget}
+    dragSurface="addresses"
     tabs={[
       {
         id: 'live',
+        icon: 'mail',
         label: $t('address.live'),
         subheading: $t('address.activeSubtitle'),
         badge: liveCount,
       },
       {
         id: 'inactive',
+        icon: 'archive',
         label: $t('address.inactive'),
         subheading: $t('address.inactiveSubtitle'),
         badge: inactiveCount,
@@ -943,9 +1239,14 @@ function anyRenewable(accounts: Address[]): boolean {
 </div>
 
 <!-- Search + Filters -->
-<div class="scroll-edge pb-2 shrink-0 relative {PORTAL_Z_CLASS.chrome}">
+<div class="pb-2 shrink-0 relative {PORTAL_Z_CLASS.chrome}">
   <SearchFilterHeader
     scope="mailManagement"
+      refinements={hasActiveExtraFilters || listOrder !== 'custom' ? JSON.stringify({ filterDateRange, filterAutoRenew, filterHasTags, filterProvider, filterInstance, refinements, listOrder }) : undefined}
+      onApplyRefinements={(preset) => {
+        const defaults: {filterDateRange:DateRangeFilter; filterAutoRenew:boolean; filterHasTags:boolean; filterProvider:string; filterInstance:string; refinements:AddressRefinements; listOrder:AddressListOrder} = {filterDateRange:'any', filterAutoRenew:false, filterHasTags:false, filterProvider:'all', filterInstance:'all', refinements:{expiry:'any',problem:'any',mail:'any'}, listOrder:'custom'};
+        ({ filterDateRange, filterAutoRenew, filterHasTags, filterProvider, filterInstance, refinements, listOrder } = restoreScopedRefinements(preset, defaults));
+      }}
     bind:value={mgmtSearch}
     placeholder={$t('address.searchAddressesOrTags')}
     ariaLabel={$t('address.searchAddresses')}
@@ -992,15 +1293,25 @@ function anyRenewable(accounts: Address[]): boolean {
     {/snippet}
   </SearchFilterHeader>
 
-  <ActiveFilterChips filters={activeAddressFilters} onRemove={removeAddressFilter} onClear={() => { clearAddressFilters(); removeAddressFilter('search'); }} onEmpty={() => addressSearchInput?.focus()} />
-  <div class="mt-2">
-    <Dropdown id="addresses-sort" value={listOrder} ariaLabel={$t('address.sortBy')} size="xs" options={[
-      { value: 'custom', label: $t('address.sortCustom') },
-      { value: 'expiry', label: $t('address.sortExpiry') },
-      { value: 'unread', label: $t('address.sortUnread') },
-      { value: 'recent', label: $t('address.sortRecent') },
-    ]} onchange={(value) => { listOrder = value as AddressListOrder; }} />
+  {#if showProviderTabs && sectionAddresses.length > 0}
+  <div class="address-provider-tabs mt-1 min-w-0">
+    <Tabs
+      variant="filter"
+      fullWidth
+      ariaLabel={$t('address.filterProvider')}
+      activeTab={filterProvider === 'all' && filterInstance === 'all' ? 'all' : JSON.stringify([filterProvider, filterInstance])}
+      tabs={providerTabs}
+      onchange={(id) => {
+        const tab = providerTabs.find((item) => item.id === id);
+        if (tab) {
+          filterProvider = tab.provider;
+          filterInstance = tab.instance;
+        }
+      }}
+    />
   </div>
+  {/if}
+  <ActiveFilterChips filters={activeAddressFilters} onRemove={removeAddressFilter} onClear={() => { clearAddressFilters(); removeAddressFilter('search'); }} onEmpty={() => addressSearchInput?.focus()} />
 
   {#if filterMenuOpen}
     <button
@@ -1024,6 +1335,17 @@ function anyRenewable(accounts: Address[]): boolean {
           disabled={!hasActiveExtraFilters}
           onclick={() => clearAddressFilters()}
         >{$t('address.clearFilters')}</button>
+      </div>
+      <div class="p-2 space-y-2">
+        <Dropdown id="addresses-sort" value={listOrder} label={$t('address.sortBy')} ariaLabel={$t('address.sortBy')} zIndex={PORTAL_Z.submenu} options={[
+          { value: 'custom', label: $t('address.sortCustom') },
+          { value: 'expiry', label: $t('address.sortExpiry') },
+          { value: 'unread', label: $t('address.sortUnread') },
+          { value: 'recent', label: $t('address.sortRecent') },
+        ]} onchange={(value) => { listOrder = value as AddressListOrder; }} />
+        <Dropdown zIndex={PORTAL_Z.submenu} label={$t('listRefinements.expiry')} ariaLabel={$t('listRefinements.expiry')} options={expiryOptions} bind:value={refinements.expiry} />
+        <Dropdown zIndex={PORTAL_Z.submenu} label={$t('listRefinements.problems')} ariaLabel={$t('listRefinements.problems')} options={problemOptions} bind:value={refinements.problem} />
+        <Dropdown zIndex={PORTAL_Z.submenu} label={$t('listRefinements.mail')} ariaLabel={$t('listRefinements.mail')} options={mailOptions} bind:value={refinements.mail} />
       </div>
 
       <div class="px-3 py-2 space-y-1">
@@ -1088,7 +1410,7 @@ function anyRenewable(accounts: Address[]): boolean {
           {$t('address.filterInstance')}
         </div>
         {#if availableInstances.length > 0}
-          {#each [{ id: 'all' as const, label: $t('address.filterAllInstances') }, ...availableInstances.map((i: string) => ({ id: i, label: i }))] as opt (opt.id)}
+          {#each [{ id: 'all' as const, label: $t('address.filterAllInstances') }, ...availableInstances.map((i: string) => ({ id: i, label: instanceDisplayName(i, filterProvider) }))] as opt (opt.id)}
             <button
               type="button"
               role="menuitemradio"
@@ -1105,7 +1427,7 @@ function anyRenewable(accounts: Address[]): boolean {
                   <span class="w-1.5 h-1.5 rounded-full bg-md-primary"></span>
                 {/if}
               </span>
-              {opt.label}
+              <span dir="auto" class="min-w-0 wrap-anywhere">{opt.label}</span>
             </button>
           {/each}
         {/if}
@@ -1162,7 +1484,7 @@ function anyRenewable(accounts: Address[]): boolean {
   tabindex="0"
 >
 <div
-  class="scroll-body scroll-body-framed flex-1 {loadingAddresses || displayedAddresses.length > 0 ? 'overflow-y-auto' : 'overflow-hidden'} border-t border-md-outline-variant/30 divide-y divide-md-outline-variant/50 relative"
+  class="address-list-scroll scroll-body scroll-body-framed flex-1 {loadingAddresses || displayedAddresses.length > 0 ? 'overflow-y-auto' : 'overflow-hidden'} border-t border-md-outline-variant/30 divide-y divide-md-outline-variant/50 relative"
   role="list"
   bind:this={listRootEl}
   onscroll={handleAddressListScroll}
@@ -1210,9 +1532,16 @@ function anyRenewable(accounts: Address[]): boolean {
       })}
       {@const ink = (role: RowInkRole) => rowInk(role, surfaceState)}
       <div
-        class="relative flex min-h-[60px] items-center gap-2 px-2.5 py-2 density-row transition-colors duration-150 {selectionMode && isChecked ? 'rounded-lg' : 'rounded-none'} {rowSurface({ selected: selectionMode && isChecked, highlighted: isHighlighted, unread: unread > 0 })} {isDragging ? 'opacity-50' : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''} {isHighlighted ? 'address-highlight' : ''}"
+        class="relative flex flex-wrap min-h-[60px] items-center gap-2 px-2.5 py-2 density-row transition-colors duration-150 {selectionMode && isChecked ? 'rounded-lg' : 'rounded-none'} {rowSurface({ selected: selectionMode && isChecked, highlighted: isHighlighted, unread: unread > 0 })} {isDragging ? 'opacity-50' : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''} {isHighlighted ? 'address-highlight' : ''}"
         draggable={selectionMode || (listOrder === 'custom' && !mgmtSearch)}
+        data-drag-target={listOrder === 'custom' && !selectionMode ? account.address : undefined}
+        data-drag-mode="before"
+        data-drag-surface="addresses"
         role="listitem"
+        use:horizontalRowScroll={selectionMode || pill === 'deleted' ? null : {
+          archive: pill === 'archived' ? (canUnarchive(account) ? () => onUnarchiveAddress(account) : undefined) : () => onArchiveAddress(account),
+          delete: () => onDeleteAddresses([account]),
+        }}
         data-address={account.address}
         data-marquee-id={account.id}
         data-selectable-row={account.id}
@@ -1233,14 +1562,6 @@ function anyRenewable(accounts: Address[]): boolean {
         }}
         aria-label={$t('address.dragToReorder', { values: { address: account.address } })}
       >
-        {#if account === displayedAddresses[0] && !dragHintDismissed && !selectionMode && listOrder === 'custom'}
-          <DragHint
-            hintKey="dragHintSeen_mailManagement"
-            text={$t('address.holdToSelectHint')}
-            visible={true}
-            onDismiss={handleAddressDragHintDismiss}
-          />
-        {/if}
 
         <!-- Leading icon: 3D flip to tick checkmark when selected -->
         <button
@@ -1273,10 +1594,9 @@ function anyRenewable(accounts: Address[]): boolean {
         </button>
 
         <!-- Match the mailbox hierarchy: heading, supporting text, then badges. -->
-        <button
-          data-row-primary
-          type="button"
-          class="flex-1 min-w-0 text-start bg-transparent border-0 px-0 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
+        <div
+          role="presentation"
+          class="flex-1 min-w-0 text-start px-0 py-0.5 cursor-pointer"
           onclick={(e) => {
             e.stopPropagation();
             if (shouldSuppressClick()) return;
@@ -1288,14 +1608,30 @@ function anyRenewable(accounts: Address[]): boolean {
           }}
         >
           <div class="flex items-center justify-between gap-1 mb-0.5 min-w-0">
-            <span class="font-bold text-sm truncate leading-tight flex-1 min-w-0 {ink('primary')}" style="direction:ltr;unicode-bidi:isolate;" title={account.address}>{account.address}</span>
+            <button type="button" data-row-primary class="font-bold text-start text-sm truncate leading-tight flex-1 min-w-0 cursor-pointer {ink('primary')}" style="direction:ltr;unicode-bidi:isolate;" title={account.address}>{account.address}</button>
             {#if expiryText && expiryCap}
               <span class="text-xs font-medium cursor-help {ink('meta')} shrink-0 tabular-nums" title={$t(expiryCap.key, { values: expiryCap.values })}>{expiryText}</span>
             {/if}
           </div>
 
+          {#if account.automationAddressReview && !account.automationAddressReview.handled}
+            {@const review = account.automationAddressReview}
+            {@const availableAt = review.availableAt ?? review.requestedAt}
+            {#if availableAt > $filterClock}
+              <p class="ui-support">{$t('automation.addressReviewAvailableAt', { values: { time: new Date(availableAt).toLocaleString() } })}</p>
+            {:else if $filterClock - availableAt < 7 * 86_400_000}
+            <Btn variant="tonal" onclick={(event) => { event.stopPropagation(); reviewingAddress = account; }}>
+              {$t('automation.addressRuleReviewAction', { values: { action: reviewActionLabels[review.action] } })}
+            </Btn>
+            {/if}
+          {/if}
+          {#if account.nickname}<div class="ui-support truncate" dir="auto">{account.nickname}</div>{/if}
+          {#if account.automationNote}
+            <Btn variant="ghost" onclick={(event) => { event.stopPropagation(); void showAddressNote(account); }}>
+              {$t('automation.addressRuleNote')}
+            </Btn>
+          {/if}
           <div class="flex items-center justify-between gap-2 min-w-0 {ink('primary')}">
-            <ProviderPill provider={account.provider} instanceUrl={account.instanceUrl} variant="inline" />
             {#if senders.length === 0}
               <span class="text-xs {ink('meta')} truncate leading-tight">{$t('address.noMailYet')}</span>
             {:else}
@@ -1303,9 +1639,8 @@ function anyRenewable(accounts: Address[]): boolean {
               {#if unread > 0}
                 <span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-md-primary text-md-on-primary text-xs font-bold flex items-center justify-center tabular-nums" title={$t('address.unreadCount', { values: { n: unread } })}>{unread > 99 ? '99+' : unread}</span>
               {/if}
-              <span
-                role="button"
-                tabindex="0"
+              <button
+                type="button"
                 class="flex items-center shrink-0 cursor-pointer {controlSurface(false)} focus:outline-none focus:ring-2 focus:ring-md-primary/30 rounded-full"
                 aria-label={$t('selection.select')}
                 onclick={(e) => {
@@ -1313,15 +1648,6 @@ function anyRenewable(accounts: Address[]): boolean {
                   if (shouldSuppressClick()) return;
                   if (!selectionMode) selectionMode = true;
                   onToggleSelect(account.id);
-                }}
-                onkeydown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (shouldSuppressClick()) return;
-                    if (!selectionMode) selectionMode = true;
-                    onToggleSelect(account.id);
-                  }
                 }}
               >
                 {#each senders as sender, i (sender.email + (sender.domain || ''))}
@@ -1342,9 +1668,10 @@ function anyRenewable(accounts: Address[]): boolean {
                     <span class="text-label-sm font-bold text-md-on-surface/60 leading-none">{$t('common.plusN', { values: { n: remainder } })}</span>
                   </span>
                 {/if}
-              </span>
+              </button>
               </span>
             {/if}
+            <ProviderPill provider={account.provider} instanceUrl={account.instanceUrl} variant="inline" />
           </div>
 
           {#if (expiryCap && !retryCap && effectiveMinutes == null) || pill === 'expired'}
@@ -1368,18 +1695,13 @@ function anyRenewable(accounts: Address[]): boolean {
             </div>
           {/if}
 
-          {#if account.tags?.length || account.tag || pill !== 'live'}
+          {#if account.tags?.length || pill !== 'live'}
           <div class="flex flex-wrap items-center gap-1 mt-1 min-w-0 w-full">
-            {#each (Array.isArray(account.tags) && account.tags.length
-              ? account.tags
-              : account.tag
-                ? [{ name: account.tag, color: account.tagColor || '' }]
-                : []) as tagEntry (tagEntry.name)}
+            {#each (Array.isArray(account.tags) ? account.tags : []) as tagEntry (tagEntry.name)}
               {@const usage = tagUsageFor(tagEntry.name)}
               {@const chipColor = tagColorFor(tagColors, tagEntry.name) ?? tagEntry.color}
-              <span
-                role="button"
-                tabindex="0"
+              <button
+                type="button"
                 data-tag-chip
                 class="text-xs px-1.5 py-0.5 rounded-full truncate max-w-full cursor-pointer {controlSurface(false)} transition-colors
                   {chipColor
@@ -1395,16 +1717,10 @@ function anyRenewable(accounts: Address[]): boolean {
                   e.preventDefault();
                   onSearchChange(`tag:${tagEntry.name}`);
                 }}
-                onkeydown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    onSearchChange(`tag:${tagEntry.name}`);
-                  }
-                }}                >{tagEntry.name}{#if usage}<span
+                >{tagEntry.name}{#if usage}<span
                   class="ms-1 opacity-75 tabular-nums font-semibold"
                   aria-hidden="true">{usage.count}</span
-                >{/if}</span
+                >{/if}</button
               >
             {/each}
             {#if pill !== 'live'}
@@ -1417,7 +1733,7 @@ function anyRenewable(accounts: Address[]): boolean {
             {/if}
           </div>
           {/if}
-        </button>
+        </div>
 
         <!-- ⋮ menu -->
         <div class="flex items-center shrink-0 self-center {selectionMode ? 'opacity-40 pointer-events-none' : ''}" data-no-marquee>
@@ -1425,54 +1741,55 @@ function anyRenewable(accounts: Address[]): boolean {
             type="button"
             class="flex items-center justify-center p-0.5 rounded-full border-0 bg-transparent hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
             aria-label={$t('address.moreActions')}
-            aria-haspopup="menu"
+            aria-controls="address-actions-list-{account.id}"
             aria-expanded={rowMenuOpenId === account.id}
             onclick={(e) => openRowMenu(e, account.id)}
           >
-            <Icon name="moreVert" class="w-5 h-5 {ink('icon')}" />
+            <Icon name={rowMenuOpenId === account.id ? "chevronUp" : "chevronDown"} class="w-5 h-5 {ink('icon')}" />
           </button>
-          {#if rowMenuOpenId === account.id}
-            <button
-              type="button"
-              class="fixed inset-0 {PORTAL_Z_CLASS.navMenu} cursor-default bg-transparent border-0"
-              aria-label={$t('common.close')}
-              onclick={(e) => { e.stopPropagation(); closeRowMenu(); }}
-            ></button>
-            <MenuList
-              floating={{ placement: 'bottom-end', onClose: closeRowMenu }}
-              class="fixed {PORTAL_Z_CLASS.accountMenu} min-w-[190px]"
-              role="menu"
-              ariaLabel={$t('address.moreActions')}
-              style="top: {rowMenuPos.top}px; left: {rowMenuPos.left}px;"
-            >
+        </div>
+        {#if rowMenuOpenId === account.id}
+          <div id="address-actions-list-{account.id}" role="group" aria-label={$t('address.moreActions')} class="grid grid-rows-2 grid-flow-col auto-cols-fr gap-1 basis-full min-w-0" data-no-marquee>
+                {#if pill !== 'deleted'}
+                <button type="button" class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action" onclick={(event) => { event.stopPropagation(); closeRowMenu(); void onOpenMailbox(account); }}>
+                  <Icon name="mail" class="w-3.5 h-3.5" />{$t('address.openInMailbox')}
+                </button>
+              {/if}
               {#if pill === 'archived' && canUnarchive(account)}
-                <button type="button" role="menuitem" class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start" onclick={() => { closeRowMenu(); onUnarchiveAddress(account); }}>
+                <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => { closeRowMenu(); onUnarchiveAddress(account); }}>
                   <Icon name="unarchive" class="w-3.5 h-3.5" />{$t('common.unarchive')}
                 </button>
               {:else if pill !== 'deleted'}
-                <button type="button" role="menuitem" class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start" onclick={() => { closeRowMenu(); onArchiveAddress(account); }}>
+                <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => { closeRowMenu(); onArchiveAddress(account); }}>
                   <Icon name="archive" class="w-3.5 h-3.5" />{$t('common.archive')}
                 </button>
               {/if}
-              <button type="button" role="menuitem" class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start is-danger" onclick={() => { closeRowMenu(); onDeleteAddresses([account]); }}>
+              <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 is-danger" onclick={() => { closeRowMenu(); onDeleteAddresses([account]); }}>
                 <Icon name="delete" class="w-3.5 h-3.5" />{$t('common.delete')}
               </button>
-              <button type="button" role="menuitem" class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start" onclick={() => { closeRowMenu(); onTagAddress(account); }}>
+              {#if hasFeature($featureMode, 'organize')}
+              <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => { closeRowMenu(); onTagAddress(account); }}>
                 <Icon name="add" class="w-3.5 h-3.5" />{$t('common.addTag')}
               </button>
+              {/if}
+              {#if canRenewInactiveAddress(account)}
+                <button type="button" class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action" onclick={(event) => { event.stopPropagation(); closeRowMenu(); onRenewAddresses([account]); }}>
+                  <Icon name="refresh" class="w-3.5 h-3.5" />{$t('address.renewAddresses')}
+                </button>
+              {/if}
               {#if supportsRenew(account)}
-                <button type="button" role="menuitem" class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start" onclick={() => handleAutoRenewClick(account)}>
+                <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => handleAutoRenewClick(account)}>
                   <Icon name="refresh" class="w-3.5 h-3.5" />
                   {account.autoExtend ? $t('address.autoRenewOff') : $t('address.autoRenewOn')}
                 </button>
               {/if}
-              <button type="button" role="menuitem" class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start" onclick={() => { closeRowMenu(); onExportAddressEmails(account); }}>
+              <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => { closeRowMenu(); onExportAddressEmails(account); }}>
                 <Icon name="download" class="w-3.5 h-3.5" />{$t('addressView.downloadEmails')}
               </button>
               <button
                 type="button"
-                role="menuitem"
-                class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start {getMailboxReadState(accountEmails).canMarkAllUnread ? '' : 'is-disabled'}"
+                
+                class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 {getMailboxReadState(accountEmails).canMarkAllUnread ? '' : 'is-disabled'}"
                 disabled={!getMailboxReadState(accountEmails).canMarkAllUnread}
                 aria-disabled={!getMailboxReadState(accountEmails).canMarkAllUnread}
                 onclick={() => {
@@ -1485,8 +1802,8 @@ function anyRenewable(accounts: Address[]): boolean {
               </button>
               <button
                 type="button"
-                role="menuitem"
-                class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start {getMailboxReadState(accountEmails).canMarkAllRead ? '' : 'is-disabled'}"
+                
+                class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 {getMailboxReadState(accountEmails).canMarkAllRead ? '' : 'is-disabled'}"
                 disabled={!getMailboxReadState(accountEmails).canMarkAllRead}
                 aria-disabled={!getMailboxReadState(accountEmails).canMarkAllRead}
                 onclick={() => {
@@ -1497,18 +1814,42 @@ function anyRenewable(accounts: Address[]): boolean {
               >
                 <Icon name="mark_email_read" class="w-3.5 h-3.5" />{$t('addressView.markAllRead')}
               </button>
-            </MenuList>
+          </div>
+          {#if renewalUnavailableKey(account)}
+            <button type="button" aria-disabled="true" class="basis-full px-1 text-start text-xs text-md-on-surface-variant focus-visible:outline-2 focus-visible:outline-md-primary">{$t(renewalUnavailableKey(account)!)}</button>
           {/if}
-        </div>
+        {/if}
       </div>
     {:else}
-      <EmptyState
-        icon="inbox"
-        title={$t('address.noAddressesFound', { values: { tab: mgmtTab } })}
-        actionLabel={mgmtTab === 'active' ? $t('address.generateNewAddress') : undefined}
-        onAction={mgmtTab === 'active' ? onGenerateNewAddress : undefined}
-        fillParent
-      />
+      {#if sectionAddresses.length > 0}
+        <EmptyState icon="search" title={$t('address.noMatchingAddresses')} description={$t('common.noMatchesHint')} actionLabel={$t('address.clearFilters')} onAction={() => { clearAddressFilters(); removeAddressFilter('search'); }} fillParent />
+      {:else if mgmtTab === 'active'}
+        <EmptyState
+          icon="inbox"
+          title={$t('address.noLiveAddresses')}
+          description={renewableInactiveCount > 0 ? pluralMessage($t, {
+            oneKey: 'address.renewableInactiveHint',
+            otherKey: 'address.renewableInactiveHintPlural',
+          }, renewableInactiveCount) : ''}
+          actionLabel={renewableInactiveCount > 0 ? $t('address.viewInactiveAddresses') : $t('address.generateNewAddress')}
+          onAction={renewableInactiveCount > 0 ? () => onTabChange('expired') : onGenerateNewAddress}
+          fillParent
+        >
+          {#if renewableInactiveCount > 0}
+            <Btn variant="outline" size="sm" onclick={(event) => { event.stopPropagation(); onGenerateNewAddress(); }}>
+              {$t('address.generateNewAddress')}
+            </Btn>
+          {/if}
+        </EmptyState>
+      {:else}
+        <EmptyState
+          icon="inbox"
+          title={$t('address.noInactiveAddresses')}
+          actionLabel={hasLiveAddresses ? $t('address.viewLiveAddresses') : $t('address.generateNewAddress')}
+          onAction={hasLiveAddresses ? () => onTabChange('active') : onGenerateNewAddress}
+          fillParent
+        />
+      {/if}
     {/each}
   {/if}
   <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
@@ -1603,7 +1944,43 @@ function anyRenewable(accounts: Address[]): boolean {
 {/if}
 </div>
 
+{#if reviewingAddress?.automationAddressReview}
+  {@const review = reviewingAddress.automationAddressReview}
+  {@const providerName = getAllProviderConfigs().find(({ id }) => id === review.providerId)?.displayName}
+  <ConfirmDialog confirmDialog={{
+    message: review.action === 'switchProvider' && providerName
+      ? $t('automation.switchProviderConfirm', { values: { provider: providerName } })
+      : $t('automation.addressRuleConfirm', { values: { address: reviewingAddress.address,
+        action: reviewActionLabels[review.action] } }),
+    destructive: reviewingAddress.automationAddressReview.action === 'delete',
+    dependencyAddressIds: reviewingAddress.automationAddressReview.action === 'delete' ? [reviewingAddress.id] : undefined,
+    onConfirm: () => void confirmAddressRule(),
+  }} onClose={() => { reviewingAddress = null; }} />
+{/if}
+
+{#if addressing}
+  <ModalDialog open title={reviewActionLabels[addressing.action]} onClose={() => { addressing = null; }}>
+    <p class="break-all" dir="ltr">{addressing.address}</p>
+    <Btn disabled={executingAddressAction} onclick={(event) => { event.stopPropagation(); void executeAddressAction(); }}>
+      {reviewActionLabels[addressing.action]}
+    </Btn>
+  </ModalDialog>
+{/if}
+
+{#if visibleNote}
+  <ModalDialog open title={$t('automation.addressRuleNote')} onClose={() => { visibleNote = null; }}>
+    <p class="break-all" dir="ltr">{visibleNote.address}</p>
+    <p class="whitespace-pre-wrap break-words" dir="auto">{visibleNote.text}</p>
+  </ModalDialog>
+{/if}
+
 <style>
+  /* Keep a classic scrollbar from changing the shared popup gutters when the list overflows. */
+  :global(.page-inset) .address-list-scroll { scrollbar-width: none; }
+  .address-status-tabs { align-self: stretch; min-width: 0; }
+  .address-status-tabs :global([role="tab"]) { flex-basis: 0; min-width: 0; }
+  .address-status-tabs > :global([role="tablist"]),
+  .address-provider-tabs > :global([role="tablist"]) { padding-inline: 0; }
   .address-highlight {
     animation: address-highlight-pulse 1.6s ease-in-out 2;
   }

@@ -13,6 +13,37 @@ beforeEach(() => {
   cleanupDom();
   resetSelectionRegistry();
 });
+
+test('an open tooltip follows changing timestamp text and disconnects on dismissal', async () => {
+  const tips: (string | null)[] = [];
+  const controller = createKeyboardTooltipController(
+    makeDeps({
+      set: {
+        setActiveTooltip: (tip) => tips.push(tip?.text ?? null),
+      },
+    })
+  );
+  const trigger = document.createElement('span');
+  trigger.dataset.tooltip = 'Received: fixture (59 minutes ago)';
+  document.body.appendChild(trigger);
+  trigger.addEventListener('mouseover', controller.handleMouseOver);
+  try {
+    trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(tips[tips.length - 1]).toBe('Received: fixture (59 minutes ago)');
+    trigger.dataset.tooltip = 'Received: fixture (1 hour ago)';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(tips[tips.length - 1]).toBe('Received: fixture (1 hour ago)');
+    controller.clearTooltip();
+    const count = tips.length;
+    trigger.dataset.tooltip = 'No longer observed';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(tips.length).toBe(count);
+  } finally {
+    controller.clearTooltip();
+    trigger.remove();
+  }
+});
 afterEach(() => {
   cleanupDom();
   resetSelectionRegistry();
@@ -241,4 +272,56 @@ test('Delete runs the selection’s own delete action, and only when it offers o
   const idle = createListSelectionState(['delete']);
   publishSelectionSurface({ surface: 'identities', state: idle, api: createSelectionApi() });
   expect(press(controller, { key: 'Delete' }).defaultPrevented).toBe(false);
+});
+
+test('rebinding palette, search, selection and split removes their old global chords', () => {
+  const calls: string[] = [];
+  const deps = makeDeps({
+    set: { setCommandPaletteOpen: () => calls.push('palette') },
+    toggleSplitPane: () => calls.push('split'),
+  });
+  deps.get.keybindings = () => ({
+    ...DEFAULT_KEYBINDINGS,
+    commandPalette: { key: '1', altKey: true },
+    commandPaletteAlt: { key: '2', altKey: true },
+    toggleSplitPane: { key: '3', altKey: true },
+    selectAll: { key: '4', altKey: true },
+    searchShortcut: { key: '5', altKey: true },
+  });
+  const input = document.createElement('input');
+  input.dataset.appSearch = '';
+  Object.defineProperty(input, 'offsetParent', { get: () => document.body });
+  document.body.append(input);
+  publishSelectionSurface({
+    surface: 'mailbox',
+    state: createListSelectionState(['delete']),
+    api: { ...createSelectionApi(), selectAll: () => calls.push('all') },
+  });
+  const controller = createKeyboardTooltipController(deps);
+  for (const event of [
+    { key: 'k', ctrlKey: true },
+    { key: 'p', ctrlKey: true, shiftKey: true },
+    { key: 's', ctrlKey: true, shiftKey: true },
+    { key: 'a', ctrlKey: true },
+    { key: '/' },
+  ])
+    expect(press(controller, event).defaultPrevented).toBe(false);
+  for (const key of ['1', '2', '3', '4', '5'])
+    expect(press(controller, { key, altKey: true }).defaultPrevented).toBe(true);
+  expect(calls).toEqual(['palette', 'palette', 'split', 'all']);
+  expect(document.activeElement).toBe(input);
+  input.remove();
+});
+
+test('shortcut help works with both shifted and non-shifted question mark layouts', () => {
+  let opened = 0;
+  const controller = createKeyboardTooltipController(
+    makeDeps({ set: { setCheatSheetOpen: () => opened++ } })
+  );
+  for (const shiftKey of [false, true]) {
+    expect(press(controller, { key: '?', code: 'Slash', shiftKey }).defaultPrevented).toBe(true);
+    controller.handleKeyup(new KeyboardEvent('keyup', { key: '?', code: 'Slash', shiftKey }));
+  }
+  expect(opened).toBe(2);
+  controller.clearDiscovery();
 });

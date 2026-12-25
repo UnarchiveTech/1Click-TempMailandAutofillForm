@@ -1,6 +1,24 @@
 {
+  "mailActions": {
+    "renewNow": "Jetzt erneuern",
+    "extendNow": "Jetzt verlängern",
+    "openInbox": "Postfach öffnen"
+  },
   "automation": {
+    "fleetStopToast": "Das Adresslimit wurde erreicht. Die Regel wurde gestoppt.",
+    "quotaProtection": "Schutz bei Anbieterlimits",
+    "quotaAlert": "Das Restkontingent für {address} beträgt {remaining}. Benachrichtigungen über neue E-Mails sind pausiert.",
+    "inactiveInboxNotice": "Für {address} sind im festgelegten Zeitraum keine Nachrichten eingegangen.",
+    "ruleStoppedBudget": "Nach Erreichen des Automatisierungslimits gestoppt",
+    "summaryTitle": "Zusammenfassung der Automatisierung",
+    "summaryMessage": "{name} · Treffer {count}",
+    "switchProvider": "Standardanbieter wechseln",
+    "ruleTriggerOtpDetected": "Bestätigungscode erkannt",
+    "runActionsFailed": "Fehlgeschlagene Aktionen",
     "ruleLimit": "Pro Tab sind bis zu 40 Regeln möglich. Entferne eine Regel, bevor du eine weitere hinzufügst."
+  },
+  "backup": {
+    "vaultLockedWarning": "Der Tresor ist gesperrt. Entsperre ihn oder aktiviere „Geheimnisse ausschließen“, bevor du geschützte Daten exportierst."
   },
   "common": {
     "cancel": "Abbrechen",
@@ -106,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · Anmeldeformular erkannt - Popup öffnen oder Seite automatisch ausfüllen",
-    "tempMailAndAutofill": "1Click: Temp-Mail & Autofill-Formular",
+    "tempMailAndAutofill": "Wegwerfmail & Formular-Autofill von 1Click",
     "contentReloadRequired": "Diese Seite neu laden, um 1Click erneut zu verbinden"
   },
   "omnibox": {
@@ -289,5 +307,8 @@
     "today": "Heute",
     "yesterday": "Gestern",
     "never": "Nie"
+  },
+  "toasts": {
+    "operationFailed": "Vorgang fehlgeschlagen"
   }
 }

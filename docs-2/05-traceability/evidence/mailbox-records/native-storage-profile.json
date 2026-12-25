@@ -1,0 +1,495 @@
+{
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+  "runs": [
+    {
+      "mode": "legacy",
+      "key": "storedEmailsByAddress_benchmark-legacy",
+      "initialBytes": 3998851,
+      "migrationMs": 0,
+      "migrationBytes": 0,
+      "samples": [
+        {
+          "durationMs": 240.70000000298023,
+          "writtenBytes": 3998927,
+          "recordWrites": 0,
+          "setCalls": 1
+        },
+        {
+          "durationMs": 213.90000000223517,
+          "writtenBytes": 3998932,
+          "recordWrites": 0,
+          "setCalls": 1
+        },
+        {
+          "durationMs": 218,
+          "writtenBytes": 3998937,
+          "recordWrites": 0,
+          "setCalls": 1
+        },
+        {
+          "durationMs": 221.70000000298023,
+          "writtenBytes": 3998942,
+          "recordWrites": 0,
+          "setCalls": 1
+        },
+        {
+          "durationMs": 144.5,
+          "writtenBytes": 3998947,
+          "recordWrites": 0,
+          "setCalls": 1
+        },
+        {
+          "durationMs": 140.20000000298023,
+          "writtenBytes": 3998952,
+          "recordWrites": 0,
+          "setCalls": 1
+        },
+        {
+          "durationMs": 149.5,
+          "writtenBytes": 3998957,
+          "recordWrites": 0,
+          "setCalls": 1
+        },
+        {
+          "durationMs": 173.80000000074506,
+          "writtenBytes": 3998962,
+          "recordWrites": 0,
+          "setCalls": 1
+        },
+        {
+          "durationMs": 170.39999999850988,
+          "writtenBytes": 3998967,
+          "recordWrites": 0,
+          "setCalls": 1
+        }
+      ],
+      "expectedIds": [
+        "108",
+        "107",
+        "106",
+        "105",
+        "104",
+        "103",
+        "102",
+        "101",
+        "100",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "30",
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44",
+        "45",
+        "46",
+        "47",
+        "48",
+        "49",
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "59",
+        "60",
+        "61",
+        "62",
+        "63",
+        "64",
+        "65",
+        "66",
+        "67",
+        "68",
+        "69",
+        "70",
+        "71",
+        "72",
+        "73",
+        "74",
+        "75",
+        "76",
+        "77",
+        "78",
+        "79",
+        "80",
+        "81",
+        "82",
+        "83",
+        "84",
+        "85",
+        "86",
+        "87",
+        "88",
+        "89",
+        "90"
+      ],
+      "digest": "a62561b7e9f9dc79d568077fa22f5843675f0256514727956490d5fda1ea3fdd"
+    },
+    {
+      "mode": "records",
+      "key": "storedEmailsByAddress_benchmark-records",
+      "initialBytes": 3998851,
+      "migrationMs": 244.30000000074506,
+      "migrationBytes": 4023333,
+      "samples": [
+        {
+          "durationMs": 78.89999999850988,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        },
+        {
+          "durationMs": 61.80000000074506,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        },
+        {
+          "durationMs": 61.69999999925494,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        },
+        {
+          "durationMs": 58.599999997764826,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        },
+        {
+          "durationMs": 54.19999999925494,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        },
+        {
+          "durationMs": 54.79999999701977,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        },
+        {
+          "durationMs": 49.5,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        },
+        {
+          "durationMs": 53.599999997764826,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        },
+        {
+          "durationMs": 56.100000001490116,
+          "writtenBytes": 52428,
+          "recordWrites": 1,
+          "setCalls": 2
+        }
+      ],
+      "expectedIds": [
+        "108",
+        "107",
+        "106",
+        "105",
+        "104",
+        "103",
+        "102",
+        "101",
+        "100",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "30",
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44",
+        "45",
+        "46",
+        "47",
+        "48",
+        "49",
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "59",
+        "60",
+        "61",
+        "62",
+        "63",
+        "64",
+        "65",
+        "66",
+        "67",
+        "68",
+        "69",
+        "70",
+        "71",
+        "72",
+        "73",
+        "74",
+        "75",
+        "76",
+        "77",
+        "78",
+        "79",
+        "80",
+        "81",
+        "82",
+        "83",
+        "84",
+        "85",
+        "86",
+        "87",
+        "88",
+        "89",
+        "90"
+      ],
+      "digest": "a62561b7e9f9dc79d568077fa22f5843675f0256514727956490d5fda1ea3fdd"
+    }
+  ],
+  "performance": [
+    {
+      "name": "Timestamp",
+      "value": 28356.160474
+    },
+    {
+      "name": "AudioHandlers",
+      "value": 0
+    },
+    {
+      "name": "AudioWorkletProcessors",
+      "value": 0
+    },
+    {
+      "name": "Documents",
+      "value": 1
+    },
+    {
+      "name": "Frames",
+      "value": 1
+    },
+    {
+      "name": "JSEventListeners",
+      "value": 0
+    },
+    {
+      "name": "LayoutObjects",
+      "value": 3
+    },
+    {
+      "name": "MediaKeySessions",
+      "value": 0
+    },
+    {
+      "name": "MediaKeys",
+      "value": 0
+    },
+    {
+      "name": "Nodes",
+      "value": 8
+    },
+    {
+      "name": "Resources",
+      "value": 1
+    },
+    {
+      "name": "ContextLifecycleStateObservers",
+      "value": 6
+    },
+    {
+      "name": "V8PerContextDatas",
+      "value": 2
+    },
+    {
+      "name": "WorkerGlobalScopes",
+      "value": 1
+    },
+    {
+      "name": "UACSSResources",
+      "value": 0
+    },
+    {
+      "name": "RTCPeerConnections",
+      "value": 0
+    },
+    {
+      "name": "ResourceFetchers",
+      "value": 2
+    },
+    {
+      "name": "AdSubframes",
+      "value": 0
+    },
+    {
+      "name": "DetachedScriptStates",
+      "value": 0
+    },
+    {
+      "name": "ArrayBufferContents",
+      "value": 12
+    },
+    {
+      "name": "LayoutCount",
+      "value": 0
+    },
+    {
+      "name": "RecalcStyleCount",
+      "value": 0
+    },
+    {
+      "name": "LayoutDuration",
+      "value": 0
+    },
+    {
+      "name": "RecalcStyleDuration",
+      "value": 0
+    },
+    {
+      "name": "DevToolsCommandDuration",
+      "value": 0.018771
+    },
+    {
+      "name": "ScriptDuration",
+      "value": 0
+    },
+    {
+      "name": "V8CompileDuration",
+      "value": 0
+    },
+    {
+      "name": "TaskDuration",
+      "value": 1.79331
+    },
+    {
+      "name": "TaskOtherDuration",
+      "value": 1.774539
+    },
+    {
+      "name": "ThreadTime",
+      "value": 1.816907
+    },
+    {
+      "name": "ProcessTime",
+      "value": 2.389969
+    },
+    {
+      "name": "JSHeapUsedSize",
+      "value": 66585020
+    },
+    {
+      "name": "JSHeapTotalSize",
+      "value": 135929856
+    },
+    {
+      "name": "FirstMeaningfulPaint",
+      "value": 0
+    },
+    {
+      "name": "DomContentLoaded",
+      "value": 28351.875735
+    },
+    {
+      "name": "NavigationStart",
+      "value": 28351.743961
+    }
+  ],
+  "restart": [
+    {
+      "mode": "legacy",
+      "count": 100,
+      "digestMatched": true
+    },
+    {
+      "mode": "records",
+      "count": 100,
+      "digestMatched": true
+    }
+  ]
+}

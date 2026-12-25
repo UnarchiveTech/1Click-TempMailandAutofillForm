@@ -1,0 +1,30 @@
+{
+  "detail": "Temp Mail & Autofill Form by 1Click combines disposable email and form autofill in one browser extension. Create a disposable email address, receive the verification code, and fill both the address and the code into a signup or login form with one click - so your real inbox stays out of trials, one-off downloads and throwaway accounts.\n\n- Create a temporary address in one click and copy it anywhere.\n- Receive mail in the extension; verification codes and magic links are detected automatically.\n- Fill the address, OTP or magic link into the page with one click, or use the in-page Autofill button.\n- Save the login with a generated password and find it again under Saved Logins.\n- Organize inboxes with tags, filters, rules, archive and search.\n- Use the built-in providers or add your own compatible provider instance.\n- 8 languages, local data, no analytics, open source (MIT).\n\nUseful for store trials, newsletters, downloads that demand an email, and any signup you don't want tied to your primary address. The site only sees the disposable address; addresses expire when you're done with them.",
+  "screenshots": [
+    {
+      "name": "mailbox-overview",
+      "file": "mailbox-overview-light.png",
+      "caption": "Create a temp address, receive the code, one click fills it"
+    },
+    {
+      "name": "autofill",
+      "file": "autofill-light.png",
+      "caption": "One click fills email, OTP and password fields across any site"
+    },
+    {
+      "name": "organize",
+      "file": "organize-light.png",
+      "caption": "Tags and filters keep disposable addresses organized per service"
+    },
+    {
+      "name": "settings-data",
+      "file": "settings-data-light.png",
+      "caption": "Backup and restore your addresses and settings in one place"
+    },
+    {
+      "name": "mailbox-detail",
+      "file": "mailbox-detail-light.png",
+      "caption": "Read threads and copy OTP codes with a single tap"
+    }
+  ]
+}

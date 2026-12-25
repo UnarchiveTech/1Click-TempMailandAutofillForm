@@ -255,6 +255,7 @@ export function responsiveButtonLayout(
   let mutationObserver: MutationObserver | null = null;
   let frameId: number | null = null;
   const columnButtons = new WeakSet<HTMLElement>();
+  let verticalButtons = new Set<HTMLElement>();
   // Authored inline `gap` per container, snapshotted the first time the
   // responsive fitting compresses it so the compression can later be undone exactly
   // (rows normally author their gap via Tailwind classes → inline is '').
@@ -265,6 +266,11 @@ export function responsiveButtonLayout(
   const activeButtons = new Set<HTMLElement>();
   let activeButtonContainer: HTMLElement | null = null;
   let fontsCleanup: (() => void) | null = null;
+  /**
+   * The fit inputs of the last COMMITTED evaluation (see `measureFitSignature`).
+   * `null` forces the next evaluation to measure.
+   */
+  let lastFitSignature: string | null = null;
 
   /**
    * Re-evaluate one frame after a scheduled evaluation so the fit reflects
@@ -296,6 +302,51 @@ export function responsiveButtonLayout(
   }
 
   /**
+   * Cheap description of everything a fit depends on that a DOM mutation can
+   * change WITHOUT a resize: the tier, the row/container classes, the row width
+   * and every candidate control's class + text.
+   *
+   * Why this exists: the mutation observer below sees every `childList`,
+   * `characterData` and `class` change in the row's subtree, and one row open
+   * (Svelte mounting a whole message reader) is hundreds of them. Each
+   * evaluation used to force a layout several times over - `getClientRects()`
+   * per control, `getComputedStyle()` per control, the row's `clientWidth`, then
+   * a write-then-`getBoundingClientRect()` measure - so a single tap paid that
+   * cost for every fitted row in the view, twice (evaluation + settle). Tracing
+   * the mailbox view put ~250 ms of self time in this action plus ~250 ms in the
+   * forced `getClientRects`/`getBoundingClientRect` calls it triggers. Comparing
+   * this signature first turns those no-op re-fits into ONE layout read.
+   *
+   * Deliberately excluded: mutations that cannot move a natural width (a hover
+   * or transition class on an unrelated descendant, a badge element). A control
+   * whose own class changes is included, because authored padding/font classes
+   * live there. Font arrivals and imperative `update()` calls force a measure
+   * (`lastFitSignature = null`) since neither appears in the DOM.
+   */
+  function measureFitSignature(): string {
+    const candidates = getFitCandidates();
+    const container = candidates[0]?.parentElement;
+    const parts: string[] = [
+      resolveTier(node, options),
+      node.dataset.responsiveButtonLayoutInterior ?? '',
+      node.className,
+      container?.className ?? '',
+      String(candidates.length),
+      // The only inputs a pure resize can change: the row's width (the
+      // `clientWidth <= 0` guard) and the BUTTON row's width, which is what
+      // `groupWidth` is actually derived from - a nested strip's container can
+      // narrow while the action node does not. One layout read each, instead of
+      // one forced layout per control.
+      String(node.clientWidth),
+      String(container?.clientWidth ?? node.clientWidth),
+    ];
+    for (const candidate of candidates) {
+      parts.push(candidate.className, candidate.textContent ?? '');
+    }
+    return parts.join('\u0000');
+  }
+
+  /**
    * Re-evaluate once web fonts finish loading. Layout measured before a
    * webfont arrives is sized for the fallback font, whose glyphs can be
    * narrower or wider than the real face - the settle pass above only absorbs
@@ -310,6 +361,8 @@ export function responsiveButtonLayout(
     let active = true;
     const onFontsDone = (): void => {
       if (!active) return;
+      // Glyph widths changed without a DOM mutation - never gate this pass.
+      lastFitSignature = null;
       scheduleEvaluation();
     };
     document.fonts.addEventListener('loadingdone', onFontsDone);
@@ -324,13 +377,24 @@ export function responsiveButtonLayout(
     };
   }
 
+  function getFitCandidates(): HTMLElement[] {
+    return Array.from(
+      node.querySelectorAll<HTMLElement>(
+        'button, a, [role="button"], [data-responsive-button-unit]'
+      )
+    ).filter((candidate) => {
+      // A split button fits as one unit. Its nested controls retain their own
+      // sizing and hit targets.
+      const unit = candidate.closest('[data-responsive-button-unit]');
+      return !unit || unit === candidate;
+    });
+  }
+
   function getButtons(): HTMLElement[] {
     // `display: none` controls must not consume equal-stretch space. Their
     // parent resize or a class/hidden mutation will trigger a fresh fit when
     // they become visible again.
-    return Array.from(node.querySelectorAll<HTMLElement>('button, a, [role="button"]')).filter(
-      (button) => button.getClientRects().length > 0
-    );
+    return getFitCandidates().filter((button) => button.getClientRects().length > 0);
   }
 
   function getLabels(button: HTMLElement): HTMLElement[] {
@@ -377,9 +441,7 @@ export function responsiveButtonLayout(
 
   function forceInterior(button: HTMLElement, state: FitState): void {
     activeButtons.add(button);
-    const isVertical =
-      columnButtons.has(button) || getComputedStyle(button).flexDirection === 'column';
-    if (isVertical) columnButtons.add(button);
+    const isVertical = verticalButtons.has(button);
     // Stacked icon-over-label drop targets keep authored sizing unless their
     // row explicitly opts in; some vertical controls have their own compact
     // hit-area contract.
@@ -519,9 +581,24 @@ export function responsiveButtonLayout(
     tier = resolveTier(node, options);
     spec = ACTION_BTN_TIERS[tier];
 
+    // Skip the measure entirely when no fit input changed since the last
+    // committed pass - see `measureFitSignature`.
+    const signature = measureFitSignature();
+    if (signature === lastFitSignature) return;
+
     const buttons = getButtons();
     if (!buttons.length) return;
 
+    // Read directions together before fitting mutates individual button styles.
+    // Recheck each evaluation so newly stacked controls keep their sizing.
+    verticalButtons = new Set(
+      buttons.filter((button) => {
+        const isVertical =
+          columnButtons.has(button) || getComputedStyle(button).flexDirection === 'column';
+        if (isVertical) columnButtons.add(button);
+        return isVertical;
+      })
+    );
     prepareElements(buttons);
     if (node.clientWidth <= 0) return;
 
@@ -579,6 +656,7 @@ export function responsiveButtonLayout(
         applyNaturalWidths(buttons, widthsAtBase, base, available);
         node.dataset.responsiveButtonLayoutState = 'natural';
       }
+      lastFitSignature = signature;
       return;
     }
 
@@ -589,13 +667,19 @@ export function responsiveButtonLayout(
     const state: FitState = { ...base };
     // Gap-aware available space: B = interButtonGapForPadding(s.pad, gapPx)
     // follows side padding at every step, preserving smaller authored gaps.
-    const fits = (s: FitState): boolean =>
-      measureWidths(buttons, s).reduce((sum, width) => sum + width, 0) <=
-      Math.max(
-        0,
-        groupWidth - interButtonGapForPadding(tier, s.pad, gapPx) * (buttons.length - 1)
-      ) +
-        EPS;
+    let fittedWidths: number[] = [];
+    const fits = (s: FitState): boolean => {
+      const widths = measureWidths(buttons, s);
+      const fitsAvailable =
+        widths.reduce((sum, width) => sum + width, 0) <=
+        Math.max(
+          0,
+          groupWidth - interButtonGapForPadding(tier, s.pad, gapPx) * (buttons.length - 1)
+        ) +
+          EPS;
+      if (fitsAvailable) fittedWidths = widths;
+      return fitsAvailable;
+    };
 
     let fitted: FitState | null = null;
     let phase: 'pad' | 'coupled' | 'font' | 'trunc' = 'trunc';
@@ -664,7 +748,7 @@ export function responsiveButtonLayout(
         0,
         groupWidth - interButtonGapForPadding(tier, fitted.pad, gapPx) * (buttons.length - 1)
       );
-      applyNaturalWidths(buttons, measureWidths(buttons, fitted), fitted, availableAtFit);
+      applyNaturalWidths(buttons, fittedWidths, fitted, availableAtFit);
       node.dataset.responsiveButtonLayoutState = phase;
     } else {
       // Step 6: floor reached and still overflowing - label truncation is
@@ -684,14 +768,28 @@ export function responsiveButtonLayout(
     const finalGap = interButtonGapForPadding(tier, finalPad, gapPx);
     if (finalGap < gapPx) applyInterButtonGap(container, finalGap);
     else restoreAuthoredGap(container);
+    // A committed fit - the signature now describes the state just measured.
+    lastFitSignature = signature;
   }
 
   resizeObserver = new ResizeObserver(scheduleEvaluation);
-  mutationObserver = new MutationObserver(scheduleEvaluation);
+  mutationObserver = new MutationObserver((records) => {
+    // `class`, `childList` and `characterData` all show up in the fit
+    // signature, so they can be gated. A structural attribute cannot: `hidden`
+    // (or a tier/interior opt-in) adds or removes a control at the same width,
+    // and the signature would read the same afterwards.
+    for (const record of records) {
+      if (record.type === 'attributes' && record.attributeName !== 'class') {
+        lastFitSignature = null;
+        break;
+      }
+    }
+    scheduleEvaluation();
+  });
   resizeObserver.observe(node);
   // The buttons' parent row can resize independently of the responsive fitting node
   // (nested selection strips); re-fit when either changes.
-  const container = node.querySelector('button, a, [role="button"]')?.parentElement ?? node;
+  const container = getFitCandidates()[0]?.parentElement ?? node;
   if (container !== node) resizeObserver.observe(container);
   mutationObserver.observe(node, {
     childList: true,
@@ -702,6 +800,7 @@ export function responsiveButtonLayout(
       'hidden',
       'data-action-tier',
       'data-responsive-button-layout-interior',
+      'data-responsive-button-unit',
     ],
     subtree: true,
   });
@@ -712,7 +811,11 @@ export function responsiveButtonLayout(
   attachFontsListener();
 
   return {
-    update: scheduleEvaluation,
+    update: () => {
+      // An imperative update says "re-measure" even when the DOM reads the same.
+      lastFitSignature = null;
+      scheduleEvaluation();
+    },
     destroy() {
       fontsCleanup?.();
       resizeObserver?.disconnect();

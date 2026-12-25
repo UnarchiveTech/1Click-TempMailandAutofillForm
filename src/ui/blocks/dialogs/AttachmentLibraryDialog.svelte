@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onMount, tick } from 'svelte';
-import { t } from 'svelte-i18n';
+import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import {
   attachmentDownloadUrl,
@@ -9,6 +9,7 @@ import {
   filterAttachmentLibrary,
   type LibraryAttachment,
 } from '@/features/attachments/attachment-library.js';
+import AttachmentReputation from '@/ui/blocks/mail/AttachmentReputation.svelte';
 import ActiveFilterChips from '@/ui/components/composites/ActiveFilterChips.svelte';
 import AppLoadingSkeleton from '@/ui/components/composites/AppLoadingSkeleton.svelte';
 import ButtonGroup from '@/ui/components/composites/ButtonGroup.svelte';
@@ -22,12 +23,14 @@ import Btn from '@/ui/components/primitives/Btn.svelte';
 import Dropdown from '@/ui/components/primitives/Dropdown.svelte';
 import { htmlToPlainText } from '@/utils/email/sanitize-html.js';
 import { logError } from '@/utils/logger.js';
+import { restoreScopedRefinements } from '@/utils/search/scoped-search-filters.js';
 import {
   EMAIL_STORAGE_ADDRESS_INDEX_KEY,
   getEmailMaps,
   isEmailStorageBagKey,
 } from '@/utils/storage/storage-keys.js';
-import { formatFullDateTime } from '@/utils/time/time-format.js';
+import { mailTimeFormat } from '@/utils/time/mail-time-preference.js';
+import { absoluteMailTime } from '@/utils/time/mail-timestamp.js';
 import { PORTAL_Z } from '@/utils/ui/portal-layers.js';
 import { toastStore } from '@/utils/ui/toastStore.js';
 
@@ -166,7 +169,11 @@ async function download(entry: LibraryAttachment) {
 
 <ModalDialog open={true} title={$t('attachmentLibrary.title')} subtitle={$t('attachmentLibrary.description')} maxWidth="xl" {onClose}>
   <div bind:this={listElement} style:display={source ? 'none' : undefined} class="dialog-content-stack" data-attachment-library>
-    <SearchFilterHeader bind:value={query} placeholder={$t('attachmentLibrary.search')} ariaLabel={$t('attachmentLibrary.search')} scope="attachmentLibrary" showVoiceSearch={false} borderBottom={false} paddingClass="p-0" class="bg-transparent! backdrop-blur-none!" onInputRef={(input) => { searchInput = input; }} />
+    <SearchFilterHeader bind:value={query} placeholder={$t('attachmentLibrary.search')} ariaLabel={$t('attachmentLibrary.search')} scope="attachmentLibrary"
+      refinements={fileType || inbox ? JSON.stringify({ fileType, inbox }) : undefined}
+      onApplyRefinements={(preset) => {
+        ({ fileType, inbox } = restoreScopedRefinements(preset, {fileType:'', inbox:''}));
+      }} showVoiceSearch={false} borderBottom={false} paddingClass="p-0" class="bg-transparent! backdrop-blur-none!" onInputRef={(input) => { searchInput = input; }} />
     <div class="grid grid-cols-2 gap-3">
       <Dropdown bind:value={fileType} options={typeOptions} label={$t('attachmentLibrary.fileType')} class="min-w-0" zIndex={PORTAL_Z.dialogMenu} />
       <Dropdown bind:value={inbox} options={inboxOptions} label={$t('attachmentLibrary.inbox')} class="min-w-0" zIndex={PORTAL_Z.dialogMenu} />
@@ -192,7 +199,7 @@ async function download(entry: LibraryAttachment) {
                 </div>
                 {#if entry.archived}<Badge variant="neutral">{$t('common.archived')}</Badge>{/if}
               </div>
-              <p class="text-xs text-md-on-surface-variant break-words">{entry.inbox} · {formatFullDateTime(entry.message.received_at)}</p>
+              <p class="text-xs text-md-on-surface-variant break-words">{entry.inbox} · {absoluteMailTime(entry.message.received_at, $locale || 'en', $mailTimeFormat)}</p>
               {#if entry.fileType}<p class="text-xs text-md-on-surface-variant break-all">{attachmentTypeLabel(entry.fileType)}</p>{/if}
               {#if entry.message.subject}<p class="text-sm text-md-on-surface break-words">{entry.message.subject}</p>{/if}
               {#if !attachmentDownloadUrl(entry.attachment?.downloadUrl)}
@@ -204,6 +211,9 @@ async function download(entry: LibraryAttachment) {
                   <Btn variant="primary" icon="download" label={$t('inbox.emailActions.download')} onclick={() => void download(entry)} />
                 {/if}
               </ButtonGroup>
+                {#if entry.attachment}
+                  <AttachmentReputation message={entry.message} inbox={entry.inbox} index={(entry.message.attachments || []).indexOf(entry.attachment)} />
+                {/if}
             </li>
           {/each}
         </ul>

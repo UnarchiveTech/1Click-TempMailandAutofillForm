@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -166,7 +167,7 @@ describe('case-insensitive address matching under a casing drift', () => {
     await storeNewMessages('foo@bar.com', [email('old-1'), email('new-1', { otp: '654321' })]);
 
     // One canonical ID-keyed bag (the address-keyed aggregate no longer exists).
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     // Old-1 kept (not duplicated), new-1 appended - same-second timestamps keep
     // insertion order, so compare as sorted ids.
     expect(stored?.map((e) => e.id).sort()).toEqual(['new-1', 'old-1']);
@@ -193,7 +194,7 @@ describe('case-insensitive address matching under a casing drift', () => {
 
     expect(result.scanned).toBe(1);
     expect(result.otpsDetected).toBe(1);
-    const stored = store[storedEmailsByAddressKey('inbox-1')] as Email[];
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'));
     expect(stored[0].otp).toBe('482901');
   });
 });

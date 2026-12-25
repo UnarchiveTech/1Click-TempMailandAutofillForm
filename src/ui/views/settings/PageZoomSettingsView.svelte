@@ -16,6 +16,7 @@ import { viewDisplayLabelKey } from '@/utils/i18n/view-display-names.js';
 
 let {
   onBack = () => {},
+  showDeveloperSettings = false,
   globalZoomEnabled = false,
   globalZoomScale = 1,
   pageZoomSettings = {},
@@ -23,6 +24,7 @@ let {
   onChangePageZoom = () => {},
 }: {
   onBack?: () => void;
+  showDeveloperSettings?: boolean;
   globalZoomEnabled?: boolean;
   globalZoomScale?: number;
   pageZoomSettings?: PageZoomSettings;
@@ -64,7 +66,7 @@ function pageLabelKey(view: View): string {
     {/if}
 
     <div class="space-y-2">
-      {#each ACTIVITY_PAGE_KEYS as view (view)}
+      {#each ACTIVITY_PAGE_KEYS.filter((view) => showDeveloperSettings || !['playground', 'constantsSettings'].includes(view)) as view (view)}
         {@const labelKey = pageLabelKey(view)}
         {@const setting = getPageZoomSetting(pageZoomSettings, view, globalZoomScale)}
         {@const pageLabel = $t(labelKey)}

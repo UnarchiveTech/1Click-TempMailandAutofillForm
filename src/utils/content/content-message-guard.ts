@@ -19,6 +19,7 @@
 /** Message types the content script handles via the `type` key. */
 const TYPE_KEYED_TYPES: ReadonlySet<string> = new Set([
   'startSignup',
+  'reviewSignup',
   'fillOTP',
   'ping',
   'checkFormDetected',

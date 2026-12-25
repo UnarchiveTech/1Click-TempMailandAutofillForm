@@ -24,8 +24,25 @@ function logoMarkSvg(size = 14, color = 'currentColor'): string {
 }
 
 export function getIconSvg(name: IconSvgName, opts?: { size?: number; color?: string }): string {
-  const size = opts?.size ?? 16;
-  const color = opts?.color ?? 'currentColor';
+  // Runtime messages do not inherit the TypeScript caller's guarantees.
+  const size =
+    typeof opts?.size === 'number' &&
+    Number.isFinite(opts.size) &&
+    opts.size > 0 &&
+    opts.size <= 512
+      ? opts.size
+      : 16;
+  const rawColor = opts?.color;
+  // Colors are paint values only: no quotes, markup, external paint servers,
+  // arbitrary CSS or fallback expressions can enter an innerHTML SVG sink.
+  const color =
+    typeof rawColor === 'string' &&
+    rawColor.length <= 128 &&
+    /^(?:[a-z]+|#[0-9a-f]{3,8}|(?:rgb|rgba|hsl|hsla)\([\d.,%\s+-]+\)|var\(--[a-z0-9-]+\))$/i.test(
+      rawColor
+    )
+      ? rawColor
+      : 'currentColor';
   const common = `xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${color}" style="pointer-events:none" aria-hidden="true"`;
   switch (name) {
     case 'logoMark':

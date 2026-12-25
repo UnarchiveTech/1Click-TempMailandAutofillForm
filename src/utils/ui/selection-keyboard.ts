@@ -10,12 +10,9 @@
  *
  * What the map deliberately is not:
  *
- *   - **Not a recorder entry.** `Keybindings` + the settings recorder are for
- *     user-rebindable actions. These are the fixed, positional keys a list needs
- *     (the same class as `/`, `J` and `K`), because their meaning is bound to
- *     the row the user is standing on rather than to a command.
- *   - **Not a global hotkey set.** A chord with Ctrl/Cmd/Alt is never ours, so
- *     rebindable shortcuts and browser chords keep working; and the caller only
+ *   - **Not a global hotkey set.** Row ticking uses the user's `selectFocused`
+ *     binding; arrows and Enter keep their positional navigation semantics.
+ *     Other chords with Ctrl/Cmd/Alt are left alone; the caller only
  *     reaches this module when a row or the strip already has focus.
  *   - **Not a toggle for an already-ticked row in the extend direction.**
  *     `Shift+Down` must ADD the row it lands on. A plain toggle would untick a
@@ -23,6 +20,8 @@
  *     - which is also why the contract's write is `setFocusedSelected(boolean)`
  *     rather than a toggle.
  */
+import { matchesKeybinding } from '@/features/keyboard-shortcuts/shortcuts.js';
+import { DEFAULT_KEYBINDINGS, type Keybindings } from '@/utils/types.js';
 import type { SelectionActionId, SelectionApi } from './selection-api.js';
 import type { PublishedSelection } from './selection-registry.js';
 
@@ -52,8 +51,10 @@ export interface SelectionKeyEvent {
  */
 export function resolveSelectionKey(
   event: SelectionKeyEvent,
-  options: { selectionActive: boolean }
+  options: { selectionActive: boolean; keybindings?: Keybindings }
 ): SelectionKeyCommand | null {
+  if (matchesKeybinding(event, (options.keybindings ?? DEFAULT_KEYBINDINGS).selectFocused))
+    return { kind: 'toggleFocused' };
   // Never claim a chord: Ctrl/Cmd/Alt belong to the browser and to the
   // user-rebindable shortcuts (Ctrl+A select-all-in-page, Ctrl+K palette, …).
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
@@ -63,10 +64,6 @@ export function resolveSelectionKey(
       return event.shiftKey ? { kind: 'extendFocus', delta: 1 } : { kind: 'moveFocus', delta: 1 };
     case 'ArrowUp':
       return event.shiftKey ? { kind: 'extendFocus', delta: -1 } : { kind: 'moveFocus', delta: -1 };
-    case 'x':
-    case 'X':
-      // Shift+X is not a second meaning - leave it unclaimed rather than guess.
-      return event.shiftKey ? null : { kind: 'toggleFocused' };
     case 'Enter':
       return options.selectionActive ? { kind: 'runPrimary' } : null;
     default:

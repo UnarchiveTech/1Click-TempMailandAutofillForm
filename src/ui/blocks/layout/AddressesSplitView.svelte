@@ -1,14 +1,16 @@
 <script lang="ts">
-import TagDialog from '@/ui/blocks/dialogs/TagDialog.svelte';
 import AddressDetailPane from '@/ui/blocks/layout/AddressDetailPane.svelte';
 import AddressesListPane from '@/ui/blocks/layout/AddressesListPane.svelte';
 import type { AddressListPaneProps } from '@/ui/blocks/layout/addresses-list-pane-props.js';
+import LazyOverlayFallback from '@/ui/blocks/layout/LazyOverlayFallback.svelte';
+import { loadLazyComponent } from '@/ui/blocks/layout/lazy-view.svelte.js';
 import SplitPaneEmptyState from '@/ui/blocks/layout/SplitPaneEmptyState.svelte';
 import SplitViewShell from '@/ui/blocks/layout/SplitViewShell.svelte';
 import { type ToastFn } from '@/ui/blocks/layout/use-toast.js';
 import { addressTagsList } from '@/utils/address/address-tags.js';
 import type { Address, CredentialsHistoryItem, Email } from '@/utils/types.js';
 
+const tagDialog = loadLazyComponent(() => import('@/ui/blocks/dialogs/TagDialog.svelte'));
 let {
   layoutSplit,
   layoutVerticalSplit,
@@ -50,6 +52,7 @@ let {
   onMarkSelectedRead,
   onMarkSelectedUnread,
   onTagSelected,
+  onOpenMailbox,
   onOpenAddressView,
   onArchiveAddress,
   onUnarchiveAddress,
@@ -157,6 +160,7 @@ let {
     {onMarkSelectedRead}
     {onMarkSelectedUnread}
     {onTagSelected}
+    {onOpenMailbox}
     {onOpenAddressView}
     {onArchiveAddress}
     {onUnarchiveAddress}
@@ -176,10 +180,10 @@ let {
     {highlightAddress}
   />
   {#if addressViewTagDialogOpen && (layoutSplit || layoutVerticalSplit) && addressViewTagTarget?.id !== currentEmailDetail?.id}
+    {#if tagDialog.component}
+    {@const TagDialog = tagDialog.component}
     <TagDialog
       open={addressViewTagDialogOpen}
-      currentTag={addressViewTagTargets.length > 1 ? null : (addressViewTagTarget?.tag ?? null)}
-      currentTagColor={addressViewTagTargets.length > 1 ? null : (addressViewTagTarget?.tagColor ?? null)}
       currentTags={addressViewTagTargets.length > 1 ? [] : addressTagsList(addressViewTagTarget)}
       existingTags={allExistingTags}
       tagColors={allTagColors}
@@ -189,6 +193,7 @@ let {
       onSaveTags={onSaveTags}
       portal={false}
     />
+    {:else}<LazyOverlayFallback failed={tagDialog.failed} onClose={onCloseTagDialog} />{/if}
   {/if}
 {/snippet}
 
@@ -221,10 +226,10 @@ let {
       {showToast}
     />
     {#if addressViewTagDialogOpen && addressViewTagTarget?.id === currentEmailDetail?.id}
+      {#if tagDialog.component}
+      {@const TagDialog = tagDialog.component}
       <TagDialog
         open={addressViewTagDialogOpen}
-        currentTag={addressViewTagTargets.length > 1 ? null : (addressViewTagTarget?.tag ?? null)}
-        currentTagColor={addressViewTagTargets.length > 1 ? null : (addressViewTagTarget?.tagColor ?? null)}
         currentTags={addressViewTagTargets.length > 1 ? [] : addressTagsList(addressViewTagTarget)}
         existingTags={allExistingTags}
         tagColors={allTagColors}
@@ -234,6 +239,7 @@ let {
         onSaveTags={onSaveTags}
         portal={false}
       />
+      {:else}<LazyOverlayFallback failed={tagDialog.failed} onClose={onCloseTagDialog} />{/if}
     {/if}
   {:else}
     <SplitPaneEmptyState kind="address" />

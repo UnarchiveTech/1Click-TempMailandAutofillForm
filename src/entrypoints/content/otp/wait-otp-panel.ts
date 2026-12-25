@@ -3,9 +3,12 @@
  * Uses closed shadow host (same as autofill buttons).
  */
 
+import { browser } from 'wxt/browser';
+import { recordDeliveryEvent } from '@/features/diagnostics/delivery-trace.js';
 import { watchOtpFailure } from '@/features/intelligence/conflict-watch.js';
 import { detectSignupPage } from '@/features/intelligence/signup-page.js';
 import {
+  completeOtpUseViaBg,
   consumeLatestOtpViaBg,
   copyToClipboardViaBg,
   getStorageViaBg,
@@ -15,6 +18,7 @@ import { t } from '@/utils/i18n/content-i18n.js';
 import { logDebug } from '@/utils/logger.js';
 import { CONTENT_Z } from '@/utils/ui/portal-layers.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
+import { detectPageFormType } from '../autofill/form-detector.js';
 import { BUTTON_CLASS, getOrCreateShadowRoot } from '../dom/shadow-dom.js';
 import { clipOtpMetaText, normalizeOtpCode, otpFreshEnough } from './otp-code.js';
 import { fillOtp, findOtpInputs } from './otp-handler.js';
@@ -107,8 +111,18 @@ export async function showWaitOtpPanel(opts?: {
   const deadline = startedAt + timeoutMs;
   /** The address this panel is waiting on - OTPs for OTHER addresses are rejected. */
   const expectedRecipient = (opts?.email || '').trim().toLowerCase();
+  // Delivery trace: this inbox is "waiting for a code" until the panel is torn
+  // down. Best-effort and never awaited - the trace must not delay the panel.
+  if (expectedRecipient) {
+    void recordDeliveryEvent(browser, expectedRecipient, {
+      kind: 'otp-wait',
+      at: startedAt,
+      active: true,
+    });
+  }
   let filledOtp: string | null = null;
   let waitExpired = false;
+  let otpWaitEndRecorded = false;
   let tickTimer: ReturnType<typeof setInterval> | null = null;
   let stopOtpFailureWatch: (() => void) | null = null;
 
@@ -304,6 +318,14 @@ export async function showWaitOtpPanel(opts?: {
     actionsLayout?.destroy();
     panel.remove();
     if (activeHandle?.cleanup === cleanup) activeHandle = null;
+    if (expectedRecipient && !otpWaitEndRecorded) {
+      otpWaitEndRecorded = true;
+      void recordDeliveryEvent(browser, expectedRecipient, {
+        kind: 'otp-wait',
+        at: Date.now(),
+        active: false,
+      });
+    }
   };
 
   closeBtn.addEventListener('click', (e) => {
@@ -368,7 +390,10 @@ export async function showWaitOtpPanel(opts?: {
     if (autoFill) {
       try {
         if (waitExpired || Date.now() >= deadline) return false;
-        await fillOtp(normalizedOtp);
+        const formType = detectPageFormType();
+        const filled = await fillOtp(normalizedOtp);
+        if (!filled) return true;
+        void completeOtpUseViaBg(normalizedOtp, expectedRecipient, 'otp.filled', formType);
         if (!isCurrentRequest() || !panel.isConnected) return false;
         status.textContent = await t('contentAutofill.otpFilled');
         // If site rejects the code, prompt user to enter manually
@@ -409,8 +434,12 @@ export async function showWaitOtpPanel(opts?: {
     e.stopPropagation();
     if (!filledOtp) return;
     try {
-      await copyToClipboardViaBg(filledOtp);
-      copyBtn.textContent = await t('contentAutofill.waitForOtpCopied');
+      const otp = filledOtp;
+      const copied = await copyToClipboardViaBg(otp);
+      if (copied) void completeOtpUseViaBg(otp, expectedRecipient, 'otp.copied');
+      copyBtn.textContent = await t(
+        copied ? 'contentAutofill.waitForOtpCopied' : 'contentAutofill.otpCopyFailed'
+      );
     } catch {
       /* ignore */
       copyBtn.textContent = await t('contentAutofill.otpCopyFailed');
@@ -422,8 +451,12 @@ export async function showWaitOtpPanel(opts?: {
     e.preventDefault();
     e.stopPropagation();
     if (!filledOtp) return;
-    await fillOtp(filledOtp);
-    status.textContent = await t('contentAutofill.otpFilled');
+    const otp = filledOtp;
+    const formType = detectPageFormType();
+    if (await fillOtp(otp)) {
+      void completeOtpUseViaBg(otp, expectedRecipient, 'otp.filled', formType);
+      status.textContent = await t('contentAutofill.otpFilled');
+    }
   });
 
   tickTimer = setInterval(async () => {

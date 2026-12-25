@@ -31,10 +31,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test, webkit } from '@playwright/test';
+import { DEMO_FIXTURE_ORIGIN } from '../e2e/demo-origin';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const BUILD_DIR = join(__dirname, '..', '..', '.output', 'safari-mv3', 'content-scripts');
-const DEMO_SIGNUP_URL = 'http://localhost:5173/demo/signup-checkout.html';
+const DEMO_SIGNUP_URL = `${DEMO_FIXTURE_ORIGIN}/demo/signup-checkout.html`;
 
 // Minimal extension-API surface so the built content bundles can attach their
 // listeners and resolve their storage/theme lookups without a real background.

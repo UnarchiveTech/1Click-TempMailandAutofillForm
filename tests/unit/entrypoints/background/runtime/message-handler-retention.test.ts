@@ -9,8 +9,10 @@
  * every email) - it falls back to the default with the same response shape.
  */
 
-import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { emailPollRevisions } from '@/utils/email/email-poll-delta.js';
 import * as actualLogger from '@/utils/logger.js';
+import type { Email } from '@/utils/types.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -102,6 +104,68 @@ function call<T>(
 
 beforeEach(() => {
   logWarnCalls.length = 0;
+});
+
+test('checkEmails opt-in delta omits unchanged demo mail while legacy callers receive all records', async () => {
+  const message: Email = {
+    id: 'delta-mail',
+    subject: 'Hello',
+    received_at: 1_700_000_000,
+    body_html: '<p>First</p>',
+  };
+  store.demoMode = true;
+  store.addresses = [{ id: 'delta-inbox', address: 'delta@example.test', provider: 'demo' }];
+  store.emailStorageAddressIndex = { 'delta-inbox': 'delta@example.test' };
+  store['storedEmailsByAddress_delta-inbox'] = [message];
+  const invoke = (knownMessages?: Record<string, string>) =>
+    new Promise<{ success: boolean; messages: Email[] }>((resolve) => {
+      void handlers.checkEmails?.(
+        { type: 'checkEmails', addressId: 'delta-inbox', knownMessages },
+        {},
+        (response) => resolve(response as { success: boolean; messages: Email[] })
+      );
+    });
+  try {
+    expect((await invoke()).messages).toEqual([message]);
+    const known = await emailPollRevisions([message]);
+    expect(await invoke(known)).toEqual({ success: true, messages: [] });
+    message.body_html = '<p>Other</p>';
+    expect((await invoke(known)).messages).toEqual([message]);
+  } finally {
+    delete store.demoMode;
+    delete store.addresses;
+    delete store.emailStorageAddressIndex;
+    delete store['storedEmailsByAddress_delta-inbox'];
+  }
+});
+
+test('a mailbox deleted while preparing a delta is rejected before publishing its response', async () => {
+  const manager = await import('@/entrypoints/background/address/address-manager.js');
+  const delta = await import('@/utils/email/email-poll-delta.js');
+  store.addresses = [{ id: 'delta-delete', address: 'delete@example.test', provider: 'guerrilla' }];
+  const fetch = spyOn(manager, 'checkNewEmails').mockResolvedValue([
+    { id: 'local', received_at: 1, local_only: true },
+  ]);
+  const prepare = spyOn(delta, 'emailPollDelta').mockImplementation(async () => {
+    store.addresses = [];
+    return [];
+  });
+  try {
+    const response = await new Promise<{ success?: boolean; messages?: unknown }>((resolve) => {
+      void handlers.checkEmails?.(
+        { type: 'checkEmails', addressId: 'delta-delete', knownMessages: {} },
+        {},
+        (value) => resolve(value as { success?: boolean })
+      );
+    });
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(response.success).toBe(false);
+    expect(response.messages).toBeUndefined();
+  } finally {
+    fetch.mockRestore();
+    prepare.mockRestore();
+    delete store.addresses;
+  }
 });
 
 describe('getEmailsToBeDeleted handler - retention 0 contract', () => {

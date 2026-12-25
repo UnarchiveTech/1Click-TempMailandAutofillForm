@@ -124,4 +124,13 @@ describe('progressive auth step detection (formless React SPA, Canva-style)', ()
     const form = await findSignupForm(30);
     expect(form).toBeNull();
   });
+
+  test('rechecks shared containers after a page changes between scans', async () => {
+    document.body.innerHTML = `<div id="step"><h1>Create account</h1>
+      <input type="email"><input type="email"><button>Continue</button></div>`;
+    const step = document.getElementById('step') as HTMLElement;
+    expect(await findSignupForm(30)).toBe(step);
+    step.querySelector('button')?.remove();
+    expect(await findSignupForm(30)).toBeNull();
+  });
 });

@@ -361,3 +361,24 @@ describe('scheduleNextExpiryAlarm - storage-derived one-shot', () => {
     expect(alarms.has(EXPIRY_SCHEDULER_ALARM)).toBe(false);
   });
 });
+
+test('address automation has its own expiry wake when notifications are disabled', () => {
+  const now = 1_000_000;
+  const expiresAt = now + HOUR + 15 * MIN;
+  const inbox = record({ expiresAt, autoExtend: false, expiringSoonNotified: true });
+  expect(
+    computeNextExpiryEvent(
+      [inbox],
+      HOUR,
+      () => MIN,
+      now,
+      false,
+      () => true
+    )
+  ).toEqual({
+    address: inbox.address,
+    kind: 'automation-warning',
+    whenMs: expiresAt - HOUR,
+  });
+  expect(computeNextExpiryEvent([inbox], HOUR, () => MIN, now, false)?.kind).toBe('expiry');
+});

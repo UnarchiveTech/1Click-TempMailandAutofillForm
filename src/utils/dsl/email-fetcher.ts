@@ -13,10 +13,19 @@ import {
   storeNewMessages,
 } from '@/entrypoints/background/address/email-storage.js';
 import { detectOtpAndMagicLinksBatch } from '@/entrypoints/background/parsing/ai-detection.js';
+import { decodeHtmlEntities } from '@/utils/email/decode-html-entities.js';
+import {
+  extractHtmlPartFromRawSource,
+  extractPlainTextPartFromRawSource,
+} from '@/utils/email/mime-html.js';
+import { decodeMimeHeader, readMimeHeader } from '@/utils/email/mime-text.js';
 import { ProviderRequestRejectedError, urlGateError, ValidationError } from '@/utils/errors.js';
 import { log } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
-import { isSafeFetchUrl } from '@/utils/provider/instance-validation.js';
+import {
+  isSafeFetchUrl,
+  resolveProviderInstanceUrl,
+} from '@/utils/provider/instance-validation.js';
 import { getClientIp, refreshClientIp } from '@/utils/security/client-ip.js';
 import {
   getAddresses,
@@ -238,6 +247,12 @@ function buildRequest(
   operation: OperationConfig,
   context: EmailServiceContext
 ): { url: string; options: RequestInit } {
+  if (context.instanceUrl) {
+    context = {
+      ...context,
+      instanceUrl: resolveProviderInstanceUrl(config.multiInstance?.instances, context.instanceUrl),
+    };
+  }
   // Resolve API URL with instanceUrl if provided
   let apiUrl = config.apiUrl;
   if (context.instanceUrl && apiUrl.includes('{instanceUrl}')) {
@@ -488,23 +503,6 @@ function parseResponse(
 }
 
 /**
- * Decodes HTML entity references in a string (single-level).
- *
- * `&amp;` is replaced LAST so an already-escaped sequence like `&amp;lt;`
- * decodes to the literal text `&lt;` instead of a raw `<`. Decoding `&amp;`
- * first would double-decode and turn sender-escaped text into markup.
- */
-function decodeHtmlEntities(str: string): string {
-  return str
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&');
-}
-
-/**
  * Apply one or more declarative transforms to a raw value.
  */
 function applyFieldTransforms(value: unknown, transforms?: string | string[]): unknown {
@@ -564,6 +562,18 @@ function mapMessageItem(
         }
         if (value !== undefined) {
           mapped[targetKey] = applyFieldTransforms(value, mappingInfo.transform);
+          const transforms = Array.isArray(mappingInfo.transform)
+            ? mappingInfo.transform
+            : [mappingInfo.transform];
+          if (
+            transforms.includes('htmlEntityDecode') &&
+            (targetKey === 'subject' || targetKey === 'body' || targetKey === 'body_plain')
+          ) {
+            const decoded = (mapped.decodedTextFields || []) as NonNullable<
+              Email['decodedTextFields']
+            >;
+            mapped.decodedTextFields = [...decoded, targetKey];
+          }
         }
       }
     }
@@ -610,61 +620,6 @@ function isAttachmentFlagTruthy(flag: unknown): boolean {
 // ============================================================================
 // RAW SOURCE MIME UTILITIES (generic - not provider-specific)
 // ============================================================================
-
-/** Decode quoted-printable content (RFC 2045 §6.7). */
-function decodeQuotedPrintable(input: string): string {
-  return input
-    .replace(/=\r?\n/g, '') // soft line breaks
-    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-}
-
-/** Decode base64 content, tolerating line breaks. */
-function decodeBase64(input: string): string {
-  try {
-    return atob(input.replace(/\s+/g, ''));
-  } catch {
-    return input;
-  }
-}
-
-/**
- * Extract the first `text/html` part from a raw MIME message (multipart or
- * single-part). Returns the decoded HTML, or null when none exists - callers
- * fall back to the provider's filtered `body_html`.
- */
-function extractHtmlPartFromRawSource(rawSource: string): string | null {
-  if (!rawSource || typeof rawSource !== 'string') return null;
-
-  const boundaryMatch = rawSource.match(/boundary="([^"]+)"/);
-  // Single-part message: strip any leading MIME headers and return the rest
-  // when it looks like HTML.
-  if (!boundaryMatch) {
-    const body = rawSource.replace(/^[\s\S]*?\r?\n\r?\n/, '').trim();
-    return body && /<[a-zA-Z][^>]*>/i.test(body) ? body : null;
-  }
-
-  const boundary = boundaryMatch[1];
-  const parts = rawSource.split(`--${boundary}`);
-  for (const part of parts) {
-    const headerEnd = part.search(/\r?\n\r?\n/);
-    if (headerEnd === -1) continue;
-    const headers = part.slice(0, headerEnd);
-    if (!/content-type:\s*text\/html/i.test(headers)) continue;
-
-    let body = part.slice(headerEnd + (part.startsWith('\r\n', headerEnd) ? 2 : 1));
-    // Strip the trailing closing boundary marker if present.
-    body = body.replace(/\r?\n?--\s*$/, '');
-
-    const encoding = (headers.match(/content-transfer-encoding:\s*(\S+)/i) || [])[1] || '';
-    if (encoding.toLowerCase() === 'quoted-printable') {
-      body = decodeQuotedPrintable(body);
-    } else if (encoding.toLowerCase() === 'base64') {
-      body = decodeBase64(body);
-    }
-    return body.trim();
-  }
-  return null;
-}
 
 // ============================================================================
 // EXPORTED UTILITIES (used by email-service.ts)
@@ -836,7 +791,7 @@ async function fetchEmailsSingleStep(
   const msgs = messages as Email[];
   const detectedList = await detectOtpAndMagicLinksBatch(
     msgs.map((msg) => ({
-      subject: msg.subject || '',
+      subject: typeof msg.subject === 'string' ? msg.subject.trim() : '',
       bodyHtml: msg.body_html || '',
       bodyPlain: msg.body_plain || msg.body || '',
       receivedAt: msg.received_at,
@@ -849,6 +804,8 @@ async function fetchEmailsSingleStep(
     if (detected?.magicLinks && detected.magicLinks.length > 0) {
       msg.magicLinks = detected.magicLinks;
       msg.hasMagicLink = true;
+    } else if (detected?.hasMagicLink === false) {
+      msg.hasMagicLink = false;
     }
 
     // Extract sender name from from field if it contains "Name <email>" format
@@ -1102,9 +1059,13 @@ async function fetchEmailsMultiStep(
       // part - this restores original styling/structure that servers strip.
       const rawHtml = rawSource ? extractHtmlPartFromRawSource(rawSource) : null;
       const bodyHtml = String((rawHtml ?? mapped.body_html) || '');
-      const bodyPlain = String(mapped.body_plain || '');
+      const bodyPlain =
+        (rawSource && extractPlainTextPartFromRawSource(rawSource)) ||
+        String(mapped.body_plain || '');
 
-      const subject = String(mapped.subject || '');
+      const subject = decodeMimeHeader(
+        readMimeHeader(rawSource, 'subject') ?? String(mapped.subject || '')
+      );
 
       // Extract sender name from from field if it contains "Name <email>" format
       let senderName = String(mapped.from_name || '');
@@ -1119,9 +1080,10 @@ async function fetchEmailsMultiStep(
 
       return {
         id: String(mapped.id || msg[listItemIdField]),
-        from_name: senderName,
+        from_name: decodeMimeHeader(senderName),
         from: String(mapped.from || mapped.from_name || ''),
         subject,
+        decodedTextFields: mapped.decodedTextFields as Email['decodedTextFields'],
         body_html: bodyHtml,
         body_plain: bodyPlain,
         raw_source: rawSource,
@@ -1143,7 +1105,7 @@ async function fetchEmailsMultiStep(
   if (newDetailedMessages.length > 0) {
     const detectedList = await detectOtpAndMagicLinksBatch(
       newDetailedMessages.map((m) => ({
-        subject: m.subject || '',
+        subject: typeof m.subject === 'string' ? m.subject.trim() : '',
         bodyHtml: m.body_html || '',
         bodyPlain: m.body_plain || '',
         receivedAt: m.received_at,
@@ -1156,6 +1118,8 @@ async function fetchEmailsMultiStep(
       if (d?.magicLinks && d.magicLinks.length > 0) {
         m.magicLinks = d.magicLinks;
         m.hasMagicLink = true;
+      } else if (d?.hasMagicLink === false) {
+        m.hasMagicLink = false;
       }
     });
   }

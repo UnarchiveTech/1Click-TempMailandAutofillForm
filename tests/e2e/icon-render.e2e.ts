@@ -711,7 +711,7 @@ async function walkShell(page: Page, shell: Shell, origin: string): Promise<Shel
           .press('Enter');
       },
       ready: async () => {
-        await page.locator('[role="menu"]').first().waitFor({ state: 'visible' });
+        await page.getByRole('group', { name: en('nav.moreMenu') }).waitFor({ state: 'visible' });
       },
       close: async () => {
         await page.keyboard.press('Escape');
@@ -722,7 +722,10 @@ async function walkShell(page: Page, shell: Shell, origin: string): Promise<Shel
         await page.keyboard.press('Control+k');
       },
       ready: async () => {
-        await page.locator('[role="listbox"]').first().waitFor({ state: 'visible' });
+        await page
+          .getByRole('dialog', { name: en('commandPalette.title') })
+          .getByRole('searchbox')
+          .waitFor({ state: 'visible' });
       },
       close: async () => {
         await page.keyboard.press('Escape');

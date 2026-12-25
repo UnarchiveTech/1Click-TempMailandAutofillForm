@@ -1,4 +1,7 @@
 import { defineConfig } from '@playwright/test';
+import { siteBasePath } from './scripts/site-path';
+
+const baseURL = `http://127.0.0.1:${process.env.DEMO_PORT ?? 3100}`;
 
 export default defineConfig({
   testDir: './tests/web-demo',
@@ -8,13 +11,13 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   timeout: 60_000,
   use: {
-    baseURL: 'http://127.0.0.1:3100',
+    baseURL,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
   webServer: {
     command: 'bun scripts/serve-web-demo.ts',
-    url: 'http://127.0.0.1:3100/1click/',
+    url: `${baseURL}${siteBasePath()}`,
     reuseExistingServer: !process.env.CI,
   },
   projects: [

@@ -3,12 +3,13 @@ import { onDestroy, tick } from 'svelte';
 import { locale, t } from 'svelte-i18n';
 import { registerEscapeTier } from '@/features/keyboard-shortcuts/escape-stack.js';
 import type { View } from '@/features/types/view-types.js';
+import LazyOverlayFallback from '@/ui/blocks/layout/LazyOverlayFallback.svelte';
 import { layoutStore } from '@/ui/blocks/layout/layout-store.svelte.js';
+import { loadLazyComponent } from '@/ui/blocks/layout/lazy-view.svelte.js';
 import {
   activeFabActionStore,
   type FloatingActionDescriptor,
 } from '@/ui/components/composites/fab-action-store.js';
-import ProviderCreateMenu from '@/ui/components/composites/ProviderCreateMenu.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import NavIconIndicator from '@/ui/components/primitives/NavIconIndicator.svelte';
 import type { Address, ProviderInstance } from '@/utils/types.js';
@@ -192,6 +193,9 @@ let moreOpen = $state(false);
  */
 let moreWasOpenAtPointerDown = false;
 let providerMenuOpen = $state(false);
+const providerMenu = loadLazyComponent(
+  () => import('@/ui/components/composites/ProviderCreateMenu.svelte')
+);
 let providerMenuPos = $state({ x: 0, y: 0 });
 /** Leave-delay so More submenu doesn't feel sticky / flicker */
 let moreCloseTimer: ReturnType<typeof setTimeout> | null = null;
@@ -302,7 +306,7 @@ let unreadTooltip = $derived.by(() => {
   return activeWithUnread.join('\n');
 });
 
-type NavIndicator = { count: number; ariaLabel?: string; tooltip?: string };
+type NavIndicator = { count?: number; dot?: boolean; ariaLabel?: string; tooltip?: string };
 // Indicator data is keyed by canonical nav item id. Each item chooses its own
 // display mode in settings; adding another indicator does not change rendering.
 let navIndicators = $derived<Record<string, NavIndicator>>({
@@ -324,7 +328,7 @@ function indicatorModeFor(key: View | 'more'): 'dot' | 'count' {
 }
 
 function hasIndicator(key: View | 'more'): boolean {
-  return indicatorCountFor(key) > 0;
+  return indicatorCountFor(key) > 0 || navIndicators[navKeyForView(key)]?.dot === true;
 }
 
 function countIndicatorTextFor(key: View | 'more'): string | null {
@@ -745,10 +749,7 @@ function fitNavFontSize() {
     item.view === 'more' ? moreHasIndicator : hasIndicator(item.view)
   );
   const extraChromePx = (fontPx: number) =>
-    badgeItems.reduce(
-      (sum, item) => sum + (isPrimaryActive(item.view) ? 0 : navIconSizePx(fontPx) + NAV_ICON_GAP),
-      0
-    );
+    badgeItems.reduce((sum) => sum + navIconSizePx(fontPx) / 2, 0);
   const fit = fitNavPill({
     labels,
     availPx: avail,
@@ -981,9 +982,9 @@ $effect(() => {
   {#if moreOpen && moreItems.length > 0}
     <!-- The shared flyout handles outside clicks without covering its own trigger. -->
     <div
-      use:anchoredFlyout={{ anchor: () => footerRootEl, placement: 'top-end', onClose: closeMoreNow }}
+      use:anchoredFlyout={{ anchor: () => floatingNavEl, placement: 'top-center', onClose: closeMoreNow }}
       class="pointer-events-auto absolute bottom-full mb-2 left-1/2 -translate-x-1/2 {PORTAL_Z_CLASS.accountMenu} more-menu-nav"
-      role="menu"
+      role="group"
       tabindex="-1"
       aria-label={$t('nav.moreMenu')}
       style="{navTokenStyle()}; --footer-float-inset: {NAV_FLOAT_INSET_PX}px; --nav-font-size: {navFontPx}px; --more-menu-pad-block-start: {morePadBlockStartPx}px; --nav-badge-bottom: {moreBadgeBottomPx}px; --nav-badge-inset: {MORE_ITEM_PAD_X}px; --nav-dot-size: {NAV_DOT_SIZE_PX}px; --nav-dot-gap: {NAV_DOT_GAP_PX}px;"
@@ -1005,7 +1006,6 @@ $effect(() => {
         {@const itemDot = indicated && !countText}
         <button
           type="button"
-          role="menuitem"
           class="more-menu-item {active ? 'active' : ''} {countText ? 'has-badge' : ''} {itemDot ? 'has-dot' : ''}"
           style="--more-menu-pad-x-end: {moreBadgeEndPadPx}px; --nav-font-size: {moreItemFontPx[item.view] ?? navFontPx}px; --nav-icon-size: {navIconSizePx(moreItemFontPx[item.view] ?? navFontPx)}px; --nav-badge-bottom: {moreItemBadgeBottomFor(item)}px; --nav-dot-size: {NAV_DOT_SIZE_PX}px; --nav-dot-gap: {NAV_DOT_GAP_PX}px;"
           onclick={() => handleMoreItem(item.view)}
@@ -1087,9 +1087,12 @@ $effect(() => {
         >
           <span class="nav-icon" aria-hidden="true">
             <Icon name={item.iconName} class="w-full h-full" filled={isActive} />
-            {#if countText || labelDot || (isMore && moreHasIndicator)}<NavIconIndicator {countText} iconSizePx={navIconSizePx(navFontPx)} />{/if}
+            {#if isActive && (countText || labelDot || (isMore && moreHasIndicator))}<NavIconIndicator {countText} iconSizePx={navIconSizePx(navFontPx)} />{/if}
           </span>
-          <span class="nav-label">{label}</span>
+          <span class="nav-label" class:label-indicated={!!(countText || labelDot || (isMore && moreHasIndicator))}>
+            <span class="nav-label-text">{label}</span>
+            {#if !isActive && (countText || labelDot || (isMore && moreHasIndicator))}<NavIconIndicator {countText} anchor="label" iconSizePx={navIconSizePx(navFontPx)} />{/if}
+          </span>
         </button>
       {/each}
     </nav>
@@ -1128,6 +1131,9 @@ $effect(() => {
     {/if}
   </div>
 
+  {#if (providerMenuOpen && fabKind === 'createAddress') || providerMenu.resolved}
+  {#if providerMenu.component}
+  {@const ProviderCreateMenu = providerMenu.component}
   <ProviderCreateMenu
     open={providerMenuOpen && fabKind === 'createAddress'}
     x={providerMenuPos.x}
@@ -1140,6 +1146,8 @@ $effect(() => {
       onOpenProviderSettings();
     }}
   />
+  {:else if providerMenuOpen && fabKind === 'createAddress'}<LazyOverlayFallback failed={providerMenu.failed} onClose={() => (providerMenuOpen = false)} />{/if}
+  {/if}
 </div>
 
 <style>
@@ -1454,9 +1462,7 @@ $effect(() => {
       margin 0.28s cubic-bezier(0.2, 0, 0, 1);
   }
 
-  .nav-item.active .nav-icon,
-  .nav-item.has-badge .nav-icon,
-  .nav-item.has-dot .nav-icon {
+  .nav-item.active .nav-icon {
     width: var(--nav-icon-size);
     margin-inline-end: var(--nav-icon-gap);
     opacity: 1;
@@ -1465,6 +1471,8 @@ $effect(() => {
 
   .nav-label {
     position: relative;
+    display: inline-flex;
+    align-items: center;
     /* The FITTED size, explicitly. The global strip rule
        (`styles.css` → `.nav-label`) pins every strip label to
        `--md-type-label-medium-size` (12px), which silently overrode the fit: a row
@@ -1473,18 +1481,20 @@ $effect(() => {
        is the one thing that must render at exactly the size the fitter bought. */
     font-size: var(--nav-font-size);
     line-height: 1;
-    /* Horizontal-only containment: the label can never paint outside its own
-       button, so it can never paint outside the pill background that is sized
-       to that button. `overflow-y: visible` deliberately keeps descenders
-       (line-height: 1 leaves the glyph ink taller than the line box). Labels
-       are measured and fitted, so this clips nothing in practice - it is the
-       belt for the one case the fitter reports:
-       `navOverBudgetPx > 0` (see data-nav-overflow). */
-    overflow-x: clip;
+    /* The text child clips to its fitted width; the indicator must remain
+       visible in the label's reserved upper corner. */
+    overflow-x: visible;
     overflow-y: visible;
     min-width: 0;
     text-overflow: clip;
     white-space: nowrap;
+  }
+  .nav-label-text {
+    overflow: clip;
+    min-width: 0;
+  }
+  .nav-label.label-indicated {
+    padding-inline-end: calc(var(--nav-icon-size) / 2);
   }
   .nav-icon :global(svg) {
     width: var(--nav-icon-size);

@@ -12,7 +12,8 @@ export type BadgeVariant =
   | 'error'
   | 'neutral'
   | 'outline'
-  | 'tag';
+  | 'tag'
+  | 'label';
 
 let {
   variant = 'neutral',
@@ -34,6 +35,8 @@ let {
   children?: Snippet;
 } = $props();
 
+const TAG_BADGE_CLASSES =
+  'bg-md-surface-container-high text-md-on-surface border-md-outline-variant/30';
 const variantClasses: Record<BadgeVariant, string> = {
   primary: 'bg-md-primary/15 text-md-primary border-md-primary/20',
   success: 'bg-md-success/15 text-md-success border-md-success/20',
@@ -41,7 +44,8 @@ const variantClasses: Record<BadgeVariant, string> = {
   error: 'bg-md-error/15 text-md-error border-md-error/20',
   neutral: 'bg-md-surface-variant/40 text-md-on-surface/75 border-md-outline-variant/20',
   outline: 'border border-md-outline-variant/40 text-md-on-surface/80 bg-transparent',
-  tag: 'bg-md-surface-container-high text-md-on-surface border-md-outline-variant/30',
+  tag: TAG_BADGE_CLASSES,
+  label: TAG_BADGE_CLASSES,
 };
 
 const sizeClasses = {

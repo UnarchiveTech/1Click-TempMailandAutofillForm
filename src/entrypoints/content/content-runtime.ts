@@ -4,6 +4,8 @@ import { resumeSignupOutcome } from '@/features/intelligence/submit-action.js';
 import { isDomainBlocked } from '@/utils/content/autofill-blocklist.js';
 import {
   advanceWizardStepViaBg,
+  completeAccountWorkflowReviewViaBg,
+  completeOtpUseViaBg,
   detectWizardStepFromPage,
   getSitePrivacySettingsViaBg,
   getStorageViaBg,
@@ -25,10 +27,14 @@ import { Mutex } from '@/utils/mutex.js';
 import { perfEnd, perfStart } from '@/utils/perf/perf-marks.js';
 import { CONTENT_Z } from '@/utils/ui/portal-layers.js';
 import { hostMatchesDomainScope } from '@/utils/validation.js';
-import { injectAutoFillButtons, removeInjectedButtons } from './autofill/autofill-buttons.js';
+import {
+  injectAutoFillButtons,
+  removeInjectedButtons,
+  reviewSignupForm,
+} from './autofill/autofill-buttons.js';
 import { detectHumanVerification } from './autofill/challenge-detector.js';
 import { watchSiteEmailDomainRejection } from './autofill/email-domain-recovery.js';
-import { findSignupForm } from './autofill/form-detector.js';
+import { detectPageFormType, findSignupForm } from './autofill/form-detector.js';
 import {
   fillInputValueForce,
   fillSignupForm,
@@ -44,10 +50,16 @@ import {
   isFormSurfaceAttributeChange,
   isTabRelatedToOtp,
   nodeHasFormSurface,
+  nodeHasFormSurfaceShallow,
   restoreHistoryMethods,
 } from './content-frame-gate.js';
 import { attachDisposableHint } from './disposable/disposable-detector.js';
-import { getOrCreateShadowRoot, protectShadowHost } from './dom/shadow-dom.js';
+import { observeDocumentMutations } from './dom/document-mutations.js';
+import {
+  getOrCreateShadowRoot,
+  protectShadowHost,
+  removeAutofillShadowHost,
+} from './dom/shadow-dom.js';
 import { clearInjectedFeedback } from './dom/tooltip.js';
 import { stopMultiStepOtpWatch } from './otp/multi-step-otp.js';
 import { fillOtp } from './otp/otp-handler.js';
@@ -61,6 +73,7 @@ import {
   sitePrivacyControlsMounted,
 } from './privacy/site-privacy-controls.js';
 import { readAutofillFeatureEnabled, readOtpOptInList } from './shared/storage-reads.js';
+import { watchWebsiteAutofillShutdown } from './shared/website-autofill-lifecycle.js';
 
 export function startContentRuntime(): void {
   // Frame triage: ad/analytics sub-frames (no form, no fillable field) must
@@ -96,6 +109,8 @@ export function startContentRuntime(): void {
   let idleGateBypass = surfaceAtStart && !hasAuthOrFormSurface();
   let removeSitePrivacyControls: (() => void) | null = null;
   let reportedFormPresence: boolean | null = null;
+  let observedForm = '';
+  let privacyContext = '';
 
   function reportFormPresence(detected: boolean): void {
     if (reportedFormPresence === detected) return;
@@ -104,9 +119,30 @@ export function startContentRuntime(): void {
   }
 
   async function refreshSitePrivacySettings(): Promise<SitePrivacySettings> {
-    const requestedHost = window.location.hostname;
-    const latest = await getSitePrivacySettingsViaBg();
-    if (latest && requestedHost === window.location.hostname) cacheSitePrivacySettings(latest);
+    const url = window.location.href;
+    const previous = await getSitePrivacySettingsViaBg();
+    if (!previous || url !== window.location.href)
+      return { otpDetection: false, formScanning: false };
+    if (!previous.formScanning) {
+      cacheSitePrivacySettings(previous);
+      return previous;
+    }
+    const formType = detectPageFormType();
+    const key = JSON.stringify([url, formType]);
+    if (privacyContext !== key) {
+      privacyContext = key;
+      invalidateCachedSitePrivacySettings();
+    }
+    const latest = await getSitePrivacySettingsViaBg(formType === 'checkout');
+    if (privacyContext !== key || url !== window.location.href)
+      return { otpDetection: false, formScanning: false };
+    if (latest) {
+      cacheSitePrivacySettings(latest);
+      if (isTopFrame && latest.formScanning && formType !== 'unknown' && observedForm !== key) {
+        observedForm = key;
+        void sendMessageViaBg({ type: 'formPresence', formDetected: true, formType });
+      }
+    }
     return getCachedSitePrivacySettingsOrDisabled();
   }
 
@@ -244,15 +280,18 @@ export function startContentRuntime(): void {
           }
           autofillRoot = form;
           await resumeSignupOutcome(form);
+          if (generation !== scanGeneration) return;
           await injectAutoFillButtons(
             form,
             injectedButtons,
             updatePositionListeners,
             autoFillButtonsInjected,
-            updateAndCopyCredentials
+            updateAndCopyCredentials,
+            () => generation === scanGeneration
           );
           if (generation !== scanGeneration) {
             clearInjectedUi();
+            if (!isExtensionActive) removeAutofillShadowHost();
             return;
           }
           const username = await findUsernameField(form);
@@ -548,8 +587,8 @@ export function startContentRuntime(): void {
         clearInterval(formWatchTimer);
         formWatchTimer = null;
       }
-      observer.disconnect();
-      disposableObserver.disconnect();
+      unobserveMutations();
+      unobserveAddedNodes();
       return;
     }
     const generation = scanGeneration;
@@ -611,7 +650,7 @@ export function startContentRuntime(): void {
     })();
   }, 4000);
 
-  const observer = new MutationObserver((mutations: MutationRecord[]) => {
+  const handleDocumentMutations = (mutations: MutationRecord[]): void => {
     pendingMutations.push(...mutations);
     if (mutationTimer) return;
     const generation = scanGeneration;
@@ -643,7 +682,11 @@ export function startContentRuntime(): void {
             ) {
               continue;
             }
-            if (nodeHasFormSurface(el)) {
+            // Cheap probe only: the deep shadow walk is per added node and a
+            // framework that appends a container per frame paid it every frame.
+            // Forms nested in a shadow root deeper than the node's own are left
+            // to the scheduled scan.
+            if (nodeHasFormSurfaceShallow(el)) {
               mightHaveAddedForm = true;
             }
           }
@@ -715,9 +758,10 @@ export function startContentRuntime(): void {
         })();
       }
     }, 50);
-  });
+  };
 
-  const disposableObserver = new MutationObserver((mutations: MutationRecord[]) => {
+  /** Added page nodes worth re-scanning for disposable-email hints. */
+  const handleDocumentAddedNodes = (mutations: MutationRecord[]): void => {
     const shouldRescan = mutations.some(
       (mutation: MutationRecord) =>
         mutation.addedNodes.length > 0 &&
@@ -730,28 +774,22 @@ export function startContentRuntime(): void {
     if (shouldRescan) {
       scheduleDisposableScan();
     }
-  });
-  const observationRoot = document.body || document.documentElement || document;
-  disposableObserver.observe(observationRoot, { childList: true, subtree: true });
-  observer.observe(observationRoot, {
-    childList: true,
-    subtree: true,
+  };
+  // One shared document-wide observer (dom/document-mutations.ts): the surface
+  // scan, the disposable-hint scan and the shadow-host guard all watch the same
+  // subtree, so separate MutationObservers queued and delivered every page
+  // batch once each - three times the callbacks for the same records.
+  const unobserveMutations = observeDocumentMutations(handleDocumentMutations, {
     attributes: true,
-    attributeOldValue: true,
-    attributeFilter: [
-      'hidden',
-      'inert',
-      'disabled',
-      'readonly',
-      'type',
-      'autocomplete',
-      'style',
-      'class',
-    ],
   });
+  const unobserveAddedNodes = observeDocumentMutations(handleDocumentAddedNodes);
 
   function teardown(): void {
+    if (!isExtensionActive) return;
+    isExtensionActive = false;
     scanGeneration += 1;
+    unwatchWebsiteAutofill();
+    stopRuntimeMessages();
     cancelSpaScheduledWork();
     if (disposableTimerId) {
       clearTimeout(disposableTimerId);
@@ -771,12 +809,13 @@ export function startContentRuntime(): void {
       disposableIdleId = null;
     }
 
-    observer.disconnect();
-    disposableObserver.disconnect();
+    unobserveMutations();
+    unobserveAddedNodes();
     stopPageScopedFlows();
     clearInjectedUi();
     removeSitePrivacyControls?.();
     removeSitePrivacyControls = null;
+    removeAutofillShadowHost();
     window.removeEventListener('load', handlePageLoad);
     window.removeEventListener('popstate', handleSpaNavigation);
     window.removeEventListener('hashchange', handleSpaNavigation);
@@ -793,19 +832,18 @@ export function startContentRuntime(): void {
 
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     document.removeEventListener('focusin', handleFieldFocus);
-    isExtensionActive = false;
   }
 
   window.addEventListener('pagehide', teardown);
 
-  browser.runtime.onMessage.addListener(
-    (
+  function subscribeRuntimeMessages() {
+    function handleRuntimeMessage(
       message: unknown,
       // Only `id` is needed for the same-extension guard; the full wxt
       // MessageSender (with `tab`) is intentionally not referenced here.
       sender: { id?: string; url?: string },
       sendResponse: (r: unknown) => void
-    ) => {
+    ) {
       // Content-script spoofing guard: same-extension sender check + an
       // allowlist of the message types this script actually handles. Other
       // extensions can message this content script directly (web pages
@@ -816,12 +854,20 @@ export function startContentRuntime(): void {
         return false;
       }
       const runtimeMessage = message as Record<string, unknown>;
-      if (runtimeMessage.type === 'startSignup') {
+      if (runtimeMessage.type === 'startSignup' || runtimeMessage.type === 'reviewSignup') {
         if (!hasAuthSurface()) return false;
         (async () => {
           try {
             // Check if current domain is blocked from autofill
             const currentDomain = window.location.hostname;
+            if (
+              runtimeMessage.type === 'reviewSignup' &&
+              (typeof runtimeMessage.domain !== 'string' ||
+                !hostMatchesDomainScope(currentDomain, runtimeMessage.domain))
+            ) {
+              sendResponse({ success: false, error: 'credential_domain_mismatch' });
+              return;
+            }
             const privacy = await refreshSitePrivacySettings();
             if (!privacy.formScanning || (await isDomainBlocked(currentDomain))) {
               const result = {
@@ -884,13 +930,46 @@ export function startContentRuntime(): void {
               selectedIdentityId?: string;
             };
 
-            const selectedIdentity = identities.find((i) => i.id === selectedIdentityId);
+            const reviewIdentity =
+              runtimeMessage.type === 'reviewSignup' &&
+              typeof runtimeMessage.identityId === 'string'
+                ? runtimeMessage.identityId
+                : undefined;
+            const selectedIdentity = identities.find(
+              (i) => i.id === (reviewIdentity ?? selectedIdentityId)
+            );
+            if (reviewIdentity && !selectedIdentity) {
+              sendResponse({ success: false, error: 'identity_unavailable' });
+              return;
+            }
 
             // "Fill with this email" (extension UI) - when provided it takes
             // precedence over the identity profile's preferredEmail; without
             // it the fill falls back to the selected identity as before.
             const requestedEmail =
               typeof runtimeMessage.email === 'string' ? runtimeMessage.email.trim() : '';
+            if (runtimeMessage.type === 'reviewSignup') {
+              const success = await reviewSignupForm(
+                form,
+                updateAndCopyCredentials,
+                selectedIdentity,
+                updatePositionListeners,
+                requestedEmail || undefined
+              );
+              const checkpoint = runtimeMessage.checkpoint;
+              if (
+                success &&
+                checkpoint &&
+                typeof checkpoint === 'object' &&
+                'runId' in checkpoint &&
+                typeof checkpoint.runId === 'string' &&
+                'attemptId' in checkpoint &&
+                typeof checkpoint.attemptId === 'string'
+              )
+                await completeAccountWorkflowReviewViaBg(checkpoint.runId, checkpoint.attemptId);
+              sendResponse({ success });
+              return;
+            }
             const result = await fillSignupForm(
               form,
               updateAndCopyCredentials,
@@ -980,8 +1059,10 @@ export function startContentRuntime(): void {
               return;
             }
 
-            await fillOtp(otp);
-            sendResponse({ success: true, handled: true });
+            const formType = detectPageFormType();
+            const filled = await fillOtp(otp);
+            if (filled) void completeOtpUseViaBg(otp, recipient, 'otp.filled', formType);
+            sendResponse({ success: true, handled: filled });
           } catch (error: unknown) {
             logError('Error filling OTP', error);
             sendResponse({ success: false, handled: false, reason: 'fill_failed' });
@@ -1172,5 +1253,13 @@ export function startContentRuntime(): void {
         return false;
       }
     }
-  );
+    browser.runtime.onMessage.addListener(handleRuntimeMessage);
+    return () => browser.runtime.onMessage.removeListener(handleRuntimeMessage);
+  }
+
+  const stopRuntimeMessages = subscribeRuntimeMessages();
+  const unwatchWebsiteAutofill = watchWebsiteAutofillShutdown(() => {
+    reportFormPresence(false);
+    teardown();
+  });
 }

@@ -106,6 +106,8 @@ async function _applyLocalAction(
               local_deleted: false,
               local_archived_at: undefined,
               local_deleted_at: undefined,
+              local_bin_retention_started_at: undefined,
+              local_deleted_reason: undefined,
             }
           : e
       )
@@ -138,6 +140,8 @@ async function _applyLocalAction(
                         local_deleted: false,
                         local_archived_at: undefined,
                         local_deleted_at: undefined,
+                        local_bin_retention_started_at: undefined,
+                        local_deleted_reason: undefined,
                       }
                     : e
                 )

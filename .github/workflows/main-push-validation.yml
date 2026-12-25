@@ -14,9 +14,9 @@ on:
     # NOTE: keep the ignored list tight - anything touching code, locales,
     # package.json, or .github must still trigger full validation.
     paths-ignore:
-      - 'docs/**'
-      - 'docs-site/**'
-      - '**/*.md'
+      - "docs/**"
+      - "docs-site/**"
+      - "**/*.md"
   workflow_dispatch:
 
 # A rapid burst of pushes to main validates the same final tree multiple times.
@@ -26,7 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  # Read-only: validation never writes anything (no releases, no artifacts).
+  # Validation and the reusable demo use a read-only GitHub token.
+  # Cloudflare deployment uses the web-demo environment's token.
   contents: read
 
 jobs:
@@ -37,6 +38,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          # check-change-notes diffs the push's before-SHA against HEAD; full
+          # history makes that commit reachable.
+          fetch-depth: 0
+
+      - name: Provide the change-note base
+        if: github.event.before != '0000000000000000000000000000000000000000'
+        run: echo "CHANGE_NOTES_BASE=${{ github.event.before }}" >> "$GITHUB_ENV"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -54,7 +63,25 @@ jobs:
             ${{ runner.os }}-bun-
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
+
+      - name: Restore audit verdict cache
+        # Exact-commit key: only a re-run of this commit can hit (new commits
+        # miss). Entries are validated against the tree fingerprint inside the
+        # runner, so even a restored stale cache is a miss, never a skipped gate.
+        uses: actions/cache@v6
+        with:
+          path: .cache/audit
+          key: audit-${{ runner.os }}-${{ github.sha }}
+
+      - name: Size the audit pool to the runner
+        # Audit gates are independent Bun processes; overlap them, but never
+        # past the runner's own cores (the runner defaults to min(4, cores)
+        # when this is unset - the step makes the value explicit and logged).
+        run: |
+          cores="$(nproc)"
+          if [ "$cores" -gt 4 ]; then cores=4; fi
+          echo "AUDIT_CONCURRENCY=$cores" >> "$GITHUB_ENV"
 
       - name: "Run lightweight checks (audit: biome + all check-* scripts)"
         run: bun run audit
@@ -70,3 +97,10 @@ jobs:
       # it's covered by pr-validation.yml on PRs and release.yml on tags, and
       # this workflow exists to catch gate regressions from hook-bypassing
       # commits, not to re-verify browser compilation on every push.
+
+  web-demo:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    uses: ./.github/workflows/web-demo.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

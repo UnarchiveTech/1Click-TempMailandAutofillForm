@@ -12,6 +12,7 @@ afterAll(() => {
 const store: Record<string, unknown> = {};
 const alarms = new Map<string, { name: string; scheduledTime?: number }>();
 const tabsCreated: { url?: string }[] = [];
+const labelsAtForward: unknown[] = [];
 const scriptsExecuted: { tabId: number; text: string }[] = [];
 let activeTabId: number | null = 11;
 let failForward = false;
@@ -41,6 +42,7 @@ const fakeBrowser = {
   },
   tabs: {
     create: async (props: { url?: string }) => {
+      labelsAtForward.push(structuredClone(store.emailLabels));
       if (failForward) throw new Error('test-forward-failure');
       tabsCreated.push(props);
       return { id: tabsCreated.length };
@@ -113,6 +115,44 @@ function rule(partial: Partial<MailboxRule> & { contains: string }): MailboxRule
   };
 }
 
+test('a capped incoming rule yields to the next rule without opening its draft', async () => {
+  store.mailboxRules = [
+    rule({ id: 'limited', contains: 'github', forwardTo: 'blocked@example.com' }),
+    rule({ id: 'fallback', contains: 'github', label: 'Fallback' }),
+  ];
+  store.automationActionBudget = {
+    rules: [['limited', [[Math.floor(Date.now() / 60_000), 1000]]]],
+    addresses: [],
+  };
+  await applyMailboxRulesToNewMessages(record(), [email('limited')]);
+  expect(tabsCreated).toHaveLength(0);
+  expect(store.emailLabels).toEqual({ 'foo@bar.com_limited': ['Fallback'] });
+  expect(store.automationRuleControls).toEqual([
+    ['limited', { revision: 0, until: null, reason: 'budget' }],
+  ]);
+});
+
+test('verification kind handles mixed messages and numeric comparisons are strict', () => {
+  const condition = rule({
+    contains: '',
+    conditionTree: {
+      join: 'all',
+      children: [
+        { field: 'verificationKind', text: 'link', operator: 'equals' },
+        { kind: 'metric', field: 'otpLength', compare: 'greaterThan', count: 5 },
+        { kind: 'metric', field: 'otpLength', compare: 'lessThan', count: 7 },
+      ],
+    },
+  });
+  expect(ruleMatchesMessage(condition, email('both', { otp: '123456', hasMagicLink: true }))).toBe(
+    true
+  );
+  expect(ruleMatchesMessage(condition, email('otp', { otp: '123456' }))).toBe(false);
+  expect(
+    ruleMatchesMessage(condition, email('boundary', { otp: '1234567', hasMagicLink: true }))
+  ).toBe(false);
+});
+
 function record(partial: Partial<Address> = {}): Address {
   return {
     id: 'inbox-1',
@@ -130,10 +170,51 @@ beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
   alarms.clear();
   tabsCreated.length = 0;
+  labelsAtForward.length = 0;
   scriptsExecuted.length = 0;
   activeTabId = 11;
   failForward = false;
   resetForwardCooldowns();
+});
+
+test('Minimal keeps mailbox rules without applying them to incoming mail', async () => {
+  const configured = await upsertMailboxRule({ contains: 'github', silenceNotifications: true });
+  const message = email('verification');
+  store.featureMode = { mode: 'minimal' };
+  expect((await applyMailboxRulesToNewMessages(record(), [message])).matchedCount).toBe(0);
+  expect((await loadMailboxRules()).map(({ id }) => id)).toEqual([configured.id]);
+  store.featureMode = { mode: 'extended' };
+  const applied = await applyMailboxRulesToNewMessages(record(), [message]);
+  expect(applied.matchedCount).toBe(1);
+  expect(applied.silencedIds.has(message.id)).toBe(true);
+});
+
+test('notification preferences follow the first matching rule and survive save/load', async () => {
+  const first = await upsertMailboxRule({
+    contains: 'github',
+    field: 'sender',
+    notificationMode: 'notify',
+    notificationSound: 'silent',
+    notificationGrouping: 'separate',
+  });
+  const second = await upsertMailboxRule({
+    contains: 'github',
+    field: 'sender',
+    notificationMode: 'silence',
+  });
+  await saveMailboxRules([first, second]);
+  const loaded = await loadMailboxRules();
+  expect(loaded[0].notificationSound).toBe('silent');
+  const result = await applyMailboxRulesToNewMessages(record(), [email('notice')]);
+  expect(result.notificationPreferences.get('notice')).toEqual({
+    mode: 'notify',
+    silent: true,
+    separate: true,
+  });
+  expect(result.silencedIds.size).toBe(0);
+  await saveMailboxRules([second, first]);
+  const suppressed = await applyMailboxRulesToNewMessages(record(), [email('notice')]);
+  expect([...suppressed.silencedIds]).toEqual(['notice']);
 });
 
 describe('ruleMatchesMessage', () => {
@@ -578,6 +659,70 @@ describe('moveMailboxRule', () => {
 });
 
 describe('applyMailboxRulesToNewMessages', () => {
+  test('guard projection preserves canonical order before forwarding', async () => {
+    const source = rule({
+      contains: 'github',
+      label: 'Reviewed',
+      forwardTo: 'review@example.com',
+      actionGuards: {
+        label: { if: { join: 'all', children: [{ field: 'subject', text: 'github' }] } },
+      },
+    });
+    store.automationRules_v1 = {
+      mailboxRules: [
+        {
+          ...source,
+          actions: [
+            { kind: 'label', values: { label: source.label }, guard: source.actionGuards?.label },
+            { kind: 'forwardTo', values: { forwardTo: source.forwardTo } },
+          ],
+        },
+      ],
+    };
+    const message = email('ordered', { subject: 'GitHub review' });
+    await applyMailboxRulesToNewMessages(record(), [message]);
+    expect(labelsAtForward).toEqual([{ 'foo@bar.com_ordered': ['Reviewed'] }]);
+    expect(store.automationRuns).toMatchObject([
+      {
+        triggers: ['mail.received'],
+        plannedActions: 2,
+        completedActions: 2,
+        outcome: 'applied',
+      },
+    ]);
+    await upsertMailboxRule({ ...source, effectOrder: ['forward', 'label'] });
+    resetForwardCooldowns();
+    await applyMailboxRulesToNewMessages(record(), [
+      email('changed', { subject: 'GitHub review' }),
+    ]);
+    expect(labelsAtForward[labelsAtForward.length - 1]).toEqual({
+      'foo@bar.com_ordered': ['Reviewed'],
+    });
+  });
+
+  test('an immediate failure stops later effects and leaves a non-retryable receipt', async () => {
+    failForward = true;
+    await upsertMailboxRule({
+      contains: 'github',
+      forwardTo: 'review@example.com',
+      label: 'Skipped',
+      effectOrder: ['forward', 'label'],
+      stopOnError: true,
+    });
+    const result = await applyMailboxRulesToNewMessages(record(), [email('stopped')]);
+    expect(result.failedActions).toBe(1);
+    expect(store.emailLabels).toBeUndefined();
+    expect(store.automationRuns).toMatchObject([
+      {
+        triggers: ['mail.received'],
+        completedActions: 0,
+        plannedActions: 2,
+        failedActions: 1,
+        outcome: 'failed',
+        eventIds: [],
+      },
+    ]);
+  });
   test('auto-copy rejects stale, expired and invalid future codes using the configured limit', async () => {
     store.mailboxRules = [rule({ contains: 'github', autoCopyOtp: true })];
     store.verificationPreferences = { maxAgeMinutes: 1 };
@@ -855,6 +1000,7 @@ describe('applyMailboxRulesToNewMessages', () => {
         ...(originalNavigator && typeof originalNavigator === 'object'
           ? (originalNavigator as object)
           : {}),
+        locks: navigator.locks,
         clipboard: {
           readText: async () => '',
           writeText: async (t: string) => void writes.push(t),
@@ -872,4 +1018,325 @@ describe('applyMailboxRulesToNewMessages', () => {
       Object.assign(globalThis, { navigator: originalNavigator });
     }
   });
+});
+
+test('scheduled batches survive alarm restoration and concurrent delivery only claims once', async () => {
+  const { ADDRESS_BATCH_ALARM, scheduleAddressBatch, restoreAddressBatch, runAddressBatch } =
+    await import('@/features/address/address-automation.js');
+  const job = await scheduleAddressBatch(3, 1);
+  alarms.clear();
+  await restoreAddressBatch();
+  expect(alarms.get(ADDRESS_BATCH_ALARM)?.scheduledTime).toBe(job.due);
+  let created = 0;
+  const create = mock(async () => record({ id: `batch-inbox-${++created}` }));
+  await runAddressBatch(create);
+  expect(create).not.toHaveBeenCalled();
+  store[ADDRESS_BATCH_ALARM] = { ...job, due: Date.now() - 1 };
+  await Promise.all([runAddressBatch(create), runAddressBatch(create)]);
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(store.scheduledAddressBatchResult).toEqual({ created: 3, requested: 3 });
+});
+
+test('address tag rules match alternative terms and preserve existing tags', async () => {
+  const { applyAddressTagRules } = await import('@/features/address/address-automation.js');
+  const account = record({
+    address: 'ALERTS@example.test',
+    tags: [{ name: 'Existing', color: '#112233' }],
+  });
+  const rules = [{ tag: 'Work', terms: 'billing, alerts, ', color: '#223344' }];
+  const tagged = applyAddressTagRules(account, rules);
+  expect(tagged.tags?.map((tag) => tag.name)).toEqual(['Existing', 'Work']);
+  expect(applyAddressTagRules(tagged, rules)).toBe(tagged);
+  const unmatched = record({ address: 'other@example.test' });
+  expect(applyAddressTagRules(unmatched, rules)).toBe(unmatched);
+});
+
+test.each([true, false])(
+  'scheduled creation reconciles a retained provider receipt (%s)',
+  async (committed) => {
+    const { ADDRESS_BATCH_ALARM, runAddressBatch } = await import(
+      '@/features/address/address-automation.js'
+    );
+    const { claimAutomatedAddressCreation, commitAutomatedAddressCreation } = await import(
+      '@/features/automation/address-creation-receipts.js'
+    );
+    const key = JSON.stringify(['batch', 'interrupted', 0]);
+    store[ADDRESS_BATCH_ALARM] = {
+      count: 2,
+      due: Date.now() - 1,
+      cursor: { key: 'interrupted', targets: [], pending: true },
+    };
+    expect(await claimAutomatedAddressCreation(key)).toBe(true);
+    const first = record({ id: 'first' });
+    if (committed)
+      await commitAutomatedAddressCreation(key, first, async (patch) => {
+        Object.assign(store, patch, { addresses: [first] });
+      });
+    const create = mock(async (_key: string) => record({ id: 'second' }));
+    await runAddressBatch(create);
+    if (committed) expect(create).toHaveBeenCalledWith(JSON.stringify(['batch', 'interrupted', 1]));
+    expect(create).toHaveBeenCalledTimes(committed ? 1 : 0);
+    expect(store.scheduledAddressBatchResult).toEqual(
+      committed ? { created: 2, requested: 2 } : { created: 0, requested: 2, interrupted: true }
+    );
+    expect(store[ADDRESS_BATCH_ALARM]).toBeNull();
+  }
+);
+
+test('multi-term labeling is opt-in and manual runs skip historical forwarding', async () => {
+  const { runMailboxLabelRule } = await import('@/features/address/mailbox-rules.js');
+  const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
+  const { emailLabelKeyForEmail } = await import('@/utils/email/email-label-key.js');
+  const address = 'foo@bar.com';
+  const invoice = email('a', { subject: 'Invoice received' });
+  const draft = {
+    contains: 'receipt, invoice',
+    field: 'subject',
+    label: 'Work',
+    forwardTo: 'other@example.test',
+  } as const;
+  expect(matchMailboxRule(invoice, [rule(draft)], address)).toBeNull();
+  const selected = await upsertMailboxRule({ ...draft, matchAnyTerm: true });
+  expect(matchMailboxRule(invoice, [selected], address)?.id).toBe(selected.id);
+  store.emailStorageAddressIndex = { 'inbox-1': address };
+  store[storedEmailsByAddressKey('inbox-1')] = [invoice, email('b')];
+  expect(await runMailboxLabelRule(selected.id)).toBe(1);
+  expect(store.emailLabels).toEqual({ [emailLabelKeyForEmail(invoice, address)]: ['Work'] });
+  expect(tabsCreated).toHaveLength(0);
+});
+
+test('scoped presets save refinement-only searches and keep scopes isolated', async () => {
+  const { scopedSearchFilters } = await import('@/utils/search/scoped-search-filters.js');
+  const filters = scopedSearchFilters('identities');
+  const refinements = JSON.stringify({ filterCountry: 'IN' });
+  await filters.save('Country', '', refinements);
+  expect(await filters.load()).toEqual([{ name: 'Country', query: '', refinements }]);
+  expect(await scopedSearchFilters('mailManagement').load()).toEqual([]);
+});
+
+test('combined conditions and exceptions gate detected codes and chained actions', async () => {
+  const first = await upsertMailboxRule({
+    contains: 'github',
+    messageType: 'otp',
+    conditions: [
+      { field: 'body', text: 'account' },
+      { field: 'subject', text: 'receipt', exclude: true },
+    ],
+    label: 'Verification',
+    continueMatching: true,
+    notificationMode: 'notify',
+  });
+  const second = rule({
+    id: 'second',
+    contains: 'github',
+    label: 'GitHub',
+    notificationMode: 'silence',
+  });
+  await saveMailboxRules([first, second]);
+  const accepted = email('otp', { body_plain: 'Your ACCOUNT code', otp: '482901' });
+  const excluded = email('receipt', { ...accepted, id: 'receipt', subject: 'Receipt' });
+  const noCode = email('plain', { body_plain: accepted.body_plain });
+  const result = await applyMailboxRulesToNewMessages(record(), [accepted, excluded, noCode]);
+  expect(result.matchedCount).toBe(3);
+  expect(result.notificationPreferences.get('otp')?.mode).toBe('notify');
+  expect(result.silencedIds).toEqual(new Set(['receipt', 'plain']));
+  expect(store.emailLabels).toEqual({
+    'foo@bar.com_otp': ['Verification', 'GitHub'],
+    'foo@bar.com_receipt': ['GitHub'],
+    'foo@bar.com_plain': ['GitHub'],
+  });
+  expect(store.activityEvents).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: 'automation_rule',
+        data: expect.objectContaining({
+          address: 'foo@bar.com',
+          emailId: 'otp',
+          ruleActions: ['notify', 'label'],
+        }),
+      }),
+    ])
+  );
+});
+
+test('attachment conditions recognize provider flags before filenames are available', () => {
+  const attachmentRule = rule({ contains: '', messageType: 'attachment', label: 'Files' });
+  expect(matchMailboxRule(email('plain'), [attachmentRule])).toBeNull();
+  expect(matchMailboxRule(email('has-file', { hasAttachment: true }), [attachmentRule])).toBe(
+    attachmentRule
+  );
+});
+
+test('saved-mail apply respects priority, exclusion and preview scope', async () => {
+  const { applyStoredMailboxRule, previewStoredMailboxRule } = await import(
+    '@/features/address/mailbox-rules.js'
+  );
+  const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
+  const key = storedEmailsByAddressKey('inbox-1');
+  const apply = rule({
+    id: 'selected',
+    contains: 'github',
+    label: 'Stored',
+    forwardTo: 'other@example.test',
+  });
+  await saveMailboxRules([
+    rule({ id: 'higher', field: 'subject', contains: 'blocked', label: 'Higher' }),
+    apply,
+  ]);
+  store.emailStorageAddressIndex = { 'inbox-1': 'foo@bar.com' };
+  store[key] = [
+    email('seen'),
+    email('override', { subject: 'Blocked' }),
+    email('bin', { local_deleted: true }),
+  ];
+  const preview = await previewStoredMailboxRule(apply.id);
+  if (!preview) throw new Error('Missing preview');
+  expect(preview.matches.size).toBe(1);
+  expect(store.emailLabels).toBeUndefined();
+  store[key] = [...(store[key] as Email[]), email('new')];
+  expect(await applyStoredMailboxRule(preview, { label: true, archive: false })).toBe(1);
+  expect(store.emailLabels).toEqual({ 'foo@bar.com_seen': ['Stored'] });
+  expect(tabsCreated).toHaveLength(0);
+  await upsertMailboxRule({ ...apply, label: 'Changed' });
+  await expect(applyStoredMailboxRule(preview, { label: true, archive: false })).rejects.toThrow(
+    'rule-preview-stale'
+  );
+});
+
+test('verification schedules the mailbox only after code use and keeps the original deadline', async () => {
+  const { completeMailboxVerification } = await import('@/features/address/mailbox-rules.js');
+  const inbox = record();
+  store.addresses = [inbox];
+  await upsertMailboxRule({
+    contains: '',
+    messageType: 'otp',
+    verificationCleanup: 'mailbox',
+    autoArchiveDays: 2,
+  });
+  const message = email('otp', { otp: '482901' });
+  await applyMailboxRulesToNewMessages(inbox, [message]);
+  expect(await loadArchiveSchedule()).toEqual({});
+  expect(await completeMailboxVerification(message, inbox.address)).toBe('handled');
+  const first = (await loadArchiveSchedule())[inbox.id];
+  expect(first.archiveAt - first.scheduledAt).toBe(2 * 86400000);
+  await completeMailboxVerification(message, inbox.address);
+  expect((await loadArchiveSchedule())[inbox.id].archiveAt).toBe(first.archiveAt);
+});
+
+test('verification archives only the source message when two inboxes share an ID', async () => {
+  const { completeMailboxVerification } = await import('@/features/address/mailbox-rules.js');
+  const { getEmailMaps, storedEmailsByAddressKey } = await import(
+    '@/utils/storage/storage-keys.js'
+  );
+  const message = email('shared', { otp: '482901' });
+  await upsertMailboxRule({ contains: '', messageType: 'otp', verificationCleanup: 'message' });
+  store.emailStorageAddressIndex = { first: 'a@test.com', second: 'b@test.com' };
+  store[storedEmailsByAddressKey('first')] = [message];
+  store[storedEmailsByAddressKey('second')] = [message];
+  await completeMailboxVerification({ ...message, otp: '111222' }, 'a@test.com');
+  expect((await getEmailMaps()).storedEmails['a@test.com'][0].local_archived).toBeUndefined();
+  await completeMailboxVerification(message, 'a@test.com');
+  const { storedEmails } = await getEmailMaps();
+  expect(storedEmails['a@test.com'][0].local_archived).toBe(true);
+  expect(storedEmails['b@test.com'][0].local_archived).toBeUndefined();
+});
+
+test('typed sender and attachment predicates use exact identity or individual metadata', () => {
+  const report = email('report', {
+    from: 'Billing <billing@example.com>',
+    from_name: 'service@trusted.test',
+    attachments: [
+      { filename: 'Invoice January.pdf', mimeType: 'application/pdf' },
+      { filename: 'graphic.png', mimeType: 'image/png; meta=example' },
+    ],
+  });
+  const rows: [MailboxRule['field'], string, boolean][] = [
+    ['senderEmail', 'BILLING@example.com', true],
+    ['senderEmail', 'service@trusted.test', false],
+    ['senderDomain', 'example.com', true],
+    ['senderDomain', 'ample.com', false],
+    ['attachmentName', 'invoice', true],
+    ['attachmentName', 'invoice january.pdf graphic.png', false],
+    ['attachmentType', 'image/png', true],
+    ['attachmentType', 'image', false],
+  ];
+  for (const [field, contains, expected] of rows) {
+    expect(ruleMatchesMessage(rule({ field, contains }), report)).toBe(expected);
+  }
+  const excludeImage = rule({
+    field: 'senderDomain',
+    contains: 'example.com',
+    conditions: [{ field: 'attachmentType', text: 'image/png', exclude: true }],
+  });
+  expect(ruleMatchesMessage(excludeImage, report)).toBe(false);
+  expect(ruleMatchesMessage(excludeImage, { ...report, attachments: undefined })).toBe(false);
+  expect(
+    ruleMatchesMessage(excludeImage, { ...report, attachments: undefined, hasAttachment: false })
+  ).toBe(true);
+  expect(
+    ruleMatchesMessage(rule({ field: 'attachmentType', contains: 'image/png' }), {
+      ...report,
+      attachments: undefined,
+      hasAttachment: true,
+    })
+  ).toBe(false);
+});
+
+test('label removal previews real changes, supports undo, and rejects a superseded undo', async () => {
+  const { applyStoredMailboxRule, previewStoredMailboxRule } = await import(
+    '@/features/address/mailbox-rules.js'
+  );
+  const { storedEmailsByAddressKey, updateEmailLabelsMap } = await import(
+    '@/utils/storage/storage-keys.js'
+  );
+  const remove = await upsertMailboxRule({
+    field: 'senderDomain',
+    contains: 'github.com',
+    label: 'Review',
+    labelOperation: 'remove',
+  });
+  const key = 'foo@bar.com_seen';
+  store.emailStorageAddressIndex = { 'inbox-1': 'foo@bar.com' };
+  store[storedEmailsByAddressKey('inbox-1')] = [email('seen'), email('unlabeled')];
+  store.emailLabels = { [key]: ['Review', 'Keep'] };
+
+  const preview = await previewStoredMailboxRule(remove.id);
+  if (!preview) throw new Error('Missing preview');
+  expect(preview.matches.size).toBe(2);
+  expect(preview.labelChanges).toEqual(new Set([key]));
+  expect(store.emailLabels).toEqual({ [key]: ['Review', 'Keep'] });
+  expect(store.emailLabelsRevision).toBeUndefined();
+  let undo: (() => Promise<boolean>) | undefined;
+  const apply = () =>
+    applyStoredMailboxRule(preview, { label: true, archive: false }, (action) => {
+      undo = action;
+    });
+  await apply();
+  expect(store.emailLabels).toEqual({ [key]: ['Keep'] });
+  expect(await undo?.()).toBe(true);
+  expect(store.emailLabels).toEqual({ [key]: ['Review', 'Keep'] });
+
+  await apply();
+  await updateEmailLabelsMap((current) => ({ ...current, [key]: ['Keep', 'New'] }));
+  expect(await undo?.()).toBe(false);
+  expect(store.emailLabels).toEqual({ [key]: ['Keep', 'New'] });
+  await expect(apply()).rejects.toThrow('rule-preview-stale');
+});
+
+test('the highest matched rule wins competing actions on the same label', async () => {
+  const inbox = record();
+  await saveMailboxRules([
+    rule({
+      id: 'remove',
+      contains: 'github',
+      label: 'Review',
+      labelOperation: 'remove',
+      continueMatching: true,
+    }),
+    rule({ id: 'add', contains: 'github', label: 'Review', continueMatching: true }),
+    rule({ id: 'keep', contains: 'github', label: 'Separate' }),
+  ]);
+  store.emailLabels = { 'foo@bar.com_seen': ['Review', 'Keep'] };
+  await applyMailboxRulesToNewMessages(inbox, [email('seen')]);
+  expect(store.emailLabels).toEqual({ 'foo@bar.com_seen': ['Keep', 'Separate'] });
 });

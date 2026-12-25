@@ -18,6 +18,7 @@
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 
 import type { BackupCategory, BackupFileV3 } from '@/features/settings/backup-actions.js';
+import { readTestMailbox } from '../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -416,7 +417,7 @@ describe('ImportBackupDialog flow - plain backup under a FOREIGN device key', ()
     expect((store.loginInfo as unknown[]).length).toBe(1);
     expect((store.identities as unknown[]).length).toBe(1);
     // The email bag lands in the imported address's stable ID-keyed store.
-    expect(store[storedEmailsByAddressKey('fx-1')]).toEqual([
+    expect(await readTestMailbox(store, storedEmailsByAddressKey('fx-1'))).toEqual([
       { id: 'e1', subject: 'foreign mail' },
     ]);
     expect(store.emailStorageAddressIndex).toEqual({ 'fx-1': 'fx@test.com' });

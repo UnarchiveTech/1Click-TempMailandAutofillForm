@@ -56,7 +56,7 @@ import { analyzeSource, stripComments } from './source-lexer';
 
 const SRC_DIR = join(process.cwd(), 'src');
 /** Demo signup pages the extension opens (see `features/demo/demo-mode.ts`). */
-const DEMO_DIR = join(process.cwd(), 'demo');
+const DEMO_DIR = join(process.cwd(), 'tests/fixtures/demo-pages');
 // Pages WXT copies verbatim into the extension (the MV3 offscreen document).
 const PUBLIC_DIR = join(process.cwd(), 'public');
 
@@ -169,6 +169,7 @@ const ALLOWLIST = new Set([
   '⌘',
   // Format badges
   'JSON',
+  'ZIP',
   'EML',
   'MBOX',
   'PDF',

@@ -10,7 +10,10 @@ export function orderAddressList(
   emails: Record<string, Email[]>,
   countUnread: (messages: Email[]) => number
 ): Address[] {
-  if (order === 'custom') return addresses;
+  const pinOrder = (a: Address, b: Address) =>
+    Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+  if (order === 'custom')
+    return addresses.some((address) => address.pinned) ? [...addresses].sort(pinOrder) : addresses;
   const bags = new Map(
     Object.entries(emails).map(([address, messages]) => [address.toLowerCase(), messages])
   );
@@ -32,6 +35,8 @@ export function orderAddressList(
     })
   );
   return [...addresses].sort((a, b) => {
+    const pins = pinOrder(a, b);
+    if (pins) return pins;
     const first = metrics.get(a.id) ?? 0;
     const second = metrics.get(b.id) ?? 0;
     if (first === second) return 0;

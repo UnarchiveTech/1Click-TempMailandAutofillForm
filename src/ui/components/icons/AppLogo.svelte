@@ -1,4 +1,6 @@
 <script lang="ts">
+import { t } from 'svelte-i18n';
+
 let {
   compact = false,
   /** Show logo + 1Click title (omit "Temp Mail" subtitle) */
@@ -64,7 +66,7 @@ const showSubtitle = $derived(!compact && !showTitle);
     ></span>
     <span
       class="text-md-on-surface-variant font-[system-ui,sans-serif] text-label-sm leading-tight font-semibold"
-      >Temp Mail &amp;<br />Autofill Form</span
+      ><span class="block">{$t('actionTitle.logoTempMail')}</span><span class="block">{$t('actionTitle.logoFormAutofill')}</span></span
     >
   {/if}
 </div>

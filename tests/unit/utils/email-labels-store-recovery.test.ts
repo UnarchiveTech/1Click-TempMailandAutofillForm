@@ -83,6 +83,26 @@ describe('emailLabelsStore startup recovery', () => {
     }
   });
 
+  test('updates separate messages against the latest stored map', async () => {
+    stored.emailLabels = { first: ['old'] };
+    await emailLabelsStore.refresh();
+    stored.emailLabels = { first: ['old'], second: ['concurrent'] };
+    await emailLabelsStore.updateMap((current) => ({ ...current, first: ['new'] }));
+    expect(stored.emailLabels).toEqual({ first: ['new'], second: ['concurrent'] });
+    expect(emailLabelsStore.getSnapshot()).toEqual({ first: ['new'], second: ['concurrent'] });
+  });
+
+  test('undo revision rejects an intervening remove and re-add of the same label', async () => {
+    stored.emailLabels = {};
+    const issued = await emailLabelsStore.updateMap(() => ({ first: ['Important'] }));
+    expect(issued).not.toBeNull();
+    await emailLabelsStore.updateMap(() => ({}));
+    await emailLabelsStore.updateMap(() => ({ first: ['Important'] }));
+    const undone = await emailLabelsStore.updateMap(() => ({}), issued ?? '');
+    expect(undone).toBeNull();
+    expect(stored.emailLabels).toEqual({ first: ['Important'] });
+  });
+
   test('a slower stale read cannot replace a newer label snapshot', async () => {
     const originalGet = fakeBrowser.storage.local.get;
     let releaseFirst: (() => void) | undefined;

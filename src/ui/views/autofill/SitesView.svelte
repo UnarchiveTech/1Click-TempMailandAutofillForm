@@ -2,6 +2,7 @@
 import { onMount } from 'svelte';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import { AUTOMATION_RULES_KEY } from '@/features/automation/rule-storage.js';
 import {
   loadSiteEmailRejections,
   SITE_EMAIL_REJECTIONS_KEY,
@@ -65,6 +66,21 @@ let openingInbox = $state('');
 let searchInput = $state<HTMLInputElement | null>(null);
 let lastFocusSignal = 0;
 let openedInitialDomain = $state('');
+let workspaceDomain = $state('');
+let archiveOnly = $state(false);
+let WorkspaceDialog = $state<
+  typeof import('@/ui/blocks/accounts/AccountWorkspaceDialog.svelte')['default'] | null
+>(null);
+async function openWorkspace(domain: string, reader = false) {
+  try {
+    WorkspaceDialog = (await import('@/ui/blocks/accounts/AccountWorkspaceDialog.svelte')).default;
+    workspaceDomain = domain;
+    archiveOnly = reader;
+  } catch (error) {
+    logError('Failed to open account workspace', error);
+    toastStore.error($t('toasts.operationFailed'));
+  }
+}
 
 $effect(() => {
   if (!initialDomain || openedInitialDomain === initialDomain) return;
@@ -215,10 +231,26 @@ const allSiteRows = $derived.by(() => {
   );
 });
 
+const siteSearchShortcuts = $derived([
+  { prefix: 'has', token: 'has:login', label: $t('backup.category.savedLogins'), description: '' },
+  {
+    prefix: 'has',
+    token: 'has:identity',
+    label: $t('backup.category.identities'),
+    description: '',
+  },
+]);
 const siteRows = $derived.by(() => {
-  const query = searchQuery.trim().toLowerCase();
-  if (!query) return allSiteRows;
+  const terms = searchQuery.trim().toLowerCase().split(/\s+/);
+  const query = terms.filter((term) => term !== 'has:login' && term !== 'has:identity').join(' ');
+  const has = terms
+    .slice()
+    .reverse()
+    .find((term) => term === 'has:login' || term === 'has:identity');
+  if (!query && !has) return allSiteRows;
   return allSiteRows.filter((row) => {
+    if (has === 'has:login' && !row.logins.length) return false;
+    if (has === 'has:identity' && !row.identities.length) return false;
     const haystack = [
       row.domain,
       ...row.emails,
@@ -253,6 +285,7 @@ onMount(() => {
     if (
       changes.siteProfiles ||
       changes.siteRules ||
+      changes[AUTOMATION_RULES_KEY] ||
       changes.webmcpAccessList ||
       changes.webmcpSiteDecisions ||
       changes[SITE_EMAIL_REJECTIONS_KEY]
@@ -286,8 +319,10 @@ async function clearRejectedDomains(domain: string) {
 }
 </script>
 
-<div class="scroll-body h-full min-h-0 overflow-y-auto py-3 space-y-3" data-sites-view>
-  <SearchFilterHeader bind:value={searchQuery} scope="sites" placeholder={$t('savedLoginInfo.sitesSearchPlaceholder')} ariaLabel={$t('savedLoginInfo.sitesSearchLabel')} totalCount={allSiteRows.length} filteredCount={siteRows.length} showSlashButton borderBottom={false} paddingClass="p-0" onInputRef={(input) => { searchInput = input; }} />
+<div class="scroll-body h-full min-h-0 overflow-y-auto pt-1 pb-3 space-y-3" data-sites-view>
+  <SearchFilterHeader bind:value={searchQuery} scope="sites" shortcuts={siteSearchShortcuts} placeholder={$t('savedLoginInfo.sitesSearchPlaceholder')} ariaLabel={$t('savedLoginInfo.sitesSearchLabel')} totalCount={allSiteRows.length} filteredCount={siteRows.length} showSlashButton borderBottom={false} paddingClass="p-0" onInputRef={(input) => { searchInput = input; }}>
+    {#snippet extraActions()}<Btn variant="tonal" label={$t('accountWorkspace.openArchive')} onclick={() => void openWorkspace('', true)} />{/snippet}
+  </SearchFilterHeader>
 
   {#if loadError}
     <p class="text-sm text-md-error px-1" role="status">{$t('savedLoginInfo.sitesLoadFailed')}</p>
@@ -324,6 +359,7 @@ async function clearRejectedDomains(domain: string) {
 
         {#if selectedDomain === site.domain}
           <div class="border-t border-md-outline-variant/20 px-3.5 py-3 space-y-3">
+            <Btn variant="tonal" icon="shield" label={$t('accountWorkspace.title')} onclick={() => void openWorkspace(site.domain)} />
             {#if emailRejections[site.domain]}
               <div class="space-y-2">
                 <p class="text-label-md text-md-on-surface-variant">{$t('savedLoginInfo.sitesRejectedEmailDomains')}</p>
@@ -390,3 +426,6 @@ async function clearRejectedDomains(domain: string) {
     {/each}
   {/if}
 </div>
+{#if WorkspaceDialog && (workspaceDomain || archiveOnly)}
+  <WorkspaceDialog domain={workspaceDomain} {archiveOnly} logins={savedLogins} addresses={allAddresses} onOpenInbox={openInbox} onClose={() => { workspaceDomain = ''; archiveOnly = false; }} />
+{/if}

@@ -1,4 +1,5 @@
 import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { resolveProviderInstanceUrl } from './instance-validation.js';
 
 /** Host part of an instance URL, or the raw string when it isn't a valid URL. */
 export function instanceHostOf(instanceUrl: string): string {
@@ -50,7 +51,7 @@ export function instanceLabelFor(provider: string, instanceUrl: string): string 
 
   const instances = config.multiInstance?.instances || [];
   const match =
-    instances.find((i) => i.apiUrl === instanceUrl) ||
+    instances.find((i) => i.apiUrl === resolveProviderInstanceUrl(instances, instanceUrl)) ||
     instances.find((i) => {
       try {
         return new URL(i.apiUrl).hostname.toLowerCase() === host.toLowerCase();

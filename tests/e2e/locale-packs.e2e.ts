@@ -6,12 +6,38 @@ import { extensionUrl } from './preview-harness';
 const ROOT = join(import.meta.dirname, '../..');
 const LANGUAGES = ['en', 'ar', 'de', 'es', 'fr', 'ja', 'th', 'zh'] as const;
 
-test('all locales load losslessly in every UI shell and the background translation handler', async ({
+test('the language menu renders both spaces around the separator in every locale', async ({
+  extensionPage: page,
+  extensionId,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 600 });
+  for (const language of LANGUAGES) {
+    await page.evaluate(async (code) => {
+      await chrome.storage.local.set({ locale: code, preferredLanguage: code });
+    }, language);
+    await page.goto(extensionUrl(extensionId, 'popup.html?view=settings'));
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await page.locator('#setting-language button[aria-haspopup="listbox"]').click();
+    const names = await page
+      .getByRole('listbox')
+      .getByRole('option')
+      .evaluateAll((options) =>
+        options.map((option) => option.querySelector('bdi')?.parentElement?.textContent ?? '')
+      );
+    const translated = names.filter((name) => name.includes('|'));
+    expect(translated.length).toBeGreaterThan(0);
+    for (const name of translated) expect(name).toMatch(/\S \| \S/u);
+  }
+});
+
+test('packed locale dictionaries and the English fallback load across every UI shell', async ({
   extensionPage: page,
   extensionId,
   extensionBuildPath,
 }) => {
-  test.setTimeout(90_000);
+  // The same browser context checks all 24 shell and locale combinations.
+  test.setTimeout(180_000);
   const chunks = readdirSync(join(extensionBuildPath, 'chunks'));
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -19,41 +45,28 @@ test('all locales load losslessly in every UI shell and the background translati
   for (const shell of ['popup', 'sidepanel', 'app']) {
     for (const language of LANGUAGES) {
       const source = JSON.parse(readFileSync(join(ROOT, `src/locales/${language}.json`), 'utf8'));
-      const chunk = chunks.find((name) =>
-        language === 'en' ? /^en-[^.]+\.js$/.test(name) : name.startsWith(`${language}.json-`)
-      );
-      expect(chunk, `Missing shipped dictionary for ${language}`).toBeDefined();
-
+      // English is statically linked into the shared UI bundle for startup.
       await page.evaluate(async (code) => {
         await chrome.storage.local.set({ locale: code, preferredLanguage: code });
       }, language);
-      // Let this document finish its dictionary and health responses before
-      // navigation; canceled WebKit requests otherwise look like CORS failures.
-      if (page.context().browser()?.browserType().name() === 'webkit') {
-        await page.waitForLoadState('networkidle');
-      }
+      // Finish in-flight chunk requests before replacing the document. The
+      // page-error assertion below should cover startup, including lazy loads.
+      await page.waitForLoadState('networkidle');
       await page.goto(extensionUrl(extensionId, `${shell}.html`));
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expect(page).toHaveTitle(source.actionTitle.tempMailAndAutofill);
 
-      // Exercise the emitted modules in the extension's own CSP/context, not a
-      // Node decoder. A dropped key or broken chunk import fails the full tree.
-      const decoded = await page.evaluate(
-        async ({ filename, keys }) => {
+      if (language !== 'en') {
+        // Exercise packed dictionaries inside the extension's own CSP. The
+        // synchronous English fallback is linked into the app, without a pack.
+        const chunk = chunks.find((name) => name.startsWith(`${language}.json-`));
+        if (!chunk) throw new Error(`Missing packed dictionary for ${language}`);
+        const decoded = await page.evaluate(async (filename) => {
           const module = await import(chrome.runtime.getURL(`chunks/${filename}`));
-          // Rolldown can rename the English default export used by static
-          // imports. Locate the dictionary by its complete root-key contract.
-          return Object.values(module).find(
-            (value) =>
-              value &&
-              typeof value === 'object' &&
-              Object.keys(value).length === keys.length &&
-              keys.every((key) => key in value)
-          );
-        },
-        { filename: chunk, keys: Object.keys(source) }
-      );
-      expect(decoded).toEqual(source);
+          return module.default;
+        }, chunk);
+        expect(decoded).toEqual(source);
+      }
 
       const translated = await page.evaluate(async () => {
         return chrome.runtime.sendMessage({

@@ -2,6 +2,8 @@
  * Shared type definitions for the 1Click: Temp Mail with Autofill extension.
  * Single source of truth - import from here in all entrypoints.
  */
+
+import type { FormPageType } from '@/features/automation/fields.js';
 import type { ActivityViewId } from '@/features/types/view-types.js';
 
 export type MailProvider = string;
@@ -67,6 +69,19 @@ export interface Keybindings {
   toggleAccountSelector: Keybinding;
   /** Focus mailbox search (Alt+Shift+F) */
   focusSearch: Keybinding;
+  searchShortcut: Keybinding;
+  commandPalette: Keybinding;
+  commandPaletteAlt: Keybinding;
+  selectAll: Keybinding;
+  toggleSplitPane: Keybinding;
+  deleteSelection: Keybinding;
+  deleteSelectionAlt: Keybinding;
+  nextMessage: Keybinding;
+  previousMessage: Keybinding;
+  shortcutHelp: Keybinding;
+  selectFocused: Keybinding;
+  reorderUp: Keybinding;
+  reorderDown: Keybinding;
 }
 
 export const DEFAULT_KEYBINDINGS: Keybindings = {
@@ -81,6 +96,19 @@ export const DEFAULT_KEYBINDINGS: Keybindings = {
   openSavedLogins: { key: 'l', altKey: true, shiftKey: true },
   toggleAccountSelector: { key: 'm', altKey: true, shiftKey: true },
   focusSearch: { key: 'f', altKey: true, shiftKey: true },
+  searchShortcut: { key: '/' },
+  commandPalette: { key: 'k', ctrlKey: true, metaKey: true },
+  commandPaletteAlt: { key: 'p', ctrlKey: true, metaKey: true, shiftKey: true },
+  selectAll: { key: 'a', ctrlKey: true, metaKey: true },
+  toggleSplitPane: { key: 's', ctrlKey: true, metaKey: true, shiftKey: true },
+  deleteSelection: { key: 'Delete' },
+  deleteSelectionAlt: { key: 'Backspace' },
+  nextMessage: { key: 'j' },
+  previousMessage: { key: 'k' },
+  shortcutHelp: { key: '?' },
+  selectFocused: { key: 'x' },
+  reorderUp: { key: 'ArrowUp', altKey: true, shiftKey: true },
+  reorderDown: { key: 'ArrowDown', altKey: true, shiftKey: true },
 };
 
 /**
@@ -121,6 +149,7 @@ export interface ProviderInstance {
   name: string;
   displayName: string;
   apiUrl: string;
+  previousApiUrls?: string[];
   isCustom?: boolean;
 }
 
@@ -179,6 +208,7 @@ export type ActivityEventType =
   | 'account_deleted'
   | 'auto_fill'
   | 'toast_notification'
+  | 'automation_rule'
   | 'auto_extend'
   | 'hard_reset';
 
@@ -198,6 +228,7 @@ export interface ActivityEvent {
     provider?: string;
     outcome?: 'success' | 'failure';
     errorCode?: string;
+    ruleActions?: string[];
   };
 }
 
@@ -230,6 +261,8 @@ export function isAddressStatus(value: unknown): value is AddressStatus {
   return typeof value === 'string' && (ADDRESS_STATUSES as readonly string[]).includes(value);
 }
 
+export type AddressLabel = { text: string; color: string };
+
 export interface Address {
   id: string;
   /** The full email address, e.g. "foo@bar.com" */
@@ -240,6 +273,21 @@ export interface Address {
   lastSequence?: number; // Sequence tracking for incremental fetching
   createdAt: number; // ms timestamp
   expiresAt: number; // ms timestamp
+  automationExpiryAt?: number;
+  nickname?: string;
+  addressLabel?: AddressLabel;
+  pinned?: boolean;
+  automationNote?: string;
+  automationAddressReview?: {
+    action: 'archive' | 'delete' | 'renew' | 'batch' | 'copy' | 'share' | 'switchProvider';
+    batch?: { count: number; minutes: number };
+    providerId?: string;
+    signature: string;
+    address: string;
+    requestedAt: number;
+    availableAt?: number;
+    handled?: boolean;
+  };
   expiryNotified?: boolean;
   /** Per-state notification flags - split from legacy `expiryNotified` so an
    * expiring-soon warning can never suppress the expired / renewal-failure
@@ -247,10 +295,7 @@ export interface Address {
   expiringSoonNotified?: boolean;
   expiredNotified?: boolean;
   autoExtend?: boolean;
-  /** Primary/legacy single tag (first of `tags` when multi-tag is used) */
-  tag?: string;
-  tagColor?: string;
-  /** Multiple tags per address (preferred). When set, `tag`/`tagColor` mirror the first entry. */
+  /** Tags assigned to this address. */
   tags?: Array<{ name: string; color: string }>;
   accountStatus?: AddressStatus; // Mutually exclusive: active | archived | deleted
   /** Why this address was archived, so the UI can distinguish user action from expiry automation. */
@@ -280,10 +325,12 @@ export interface Address {
   renewalCount?: number;
   /** Measured renewal latency (ms) - adaptive auto-renew pre-expiry window. */
   renewalLatencyMs?: number;
+  creationLatencyMs?: number;
   /** When the last renewal operation completed (ms epoch). */
   lastRenewalAt?: number;
   /** Start time of the active provider renewal request; UI hides stale markers after interruption. */
   renewalInProgressAt?: number;
+  renewalOutcomeUnknown?: true;
   /** Consecutive auto-renew failures (drives the retry backoff + UI status). */
   renewalFailCount?: number;
   /** When the most recent auto-renew failure occurred (ms epoch). Used with
@@ -295,10 +342,15 @@ export interface Address {
    * on the address is never archived - it keeps retrying. */
   nextRetryAt?: number;
   /** Last consecutive mailbox fetch failure. Cleared after a successful provider fetch. */
+  providerQuota?: { remaining: number; observedAt: number };
+  providerPollFailures?: number[];
+  providerPollBackoffUntil?: number;
+  providerPollSoonAt?: number;
   mailboxRefreshFailure?: {
     kind: 'network' | 'provider' | 'unknown';
     failedAt: number;
     errorKey: string;
+    httpStatus?: number;
   };
 }
 
@@ -312,8 +364,27 @@ export interface MagicLink {
   expiresAt?: number;
 }
 
+export type EmailDealSummary =
+  | { kind: 'percentage'; min: number; max: number }
+  | { kind: 'price'; original: string; current: string }
+  | { kind: 'multiple' };
+
+export interface EmailDisplayEvidence {
+  version: number;
+  fingerprint: string;
+  body: string;
+  bodyEncoding?: 'deflate-base64';
+  bodyBytes?: number;
+  subject: string;
+  senderName: string;
+  magicLinks: MagicLink[];
+  otpExpiresAt?: number;
+}
+
 export interface Email {
   id: string;
+  /** DSL fields already decoded once; readers must not recursively decode them. */
+  decodedTextFields?: Array<'subject' | 'body' | 'body_plain'>;
   subject?: string;
   body?: string;
   body_html?: string;
@@ -328,12 +399,28 @@ export interface Email {
   otp?: string | null;
   /** Possible code without recognized verification context; manual copy only. */
   otpCandidate?: string | null;
+  /** `EMAIL_CODE_CLASSIFIER_VERSION` at the time this record was classified.
+   * Display reads the stored verdict when it matches; a missing/older stamp is
+   * recomputed rather than trusted. */
+  classificationVersion?: number;
+  /** Disposable non-security fingerprint of the classified source and result. */
+  classificationFingerprint?: string;
+  /** Source/result-checked display derivation; imports discard this cache. */
+  displayEvidence?: EmailDisplayEvidence;
   /** Explicitly labelled promotional/coupon code, separate from verification. */
   couponCode?: string | null;
+  /** All detected coupons; couponCode mirrors the first for older stored messages. */
+  couponCodes?: string[];
   /** Heuristic reminder classification; does not schedule a notification. */
   isReminder?: boolean;
   /** Heuristic promotional offer classification, independent of coupon codes. */
   isDeal?: boolean;
+  /** Evidence-backed discount details; null/absent retains the generic Deal label. */
+  dealSummary?: EmailDealSummary | null;
+  /** Explicit offer deadline when supplied as message evidence. */
+  offerExpiresAt?: number;
+  /** Sender-local-part signal, independent of subject/body newsletter words. */
+  isNewsletter?: boolean;
   /** Estimated OTP validity end (ms epoch) from body heuristics */
   otpExpiresAt?: number;
   /** Server message availability expiry (ms epoch) derived from arrival + messageRetentionDuration */
@@ -359,11 +446,19 @@ export interface Email {
   local_only?: boolean; // Email only exists locally, not in API
   /** ms epoch when we first detected this message is no longer on the server */
   local_only_since?: number;
+  /** Actual provider-reported deletion instant, if explicitly supplied. Never inferred from expiry or polling. */
+  server_deleted_at?: number;
   // Local-only soft archive/delete (separate from `archived` which is server-side)
   local_archived?: boolean;
   local_archived_at?: number;
+  local_automation_state?: string;
+  local_automation_content?: string;
+  local_automation_otp?: string;
+  local_automation_verification?: string;
   local_deleted?: boolean;
   local_deleted_at?: number;
+  local_bin_retention_started_at?: number;
+  local_deleted_reason?: 'manual' | 'retention' | 'automation';
   // UI-specific properties
   time?: string; // Formatted time string
   isOtp?: boolean;
@@ -544,6 +639,8 @@ export interface CredentialsHistoryItem {
   signupAttemptId?: string;
   emailVerificationStatus?: 'unknown' | 'pending' | 'confirmed';
   emailVerifiedAt?: number;
+  /** Previous account emails retained after an explicitly confirmed email change. */
+  previousEmails?: string[];
   /** Notification handled once; OS delivery is not guaranteed. */
   verificationNotifiedAt?: number;
   [key: string]: unknown;
@@ -591,16 +688,27 @@ export type BackgroundMessage =
       domain?: string;
       /** Skip health/rule auto-pick and failover */
       skipHealthPick?: boolean;
+      automationAttemptId?: string;
     }
-  | { type: 'checkEmails'; addressId: string; filters?: EmailFilters }
+  | {
+      type: 'checkEmails';
+      addressId: string;
+      filters?: EmailFilters;
+      knownMessages?: Record<string, string>;
+    }
   | { type: 'checkEmailsBulk'; addressIds: string[]; filters?: EmailFilters }
   | {
       type: 'requestInboxCheck';
       addressId: string;
       filters?: EmailFilters;
     }
-  | { type: 'deleteAddress'; addressId: string; preserveEmails?: boolean }
-  | { type: 'deleteAddresses'; addressIds: string[]; preserveEmails?: boolean }
+  | { type: 'deleteAddress'; addressId: string; preserveEmails?: boolean; captureUndo?: boolean }
+  | {
+      type: 'deleteAddresses';
+      addressIds: string[];
+      preserveEmails?: boolean;
+      captureUndo?: boolean;
+    }
   | { type: 'restoreAddress'; addressId: string }
   | { type: 'getAddresses' }
   | { type: 'setProvider'; provider: MailProvider }
@@ -656,13 +764,20 @@ export type BackgroundMessage =
   | { type: 'reauthenticateAddress'; addressId: string }
   | { type: 'reauthenticateAddresses'; addressIds: string[] }
   | { type: 'fetchFavicon'; url: string }
+  | { type: 'fetchEmailImage'; url: string }
   | { action: 'hardReset' }
   | { action: 'getProviderInstances'; provider?: string }
   | {
       action: 'addCustomInstance';
       instance: Omit<ProviderInstance, 'id' | 'isCustom'>;
     }
-  | { action: 'removeCustomInstance'; instanceId: string }
+  | { action: 'removeCustomInstance'; instanceId: string; provider?: string }
+  | {
+      action: 'updateCustomInstance';
+      provider: string;
+      instanceId: string;
+      instance: Omit<ProviderInstance, 'id' | 'isCustom'>;
+    }
   | { action: 'getSelectedInstance' }
   | { action: 'setSelectedInstance'; instanceId: string }
   | {
@@ -691,6 +806,7 @@ export type BackgroundMessage =
   | { type: 'findSiteReplay'; domain: string; addressId?: string }
   | { type: 'copySiteLoginPassword'; domain: string; email: string; addressId?: string }
   | { type: 'recordUIRenderTime'; renderTime: number }
+  | { type: 'checkAttachmentReputation'; inbox: string; messageId: string; index: number }
   | { type: 'recordStorageSnapshot'; bytes: number; emails: number }
   | { type: 'encryptData'; text: string; domain?: string }
   | {
@@ -706,12 +822,21 @@ export type BackgroundMessage =
   | { type: 'copyToClipboard'; text: string; purgeAfterMs?: number }
   | { type: 'translate'; key: string; vars?: Record<string, unknown> }
   | { type: 'getProviderDisplayName'; provider: string }
-  | { type: 'adoptOnboardingAddress'; sessionId: string; provider: string }
+  | { type: 'adoptOnboardingAddress'; sessionId: string; provider: string; instanceId?: string }
   | { type: 'generateLocaleExtras'; locale?: string }
   | { type: 'generateLocaleAwarePhone'; locale?: string }
   | { type: 'getIconSvg'; name: string; size?: number; color?: string }
-  | { type: 'recordAutofillSuccess'; domain: string }
+  | { type: 'getEmailWebsiteName'; domain: string }
+  | {
+      type: 'recordAutofillSuccess';
+      domain: string;
+      identityId?: string;
+      addressId?: string;
+      email?: string;
+      formType?: FormPageType;
+    }
   | { type: 'recordAutofillFailure'; domain: string }
+  | { type: 'completeAccountWorkflowReview'; runId: string; attemptId: string }
   | { type: 'loadSmartAutofillSettings' }
   | {
       type: 'routeIdentityForDomain';
@@ -749,15 +874,22 @@ export type BackgroundMessage =
     }
   | { type: 'openSignupVerificationLink'; url: string; addressId?: string }
   | { type: 'matchKindFromText'; text: string }
-  | { type: 'getStorageViaBg'; keys: string | string[]; forSignup?: boolean }
+  | { type: 'getStorageViaBg'; keys: string | string[]; forSignup?: boolean; identityId?: string }
   | { type: 'setStorageViaBg'; items: Record<string, unknown> }
-  | { type: 'getSitePrivacySettings' }
+  | { type: 'getSitePrivacySettings'; checkout?: boolean }
   | {
       type: 'setSitePrivacySetting';
       feature: 'otpDetection' | 'formScanning';
       enabled: boolean;
     }
   | { type: 'removeLatestOtp'; otp: string; recipient: string }
+  | {
+      type: 'completeOtpUse';
+      otp: string;
+      recipient: string;
+      source?: 'otp.copied' | 'otp.filled';
+      formType?: FormPageType;
+    }
   | {
       type: 'rescanEmailsForDetection';
       includeArchived?: boolean;
@@ -785,8 +917,8 @@ export type BackgroundMessage =
   | { type: 'updateRefreshInterval'; intervalMs: number }
   | { type: 'clearAllOtps' }
   | { type: 'ensureActiveTabAutofill' }
-  | { type: 'createAddressWithGesture'; provider?: MailProvider }
-  | { type: 'formPresence'; formDetected: boolean }
+  | { type: 'createAddressWithGesture'; provider?: MailProvider; identityId?: string }
+  | { type: 'formPresence'; formDetected: boolean; formType?: FormPageType }
   /** Dev-only: service worker answers with its perf ring + collects tab marks. */
   | { type: 'getPerfReport' }
   /**
@@ -795,6 +927,7 @@ export type BackgroundMessage =
    */
   | { type: 'collectPerfMarks' }
   | { type: 'webmcpTool'; tool: string; args?: Record<string, unknown> }
+  | { type: 'getWebmcpAccessStatus' }
   | { type: 'getWizardSession'; domain: string }
   | {
       type: 'upsertWizardSession';
@@ -866,10 +999,19 @@ export type ContentMessage =
     }
   | { type: 'checkFormDetected'; gateProbe?: boolean }
   | { type: 'startSignup'; email?: string }
+  | {
+      type: 'reviewSignup';
+      domain: string;
+      email?: string;
+      identityId?: string;
+      checkpoint?: { runId: string; attemptId: string };
+    }
   | { type: 'ping' }
   | { type: 'rescanForms' }
   | { type: 'autofillBlocklistChanged' }
+  | { type: 'automationToast'; text: string; warning: boolean }
   | { type: 'sitePrivacySettingsChanged' }
+  | { type: 'webmcpAccessChanged' }
   | {
       type: 'refillSavedLogin';
       credential: {

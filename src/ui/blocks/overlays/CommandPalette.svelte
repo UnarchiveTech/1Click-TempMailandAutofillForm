@@ -6,15 +6,18 @@ import { tick } from 'svelte';
 import { cubicOut } from 'svelte/easing';
 import { fade, fly } from 'svelte/transition';
 import { t } from 'svelte-i18n';
+import type { AccountWorkflow } from '@/features/accounts/account-workspace.js';
 import type { View } from '@/features/types/view-types.js';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import IconButton from '@/ui/components/primitives/IconButton.svelte';
+import { logError } from '@/utils/logger.js';
 import { subscribeBottomSheetPreference } from '@/utils/ui/bottom-sheet-preference.js';
 import { beginDialogLifecycle } from '@/utils/ui/dialog-lifecycle.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
 import { PORTAL_Z_CLASS, portalToBody } from '@/utils/ui/portal-layers.js';
 import { useReducedMotion } from '@/utils/ui/reduced-motion.svelte.js';
 import { rowInk, rowSurface } from '@/utils/ui/row-surface.js';
+import { toastStore } from '@/utils/ui/toastStore.js';
 import type { PaletteCommand } from './palette-command-types.js';
 
 export type { PaletteCommand } from './palette-command-types.js';
@@ -23,10 +26,12 @@ let {
   open = $bindable(false),
   commands = [] as PaletteCommand[],
   onClose = () => {},
+  onRunWorkflow,
 }: {
   open?: boolean;
   commands?: PaletteCommand[];
   onClose?: () => void;
+  onRunWorkflow?: (id: string) => void;
 } = $props();
 
 let query = $state('');
@@ -38,6 +43,51 @@ let dialogLifecycle: ReturnType<typeof beginDialogLifecycle> | null = null;
 let previousQuery = '';
 const motionPreference = useReducedMotion();
 let useBottomSheet = $state(false);
+let workflows = $state<AccountWorkflow[]>([]);
+$effect(() => {
+  if (!open || !onRunWorkflow) {
+    workflows = [];
+    return;
+  }
+  let disposed = false;
+  void import('@/features/accounts/account-workspace.js')
+    .then((module) => module.loadAccountWorkspace())
+    .then((workspace) => {
+      if (!disposed) workflows = workspace.workflows;
+    })
+    .catch((error) => {
+      if (!disposed) {
+        logError('Failed to load workflow commands', error);
+        toastStore.error($t('toasts.operationFailed'));
+      }
+    });
+  return () => {
+    disposed = true;
+  };
+});
+const allCommands = $derived<PaletteCommand[]>(
+  !onRunWorkflow
+    ? commands
+    : [
+        ...commands,
+        {
+          id: 'account-workflows',
+          label: $t('accountWorkspace.workflows'),
+          icon: 'settings',
+          run: () => onRunWorkflow?.(''),
+        },
+        ...workflows.map(
+          (workflow): PaletteCommand => ({
+            id: `account-workflow:${workflow.id}`,
+            label: workflow.name,
+            hint: `${$t('accountWorkspace.workflows')} · ${workflow.domain}`,
+            icon: 'settings',
+            queryOnly: true,
+            run: () => onRunWorkflow?.(workflow.id),
+          })
+        ),
+      ]
+);
 
 $effect(() =>
   subscribeBottomSheetPreference((value) => {
@@ -47,9 +97,9 @@ $effect(() =>
 
 let filtered = $derived.by(() => {
   const q = query.trim().toLowerCase();
-  if (!q) return commands.filter((command: PaletteCommand) => !command.queryOnly);
+  if (!q) return allCommands.filter((command: PaletteCommand) => !command.queryOnly);
   const matches: { command: PaletteCommand; rank: number; matchAt: number }[] = [];
-  for (const command of commands) {
+  for (const command of allCommands) {
     const label = command.label.toLowerCase();
     const hay = `${label} ${command.hint || ''} ${command.keywords || ''}`.toLowerCase();
     const matchAt = hay.indexOf(q);
@@ -80,7 +130,7 @@ $effect(() => {
   void tick().then(() => {
     if (!open || activeIdx !== selectedIndex) return;
     panelEl
-      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.querySelector<HTMLElement>('[data-active="true"]')
       ?.scrollIntoView({ block: 'nearest' });
   });
 });
@@ -192,14 +242,15 @@ function onKey(e: KeyboardEvent) {
           onclick={close}
         />
       </div>
-      <ul class="dialog-inset scroll-body scroll-body-framed max-h-[min(50vh,320px)] overflow-y-auto py-1" role="listbox">
+      <span class="sr-only" aria-live="polite" aria-atomic="true">{#if filtered[activeIdx]}{$t('commandPalette.resultPosition', { values: { n: activeIdx + 1, total: filtered.length } })} · {filtered[activeIdx].label}{#if filtered[activeIdx].hint} · {filtered[activeIdx].hint}{/if}{/if}</span>
+      <ul class="dialog-inset scroll-body scroll-body-framed max-h-[min(50vh,320px)] overflow-y-auto py-1">
         {#if filtered.length === 0}
           <li class="px-3 py-4 text-sm text-md-on-surface-variant text-center">
             {$t('commandPalette.empty')}
           </li>
         {:else}
           {#each filtered as cmd, i (cmd.id)}
-            <li role="option" aria-selected={i === activeIdx}>
+            <li data-active={i === activeIdx}>
               <button
                 type="button"
                 class="w-full flex items-center gap-2.5 px-3 py-2 text-start text-sm {rowSurface({ active: i === activeIdx })}

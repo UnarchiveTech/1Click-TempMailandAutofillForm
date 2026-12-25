@@ -1,9 +1,39 @@
 import { beforeEach, expect, test } from 'bun:test';
+import { liveKeybindings } from '@/features/keyboard-shortcuts/live-bindings.js';
+import { DEFAULT_KEYBINDINGS } from '@/utils/types.js';
 import { keyboardReorder } from '@/utils/ui/keyboard-reorder.js';
 import { cleanupDom, setupDom } from '../helpers/svelte-harness.js';
 
 setupDom();
-beforeEach(() => cleanupDom());
+beforeEach(() => {
+  cleanupDom();
+  liveKeybindings.set(DEFAULT_KEYBINDINGS);
+});
+
+test('row reorder and its accessibility hint follow updated bindings', () => {
+  const node = document.createElement('div');
+  document.body.appendChild(node);
+  const moves: string[][] = [];
+  const action = keyboardReorder(node, {
+    id: 'a',
+    ids: ['a', 'b'],
+    hint: 'Move',
+    moveBefore: (a, b) => {
+      moves.push([a, b]);
+    },
+  });
+  liveKeybindings.set({ ...DEFAULT_KEYBINDINGS, reorderDown: { key: '8', altKey: true } });
+  expect(node.getAttribute('aria-keyshortcuts')).toContain('Alt+8');
+  expect(node.getAttribute('aria-keyshortcuts')).not.toContain('ArrowDown');
+  node.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, shiftKey: true })
+  );
+  expect(moves).toHaveLength(0);
+  node.dispatchEvent(new KeyboardEvent('keydown', { key: '8', altKey: true }));
+  expect(moves).toEqual([['b', 'a']]);
+  action.destroy();
+  liveKeybindings.set(DEFAULT_KEYBINDINGS);
+});
 
 test('downward keyboard movement swaps the next row before the focused row', async () => {
   const node = document.createElement('div');

@@ -1,0 +1,11 @@
+{
+  "count": 500,
+  "chars": 12000,
+  "mode": "stamped-tail",
+  "preparationMs": 140.46540000000005,
+  "rawBytes": 6357381,
+  "preparedBytes": 6531907,
+  "mappedDigest": "beef245e4b76e77a9c98a65b98a67c5c789cf927b1583a4a904824a343d38cd2",
+  "equal": true,
+  "sizeUnit": "UTF-8 bytes"
+}

@@ -74,3 +74,21 @@ export function validateAllowlistInput(raw: string): AllowlistEntryError[] {
   }
   return errors;
 }
+
+/** The sender-list file is a JSON array of the same entries accepted by the editor. */
+export function parseSenderListJson(text: string): string[] | undefined {
+  try {
+    const items: unknown = JSON.parse(text);
+    if (!Array.isArray(items) || items.length === 0 || items.length > 50) return undefined;
+    const entries: string[] = [];
+    for (const item of items) {
+      if (typeof item !== 'string' || !item.trim() || item.length > 254) return undefined;
+      const entry = item.trim().toLowerCase();
+      if (/[\s,]/.test(entry) || validateAllowlistEntry(entry)) return undefined;
+      entries.push(entry);
+    }
+    return [...new Set(entries)];
+  } catch {
+    return undefined;
+  }
+}

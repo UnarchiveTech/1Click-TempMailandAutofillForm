@@ -369,7 +369,7 @@ describe('buildRequest', () => {
       auth: { token: 'test-token' },
     });
 
-    expect(request.url).toBe('https://alphac.qzz.io/api/v2/inbox/inbox-123/messages');
+    expect(request.url).toBe('https://alphac.qd.je/api/v2/inbox/inbox-123/messages');
     expect((request.options.headers as Record<string, string>)['X-Burner-Key']).toBe('test-token');
   });
 

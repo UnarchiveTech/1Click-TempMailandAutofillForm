@@ -5,6 +5,7 @@ afterAll(() => {
   mock.restore();
 });
 const store: Record<string, unknown> = {};
+let setCalls = 0;
 const area = {
   get: async (keys: string | string[]) =>
     Object.fromEntries(
@@ -13,6 +14,7 @@ const area = {
         .map((key) => [key, structuredClone(store[key])])
     ),
   set: async (patch: Record<string, unknown>) => {
+    setCalls += 1;
     Object.assign(store, structuredClone(patch));
   },
   remove: async (keys: string | string[]) => {
@@ -21,11 +23,28 @@ const area = {
 };
 const fake = { runtime: { id: 'activity-test' }, storage: { local: area } };
 mock.module('wxt/browser', () => ({ browser: fake }));
-const { addActivityEvent, clearActivityEvents, getActivitySnapshot } = await import(
-  '@/utils/activity/activity-tracker.js'
-);
+const { addActivityEvent, addActivityEvents, clearActivityEvents, getActivitySnapshot } =
+  await import('@/utils/activity/activity-tracker.js');
 beforeEach(() => {
   for (const key of Object.keys(store)) delete store[key];
+});
+
+test('a batch is one read-modify-write and keeps per-event ordering', async () => {
+  const before = setCalls;
+  await addActivityEvents([
+    { type: 'email_received', data: { emailId: 'a' } },
+    { type: 'otp_detected', data: { emailId: 'a' } },
+    { type: 'notification_sent', data: { emailId: 'a' } },
+  ]);
+  // One write for the whole batch instead of one per event.
+  expect(setCalls - before).toBe(1);
+  const { events } = await getActivitySnapshot();
+  // Newest first, exactly as three sequential addActivityEvent calls left them.
+  expect(events.map((event) => event.type)).toEqual([
+    'notification_sent',
+    'otp_detected',
+    'email_received',
+  ]);
 });
 
 test('first read migrates retained details exactly once', async () => {

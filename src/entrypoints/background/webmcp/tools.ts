@@ -22,11 +22,19 @@
 import { browser } from 'wxt/browser';
 import { createDemoAddress, isDemoMode } from '@/features/demo/demo-mode.js';
 import { getActiveAddressMeta } from '@/features/intelligence/active-inbox-meta.js';
-import { isWebmcpAccessAllowed } from '@/utils/browser/webmcp-access.js';
+import {
+  bindCreatedWebmcpInbox,
+  getWebmcpInboxScope,
+  isWebmcpAccessAllowed,
+} from '@/utils/browser/webmcp-access.js';
 import { extractLatestOtp } from '@/utils/email/email-mapper.js';
 import { logError } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';
-import { isOtpCacheFresh } from '@/utils/otp/otp-cache.js';
+import {
+  hasUnavailableOtpSource,
+  isOtpCacheFresh,
+  isOtpMessageAvailable,
+} from '@/utils/otp/otp-cache.js';
 import { isRealOtp } from '@/utils/otp/otp-code.js';
 import {
   getAddresses,
@@ -34,7 +42,7 @@ import {
   getStoredEmailsForAddress,
   getStoredEmailsMap,
 } from '@/utils/storage/storage-keys.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 import { toMs } from '@/utils/time/time.js';
 import type { Address, Email, EmailFilters } from '@/utils/types.js';
 import {
@@ -49,6 +57,7 @@ export interface WebmcpToolResult {
   result?: unknown;
   error?: string;
 }
+type ActiveInboxMeta = Awaited<ReturnType<typeof getActiveAddressMeta>>;
 
 /** True when a plain JSON-serializable object (tool args). */
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -126,8 +135,7 @@ function compactEmail(email: Email): Record<string, unknown> {
 // Tools
 // ---------------------------------------------------------------------------
 
-async function getActiveEmail(): Promise<WebmcpToolResult> {
-  const meta = await getActiveAddressMeta();
+async function getActiveEmail(meta: ActiveInboxMeta): Promise<WebmcpToolResult> {
   if (!meta.addressId || !meta.address) {
     return {
       success: false,
@@ -221,6 +229,7 @@ export function _resetWebmcpRateLimitsForTest(): void {
 
 async function burnAddress(
   args: Record<string, unknown>,
+  meta: ActiveInboxMeta,
   senderTabId?: number,
   senderTabUrl?: string
 ): Promise<WebmcpToolResult> {
@@ -292,7 +301,6 @@ async function burnAddress(
     }
   }
 
-  const meta = await getActiveAddressMeta();
   if (!meta.addressId || !meta.address) {
     return { success: false, error: 'No active temporary inbox to burn.' };
   }
@@ -309,7 +317,7 @@ async function burnAddress(
     activeAddressId?: string;
   };
   if (activeAddressId === meta.addressId) {
-    await browser.storage.local.remove('activeAddressId');
+    await removeWithRetry('activeAddressId');
   }
   return {
     success: true,
@@ -431,6 +439,9 @@ async function createTempEmail(
     };
   }
 
+  // The explicit creation gesture authorizes this new inbox for this site only.
+  if (senderTabUrl && typeof senderTabId === 'number')
+    await bindCreatedWebmcpInbox(senderTabId, senderTabUrl, record.id);
   // Make the fresh mailbox the active one so subsequent reads target it.
   await writeWithRetry({ activeAddressId: record.id });
   return {
@@ -471,8 +482,10 @@ async function fetchInboxMessages(
   return { messages: await checkNewEmails(addressId, filters), demo: false };
 }
 
-async function getLatestEmails(args: Record<string, unknown>): Promise<WebmcpToolResult> {
-  const meta = await getActiveAddressMeta();
+async function getLatestEmails(
+  args: Record<string, unknown>,
+  meta: ActiveInboxMeta
+): Promise<WebmcpToolResult> {
   if (!meta.addressId) {
     return {
       success: false,
@@ -506,6 +519,7 @@ async function getLatestEmails(args: Record<string, unknown>): Promise<WebmcpToo
 
 async function getOtpFrom(
   args: Record<string, unknown>,
+  meta: ActiveInboxMeta,
   senderTabUrl?: string
 ): Promise<WebmcpToolResult> {
   const sender = typeof args.sender === 'string' ? args.sender.trim().toLowerCase() : '';
@@ -513,7 +527,6 @@ async function getOtpFrom(
     return { success: false, error: 'sender is required (a string).' };
   }
 
-  const meta = await getActiveAddressMeta();
   const callerHost = getHostnameFromUrl(senderTabUrl);
   if (!meta.address && callerHost) {
     return {
@@ -538,7 +551,11 @@ async function getOtpFrom(
   if (
     latestOtp?.otp &&
     isOtpCacheFresh(latestOtp) &&
-    sameAddress(latestOtp.recipient, meta.address ?? undefined)
+    sameAddress(latestOtp.recipient, meta.address ?? undefined) &&
+    !Object.entries(activeStoredEmails).some(
+      ([address, messages]) =>
+        sameAddress(address, latestOtp.recipient) && hasUnavailableOtpSource(latestOtp, messages)
+    )
   ) {
     const cachedFrom = senderMatches(sender, latestOtp.sender || '');
     if (cachedFrom) {
@@ -559,14 +576,20 @@ async function getOtpFrom(
   // Otherwise scan only the active inbox for the newest matching message.
   let best: Email | null = null;
   let bestAddress = '';
+  const now = Date.now();
   for (const [address, list] of Object.entries(activeStoredEmails)) {
     for (const m of list) {
-      if (!isRealOtp(m.otp)) continue;
+      if (
+        !isRealOtp(m.otp) ||
+        !isOtpMessageAvailable(m, now) ||
+        !isOtpCacheFresh({ received_at: m.received_at })
+      )
+        continue;
       // Match the parsed From address only. Concatenating `from_name` here
       // turns `user@example.com Display Name` into a malformed address and
       // makes the domain comparison reject otherwise valid senders.
       if (!senderMatches(sender, m.from || '')) continue;
-      if (!best || m.received_at > best.received_at) {
+      if (!best || toMs(m.received_at) > toMs(best.received_at)) {
         best = m;
         bestAddress = address;
       }
@@ -593,9 +616,11 @@ async function getOtpFrom(
   };
 }
 
-async function listAddresses(senderTabUrl?: string): Promise<WebmcpToolResult> {
+async function listAddresses(
+  meta: ActiveInboxMeta,
+  senderTabUrl?: string
+): Promise<WebmcpToolResult> {
   const addresses = await getAddresses();
-  const meta = await getActiveAddressMeta();
   const callerHost = getHostnameFromUrl(senderTabUrl);
   // Page agents may inspect only the inbox already visible to that site.
   // Extension-internal callers have no page host and retain the full listing.
@@ -634,6 +659,7 @@ const EMAIL_BODY_CAP = 10_000;
 
 async function getEmail(
   args: Record<string, unknown>,
+  meta: ActiveInboxMeta,
   senderTabUrl?: string
 ): Promise<WebmcpToolResult> {
   // Deny before looking up ids or inbox contents so an opted-out page cannot
@@ -645,10 +671,9 @@ async function getEmail(
   }
   const address = typeof args.address === 'string' ? args.address.trim() : undefined;
 
-  const [storedEmails, archivedEmails, meta] = await Promise.all([
+  const [storedEmails, archivedEmails] = await Promise.all([
     getStoredEmailsMap(),
     getArchivedEmailsMap(),
-    getActiveAddressMeta(),
   ]);
   const callerHost = getHostnameFromUrl(senderTabUrl);
 
@@ -721,8 +746,10 @@ async function getEmail(
   };
 }
 
-async function searchEmails(args: Record<string, unknown>): Promise<WebmcpToolResult> {
-  const meta = await getActiveAddressMeta();
+async function searchEmails(
+  args: Record<string, unknown>,
+  meta: ActiveInboxMeta
+): Promise<WebmcpToolResult> {
   if (!meta.addressId) {
     return {
       success: false,
@@ -809,10 +836,12 @@ function filterStoredEmailsForCaller(
   return activeStoredEmails;
 }
 
-async function getLatestOtp(senderTabUrl?: string): Promise<WebmcpToolResult> {
+async function getLatestOtp(
+  meta: ActiveInboxMeta,
+  senderTabUrl?: string
+): Promise<WebmcpToolResult> {
   const latestOtp = await getLatestOtpCache();
   const storedEmails = await getStoredEmailsMap();
-  const meta = await getActiveAddressMeta();
   const callerHost = getHostnameFromUrl(senderTabUrl);
   if (!meta.address && callerHost) {
     return { success: false, error: 'No OTP received yet: no active temporary inbox.' };
@@ -833,7 +862,11 @@ async function getLatestOtp(senderTabUrl?: string): Promise<WebmcpToolResult> {
   if (
     latestOtp?.otp &&
     isOtpCacheFresh(latestOtp) &&
-    sameAddress(latestOtp.recipient, meta.address ?? undefined)
+    sameAddress(latestOtp.recipient, meta.address ?? undefined) &&
+    !Object.entries(activeStoredEmails).some(
+      ([address, messages]) =>
+        sameAddress(address, latestOtp.recipient) && hasUnavailableOtpSource(latestOtp, messages)
+    )
   ) {
     return {
       success: true,
@@ -846,7 +879,7 @@ async function getLatestOtp(senderTabUrl?: string): Promise<WebmcpToolResult> {
     };
   }
 
-  const fromEmails = extractLatestOtp(activeStoredEmails, callerHost || undefined);
+  const fromEmails = extractLatestOtp(activeStoredEmails);
   if (fromEmails?.otp) {
     return {
       success: true,
@@ -873,20 +906,22 @@ const TOOL_IMPL: Record<
   string,
   (
     args: Record<string, unknown>,
-    senderTabId?: number,
-    senderTabUrl?: string
+    senderTabId: number | undefined,
+    senderTabUrl: string | undefined,
+    meta: ActiveInboxMeta
   ) => Promise<WebmcpToolResult>
 > = {
-  get_active_email: () => getActiveEmail(),
+  get_active_email: (_args, _id, _url, meta) => getActiveEmail(meta),
   create_temp_email: (args, senderTabId, senderTabUrl) =>
     createTempEmail(args, senderTabId, senderTabUrl),
-  get_latest_emails: (args) => getLatestEmails(args),
-  get_latest_otp: (_args, _senderTabId, senderTabUrl) => getLatestOtp(senderTabUrl),
-  get_otp_from: (args, _senderTabId, senderTabUrl) => getOtpFrom(args, senderTabUrl),
-  search_emails: (args) => searchEmails(args),
-  list_addresses: (_args, _senderTabId, senderTabUrl) => listAddresses(senderTabUrl),
-  get_email: (args, _senderTabId, senderTabUrl) => getEmail(args, senderTabUrl),
-  burn_inbox: (args, senderTabId, senderTabUrl) => burnAddress(args, senderTabId, senderTabUrl),
+  get_latest_emails: (args, _id, _url, meta) => getLatestEmails(args, meta),
+  get_latest_otp: (_args, _id, url, meta) => getLatestOtp(meta, url),
+  get_otp_from: (args, _id, url, meta) => getOtpFrom(args, meta, url),
+  search_emails: (args, _id, _url, meta) => searchEmails(args, meta),
+  list_addresses: (_args, _id, url, meta) => listAddresses(meta, url),
+  get_email: (args, _id, url, meta) => getEmail(args, meta, url),
+  burn_inbox: (args, senderTabId, senderTabUrl, meta) =>
+    burnAddress(args, meta, senderTabId, senderTabUrl),
 };
 
 /**
@@ -914,7 +949,20 @@ export async function handleWebmcpTool(
     // the runtime handler requires a real tab before dispatching page requests.
     if (senderTabUrl !== undefined && !(await isWebmcpAccessAllowed(senderTabId, senderTabUrl)))
       return emailAccessDenied();
-    return await impl(rawArgs ?? {}, senderTabId, senderTabUrl);
+    const meta = await getActiveAddressMeta();
+    if (senderTabUrl !== undefined && tool !== 'create_temp_email') {
+      const scope =
+        typeof senderTabId === 'number'
+          ? await getWebmcpInboxScope(senderTabId, senderTabUrl)
+          : null;
+      if (!scope || scope !== meta.addressId)
+        return {
+          success: false,
+          error:
+            'This inbox is not approved for this website. Select the intended inbox and allow site access again.',
+        };
+    }
+    return await impl(rawArgs ?? {}, senderTabId, senderTabUrl, meta);
   } catch (err) {
     // Explicit tool errors above are safe, actionable agent-facing responses.
     // Unexpected exception details can contain provider URLs or other internal

@@ -1,10 +1,12 @@
 <script lang="ts">
 import { t } from 'svelte-i18n';
+import { browser } from 'wxt/browser';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import { Radio } from '@/ui/components/primitives';
 import Dropdown from '@/ui/components/primitives/Dropdown.svelte';
 import type { ProviderConfig } from '@/utils/email/email-service.js';
 import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
+import { defaultDomainKey } from '@/utils/storage/storage-keys.js';
 import { PORTAL_Z } from '@/utils/ui/portal-layers.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import { controlSurface } from '@/utils/ui/row-surface.js';
@@ -23,6 +25,8 @@ let { open, onClose, onCreate, providerConfig }: Props = $props();
 let inboxType = $state<'random' | 'custom'>('random');
 let customUsername = $state('');
 let selectedDomain = $state('');
+let domainLoading = $state(false);
+let domainTouched = false;
 let validationError = $state('');
 let dialogRef = $state<HTMLElement | null>(null);
 
@@ -35,18 +39,59 @@ let domains = $derived(
 let defaultDomainHint = $derived(domains[0] ?? providerConfig?.multiDomain?.domains?.[0] ?? '');
 let supportsCustomEmail = $derived(providerConfig?.customEmail?.supported ?? true);
 let activeDomain = $derived(selectedDomain || defaultDomainHint || 'domain.com');
+const DOMAIN_LOOKUP_TIMEOUT_MS = 1500;
 
 // Reset dialog state when opened
 $effect(() => {
   if (open) {
+    const availableDomains = domains;
+    const providerId = providerConfig?.id;
+    let cancelled = false;
+    let expired = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     inboxType = 'random';
     customUsername = '';
     validationError = '';
-    selectedDomain = domains[0] ?? '';
+    const initialDomain = availableDomains[0] ?? '';
+    selectedDomain = initialDomain;
+    domainTouched = false;
+    domainLoading = Boolean(providerId && availableDomains.length > 1);
+    if (providerId && availableDomains.length > 1) {
+      const key = defaultDomainKey(providerId);
+      timeout = setTimeout(() => {
+        expired = true;
+        domainLoading = false;
+      }, DOMAIN_LOOKUP_TIMEOUT_MS);
+      void browser.storage.local
+        .get(key)
+        .then((result) => {
+          const preferred = result[key];
+          if (
+            !cancelled &&
+            !expired &&
+            !domainTouched &&
+            selectedDomain === initialDomain &&
+            typeof preferred === 'string' &&
+            availableDomains.includes(preferred)
+          ) {
+            selectedDomain = preferred;
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (timeout) clearTimeout(timeout);
+          if (!cancelled) domainLoading = false;
+        });
+    }
+    return () => {
+      cancelled = true;
+      if (timeout) clearTimeout(timeout);
+    };
   }
 });
 
 function handleCreate() {
+  if (domainLoading) return;
   validationError = '';
   if (inboxType === 'random') {
     onCreate('random', undefined, activeDomain || undefined);
@@ -144,6 +189,7 @@ function handleClose() {
               zIndex={PORTAL_Z.dialogMenu}
               ariaLabel={$t('inbox.emailDomain')}
               bind:value={selectedDomain}
+              onchange={() => { domainTouched = true; }}
               options={domains.map((d) => ({ value: d, label: d }))}
             />
           {:else}
@@ -177,6 +223,7 @@ function handleClose() {
           zIndex={PORTAL_Z.dialogMenu}
           ariaLabel={$t('inbox.emailDomain')}
           bind:value={selectedDomain}
+          onchange={() => { domainTouched = true; }}
           options={domains.map((d) => ({ value: d, label: d }))}
         />
       </div>
@@ -198,7 +245,7 @@ function handleClose() {
         class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
         aria-label={$t('inbox.createAddressConfirmAria')}
         onclick={handleCreate}
-        disabled={inboxType === 'custom' && !customUsername.trim()}
+        disabled={domainLoading || (inboxType === 'custom' && !customUsername.trim())}
       >
         <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.create')}</span>
       </button>

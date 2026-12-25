@@ -210,6 +210,8 @@ describe('the premise holds: the compiler really does render these', () => {
     // syntax as element text. (A URL or an inline SVG legitimately contains
     // `//` - hence matching the SHAPE, text directly after `>`, rather than the
     // characters anywhere in the template.)
+    // This is a complete Svelte compilation sweep, not a small scanner unit.
+    // Keep every component/assertion while allowing cold compiler startup.
     for (const file of new Bun.Glob('src/**/*.svelte').scanSync({ cwd: ROOT })) {
       const js = emit(readFileSync(join(ROOT, file), 'utf8'));
       const leaked = [...js.matchAll(/from_html\(`([^`]*)`\)/g)].filter((m) =>
@@ -217,7 +219,7 @@ describe('the premise holds: the compiler really does render these', () => {
       );
       expect([file, leaked.map((m) => m[1].slice(0, 80))]).toEqual([file, []]);
     }
-  });
+  }, 15_000);
 });
 
 describe('no rendered comment ships in the app', () => {

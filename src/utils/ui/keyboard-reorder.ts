@@ -1,4 +1,7 @@
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
+import { bindingAriaKeys, liveKeybindings } from '@/features/keyboard-shortcuts/live-bindings.js';
+import { matchesKeybinding } from '@/features/keyboard-shortcuts/shortcuts.js';
 import { logError } from '@/utils/logger.js';
 
 export interface KeyboardReorderOptions {
@@ -24,19 +27,17 @@ export function keyboardReorder(node: HTMLElement, initial: KeyboardReorderOptio
       else node.setAttribute('title', previousTitle);
       return;
     }
-    node.setAttribute('aria-keyshortcuts', 'Alt+Shift+ArrowUp Alt+Shift+ArrowDown');
-    node.title = previousTitle ? `${previousTitle} · ${next.hint}` : next.hint;
+    const bindings = get(liveKeybindings);
+    const keys = `${bindingAriaKeys(bindings.reorderUp)} ${bindingAriaKeys(bindings.reorderDown)}`;
+    node.setAttribute('aria-keyshortcuts', keys);
+    const hint = `${next.hint} · ${keys}`;
+    node.title = previousTitle ? `${previousTitle} · ${hint}` : hint;
   }
   async function onKeydown(event: KeyboardEvent) {
-    if (
-      options.disabled ||
-      !event.altKey ||
-      !event.shiftKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      !['ArrowUp', 'ArrowDown'].includes(event.key)
-    )
-      return;
+    const bindings = get(liveKeybindings);
+    const up = matchesKeybinding(event, bindings.reorderUp);
+    const down = matchesKeybinding(event, bindings.reorderDown);
+    if (options.disabled || event.isComposing || (!up && !down)) return;
     if (
       event.target instanceof HTMLElement &&
       event.target.closest('input, textarea, select, [contenteditable="true"]')
@@ -49,17 +50,14 @@ export function keyboardReorder(node: HTMLElement, initial: KeyboardReorderOptio
     // every rendered row on every update.
     const ids = typeof options.ids === 'function' ? options.ids() : options.ids;
     const index = ids.indexOf(options.id);
-    const neighbour = ids[index + (event.key === 'ArrowUp' ? -1 : 1)];
+    const neighbour = ids[index + (up ? -1 : 1)];
     if (index < 0 || !neighbour) return;
     const focused = document.activeElement;
     busy = true;
     try {
       // Down swaps the following row before this one, avoiding a no-op when
       // inserting this row before the immediately following target.
-      await options.moveBefore(
-        event.key === 'ArrowUp' ? options.id : neighbour,
-        event.key === 'ArrowUp' ? neighbour : options.id
-      );
+      await options.moveBefore(up ? options.id : neighbour, up ? neighbour : options.id);
       await tick();
       // An asynchronous save must not pull focus back after the user tabs away.
       if (document.activeElement === focused || document.activeElement === document.body) {
@@ -72,11 +70,12 @@ export function keyboardReorder(node: HTMLElement, initial: KeyboardReorderOptio
       busy = false;
     }
   }
-  update(initial);
+  const unsubscribe = liveKeybindings.subscribe(() => update(options));
   node.addEventListener('keydown', onKeydown);
   return {
     update,
     destroy() {
+      unsubscribe();
       node.removeEventListener('keydown', onKeydown);
       if (previousTitle === null) node.removeAttribute('title');
       else node.setAttribute('title', previousTitle);

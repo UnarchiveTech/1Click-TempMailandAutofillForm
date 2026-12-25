@@ -1,3 +1,4 @@
+import { AUTOMATION_RULES_KEY, readAutomationStorage } from '@/features/automation/rule-storage.js';
 /**
  * expiry-alarms.ts - event-driven expiry scheduling.
  *
@@ -41,7 +42,7 @@ const RESCHEDULE_DEBOUNCE_MS = 1000;
 export interface NextExpiryEvent {
   whenMs: number;
   /** Which event kind won - for tests and diagnostics, not for control flow. */
-  kind: 'pre-renew-window' | 'warning' | 'expiry' | 'renew-retry';
+  kind: 'pre-renew-window' | 'warning' | 'expiry' | 'renew-retry' | 'automation-warning';
   address: string;
 }
 
@@ -59,7 +60,8 @@ export function computeNextExpiryEvent(
   warningThresholdMs: number,
   preExpiryWindowFor: (record: Address) => number,
   now: number,
-  notificationsEnabled = true
+  notificationsEnabled = true,
+  hasAutomationWarning?: (record: Address) => boolean
 ): NextExpiryEvent | null {
   let best: NextExpiryEvent | null = null;
   let bestComparisonMs = Number.POSITIVE_INFINITY;
@@ -68,7 +70,7 @@ export function computeNextExpiryEvent(
     // All due events are equivalent from the alarm's point of view. Compare
     // them at `now`, while retaining the absolute timestamp in the result for
     // diagnostics and existing callers.
-    const comparisonMs = whenMs <= now ? now : whenMs;
+    const comparisonMs = Math.max(whenMs, now);
     if (best === null || comparisonMs < bestComparisonMs) {
       best = { whenMs, kind, address };
       bestComparisonMs = comparisonMs;
@@ -79,7 +81,9 @@ export function computeNextExpiryEvent(
     // Archived inboxes stay dormant unless the user explicitly re-enables
     // auto-renew in Settings; deleted inboxes never re-enter the retry lane.
     if (record.accountStatus === 'deleted') continue;
-    if (record.accountStatus === 'archived' && !record.autoExtend) {
+    if (record.expiresAt > now && hasAutomationWarning?.(record))
+      consider(record.expiresAt - warningThresholdMs, 'automation-warning', record.address);
+    if (record.accountStatus === 'archived' && !record.autoExtend && !record.renewalInProgressAt) {
       if (
         notificationsEnabled &&
         record.archiveReason !== undefined &&
@@ -93,6 +97,15 @@ export function computeNextExpiryEvent(
       continue;
     }
     if (!record.expiresAt) continue;
+    if (record.renewalInProgressAt || record.renewalOutcomeUnknown) {
+      if (record.renewalInProgressAt) consider(now, 'renew-retry', record.address);
+      else if (
+        record.accountStatus !== 'archived' ||
+        (notificationsEnabled && !record.expiredNotified)
+      )
+        consider(record.expiresAt, 'expiry', record.address);
+      continue;
+    }
 
     const expiresAt = record.expiresAt;
     const nextRetryAt = (record as Address & { nextRetryAt?: number }).nextRetryAt;
@@ -186,14 +199,17 @@ export async function scheduleNextExpiryAlarm(): Promise<number | null> {
         expiryWarningThreshold: 60 * 60 * 1000,
       },
       preExpiryWindowMinutes,
-    } = (await browser.storage.local.get([
+      addressTagRules,
+    } = (await readAutomationStorage([
       'addresses',
       'notificationSettings',
       'preExpiryWindowMinutes',
+      'addressTagRules',
     ])) as {
       addresses?: Address[];
       notificationSettings?: { enabled?: boolean; expiryWarningThreshold?: number };
       preExpiryWindowMinutes?: number;
+      addressTagRules?: unknown;
     };
 
     const now = Date.now();
@@ -201,9 +217,31 @@ export async function scheduleNextExpiryAlarm(): Promise<number | null> {
       typeof preExpiryWindowMinutes === 'number' && preExpiryWindowMinutes > 0
         ? preExpiryWindowMinutes
         : DEFAULT_PRE_EXPIRY_WINDOW_MINUTES;
+    const warning = notificationSettings.expiryWarningThreshold || 60 * 60 * 1000;
+    let hasAutomationWarning: ((record: Address) => boolean) | undefined;
+    if (
+      Array.isArray(addressTagRules) &&
+      addressTagRules.some(
+        (rule) => rule?.enabled !== false && rule?.trigger === 'address.expiring'
+      )
+    ) {
+      const { addressAutomationIsStopped, applyAddressExpiryRules, loadAddressTagRules } =
+        await import('@/features/address/address-automation.js');
+      const { readRuleControls } = await import('@/features/automation/rule-controls.js');
+      const controls = await readRuleControls();
+      const rules = (await loadAddressTagRules()).filter(
+        (rule) =>
+          rule.enabled !== false &&
+          rule.trigger === 'address.expiring' &&
+          !addressAutomationIsStopped(rule, controls)
+      );
+      if (rules.length)
+        hasAutomationWarning = (record) =>
+          applyAddressExpiryRules(record, rules, record.expiresAt - 1, warning) !== record;
+    }
     const next = computeNextExpiryEvent(
       addresses,
-      notificationSettings.expiryWarningThreshold || 60 * 60 * 1000,
+      warning,
       (record) =>
         effectivePreExpiryWindowMs(
           record,
@@ -212,7 +250,8 @@ export async function scheduleNextExpiryAlarm(): Promise<number | null> {
           userLead
         ),
       now,
-      notificationSettings.enabled !== false
+      notificationSettings.enabled !== false,
+      hasAutomationWarning
     );
 
     const existing = await browser.alarms.get(EXPIRY_SCHEDULER_ALARM);
@@ -286,6 +325,9 @@ export function registerExpiryAlarmListeners(runCheck: () => Promise<void>): voi
     if (
       area === 'local' &&
       (changes.addresses ||
+        changes.addressTagRules ||
+        changes[AUTOMATION_RULES_KEY] ||
+        changes.featureMode ||
         changes.notificationSettings ||
         changes.preExpiryWindowMinutes ||
         changes.renewalFailurePolicy)

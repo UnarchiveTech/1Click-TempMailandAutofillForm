@@ -4,6 +4,7 @@ import { t } from 'svelte-i18n';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import IconButton from '@/ui/components/primitives/IconButton.svelte';
 import InputField from '@/ui/components/primitives/InputField.svelte';
+import { MIN_PROTECTION_PASSWORD_LENGTH } from '@/utils/security/password-policy.js';
 import { subscribeBottomSheetPreference } from '@/utils/ui/bottom-sheet-preference.js';
 import { beginDialogLifecycle } from '@/utils/ui/dialog-lifecycle.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
@@ -123,7 +124,7 @@ async function handleSubmit() {
     }
   }
   if (mode !== 'rotate') {
-    if (!password || password.length < 6) {
+    if (!password || password.length < MIN_PROTECTION_PASSWORD_LENGTH) {
       error = $t('settings.masterPasswordTooShort');
       return;
     }

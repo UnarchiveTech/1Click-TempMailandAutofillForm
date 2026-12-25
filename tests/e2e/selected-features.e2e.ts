@@ -1,3 +1,4 @@
+import en from '../../src/locales/en.json' with { type: 'json' };
 import { expect, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
 
@@ -42,7 +43,8 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     });
     await page.goto(extensionUrl(extensionId, `${shell}.html?view=autofill`));
     await page.getByRole('tab', { name: /^Saved Logins/ }).click();
-    await page.locator('[data-selectable-row="timeline-login"] [data-row-primary]').click();
+    const loginRow = page.locator('[data-selectable-row="timeline-login"] [data-row-primary]');
+    await loginRow.click();
     const opener = page.getByRole('button', { name: 'Related messages', exact: true });
     await opener.focus();
     await page.keyboard.press('Enter');
@@ -75,13 +77,13 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await expect(page.locator('[data-related-source]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await expect(opener).toBeFocused();
+    await expect(loginRow).toBeFocused();
 
     // A held hint must not move focus or survive key release / window blur.
     await page.keyboard.down('Shift');
     await page.keyboard.down('Slash');
     await expect(page.locator('[data-shortcut-discovery]')).toBeVisible();
-    await expect(opener).toBeFocused();
+    await expect(loginRow).toBeFocused();
     await page.screenshot({
       path: info.outputPath('shortcut-discovery.png'),
       animations: 'disabled',
@@ -126,7 +128,9 @@ test('clipboard countdown displays scheduled clearing, unverified retries and qu
       ],
     });
   });
-  const banner = page.locator('[data-clipboard-countdown]');
+  const dock = page.locator('[data-strip-dock]');
+  await dock.getByRole('tab', { name: en.privacy.clipboardTitle, exact: true }).click();
+  const banner = dock.locator('[data-clipboard-countdown]');
   await expect(banner).toContainText('Automatic clipboard clear in');
   await expect(banner.getByRole('timer')).toHaveAttribute('aria-live', 'off');
   await page.screenshot({
@@ -202,37 +206,49 @@ for (const appearance of [
 }
 
 test('saved-password copy respects Privacy duration and disabling, without exposing the value in its countdown', async ({
+  context,
   extensionPage: page,
   extensionId,
 }) => {
-  await page.evaluate(async () =>
-    chrome.storage.local.set({
+  await page.evaluate(async () => {
+    const result = await chrome.runtime.sendMessage({
+      type: 'encryptData',
+      text: 'test-clipboard-password!',
+    });
+    if (!result?.success || typeof result.encrypted !== 'string') {
+      throw new Error('Could not encrypt the saved-login fixture');
+    }
+    await chrome.storage.local.set({
       clipboardPrivacy: { autoPurgeEnabled: true, purgeAfterSeconds: 9 },
+      stripsEdgeCollapsed: false,
       loginInfo: [
         {
           id: 'clipboard-login',
           domain: 'shop.example',
           email: 'demo.user@example.com',
-          password: 'test-clipboard-password!',
+          password: result.encrypted,
           timestamp: Date.now(),
         },
       ],
-    })
-  );
-  await page.goto(extensionUrl(extensionId, 'popup.html?view=autofill'));
-  // Exercise the real copy component and scheduler with an isolated clipboard.
-  await page.evaluate(() => {
-    let value = '';
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: async (next: string) => {
-          value = next;
-        },
-        readText: async () => value,
-      },
     });
   });
+  // Both extension views must see the same clipboard when focus moves.
+  let clipboard = '';
+  await context.exposeBinding('readTestClipboard', () => clipboard);
+  await context.exposeBinding('writeTestClipboard', (_source, value: string) => {
+    clipboard = value;
+  });
+  await context.addInitScript(() => {
+    const { readTestClipboard, writeTestClipboard } = window as unknown as {
+      readTestClipboard: () => Promise<string>;
+      writeTestClipboard: (value: string) => Promise<void>;
+    };
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { readText: readTestClipboard, writeText: writeTestClipboard },
+    });
+  });
+  await page.goto(extensionUrl(extensionId, 'popup.html?view=autofill'));
   await page.getByRole('tab', { name: /^Saved Logins/ }).click();
   await page.locator('[data-selectable-row="clipboard-login"] [data-row-primary]').click();
   const copy = page.getByRole('button', { name: 'Copy password', exact: true });
@@ -251,9 +267,14 @@ test('saved-password copy respects Privacy duration and disabling, without expos
   );
   expect(queue[0].purgeAt - queue[0].copiedAt).toBe(9000);
   expect(JSON.stringify(queue)).not.toContain('test-clipboard-password!');
-  await expect(page.locator('[data-clipboard-countdown]')).not.toContainText(
-    'test-clipboard-password!'
-  );
+  const mailbox = await context.newPage();
+  await mailbox.setViewportSize({ width: 360, height: 600 });
+  await mailbox.goto(extensionUrl(extensionId, 'popup.html?view=mailbox'));
+  const dock = mailbox.locator('[data-strip-dock]');
+  const countdown = dock.locator('[data-clipboard-countdown]');
+  await dock.getByRole('tab', { name: en.privacy.clipboardTitle, exact: true }).click();
+  await expect(countdown.getByRole('timer')).toBeVisible();
+  await expect(countdown).not.toContainText('test-clipboard-password!');
   await page.evaluate(() =>
     chrome.storage.local.set({
       clipboardPrivacy: { autoPurgeEnabled: false, purgeAfterSeconds: 9 },
@@ -268,5 +289,5 @@ test('saved-password copy respects Privacy duration and disabling, without expos
       )
     )
     .toBe(0);
-  await expect(page.locator('[data-clipboard-countdown]')).toHaveCount(0);
+  await expect(countdown).toHaveCount(0);
 });

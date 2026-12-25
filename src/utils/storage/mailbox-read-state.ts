@@ -1,4 +1,5 @@
 import type { Email } from '../types.js';
+import { isEmailRead } from './storage-keys.js';
 
 export type MailboxReadState = {
   total: number;
@@ -17,10 +18,18 @@ export type MailboxReadState = {
  * - Mix → both enabled
  * - Empty mailbox → both disabled
  */
-export function getMailboxReadState(emails: Email[] | null | undefined): MailboxReadState {
+export function getMailboxReadState(
+  emails: Email[] | null | undefined,
+  persisted?: { readEmails: Record<string, boolean>; address: string }
+): MailboxReadState {
   const list = Array.isArray(emails) ? emails : [];
   const total = list.length;
-  const unread = list.filter((e) => !!e.unread).length;
+  const unread = list.filter((e) =>
+    persisted
+      ? !isEmailRead(persisted.readEmails, e.id, persisted.address) &&
+        !(e.original_inbox && isEmailRead(persisted.readEmails, e.id, e.original_inbox))
+      : !!e.unread
+  ).length;
   const read = total - unread;
   return {
     total,

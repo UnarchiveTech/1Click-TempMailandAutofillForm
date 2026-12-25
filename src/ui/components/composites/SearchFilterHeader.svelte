@@ -16,6 +16,8 @@ let {
   filterActive = false,
   onFilterClick = undefined as (() => void) | undefined,
   scope = 'default',
+  refinements: presetRefinements,
+  onApplyRefinements,
   class: className = '',
   settingsStyle = true,
   showSlashButton = false,
@@ -41,6 +43,8 @@ let {
   filterActive?: boolean;
   onFilterClick?: () => void;
   scope?: string;
+  refinements?: string;
+  onApplyRefinements?: (refinements?: string) => void;
   class?: string;
   settingsStyle?: boolean;
   showSlashButton?: boolean;
@@ -68,6 +72,8 @@ let searchInputEl: HTMLInputElement | null = null;
       <SearchBar
         class="flex-1"
         {scope}
+        refinements={presetRefinements}
+        {onApplyRefinements}
         bind:value
         {placeholder}
         {ariaLabel}

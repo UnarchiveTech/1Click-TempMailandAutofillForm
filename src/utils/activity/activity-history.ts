@@ -11,6 +11,7 @@ const EVENT_TYPES: readonly ActivityEventType[] = [
   'account_deleted',
   'auto_fill',
   'toast_notification',
+  'automation_rule',
   'auto_extend',
   'hard_reset',
 ];
@@ -56,6 +57,11 @@ export function parseActivityEvents(value: unknown): ActivityEvent[] {
         data.toastType = raw.data.toastType;
       if (raw.data.outcome === 'success' || raw.data.outcome === 'failure')
         data.outcome = raw.data.outcome;
+      if (Array.isArray(raw.data.ruleActions)) {
+        data.ruleActions = raw.data.ruleActions
+          .filter((action: unknown): action is string => typeof action === 'string')
+          .slice(0, 12);
+      }
       return [
         {
           id: raw.id,

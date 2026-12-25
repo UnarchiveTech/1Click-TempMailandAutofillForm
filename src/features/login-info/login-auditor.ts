@@ -26,7 +26,8 @@ export type LoginHealthReport = {
 export function auditLoginHealth(
   login: CredentialsHistoryItem,
   allLogins: CredentialsHistoryItem[],
-  allAddresses: Address[]
+  allAddresses: Address[],
+  now = Date.now()
 ): LoginHealthReport {
   const issues: LoginHealthIssue[] = [];
   let score = 100;
@@ -37,7 +38,7 @@ export function auditLoginHealth(
       (a) => a.address?.toLowerCase() === login.email?.toLowerCase()
     );
     if (matchedAddress) {
-      if (isDeleted(matchedAddress) || isTimeExpired(matchedAddress)) {
+      if (isDeleted(matchedAddress) || isTimeExpired(matchedAddress, now)) {
         issues.push({
           kind: 'expired_mailbox',
           severity: 'high',
@@ -65,7 +66,7 @@ export function auditLoginHealth(
 
   // 3. Check for stale credential age (> 180 days)
   const ts = typeof login.timestamp === 'number' ? login.timestamp : 0;
-  const ageMs = ts > 0 ? Date.now() - ts : 0;
+  const ageMs = ts > 0 ? now - ts : 0;
   const ageDays = ageMs / (1000 * 60 * 60 * 24);
   if (ageDays > 180) {
     issues.push({

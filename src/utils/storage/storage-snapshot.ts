@@ -1,8 +1,14 @@
-import { withLock } from '@/utils/mutex.js';
+import { withAddressLock, withLock } from '@/utils/mutex.js';
+import {
+  commitMailboxPatch,
+  readMailboxBags,
+  removeMailboxBags,
+} from '@/utils/storage/mailbox-record-storage.js';
 import type { EmailStorageMetadata } from '@/utils/storage/storage-keys.js';
 import {
   archivedEmailsByAddressKey,
   asEmailBag,
+  EMAIL_STORAGE_SCHEMA_VERSION,
   getEmailMaps,
   getEmailStorageMetadata,
   isBooleanRecord,
@@ -12,10 +18,11 @@ import {
   storedEmailsByAddressKey,
 } from '@/utils/storage/storage-keys.js';
 import { removeAreaOf, removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
-import { markAddressMutation } from '@/utils/storage/undo-generation.js';
+import { isUndoCurrent, markAddressMutation } from '@/utils/storage/undo-generation.js';
 import type { Address, Email } from '@/utils/types.js';
 
 export interface StorageSnapshot {
+  demoModeSession_v1?: string;
   addresses?: Address[];
   storedEmails?: Record<string, Email[]>;
   archivedEmails?: Record<string, Email[]>;
@@ -26,6 +33,7 @@ export interface StorageSnapshot {
 }
 
 export const SNAPSHOT_KEYS = [
+  'demoModeSession_v1',
   'addresses',
   'readEmails',
   'starredEmails',
@@ -52,9 +60,9 @@ export interface ImportUndoSnapshot {
   activeAddressId?: string;
   emailStorageAddressIndex?: Record<string, string>;
   archivedAddressOverflow?: Address[];
-  /** Raw ID-keyed stored bags (live + overflow mailboxes, pre-import). */
+  /** Self-contained ID-keyed mail; legacy arrays retain their raw values. */
   storedEmailsById?: Record<string, unknown>;
-  /** Raw ID-keyed archived bags (live + overflow mailboxes, pre-import). */
+  /** Archived mail is self-contained too, independent of record-key cleanup. */
   archivedEmailsById?: Record<string, unknown>;
   /** Raw per-address metadata map, pre-import (badge fast-path counts). */
   emailStorageMetadata?: Record<string, EmailStorageMetadata>;
@@ -73,12 +81,16 @@ function isAddressArray(value: unknown): value is Address[] {
 
 /**
  * Capture the pre-import state a replace-mode address import can destroy.
- * Bag values are stored RAW (exactly as persisted) so the undo restore is
- * byte-faithful - no logical-map re-derivation. The index's ids cover BOTH
+ * Legacy bag arrays are copied raw; record manifests expand into complete
+ * arrays so later body-record cleanup cannot invalidate undo. The IDs cover BOTH
  * live mailboxes and evicted archived-overflow mailboxes (overflow ids keep
  * their index entries), so overflow mail is captured too.
  */
 export async function captureImportUndoSnapshot(ext: Browser): Promise<ImportUndoSnapshot> {
+  return withLock('emails_storage_lock', () => captureImportUndoSnapshotUnlocked(ext));
+}
+
+async function captureImportUndoSnapshotUnlocked(ext: Browser): Promise<ImportUndoSnapshot> {
   const result = (await ext.storage.local.get([
     'addresses',
     'activeAddressId',
@@ -100,13 +112,20 @@ export async function captureImportUndoSnapshot(ext: Browser): Promise<ImportUnd
         archivedEmailsByAddressKey(id),
       ]);
       const bags = (await ext.storage.local.get(bagKeys)) as Record<string, unknown>;
+      const expanded = await readMailboxBags(ext.storage.local, bagKeys, bags);
       storedEmailsById = {};
       archivedEmailsById = {};
       for (const id of ids) {
         const storedKey = storedEmailsByAddressKey(id);
         const archivedKey = archivedEmailsByAddressKey(id);
-        if (storedKey in bags) storedEmailsById[id] = bags[storedKey];
-        if (archivedKey in bags) archivedEmailsById[id] = bags[archivedKey];
+        if (storedKey in bags)
+          storedEmailsById[id] = Array.isArray(bags[storedKey])
+            ? bags[storedKey]
+            : expanded[storedKey];
+        if (archivedKey in bags)
+          archivedEmailsById[id] = Array.isArray(bags[archivedKey])
+            ? bags[archivedKey]
+            : expanded[archivedKey];
       }
     }
   }
@@ -140,6 +159,13 @@ export async function restoreImportUndoSnapshot(
   ext: Browser,
   snapshot: ImportUndoSnapshot
 ): Promise<void> {
+  await withAddressLock(() => restoreImportUndoSnapshotLocked(ext, snapshot));
+}
+
+async function restoreImportUndoSnapshotLocked(
+  ext: Browser,
+  snapshot: ImportUndoSnapshot
+): Promise<void> {
   await withLock('emails_storage_lock', async () => {
     const rawIndex = (await ext.storage.local.get(['emailStorageAddressIndex']))
       .emailStorageAddressIndex;
@@ -159,7 +185,7 @@ export async function restoreImportUndoSnapshot(
         // undo is single-shot (the snapshot is consumed), so nothing revisits
         // these keys later - a transient failure here would leave them behind
         // permanently.
-        await removeWithRetry(extraKeys, removeAreaOf(ext));
+        await removeMailboxBags(ext.storage.local, extraKeys);
       }
     }
 
@@ -170,7 +196,6 @@ export async function restoreImportUndoSnapshot(
       patch.emailStorageAddressIndex = snapshot.emailStorageAddressIndex;
     if (snapshot.archivedAddressOverflow !== undefined)
       patch.archivedAddressOverflow = snapshot.archivedAddressOverflow;
-    if (Object.keys(patch).length > 0) await writeWithRetry(patch, { area: ext.storage.local });
 
     const bagPatch: Record<string, unknown> = {};
     for (const [id, bag] of Object.entries(snapshot.storedEmailsById || {})) {
@@ -179,9 +204,17 @@ export async function restoreImportUndoSnapshot(
     for (const [id, bag] of Object.entries(snapshot.archivedEmailsById || {})) {
       bagPatch[archivedEmailsByAddressKey(id)] = bag;
     }
-    if (Object.keys(bagPatch).length > 0)
-      await writeWithRetry(bagPatch, { area: ext.storage.local });
-
+    // A captured absent side means empty, not "keep mail added by import".
+    // Older snapshots without a side-map retain their former compatibility.
+    for (const id of snapshotIds) {
+      const stored = storedEmailsByAddressKey(id);
+      const archived = archivedEmailsByAddressKey(id);
+      if (snapshot.storedEmailsById !== undefined && !(stored in bagPatch)) bagPatch[stored] = [];
+      if (snapshot.archivedEmailsById !== undefined && !(archived in bagPatch))
+        bagPatch[archived] = [];
+    }
+    if (Object.keys(bagPatch).length)
+      patch.emailStorageSchemaVersion = EMAIL_STORAGE_SCHEMA_VERSION;
     if (snapshot.emailStorageMetadata !== undefined) {
       // Byte-faithful metadata restore: the captured map IS the pre-import
       // state, so the badge fast path returns to exactly what it was before
@@ -192,8 +225,12 @@ export async function restoreImportUndoSnapshot(
       for (const id of Object.keys(metadata)) {
         if (!snapshotIds.has(id)) delete metadata[id];
       }
-      await writeWithRetry({ emailStorageMetadata: metadata }, { area: ext.storage.local });
-    } else {
+      patch.emailStorageMetadata = metadata;
+    }
+    if (Object.keys(patch).length > 0 || Object.keys(bagPatch).length > 0)
+      await commitMailboxPatch(ext.storage.local, { ...patch, ...bagPatch });
+
+    if (snapshot.emailStorageMetadata === undefined) {
       // Older snapshots (captured before the metadata field existed) fall
       // back to recomputing from the RESTORED physical surface so the badge
       // fast path still converges instead of keeping post-import counts or
@@ -204,7 +241,9 @@ export async function restoreImportUndoSnapshot(
       ]);
       const [metadata, bags, readResult] = await Promise.all([
         getEmailStorageMetadata(),
-        snapshotBagKeys.length > 0 ? ext.storage.local.get(snapshotBagKeys) : Promise.resolve({}),
+        snapshotBagKeys.length > 0
+          ? readMailboxBags(ext.storage.local, snapshotBagKeys)
+          : Promise.resolve({}),
         ext.storage.local.get(['readEmails']),
       ]);
       const readEmails = isBooleanRecord(readResult.readEmails) ? readResult.readEmails : {};
@@ -239,49 +278,154 @@ export async function restoreImportUndoSnapshot(
  * Restore the most recent replace-import undo snapshot (single-shot: the
  * stored snapshot is consumed). Returns true when an undo was available.
  */
-export async function restoreImportUndo(ext: Browser): Promise<boolean> {
-  const res = (await ext.storage.local.get([IMPORT_UNDO_KEY])) as {
-    [IMPORT_UNDO_KEY]?: ImportUndoSnapshot;
-  };
-  const snapshot = res[IMPORT_UNDO_KEY];
-  if (!snapshot || typeof snapshot !== 'object' || snapshot.capturedAt === undefined) return false;
-  await restoreImportUndoSnapshot(ext, snapshot);
-  await ext.storage.local.remove(IMPORT_UNDO_KEY);
-  // The restore LANDED - it rebuilt the whole address/mail surface. Mark it so
-  // any undo (a delete-undo, another import's) offered before this restore ran
-  // cannot clobber the just-restored state with its own older snapshot.
-  await markAddressMutation();
-  return true;
+export async function restoreImportUndo(ext: Browser, expectedRevision?: string): Promise<boolean> {
+  return withAddressLock(async () => {
+    if (
+      expectedRevision !== undefined &&
+      !(await isUndoCurrent(expectedRevision, ext.storage.local))
+    )
+      return false;
+    const res = (await ext.storage.local.get([IMPORT_UNDO_KEY])) as {
+      [IMPORT_UNDO_KEY]?: ImportUndoSnapshot;
+    };
+    const snapshot = res[IMPORT_UNDO_KEY];
+    if (!snapshot || typeof snapshot !== 'object' || snapshot.capturedAt === undefined)
+      return false;
+    await restoreImportUndoSnapshotLocked(ext, snapshot);
+    await removeWithRetry(IMPORT_UNDO_KEY, removeAreaOf(ext));
+    // The restore LANDED - it rebuilt the whole address/mail surface. Mark it so
+    // any undo (a delete-undo, another import's) offered before this restore ran
+    // cannot clobber the just-restored state with its own older snapshot.
+    await markAddressMutation(ext.storage.local);
+    return true;
+  });
 }
 
-export async function captureStorageSnapshot(ext: Browser): Promise<StorageSnapshot> {
-  const result = await ext.storage.local.get(SNAPSHOT_KEYS);
-  // Only snapshot email bags for addresses currently in the live list.
-  // Deleted addresses (captured before the delete) are included because
-  // they're still in `addresses` at capture time; non-live archived-overflow
-  // bags are omitted to keep snapshots bounded.
-  const liveAddrs = new Set(
-    ((result.addresses as Address[] | undefined) || [])
-      .map((r) => (r.address || '').toLowerCase())
-      .filter(Boolean)
-  );
-  const logical = await getEmailMaps();
+export interface SnapshotCaptureOptions {
+  /**
+   * Pre-read `readEmails` map to filter when `addresses` narrows the capture.
+   * Pass the map the delete already read instead of making snapshot capture
+   * read the whole account's read state again. `null` means this delete path
+   * leaves read-state keys untouched, so the snapshot carries none.
+   */
+  readEmails?: Record<string, boolean> | null;
+}
+
+export async function captureStorageSnapshot(
+  ext: Browser,
+  addresses?: readonly Address[],
+  options?: SnapshotCaptureOptions
+): Promise<StorageSnapshot> {
+  return withAddressLock(() => captureStorageSnapshotForLockedCaller(ext, addresses, options));
+}
+
+/**
+ * Caller owns the address lock; mailbox writers should also be excluded.
+ *
+ * Pass `addresses` to capture ONLY those inboxes' bags (the delete-undo path).
+ * Reading the whole logical mail surface to discard all but a few mailboxes is
+ * the dominant cost of a large-account delete, and its byte volume grows with
+ * the account rather than with the delete. Omitting the argument keeps the
+ * original live-list behavior.
+ */
+export async function captureStorageSnapshotForLockedCaller(
+  ext: Browser,
+  addresses?: readonly Address[],
+  options?: SnapshotCaptureOptions
+): Promise<StorageSnapshot> {
+  // A targeted capture does not read the whole-account read-state map up
+  // front: it filters the map the caller already has, or skips it entirely.
+  const keys = addresses ? SNAPSHOT_KEYS.filter((key) => key !== 'readEmails') : SNAPSHOT_KEYS;
+  const result = (await ext.storage.local.get([...keys])) as Record<string, unknown>;
+  // Only snapshot email bags for addresses in the selected list. Deleted
+  // addresses (captured before the delete) are included because they're still
+  // in `addresses` at capture time; non-live archived-overflow bags are omitted
+  // to keep snapshots bounded.
+  const selected = addresses ?? ((result.addresses as Address[] | undefined) || []);
+  const liveAddrs = new Set(selected.map((r) => (r.address || '').toLowerCase()).filter(Boolean));
   const storedEmailsFiltered: Record<string, Email[]> = {};
   const archivedEmailsFiltered: Record<string, Email[]> = {};
-  for (const [addr, msgs] of Object.entries(logical.storedEmails)) {
-    if (liveAddrs.has(addr.toLowerCase())) storedEmailsFiltered[addr] = msgs;
-  }
-  for (const [addr, msgs] of Object.entries(logical.archivedEmails)) {
-    if (liveAddrs.has(addr.toLowerCase())) archivedEmailsFiltered[addr] = msgs;
+  let readEmailsFiltered: Record<string, boolean> | undefined;
+  if (addresses) {
+    const keys = addresses.flatMap((record) => [
+      storedEmailsByAddressKey(record.id),
+      archivedEmailsByAddressKey(record.id),
+    ]);
+    const raw = keys.length ? ((await ext.storage.local.get(keys)) as Record<string, unknown>) : {};
+    // Record manifests hydrate through ONE batched record read; legacy arrays
+    // are already complete, exactly as getEmailMaps would return them.
+    const bags = keys.length ? await readMailboxBags(ext.storage.local, keys, raw) : {};
+    for (const record of addresses) {
+      if (!record.address) continue;
+      const storedKey = storedEmailsByAddressKey(record.id);
+      const archivedKey = archivedEmailsByAddressKey(record.id);
+      storedEmailsFiltered[record.address] = Array.isArray(raw[storedKey])
+        ? (raw[storedKey] as Email[])
+        : (bags[storedKey] ?? []);
+      archivedEmailsFiltered[record.address] = Array.isArray(raw[archivedKey])
+        ? (raw[archivedKey] as Email[])
+        : (bags[archivedKey] ?? []);
+    }
+    if (options?.readEmails !== null) {
+      let readEmails = options?.readEmails;
+      if (!readEmails) {
+        const readResult = (await ext.storage.local.get(['readEmails'])) as {
+          readEmails?: unknown;
+        };
+        readEmails = isBooleanRecord(readResult.readEmails) ? readResult.readEmails : {};
+      }
+      const prefixes = addresses
+        .map((record) => `${(record.address || '').toLowerCase()}_`)
+        .filter((prefix) => prefix.length > 1);
+      readEmailsFiltered = {};
+      for (const [key, value] of Object.entries(readEmails)) {
+        const lower = key.toLowerCase();
+        if (prefixes.some((prefix) => lower.startsWith(prefix))) {
+          readEmailsFiltered[key] = value;
+        }
+      }
+    }
+  } else {
+    const logical = await getEmailMaps();
+    for (const [addr, msgs] of Object.entries(logical.storedEmails)) {
+      if (liveAddrs.has(addr.toLowerCase())) storedEmailsFiltered[addr] = msgs;
+    }
+    for (const [addr, msgs] of Object.entries(logical.archivedEmails)) {
+      if (liveAddrs.has(addr.toLowerCase())) archivedEmailsFiltered[addr] = msgs;
+    }
   }
   return {
     ...(result as unknown as StorageSnapshot),
+    ...(readEmailsFiltered ? { readEmails: readEmailsFiltered } : {}),
     storedEmails: storedEmailsFiltered,
     archivedEmails: archivedEmailsFiltered,
   };
 }
 
 export async function restoreStorageSnapshot(
+  ext: Browser,
+  snapshot: StorageSnapshot,
+  deletedAddresses: Address[],
+  expectedRevision?: string
+): Promise<boolean> {
+  return withAddressLock(async () => {
+    if (
+      expectedRevision !== undefined &&
+      !(await isUndoCurrent(expectedRevision, ext.storage.local))
+    )
+      return false;
+    if (expectedRevision !== undefined) {
+      const session = await ext.storage.local.get(['demoModeSession_v1']);
+      if ((session.demoModeSession_v1 ?? null) !== (snapshot.demoModeSession_v1 ?? null))
+        return false;
+    }
+    await restoreStorageSnapshotLocked(ext, snapshot, deletedAddresses);
+    await markAddressMutation(ext.storage.local);
+    return true;
+  });
+}
+
+async function restoreStorageSnapshotLocked(
   ext: Browser,
   snapshot: StorageSnapshot,
   deletedAddresses: Address[]

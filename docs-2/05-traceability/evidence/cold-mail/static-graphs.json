@@ -1,0 +1,584 @@
+{
+  "before": {
+    "staticJavaScriptBytes": 1018853,
+    "staticJavaScriptGzipBytes": 339189,
+    "files": [
+      {
+        "file": "chunks/app-Cmjx4m0q.js",
+        "bytes": 641,
+        "gzip": 439
+      },
+      {
+        "file": "chunks/runtime-fjw_8Qx5.js",
+        "bytes": 77775,
+        "gzip": 25603
+      },
+      {
+        "file": "chunks/rolldown-runtime-XKyaHtl9.js",
+        "bytes": 726,
+        "gzip": 429
+      },
+      {
+        "file": "chunks/Icon-n1ihVIXE.js",
+        "bytes": 76128,
+        "gzip": 26968
+      },
+      {
+        "file": "chunks/styles-pZWO95Hy.js",
+        "bytes": 504884,
+        "gzip": 148771
+      },
+      {
+        "file": "chunks/browser-DxOR7jdj.js",
+        "bytes": 96,
+        "gzip": 91
+      },
+      {
+        "file": "chunks/shortcuts-6Hdg56Vo.js",
+        "bytes": 4789,
+        "gzip": 1598
+      },
+      {
+        "file": "chunks/elevation-CRzoNcLO.js",
+        "bytes": 1185,
+        "gzip": 545
+      },
+      {
+        "file": "chunks/escape-stack-C7Zvu3vf.js",
+        "bytes": 254,
+        "gzip": 188
+      },
+      {
+        "file": "chunks/IconButton-B304FEaM.js",
+        "bytes": 1472,
+        "gzip": 798
+      },
+      {
+        "file": "chunks/ModalDialog-DbtDzNZ1.js",
+        "bytes": 10811,
+        "gzip": 3432
+      },
+      {
+        "file": "chunks/dialog-lifecycle-5w92Uddd.js",
+        "bytes": 2910,
+        "gzip": 1250
+      },
+      {
+        "file": "chunks/constants-Dsf3gUWZ.js",
+        "bytes": 2319,
+        "gzip": 1188
+      },
+      {
+        "file": "chunks/storage-write-C10hIHGc.js",
+        "bytes": 2368,
+        "gzip": 1072
+      },
+      {
+        "file": "chunks/logger-BoigR6k8.js",
+        "bytes": 10407,
+        "gzip": 3374
+      },
+      {
+        "file": "chunks/bottom-sheet-preference-Daym_IPJ.js",
+        "bytes": 1759,
+        "gzip": 809
+      },
+      {
+        "file": "chunks/preload-helper-DSTXd-68.js",
+        "bytes": 1668,
+        "gzip": 857
+      },
+      {
+        "file": "chunks/Btn-IiK-Ku88.js",
+        "bytes": 3131,
+        "gzip": 1402
+      },
+      {
+        "file": "chunks/i18n-utils-PZipOgx3.js",
+        "bytes": 4240,
+        "gzip": 1864
+      },
+      {
+        "file": "chunks/en--8Ce6ORk.js",
+        "bytes": 138740,
+        "gzip": 46598
+      },
+      {
+        "file": "chunks/mutex-BKjpegDT.js",
+        "bytes": 4374,
+        "gzip": 1982
+      },
+      {
+        "file": "chunks/email-service-ChZvzo4R.js",
+        "bytes": 15539,
+        "gzip": 4425
+      },
+      {
+        "file": "chunks/mail-subject-BhLv6_Y0.js",
+        "bytes": 30192,
+        "gzip": 18483
+      },
+      {
+        "file": "chunks/root-domain-BkiK9mgE.js",
+        "bytes": 1187,
+        "gzip": 653
+      },
+      {
+        "file": "chunks/sender-brand-domain-BNnokiGj.js",
+        "bytes": 1820,
+        "gzip": 821
+      },
+      {
+        "file": "chunks/email-label-key-D7stg7JM.js",
+        "bytes": 711,
+        "gzip": 400
+      },
+      {
+        "file": "chunks/otp-code-DsWwsXXP.js",
+        "bytes": 95,
+        "gzip": 101
+      },
+      {
+        "file": "chunks/time-_iJ9cOMH.js",
+        "bytes": 653,
+        "gzip": 353
+      },
+      {
+        "file": "chunks/storage-DZrWPOGj.js",
+        "bytes": 14987,
+        "gzip": 5425
+      },
+      {
+        "file": "chunks/secure-random-Bz3nlrNC.js",
+        "bytes": 507,
+        "gzip": 356
+      },
+      {
+        "file": "chunks/clipboard-_ukBnSZh.js",
+        "bytes": 5414,
+        "gzip": 2095
+      },
+      {
+        "file": "chunks/storage-keys-CYvIKrmY.js",
+        "bytes": 15955,
+        "gzip": 5356
+      },
+      {
+        "file": "chunks/crypto-CKTkGuBq.js",
+        "bytes": 13100,
+        "gzip": 4215
+      },
+      {
+        "file": "chunks/rmw-C6cyjWCQ.js",
+        "bytes": 1239,
+        "gzip": 542
+      },
+      {
+        "file": "chunks/storageMonitor-Dfxk-6oV.js",
+        "bytes": 1663,
+        "gzip": 707
+      },
+      {
+        "file": "chunks/time-format-D1Ofuj76.js",
+        "bytes": 2772,
+        "gzip": 1115
+      },
+      {
+        "file": "chunks/search-shortcuts-D8W7s42m.js",
+        "bytes": 3104,
+        "gzip": 1206
+      },
+      {
+        "file": "chunks/undo-generation-Cb2kK7NK.js",
+        "bytes": 364,
+        "gzip": 269
+      },
+      {
+        "file": "chunks/storage-snapshot-J_cTTx5W.js",
+        "bytes": 5608,
+        "gzip": 1778
+      },
+      {
+        "file": "chunks/validation-Vbv14Ovy.js",
+        "bytes": 3409,
+        "gzip": 1262
+      },
+      {
+        "file": "chunks/storage-shape-guards-DSobXvvi.js",
+        "bytes": 396,
+        "gzip": 254
+      },
+      {
+        "file": "chunks/vault-lock-B3R3uBqi.js",
+        "bytes": 12753,
+        "gzip": 3662
+      },
+      {
+        "file": "chunks/sanitize-html-BN4WqzMW.js",
+        "bytes": 11521,
+        "gzip": 4997
+      },
+      {
+        "file": "chunks/color-utils-BP3x9_6J.js",
+        "bytes": 1971,
+        "gzip": 879
+      },
+      {
+        "file": "chunks/transition-CbK9MOfy.js",
+        "bytes": 1498,
+        "gzip": 733
+      },
+      {
+        "file": "chunks/responsive-button-layout-D7Q8bmRf.js",
+        "bytes": 6117,
+        "gzip": 2454
+      },
+      {
+        "file": "chunks/ButtonGroup-B8TAHpbi.js",
+        "bytes": 1476,
+        "gzip": 775
+      },
+      {
+        "file": "chunks/toastStore-DuBoKATZ.js",
+        "bytes": 1711,
+        "gzip": 689
+      },
+      {
+        "file": "chunks/row-surface-Cuft2X1M.js",
+        "bytes": 904,
+        "gzip": 375
+      },
+      {
+        "file": "chunks/Avatar-BQCX4uWI.js",
+        "bytes": 2307,
+        "gzip": 1243
+      },
+      {
+        "file": "chunks/FaviconImage-5GMalNNE.js",
+        "bytes": 3301,
+        "gzip": 1632
+      },
+      {
+        "file": "chunks/favicon-Z6deO4IL.js",
+        "bytes": 5267,
+        "gzip": 2275
+      },
+      {
+        "file": "chunks/Skeleton-BfeRUiud.js",
+        "bytes": 635,
+        "gzip": 401
+      }
+    ]
+  },
+  "after": {
+    "staticJavaScriptBytes": 983709,
+    "staticJavaScriptGzipBytes": 336637,
+    "files": [
+      {
+        "file": "chunks/app-FrIJASWD.js",
+        "bytes": 653,
+        "gzip": 449
+      },
+      {
+        "file": "chunks/runtime-fjw_8Qx5.js",
+        "bytes": 77775,
+        "gzip": 25603
+      },
+      {
+        "file": "chunks/rolldown-runtime-XKyaHtl9.js",
+        "bytes": 726,
+        "gzip": 429
+      },
+      {
+        "file": "chunks/disclose-version-Zok8Y8VR.js",
+        "bytes": 32536,
+        "gzip": 13252
+      },
+      {
+        "file": "chunks/styles-n4eh2LCS.js",
+        "bytes": 407507,
+        "gzip": 121880
+      },
+      {
+        "file": "chunks/browser-DxOR7jdj.js",
+        "bytes": 96,
+        "gzip": 91
+      },
+      {
+        "file": "chunks/shortcuts-6Hdg56Vo.js",
+        "bytes": 4789,
+        "gzip": 1598
+      },
+      {
+        "file": "chunks/portal-layers-BXVWUSAO.js",
+        "bytes": 1103,
+        "gzip": 509
+      },
+      {
+        "file": "chunks/escape-stack-C7Zvu3vf.js",
+        "bytes": 254,
+        "gzip": 188
+      },
+      {
+        "file": "chunks/Icon-_42-ZoNO.js",
+        "bytes": 43720,
+        "gzip": 13186
+      },
+      {
+        "file": "chunks/IconButton-zdpSadYf.js",
+        "bytes": 1516,
+        "gzip": 821
+      },
+      {
+        "file": "chunks/ModalDialog-BtkBIdT7.js",
+        "bytes": 10865,
+        "gzip": 3453
+      },
+      {
+        "file": "chunks/dialog-lifecycle-5w92Uddd.js",
+        "bytes": 2910,
+        "gzip": 1250
+      },
+      {
+        "file": "chunks/constants-Dsf3gUWZ.js",
+        "bytes": 2319,
+        "gzip": 1188
+      },
+      {
+        "file": "chunks/storage-write-C10hIHGc.js",
+        "bytes": 2368,
+        "gzip": 1072
+      },
+      {
+        "file": "chunks/logger-BoigR6k8.js",
+        "bytes": 10407,
+        "gzip": 3374
+      },
+      {
+        "file": "chunks/elevation-CbFZaeBy.js",
+        "bytes": 80,
+        "gzip": 77
+      },
+      {
+        "file": "chunks/bottom-sheet-preference-Daym_IPJ.js",
+        "bytes": 1759,
+        "gzip": 809
+      },
+      {
+        "file": "chunks/preload-helper-DSTXd-68.js",
+        "bytes": 1668,
+        "gzip": 857
+      },
+      {
+        "file": "chunks/Btn-BakPytwH.js",
+        "bytes": 3175,
+        "gzip": 1426
+      },
+      {
+        "file": "chunks/i18n-utils-PZipOgx3.js",
+        "bytes": 4240,
+        "gzip": 1864
+      },
+      {
+        "file": "chunks/en--8Ce6ORk.js",
+        "bytes": 138740,
+        "gzip": 46598
+      },
+      {
+        "file": "chunks/address-actions-BtXqxNjX.js",
+        "bytes": 24681,
+        "gzip": 8413
+      },
+      {
+        "file": "chunks/mutex-BKjpegDT.js",
+        "bytes": 4374,
+        "gzip": 1982
+      },
+      {
+        "file": "chunks/mail-subject-BhLv6_Y0.js",
+        "bytes": 30192,
+        "gzip": 18483
+      },
+      {
+        "file": "chunks/root-domain-BkiK9mgE.js",
+        "bytes": 1187,
+        "gzip": 653
+      },
+      {
+        "file": "chunks/sender-brand-domain-BNnokiGj.js",
+        "bytes": 1820,
+        "gzip": 821
+      },
+      {
+        "file": "chunks/magic-link-label-icifQL61.js",
+        "bytes": 33110,
+        "gzip": 14150
+      },
+      {
+        "file": "chunks/otp-code-DsWwsXXP.js",
+        "bytes": 95,
+        "gzip": 101
+      },
+      {
+        "file": "chunks/time-_iJ9cOMH.js",
+        "bytes": 653,
+        "gzip": 353
+      },
+      {
+        "file": "chunks/clipboard-_ukBnSZh.js",
+        "bytes": 5414,
+        "gzip": 2095
+      },
+      {
+        "file": "chunks/storage-keys-CYvIKrmY.js",
+        "bytes": 15955,
+        "gzip": 5356
+      },
+      {
+        "file": "chunks/email-service-ChZvzo4R.js",
+        "bytes": 15539,
+        "gzip": 4425
+      },
+      {
+        "file": "chunks/crypto-CKTkGuBq.js",
+        "bytes": 13100,
+        "gzip": 4215
+      },
+      {
+        "file": "chunks/rmw-C6cyjWCQ.js",
+        "bytes": 1239,
+        "gzip": 542
+      },
+      {
+        "file": "chunks/time-format-D1Ofuj76.js",
+        "bytes": 2772,
+        "gzip": 1115
+      },
+      {
+        "file": "chunks/action-history-DYdxFsTK.js",
+        "bytes": 1635,
+        "gzip": 817
+      },
+      {
+        "file": "chunks/address-status-CClwRcOT.js",
+        "bytes": 893,
+        "gzip": 428
+      },
+      {
+        "file": "chunks/search-shortcuts-D8W7s42m.js",
+        "bytes": 3104,
+        "gzip": 1206
+      },
+      {
+        "file": "chunks/email-label-key-D7stg7JM.js",
+        "bytes": 711,
+        "gzip": 400
+      },
+      {
+        "file": "chunks/storage-DZrWPOGj.js",
+        "bytes": 14987,
+        "gzip": 5425
+      },
+      {
+        "file": "chunks/secure-random-Bz3nlrNC.js",
+        "bytes": 507,
+        "gzip": 356
+      },
+      {
+        "file": "chunks/storageMonitor-Dfxk-6oV.js",
+        "bytes": 1663,
+        "gzip": 707
+      },
+      {
+        "file": "chunks/undo-generation-Cb2kK7NK.js",
+        "bytes": 364,
+        "gzip": 269
+      },
+      {
+        "file": "chunks/storage-snapshot-J_cTTx5W.js",
+        "bytes": 5608,
+        "gzip": 1778
+      },
+      {
+        "file": "chunks/validation-Vbv14Ovy.js",
+        "bytes": 3409,
+        "gzip": 1262
+      },
+      {
+        "file": "chunks/storage-shape-guards-DSobXvvi.js",
+        "bytes": 396,
+        "gzip": 254
+      },
+      {
+        "file": "chunks/vault-lock-B3R3uBqi.js",
+        "bytes": 12753,
+        "gzip": 3662
+      },
+      {
+        "file": "chunks/breakpoints-C18s5r7o.js",
+        "bytes": 32,
+        "gzip": 52
+      },
+      {
+        "file": "chunks/sanitize-html-BwJVBV6-.js",
+        "bytes": 11698,
+        "gzip": 5108
+      },
+      {
+        "file": "chunks/color-utils-BP3x9_6J.js",
+        "bytes": 1971,
+        "gzip": 879
+      },
+      {
+        "file": "chunks/transition-CbK9MOfy.js",
+        "bytes": 1498,
+        "gzip": 733
+      },
+      {
+        "file": "chunks/responsive-button-layout-D7Q8bmRf.js",
+        "bytes": 6117,
+        "gzip": 2454
+      },
+      {
+        "file": "chunks/ButtonGroup-ClBBSMEw.js",
+        "bytes": 1488,
+        "gzip": 782
+      },
+      {
+        "file": "chunks/toastStore-DuBoKATZ.js",
+        "bytes": 1711,
+        "gzip": 689
+      },
+      {
+        "file": "chunks/ViewFallback-DJ13TWx6.js",
+        "bytes": 1377,
+        "gzip": 745
+      },
+      {
+        "file": "chunks/row-surface-Cuft2X1M.js",
+        "bytes": 904,
+        "gzip": 375
+      },
+      {
+        "file": "chunks/Avatar-G5SH2mXz.js",
+        "bytes": 2319,
+        "gzip": 1253
+      },
+      {
+        "file": "chunks/FaviconImage-BjRH7CNo.js",
+        "bytes": 3313,
+        "gzip": 1641
+      },
+      {
+        "file": "chunks/favicon-Z6deO4IL.js",
+        "bytes": 5267,
+        "gzip": 2275
+      },
+      {
+        "file": "chunks/Skeleton-4y7jIwA9.js",
+        "bytes": 647,
+        "gzip": 409
+      }
+    ]
+  }
+}

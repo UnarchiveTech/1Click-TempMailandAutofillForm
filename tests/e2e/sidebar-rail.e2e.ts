@@ -15,14 +15,14 @@
  *
  * Run: bun run test:e2e
  */
-import { expect, test } from './fixtures';
+import { dismissFirstRunTour, expect, test } from './fixtures';
 
 /** Accessible names from src/locales/en.json (common.expandSidebar/collapseSidebar). */
 const EXPAND_LABEL = 'Expand sidebar';
 const COLLAPSE_LABEL = 'Collapse sidebar';
 
-/** The rail is `w-14` (56px); the full sidebar is `w-[220px]`. */
-const RAIL_MAX_WIDTH = 80;
+/** The rail fits the controls at 60px on desktop and 64px for touch. */
+const RAIL_MAX_WIDTH = 66;
 const FULL_MIN_WIDTH = 180;
 
 /**
@@ -63,6 +63,7 @@ async function openRail(
   prefs: LayoutPrefs
 ): Promise<import('playwright').Locator> {
   await page.setViewportSize({ width: 1000, height: 700 });
+  await dismissFirstRunTour(page);
   await seedLayoutPrefs(page, prefs);
   await page.reload();
   const aside = page.locator('aside.sidebar-nav');
@@ -80,12 +81,14 @@ test('regression: a minimised + manually-collapsed rail expands in ONE click', a
 
   // Both states independently force the rail, so it must start collapsed…
   await expect(aside).toHaveAttribute('data-density', 'minimised');
-  expect(await sidebarWidth(sidepanelPage)).toBeLessThan(RAIL_MAX_WIDTH);
+  const railWidth = await sidebarWidth(sidepanelPage);
+  expect(railWidth).toBeGreaterThanOrEqual(60);
+  expect(railWidth).toBeLessThan(RAIL_MAX_WIDTH);
   await expect(sidepanelPage.locator(NAV_LABEL_SELECTOR)).toHaveCount(0);
   await expect(sidepanelPage.getByRole('button', { name: EXPAND_LABEL })).toBeVisible();
 
   // …and ONE click on the rail's expand control…
-  await sidepanelPage.getByRole('button', { name: EXPAND_LABEL }).click();
+  await sidepanelPage.getByRole('button', { name: EXPAND_LABEL }).press('Enter');
 
   // …must restore the full labeled sidebar despite both persisted states.
   await expect(aside).toHaveAttribute('data-density', 'expanded');
@@ -114,7 +117,7 @@ test('a minimised-only rail (not manually collapsed) expands in one click', asyn
   await expect(aside).toHaveAttribute('data-density', 'minimised');
   expect(await sidebarWidth(sidepanelPage)).toBeLessThan(RAIL_MAX_WIDTH);
 
-  await sidepanelPage.getByRole('button', { name: EXPAND_LABEL }).click();
+  await sidepanelPage.getByRole('button', { name: EXPAND_LABEL }).press('Enter');
 
   await expect(aside).toHaveAttribute('data-density', 'expanded');
   expect(await sidebarWidth(sidepanelPage)).toBeGreaterThan(FULL_MIN_WIDTH);
@@ -137,7 +140,7 @@ test('a manually-collapsed rail (density expanded) expands in one click', async 
   await expect(aside).toHaveAttribute('data-density', 'expanded');
   expect(await sidebarWidth(sidepanelPage)).toBeLessThan(RAIL_MAX_WIDTH);
 
-  await sidepanelPage.getByRole('button', { name: EXPAND_LABEL }).click();
+  await sidepanelPage.getByRole('button', { name: EXPAND_LABEL }).press('Enter');
 
   await expect(sidepanelPage.getByRole('button', { name: COLLAPSE_LABEL })).toBeVisible();
   expect(await sidebarWidth(sidepanelPage)).toBeGreaterThan(FULL_MIN_WIDTH);
@@ -194,6 +197,9 @@ test('the provider menu opens from the collapsed rail using the keyboard', async
 }) => {
   const aside = await openRail(sidepanelPage, { uiDensity: 'expanded', sidebarCollapsed: true });
   await sidepanelPage.evaluate(() => chrome.storage.local.set({ selectedProvider: 'guerrilla' }));
+  await sidepanelPage.goto(
+    sidepanelPage.url().replace(/sidepanel\.html.*/, 'sidepanel.html?view=addresses')
+  );
   await aside.locator('#sidebar-create-cta').press('Shift+F10');
   const menu = sidepanelPage.getByRole('menu');
   await expect(menu).toBeVisible();
@@ -239,7 +245,7 @@ test('address switching searches provider metadata and supports keyboard selecti
         {
           id: 'sidebar-archived',
           address: 'archived@example.net',
-          provider: 'guerrilla',
+          provider: 'burner',
           accountStatus: 'archived',
           createdAt: Date.now(),
           expiresAt: Date.now() + 3600000,
@@ -271,7 +277,7 @@ test('address switching searches provider metadata and supports keyboard selecti
     'aria-pressed',
     'true'
   );
-  await search.fill('guerrilla');
+  await search.fill('burner.kiwi');
   await expect(options).toHaveCount(1);
   await expect(options).toContainText('Archived');
   await search.fill('not-a-match');
@@ -285,4 +291,31 @@ test('address switching searches provider metadata and supports keyboard selecti
   await options.press('Enter');
   await expect(sidepanelPage.locator('#sidebar-address-picker')).toHaveCount(0);
   await expect(trigger).toHaveAttribute('title', 'archived@example.net');
+});
+
+test('a fresh rail expands on hover and collapses on leave without saving the preview', async ({
+  sidepanelPage,
+}) => {
+  await sidepanelPage.setViewportSize({ width: 1000, height: 700 });
+  await sidepanelPage.evaluate(() =>
+    chrome.storage.local.remove(['uiDensity', 'sidebarCollapsed'])
+  );
+  await sidepanelPage.reload();
+  const aside = sidepanelPage.locator('aside.sidebar-nav');
+  await expect(aside).toHaveAttribute('data-icon-rail', 'true');
+  await aside.locator('[data-sidebar-destination="mailbox"]').hover();
+  await expect(aside).toHaveAttribute('data-icon-rail', 'false');
+  const utilities = aside.locator('[data-sidebar-utilities] button');
+  await expect(utilities).toHaveCount(5);
+  expect(
+    await utilities.evaluateAll(
+      (nodes) => new Set(nodes.map((node) => node.getBoundingClientRect().x)).size
+    )
+  ).toBe(2);
+  await expect(
+    aside.locator('[data-sidebar-submenu="automation"], [data-sidebar-submenu="organize"]')
+  ).toHaveCount(0);
+  await sidepanelPage.mouse.move(650, 300);
+  await expect(aside).toHaveAttribute('data-icon-rail', 'true');
+  expect(await readLayoutPrefs(sidepanelPage)).toEqual({});
 });

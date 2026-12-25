@@ -13,6 +13,7 @@ describe('redactMessageForLog', () => {
       expectedUsername: 'old-login-name',
       encrypted: 'ciphertext',
       decrypted: 'plaintext',
+      url: 'https://images.example/personal?token=private',
     });
     for (const field of REDACTED_MESSAGE_FIELDS) {
       expect(redacted[field]).toBe('[REDACTED]');

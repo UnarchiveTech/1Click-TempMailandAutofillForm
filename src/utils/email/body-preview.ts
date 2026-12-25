@@ -23,17 +23,17 @@
  * Comparing the raw fields is a property read plus a string identity check, so a
  * hit costs nothing measurable.
  *
- * Output is byte-identical to the inline expressions these replace. Tag
- * stripping goes through `stripTagSpans`, which is exactly the `/<[^>]*>/g`
- * shape both call sites shipped with (including `<>`) but linear instead of
- * quadratic on a body of `<` characters with no `>` - so only the worst case
- * changes, never a character of what is rendered.
+ * Both preview surfaces use inert decoded text. Raw MIME HTML takes precedence
+ * over damaged provider fields; scripts, styles and markup never become a preview.
  */
 
-import { stripTagSpans } from '@/utils/email/html-scan.js';
+import { cleanEmailDisplayText } from '@/utils/email/message-display-text.js';
+import {
+  extractHtmlPartFromRawSource,
+  extractPlainTextPartFromRawSource,
+} from '@/utils/email/mime-html.js';
 import type { Email } from '@/utils/types.js';
-
-const WHITESPACE_RUN_RE = /\s+/g;
+import { createTextEvidenceCache } from './text-evidence-cache.js';
 
 /** How much of the body the row-hover tooltip shows. */
 const HOVER_PREVIEW_CHARS = 400;
@@ -43,60 +43,62 @@ interface RowPreviewEntry {
   plain: string | undefined;
   html: string | undefined;
   body: string | undefined;
-  text: string;
-}
-
-interface HoverPreviewEntry {
-  /** The raw `body_html` the preview was derived from. */
-  source: string;
+  raw: string | undefined;
+  decoded: boolean;
   text: string;
 }
 
 const rowPreviewCache = new WeakMap<Email, RowPreviewEntry>();
-const hoverPreviewCache = new WeakMap<Email, HoverPreviewEntry>();
+// Native storage returns fresh objects; share unchanged text across those
+// clones as well, with a separate byte bound including the derived preview.
+const sharedPreviews = createTextEvidenceCache<string>((value) => value, {
+  maxBytes: 32 * 1024 * 1024,
+  resultBytes: (value) => value.length * 2,
+});
 
 /**
- * The one-line preview shown under a list row: `body_plain` verbatim when
- * present, otherwise `body_html`/`body` with tags stripped, in both cases with
- * whitespace runs collapsed and the ends trimmed.
+ * One-line decoded text, with MIME preferred and whitespace collapsed.
  */
 export function emailBodyPreview(mail: Email): string {
   const plain = mail.body_plain;
   const html = mail.body_html;
   const body = mail.body;
+  const raw = mail.raw_source;
+  const decoded =
+    !!mail.decodedTextFields?.includes(plain ? 'body_plain' : 'body') && !(!plain && html);
 
   const cached = rowPreviewCache.get(mail);
-  if (cached && cached.plain === plain && cached.html === html && cached.body === body) {
+  if (
+    cached &&
+    cached.plain === plain &&
+    cached.html === html &&
+    cached.body === body &&
+    cached.raw === raw &&
+    cached.decoded === decoded
+  ) {
     return cached.text;
   }
 
-  const text = (plain || stripTagSpans(html || body || '')).replace(WHITESPACE_RUN_RE, ' ').trim();
-  rowPreviewCache.set(mail, { plain, html, body, text });
+  const text = sharedPreviews(
+    [plain || '', html || '', body || '', raw || '', String(decoded)],
+    () => {
+      const rawHtml = raw ? extractHtmlPartFromRawSource(raw) : null;
+      const rawPlain = !rawHtml && raw ? extractPlainTextPartFromRawSource(raw) : null;
+      return cleanEmailDisplayText(
+        rawHtml || rawPlain || plain || html || body || '',
+        !rawHtml && (!!rawPlain || decoded)
+      );
+    }
+  );
+  rowPreviewCache.set(mail, { plain, html, body, raw, decoded, text });
   return text;
 }
 
 /**
  * The row-hover tooltip's body text, capped at `HOVER_PREVIEW_CHARS`, or `null`
  * when the message carries no body at all (the tooltip then shows its localized
- * "no preview" line). `body_plain` is shown trimmed but NOT whitespace-collapsed,
- * and the HTML branch collapses whitespace before trimming - exactly as the
- * inline markup did.
+ * "no preview" line). Shares the same normalization and cache as list rows.
  */
 export function emailHoverPreview(mail: Email): string | null {
-  const plain = mail.body_plain;
-  // Cheap path, and the one the inline markup took first: no strip needed.
-  if (plain) return plain.trim().slice(0, HOVER_PREVIEW_CHARS);
-
-  const source = mail.body_html;
-  if (!source) return null;
-
-  const cached = hoverPreviewCache.get(mail);
-  if (cached && cached.source === source) return cached.text;
-
-  const text = stripTagSpans(source, ' ')
-    .replace(WHITESPACE_RUN_RE, ' ')
-    .trim()
-    .slice(0, HOVER_PREVIEW_CHARS);
-  hoverPreviewCache.set(mail, { source, text });
-  return text;
+  return emailBodyPreview(mail).slice(0, HOVER_PREVIEW_CHARS) || null;
 }

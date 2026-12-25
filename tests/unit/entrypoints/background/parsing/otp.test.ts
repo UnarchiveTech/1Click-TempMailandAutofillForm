@@ -2,6 +2,23 @@ import { describe, expect, it } from 'bun:test';
 import { extractOTP, findOtpInText } from '@/entrypoints/background/parsing/otp.js';
 
 describe('extractOTP', () => {
+  it('rejects a greeting handle without discarding a separately labelled code', () => {
+    expect(
+      extractOTP('Your sign-in notification', '<p>Hello <strong>uat11</strong>,</p>')
+    ).toBeNull();
+    expect(extractOTP('Your verification code', '<p>Hi uat11.</p><p>Your code is HX73P2</p>')).toBe(
+      'HX73P2'
+    );
+    expect(extractOTP('Your verification code', '<p>Hi uat11,</p><p>Your code is uat11</p>')).toBe(
+      'uat11'
+    );
+  });
+  it('does not collapse year ranges into codes but retains explicitly labelled codes', () => {
+    expect(extractOTP('A review of 2016-2022', 'Annual reports 2016–2022')).toBeNull();
+    expect(extractOTP('Report', '<div>2016-2022</div>')).toBeNull();
+    expect(extractOTP('Your verification code: 123-456', 'Period: 2016-2022')).toBe('123456');
+    expect(extractOTP('Your verification code: 2016-2022', '')).toBe('20162022');
+  });
   it('does not turn newsletter words, promotion codes, IPs, or postal addresses into OTPs', () => {
     expect(
       extractOTP('Code: 739201', '<div class="shipping" style="padding:12px">12543</div>')
@@ -256,13 +273,13 @@ describe('extractOTP', () => {
     });
   });
 
-  describe('URL proximity (pattern #4)', () => {
-    it('extracts code from URL after keyword', () => {
-      expect(extractOTP('', 'Verify at https://example.com/123456')).toBe('123456');
+  describe('URL-only numbers are not OTP evidence', () => {
+    it('rejects a URL after a verification keyword', () => {
+      expect(extractOTP('', 'Verify at https://example.com/123456')).toBeNull();
     });
 
-    it('extracts code from URL path', () => {
-      expect(extractOTP('', 'Code: https://example.com/verify/789012')).toBe('789012');
+    it('rejects a URL path after a code label', () => {
+      expect(extractOTP('', 'Code: https://example.com/verify/789012')).toBeNull();
     });
   });
 
@@ -440,7 +457,7 @@ describe('extractOTP', () => {
 
     it('does not merge prose words into a capture', () => {
       // "at https" must not collapse into a fake code.
-      expect(extractOTP('', 'Verify at https://example.com/123456')).toBe('123456');
+      expect(extractOTP('', 'Verify at https://example.com/123456')).toBeNull();
     });
   });
 
@@ -496,4 +513,11 @@ describe('findOtpInText', () => {
     // Pattern #1 (standalone line) is shared between subject and body.
     expect(findOtpInText('392811', false)).toBe('392811');
   });
+});
+
+it('ignores a transaction ID even when the message mentions a verification code', () => {
+  expect(findOtpInText('Transaction ID: f9389k2', false, '', 'Your verification code')).toBeNull();
+  expect(findOtpInText('Transaction ID: f9389k2\nYour verification code: 482901', false)).toBe(
+    '482901'
+  );
 });

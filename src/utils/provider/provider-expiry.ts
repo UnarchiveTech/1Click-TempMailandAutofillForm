@@ -2,10 +2,8 @@ import type { ProviderConfig } from '../email/email-service.js';
 import { isMs, toMs } from '../time/time.js';
 import type { Address } from '../types.js';
 
-/** Default auto-renew lead time (minutes before expiry) when the user hasn't
- * configured one. 1 minute - renewal fires as late as possible; the adaptive
- * latency component still widens the window when renewal is slow. */
-export const DEFAULT_PRE_EXPIRY_WINDOW_MINUTES = 1;
+/** Zero chooses the provider's minimum and the measured instance latency. */
+export const DEFAULT_PRE_EXPIRY_WINDOW_MINUTES = 0;
 
 function parseRawNumber(value: unknown): number | null {
   if (typeof value === 'string' && value.trim() !== '') {
@@ -142,34 +140,30 @@ export function effectivePreExpiryWindowMs(
   );
 }
 
-/**
- * Estimate the renewal latency for an inbox, for sizing the adaptive
- * pre-expiry window.
- *
- * Uses the account's own measured latency when available; otherwise borrows
- * the most recent measurement from a sibling address sharing the same provider
- * AND the same instance (instance-less single-instance providers match on
- * provider alone). Network latency is a property of the provider/instance, not
- * the individual address, so a sibling's measurement calibrates the window
- * before this address has renewed even once - instead of falling back to the
- * static provider minimum.
- *
- * Returns undefined when neither the account nor any sibling has a measurement.
- */
+export function smoothProviderLatencyMs(previous: number | undefined, elapsed: number): number {
+  return typeof previous === 'number' && previous > 0
+    ? Math.round((previous + elapsed) / 2)
+    : elapsed;
+}
+
+/** Average known creation and renewal timings within the same provider instance. */
 export function estimateRenewalLatencyMs(record: Address, siblings: Address[]): number | undefined {
-  if (typeof record.renewalLatencyMs === 'number' && record.renewalLatencyMs > 0) {
-    return record.renewalLatencyMs;
+  const family = [record, ...siblings.filter((sibling) => sibling.id !== record.id)];
+  let sum = 0;
+  let count = 0;
+  for (const sibling of family) {
+    if (
+      sibling.provider !== record.provider ||
+      (sibling.instanceUrl?.replace(/\/+$/, '') ?? '') !==
+        (record.instanceUrl?.replace(/\/+$/, '') ?? '')
+    )
+      continue;
+    for (const duration of [sibling.creationLatencyMs, sibling.renewalLatencyMs]) {
+      if (typeof duration === 'number' && Number.isFinite(duration) && duration > 0) {
+        sum += duration;
+        count++;
+      }
+    }
   }
-  const instance = record.instanceUrl ?? '';
-  let best: { latency: number; at: number } | undefined;
-  for (const sibling of siblings) {
-    if (sibling.id === record.id) continue;
-    if (sibling.provider !== record.provider) continue;
-    if ((sibling.instanceUrl ?? '') !== instance) continue;
-    const latency = sibling.renewalLatencyMs;
-    if (typeof latency !== 'number' || latency <= 0) continue;
-    const at = sibling.lastRenewalAt ?? 0;
-    if (!best || at > best.at) best = { latency, at };
-  }
-  return best?.latency;
+  return count ? sum / count : undefined;
 }

@@ -4,12 +4,12 @@ import { DEFAULT_KEYBINDINGS } from '@/utils/types.js';
 
 const KEYBINDING_ACTIONS = Object.keys(DEFAULT_KEYBINDINGS) as Array<keyof Keybindings>;
 
-function hasSameDispatchBinding(a: Keybinding, b: Keybinding): boolean {
+export function hasSameDispatchBinding(a: Keybinding, b: Keybinding): boolean {
   // The dispatcher treats Ctrl and Meta as one platform-primary modifier.
   return (
     a.key.toLowerCase() === b.key.toLowerCase() &&
     Boolean(a.ctrlKey || a.metaKey) === Boolean(b.ctrlKey || b.metaKey) &&
-    Boolean(a.shiftKey) === Boolean(b.shiftKey) &&
+    (a.key === '?' || Boolean(a.shiftKey) === Boolean(b.shiftKey)) &&
     Boolean(a.altKey) === Boolean(b.altKey)
   );
 }
@@ -26,13 +26,23 @@ function isValidKeybinding(value: unknown): value is Keybinding {
   );
 }
 
-function isSafePrintableBinding(binding: Keybinding): boolean {
+export function allowsBareKeybinding(action: keyof Keybindings): boolean {
+  return [
+    'searchShortcut',
+    'nextMessage',
+    'previousMessage',
+    'shortcutHelp',
+    'selectFocused',
+  ].includes(action);
+}
+function isSafePrintableBinding(binding: Keybinding, action: keyof Keybindings): boolean {
   if (['control', 'meta', 'alt', 'shift'].includes(binding.key.toLowerCase())) return false;
+  if (allowsBareKeybinding(action)) return true;
   return !(
-    binding.key.length === 1 &&
+    Array.from(binding.key).length === 1 &&
     !binding.ctrlKey &&
     !binding.metaKey &&
-    !binding.shiftKey &&
+    (!binding.shiftKey || binding.key === '?') &&
     !binding.altKey
   );
 }
@@ -48,7 +58,7 @@ export function normalizeKeybindings(value: unknown): Keybindings {
     const candidate = saved[action];
     candidates.set(
       action,
-      isValidKeybinding(candidate) && isSafePrintableBinding(candidate)
+      isValidKeybinding(candidate) && isSafePrintableBinding(candidate, action)
         ? candidate
         : DEFAULT_KEYBINDINGS[action]
     );
@@ -83,9 +93,17 @@ export function normalizeKeybindings(value: unknown): Keybindings {
   for (const action of KEYBINDING_ACTIONS) {
     if (normalized[action]) continue;
     const fallback = KEYBINDING_ACTIONS.map((key) => DEFAULT_KEYBINDINGS[key]).find(
-      (binding) => !used.some((existing) => hasSameDispatchBinding(existing, binding))
+      (binding) =>
+        isSafePrintableBinding(binding, action) &&
+        !used.some((existing) => hasSameDispatchBinding(existing, binding))
     );
-    assign(action, fallback ?? DEFAULT_KEYBINDINGS[action]);
+    let replacement = fallback;
+    for (let n = 1; !replacement; n++) {
+      const binding: Keybinding = { key: `F${n}`, ctrlKey: true, metaKey: true, altKey: true };
+      if (!used.some((existing) => hasSameDispatchBinding(existing, binding)))
+        replacement = binding;
+    }
+    assign(action, replacement);
   }
 
   return normalized;
@@ -136,32 +154,17 @@ export interface ShortcutsCallbacks {
   headerBack?: () => void;
 }
 
-function matchesKeybinding(event: KeyboardEvent, binding: Keybinding): boolean {
-  const hasModifier = Boolean(
-    binding.ctrlKey || binding.metaKey || binding.shiftKey || binding.altKey
-  );
-  if (
-    ['Control', 'Meta', 'Shift', 'Alt'].includes(binding.key) ||
-    (!hasModifier && Array.from(binding.key).length === 1)
-  ) {
-    return false;
-  }
-  // Ignore legacy/customized bare printable keys. Older recorder versions
-  // could persist them, and they would otherwise hijack ordinary page typing.
-  if (
-    binding.key.length === 1 &&
-    !binding.ctrlKey &&
-    !binding.metaKey &&
-    !binding.shiftKey &&
-    !binding.altKey
-  ) {
-    return false;
-  }
+export function matchesKeybinding(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>,
+  binding: Keybinding
+): boolean {
+  if (['Control', 'Meta', 'Shift', 'Alt'].includes(binding.key)) return false;
   const keyMatch = event.key.toLowerCase() === binding.key.toLowerCase();
   const requiresPrimaryMod = Boolean(binding.ctrlKey || binding.metaKey);
   const hasPrimaryMod = Boolean(event.ctrlKey || event.metaKey);
   const primaryMatch = requiresPrimaryMod ? hasPrimaryMod : !hasPrimaryMod;
-  const shiftMatch = binding.shiftKey ? event.shiftKey : !event.shiftKey;
+  // '?' is a logical character: producing it needs Shift on some layouts only.
+  const shiftMatch = binding.key === '?' || (binding.shiftKey ? event.shiftKey : !event.shiftKey);
   const altMatch = binding.altKey ? event.altKey : !event.altKey;
 
   return keyMatch && primaryMatch && shiftMatch && altMatch;
@@ -194,6 +197,7 @@ export function handleKeydown(
 
   // Guard legacy/imported settings too: ambiguous shortcuts must not silently
   // dispatch whichever action happens to appear first in this function.
+  keybindings = normalizeKeybindings(keybindings);
   if (hasAmbiguousKeybinding(event, keybindings)) {
     if (!typingInField) event.preventDefault();
     return;
@@ -213,6 +217,13 @@ export function handleKeydown(
   }
   // Copy email (outside inputs and blocking dialogs)
   if (matchesKeybinding(event, keybindings.copyEmail) && !typingInField && !state.modalOpen) {
+    if (
+      event.key.toLowerCase() === 'c' &&
+      (event.ctrlKey || event.metaKey) &&
+      typeof window !== 'undefined' &&
+      window.getSelection()?.toString()
+    )
+      return;
     event.preventDefault();
     callbacks.copyEmail();
     return;
@@ -276,15 +287,8 @@ export function handleKeydown(
     return;
   }
 
-  // "/" always focuses search (Gmail-style), any page - not while typing / modal
-  if (
-    !typingInField &&
-    !state.modalOpen &&
-    event.key === '/' &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey
-  ) {
+  // Alternate search binding shares the same field/modal guards.
+  if (!typingInField && !state.modalOpen && matchesKeybinding(event, keybindings.searchShortcut)) {
     event.preventDefault();
     callbacks.focusSearch?.();
     return;
@@ -294,12 +298,10 @@ export function handleKeydown(
   if (
     !typingInField &&
     !state.modalOpen &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey &&
-    (event.key === 'j' || event.key === 'J' || event.key === 'k' || event.key === 'K')
+    (matchesKeybinding(event, keybindings.nextMessage) ||
+      matchesKeybinding(event, keybindings.previousMessage))
   ) {
-    const dir = event.key.toLowerCase() === 'j' ? 'next' : 'prev';
+    const dir = matchesKeybinding(event, keybindings.nextMessage) ? 'next' : 'prev';
     if (callbacks.navigateMessageList) {
       event.preventDefault();
       callbacks.navigateMessageList(dir);
@@ -308,7 +310,7 @@ export function handleKeydown(
   }
 
   // Escape: cancel the innermost transient surface, then fall back to navigation.
-  if (matchesKeybinding(event, keybindings.closeDialogs)) {
+  if (matchesKeybinding(event, keybindings.closeDialogs) || event.key === 'Escape') {
     if (state.modalOpen) {
       // Only allow dialog-close actions while a modal is open; suppress the
       // view-navigation Escape (the modal's own handler closes itself).
@@ -344,12 +346,15 @@ export function handleKeydown(
       callbacks.setCurrentView('mailbox');
       callbacks.setSelectedAddresses(new Set());
       callbacks.setMgmtSearch('');
+    } else if (state.currentView === 'identities' || state.currentView === 'loginInfo') {
+      // Both are tabs of the Autofill area, so Escape returns to Autofill
+      // instead of leaving the area the way a top-level destination does.
+      callbacks.setCurrentView('autofill');
     } else if (
       state.currentView === 'settings' ||
       state.currentView === 'analytics' ||
-      state.currentView === 'loginInfo' ||
+      state.currentView === 'autofill' ||
       state.currentView === 'about' ||
-      state.currentView === 'identities' ||
       state.currentView === 'automation' ||
       state.currentView === 'organize'
     ) {

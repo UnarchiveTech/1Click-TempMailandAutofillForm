@@ -41,6 +41,7 @@ let {
     ? 'bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20'
     : 'bg-md-surface-container rounded-2xl p-4 {ELEVATION.level1} border border-md-outline-variant/15 flex flex-col gap-3 transition-colors'} {className}"
   {...rest}
+  data-settings-card
 >
   {#if header}
     {@render header()}

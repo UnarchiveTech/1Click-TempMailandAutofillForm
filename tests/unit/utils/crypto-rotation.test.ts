@@ -81,14 +81,13 @@ describe('rotateEncryptionKey', () => {
         token: `_enc_:${await encrypt('token-1')}`,
         sidToken: `_enc_:${await encrypt('sid-1')}`,
       },
-      // Plaintext token must be left untouched (never encrypted by rotation).
+      // Credential-free addresses are valid and must survive rotation.
       {
         id: 'i2',
         address: 'b@example.com',
         provider: 'guerrilla',
         createdAt: 1,
         expiresAt: 0,
-        token: 'plain-token',
       },
     ];
     localStorage.loginInfo = [
@@ -96,8 +95,7 @@ describe('rotateEncryptionKey', () => {
     ];
     localStorage.identities = [
       { id: 'id1', name: 'One', customPassword: await encrypt('identity-pw') },
-      // Short plaintext value must be left untouched (below ciphertext length).
-      { id: 'id2', name: 'Two', customPassword: 'plain' },
+      { id: 'id2', name: 'Two' },
     ];
     localStorage.aiApiKey = `_enc_:${await encrypt('ai-key')}`;
     localStorage.webdavConfig = {
@@ -116,10 +114,11 @@ describe('rotateEncryptionKey', () => {
     const addresses = await getAddresses();
     expect(addresses.find((i) => i.id === 'i1')?.token).toBe('token-1');
     expect(addresses.find((i) => i.id === 'i1')?.sidToken).toBe('sid-1');
-    expect(addresses.find((i) => i.id === 'i2')?.token).toBe('plain-token');
+    expect(addresses.find((i) => i.id === 'i2')).toMatchObject({ address: 'b@example.com' });
+    expect(addresses.find((i) => i.id === 'i2')?.token).toBeUndefined();
     expect(await decrypt(loginInfo[0].password)).toBe('login-pw');
     expect(await decrypt(identities[0].customPassword)).toBe('identity-pw');
-    expect(identities[1].customPassword).toBe('plain');
+    expect(identities[1].customPassword).toBeUndefined();
     // aiApiKey + WebDAV passwords survive rotation (still `_enc_:`-prefixed).
     expect(await decrypt((localStorage.aiApiKey as string).slice('_enc_:'.length))).toBe('ai-key');
     const wc = localStorage.webdavConfig as { passwordEnc: string; backupPasswordEnc: string };

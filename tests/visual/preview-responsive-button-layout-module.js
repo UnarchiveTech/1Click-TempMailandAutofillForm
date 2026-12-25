@@ -1,6 +1,6 @@
 // GENERATED FILE - do not edit.
 // Source: tests/visual/preview-responsive-button-layout-entry.ts (bun run generate-responsive-button-layout-module)
-// Bun: 1.4.3
+// Bun: 1.5.1
 // src/utils/i18n/locale-font-scale.ts
 function localeFontScale(lang) {
   const l = (lang || "en").toLowerCase().split("-")[0];
@@ -321,15 +321,15 @@ function normalizeNavOrder(raw) {
       ordered.push(key);
   return ordered;
 }
-function computeNavLayout(shellWidth, customNavOrder = [], measuredItemWidths = {}, minPrimary = "auto", floorItemWidths = {}) {
+function computeNavLayout(shellWidth, customNavOrder = [], measuredItemWidths = {}, minPrimary = "auto", floorItemWidths = {}, isAvailable = () => true) {
   const fallbackStage = stageForWidth(shellWidth);
-  const fullOrder = normalizeNavOrder(customNavOrder);
+  const fullOrder = normalizeNavOrder(customNavOrder).filter(isAvailable);
   const hasMeasurements = Object.keys(measuredItemWidths).length > 0;
   const fallbackLadder = fallbackStage === "seven" ? 8 : fallbackStage === "six" ? 5 : fallbackStage === "plus_organize" ? 4 : 3;
   const countVisible = hasMeasurements ? fitPrimaryCount(shellWidth, fullOrder, measuredItemWidths, minPrimary, Object.keys(floorItemWidths).length ? floorItemWidths : undefined) : minPrimary === "auto" ? fallbackLadder : Math.min(fallbackLadder, minPrimary);
-  if (countVisible >= 8) {
+  if (fullOrder.length - countVisible <= 1) {
     return {
-      stage: "seven",
+      stage: stageLabelForCount(fullOrder.length),
       primaryNav: fullOrder.map(navItemFor),
       moreItems: [],
       moreViewSet: new Set
@@ -540,6 +540,7 @@ function responsiveButtonLayout(node, options = {}) {
   let mutationObserver = null;
   let frameId = null;
   const columnButtons = new WeakSet;
+  let verticalButtons = new Set;
   const authoredGaps = new WeakMap;
   const authoredFlexWraps = new WeakMap;
   const authoredJustifyContents = new WeakMap;
@@ -547,6 +548,7 @@ function responsiveButtonLayout(node, options = {}) {
   const activeButtons = new Set;
   let activeButtonContainer = null;
   let fontsCleanup = null;
+  let lastFitSignature = null;
   let settleFrameId = null;
   function scheduleSettleEvaluation() {
     if (settleFrameId !== null)
@@ -565,6 +567,23 @@ function responsiveButtonLayout(node, options = {}) {
       scheduleSettleEvaluation();
     });
   }
+  function measureFitSignature() {
+    const candidates = getFitCandidates();
+    const container = candidates[0]?.parentElement;
+    const parts = [
+      resolveTier(node, options),
+      node.dataset.responsiveButtonLayoutInterior ?? "",
+      node.className,
+      container?.className ?? "",
+      String(candidates.length),
+      String(node.clientWidth),
+      String(container?.clientWidth ?? node.clientWidth)
+    ];
+    for (const candidate of candidates) {
+      parts.push(candidate.className, candidate.textContent ?? "");
+    }
+    return parts.join("\x00");
+  }
   function attachFontsListener() {
     if (typeof document === "undefined" || !document.fonts)
       return;
@@ -572,6 +591,7 @@ function responsiveButtonLayout(node, options = {}) {
     const onFontsDone = () => {
       if (!active)
         return;
+      lastFitSignature = null;
       scheduleEvaluation();
     };
     document.fonts.addEventListener("loadingdone", onFontsDone);
@@ -583,8 +603,14 @@ function responsiveButtonLayout(node, options = {}) {
       document.fonts.removeEventListener("loadingdone", onFontsDone);
     };
   }
+  function getFitCandidates() {
+    return Array.from(node.querySelectorAll('button, a, [role="button"], [data-responsive-button-unit]')).filter((candidate) => {
+      const unit = candidate.closest("[data-responsive-button-unit]");
+      return !unit || unit === candidate;
+    });
+  }
   function getButtons() {
-    return Array.from(node.querySelectorAll('button, a, [role="button"]')).filter((button) => button.getClientRects().length > 0);
+    return getFitCandidates().filter((button) => button.getClientRects().length > 0);
   }
   function getLabels(button) {
     return Array.from(button.querySelectorAll(".btn-label, span"));
@@ -616,9 +642,7 @@ function responsiveButtonLayout(node, options = {}) {
   }
   function forceInterior(button, state) {
     activeButtons.add(button);
-    const isVertical = columnButtons.has(button) || getComputedStyle(button).flexDirection === "column";
-    if (isVertical)
-      columnButtons.add(button);
+    const isVertical = verticalButtons.has(button);
     if (isVertical && node.dataset.responsiveButtonLayoutInterior !== "fit")
       return;
     button.style.fontSize = `${state.font}px`;
@@ -702,9 +726,18 @@ function responsiveButtonLayout(node, options = {}) {
   function evaluateLayout() {
     tier = resolveTier(node, options);
     spec = ACTION_BTN_TIERS[tier];
+    const signature = measureFitSignature();
+    if (signature === lastFitSignature)
+      return;
     const buttons = getButtons();
     if (!buttons.length)
       return;
+    verticalButtons = new Set(buttons.filter((button) => {
+      const isVertical = columnButtons.has(button) || getComputedStyle(button).flexDirection === "column";
+      if (isVertical)
+        columnButtons.add(button);
+      return isVertical;
+    }));
     prepareElements(buttons);
     if (node.clientWidth <= 0)
       return;
@@ -746,10 +779,18 @@ function responsiveButtonLayout(node, options = {}) {
         applyNaturalWidths(buttons, widthsAtBase, base, available);
         node.dataset.responsiveButtonLayoutState = "natural";
       }
+      lastFitSignature = signature;
       return;
     }
     const state = { ...base };
-    const fits = (s) => measureWidths(buttons, s).reduce((sum, width) => sum + width, 0) <= Math.max(0, groupWidth - interButtonGapForPadding(tier, s.pad, gapPx) * (buttons.length - 1)) + EPS;
+    let fittedWidths = [];
+    const fits = (s) => {
+      const widths = measureWidths(buttons, s);
+      const fitsAvailable = widths.reduce((sum, width) => sum + width, 0) <= Math.max(0, groupWidth - interButtonGapForPadding(tier, s.pad, gapPx) * (buttons.length - 1)) + EPS;
+      if (fitsAvailable)
+        fittedWidths = widths;
+      return fitsAvailable;
+    };
     let fitted = null;
     let phase = "trunc";
     let pad = spec.sidePadding;
@@ -793,7 +834,7 @@ function responsiveButtonLayout(node, options = {}) {
     }
     if (fitted) {
       const availableAtFit = Math.max(0, groupWidth - interButtonGapForPadding(tier, fitted.pad, gapPx) * (buttons.length - 1));
-      applyNaturalWidths(buttons, measureWidths(buttons, fitted), fitted, availableAtFit);
+      applyNaturalWidths(buttons, fittedWidths, fitted, availableAtFit);
       node.dataset.responsiveButtonLayoutState = phase;
     } else {
       const floor = {
@@ -810,11 +851,20 @@ function responsiveButtonLayout(node, options = {}) {
       applyInterButtonGap(container, finalGap);
     else
       restoreAuthoredGap(container);
+    lastFitSignature = signature;
   }
   resizeObserver = new ResizeObserver(scheduleEvaluation);
-  mutationObserver = new MutationObserver(scheduleEvaluation);
+  mutationObserver = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "attributes" && record.attributeName !== "class") {
+        lastFitSignature = null;
+        break;
+      }
+    }
+    scheduleEvaluation();
+  });
   resizeObserver.observe(node);
-  const container = node.querySelector('button, a, [role="button"]')?.parentElement ?? node;
+  const container = getFitCandidates()[0]?.parentElement ?? node;
   if (container !== node)
     resizeObserver.observe(container);
   mutationObserver.observe(node, {
@@ -825,7 +875,8 @@ function responsiveButtonLayout(node, options = {}) {
       "class",
       "hidden",
       "data-action-tier",
-      "data-responsive-button-layout-interior"
+      "data-responsive-button-layout-interior",
+      "data-responsive-button-unit"
     ],
     subtree: true
   });
@@ -833,7 +884,10 @@ function responsiveButtonLayout(node, options = {}) {
   scheduleSettleEvaluation();
   attachFontsListener();
   return {
-    update: scheduleEvaluation,
+    update: () => {
+      lastFitSignature = null;
+      scheduleEvaluation();
+    },
     destroy() {
       fontsCleanup?.();
       resizeObserver?.disconnect();
@@ -920,7 +974,7 @@ export {
 // Generated from src/locales/*.json - do not edit.
 export const NAV_LABELS = {
   "ar": {
-    "nav.mailbox": "البريد",
+    "nav.mailbox": "صندوق البريد",
     "nav.addresses": "العناوين",
     "nav.autofill": "التعبئة التلقائية",
     "nav.organize": "تنظيم",

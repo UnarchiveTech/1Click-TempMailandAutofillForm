@@ -49,11 +49,13 @@
  * filesystem directly and is the documented exception.
  */
 
+import { spawnSync } from 'node:child_process';
 import { type Dirent, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Repository root, derived from this file's own location (never `cwd`). */
-export const REPO_ROOT = resolve(import.meta.dir, '..');
+export const REPO_ROOT = resolve(import.meta.dir || dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Which mode the ignore rule is running in, for a script's own disclosure. */
 export type IgnoreRuleSet = 'gitignore' | 'none-git-unavailable';
@@ -73,14 +75,24 @@ function gitPath(absPath: string): string {
 
 /** `git <args>` with stdin piped in. Null stdout when git could not answer. */
 function git(args: string[], stdin?: string): { ok: boolean; stdout: string } {
-  let result: ReturnType<typeof Bun.spawnSync>;
+  let result: { exitCode: number | null; stdout?: Uint8Array | string };
   try {
-    result = Bun.spawnSync(['git', ...args], {
-      cwd: REPO_ROOT,
-      stdin: stdin === undefined ? 'ignore' : Buffer.from(stdin, 'utf8'),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
+    if (typeof Bun === 'undefined') {
+      const process = spawnSync('git', args, {
+        cwd: REPO_ROOT,
+        input: stdin,
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      if (process.error) return { ok: false, stdout: '' };
+      result = { exitCode: process.status, stdout: process.stdout };
+    } else
+      result = Bun.spawnSync(['git', ...args], {
+        cwd: REPO_ROOT,
+        stdin: stdin === undefined ? 'ignore' : Buffer.from(stdin, 'utf8'),
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
   } catch {
     return { ok: false, stdout: '' };
   }
@@ -146,7 +158,7 @@ export function toolIgnorePatterns(): string[] {
     toolPatterns = Array.isArray(includes)
       ? includes
           .filter((p): p is string => typeof p === 'string' && p.startsWith('!'))
-          .map((p) => p.slice(1))
+          .map((p) => (p.startsWith('!!') ? p.slice(2) : p.slice(1)))
       : [];
   } catch {
     toolPatterns = [];
@@ -162,7 +174,7 @@ function globToRegExp(glob: string): RegExp {
     .replace(/\*\*/g, '.*')
     .replace(/\*/g, '[^/]*')
     .replace(/\?/g, '[^/]');
-  return new RegExp(`^${body}$`);
+  return new RegExp(`^${body}(?:/|$)`);
 }
 
 const toolMatchers = new Map<string, RegExp>();

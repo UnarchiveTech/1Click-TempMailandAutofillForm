@@ -1,16 +1,15 @@
 <script lang="ts">
 import Avatar from '@/ui/components/primitives/Avatar.svelte';
-import { getRootDomain } from '@/utils/security/root-domain.js';
+import { logError } from '@/utils/logger.js';
 import { avatarColor } from '@/utils/theme/avatar-color.js';
 import { type AvatarTier, avatarPx, DEFAULT_AVATAR_TIER } from '@/utils/ui/avatar-size.js';
 import {
+  clearFaviconCache,
   fetchFaviconViaBackground,
   GOOGLE_DEFAULT_HASH,
   getCachedFaviconUrl,
   getDomainFromEmail,
-  getFaviconRequestUrl,
-  getGoogleFaviconUrl,
-  getStrippedDomain,
+  getFaviconCandidates,
   hasRecentFaviconError,
   isFaviconCacheStale,
   peekCachedFaviconEntrySync,
@@ -52,16 +51,10 @@ let resolvedFallbackColor = $derived(
   fallbackColor || avatarColor(email || resolvedDomain || fallbackLetter)
 );
 let px = $derived(avatarPx(size));
-let fullDomain = $derived(resolvedDomain);
-let strippedDomain = $derived(getStrippedDomain(fullDomain));
-let rootDomain = $derived(getRootDomain(fullDomain));
+let fullDomain = $derived(resolvedDomain.trim().toLowerCase().replace(/\.$/, ''));
 
 // Build URLs for each attempt
 let cachedUrl = $state<string | null>(null);
-let fullUrl = $derived(getFaviconRequestUrl(fullDomain));
-let strippedUrl = $derived(getFaviconRequestUrl(strippedDomain));
-let rootUrl = $derived(getFaviconRequestUrl(rootDomain));
-let googleUrl = $derived(getGoogleFaviconUrl(strippedDomain, px));
 
 // --- Unified-size: avoid dual sizing (class w-*/h-* vs inline style) and
 // position conflict (caller `absolute` vs hardcoded `relative`).
@@ -79,7 +72,7 @@ let positionClass = $derived(hasPositionClass ? '' : 'relative');
 // `bun run check-avatar-sizes` fails any other pair.
 let sizeStyle = $derived(hasSizeClass ? '' : `width:${px}px;height:${px}px;`);
 
-// State machine: cached → full → stripped → root → google → failed
+// State machine: exact-host cache → exact direct/Google → parent → mail hint → letter.
 // When revalidating, we keep showing cachedUrl until a new fetch succeeds.
 let attempt = $state<'idle' | 'cached' | 'full' | 'stripped' | 'root' | 'google' | 'failed'>(
   'idle'
@@ -108,7 +101,7 @@ let revalidating = $state(false);
 //    behind it would only re-introduce a (shorter) flash. Non-cached network
 //    attempts keep the avatar behind the fading img exactly as before.
 let syncCachedUrl = $derived.by(() => {
-  const url = resolveFaviconEntryUrl(peekCachedFaviconEntrySync(rootDomain));
+  const url = resolveFaviconEntryUrl(peekCachedFaviconEntrySync(fullDomain));
   return url?.startsWith('data:image/') ? url : null;
 });
 
@@ -118,6 +111,7 @@ function isLocalImageDataUrl(url: string | null): url is string {
 
 /** Cached icon failed to render (e.g. corrupt data: URL) - restore the letter. */
 let cachedFailed = $state(false);
+let retryCachedIcon: ((url: string, alreadyFetching: boolean) => Promise<void>) | undefined;
 
 /** A cached favicon img is mounted (or about to be) - hide the letter shell. */
 let hasVisibleFavicon = $derived(
@@ -131,9 +125,10 @@ let hasVisibleFavicon = $derived(
 // Reset when domain changes and fetch async cache state
 $effect(() => {
   let isCancelled = false;
+  retryCachedIcon = undefined;
 
   // Fast path: favicons disabled - never hit network or cache
-  if (!enabled || !rootDomain) {
+  if (!enabled || !fullDomain) {
     cachedUrl = null;
     loaded = false;
     hasRecentErr = false;
@@ -141,6 +136,19 @@ $effect(() => {
     attempt = 'failed';
     return;
   }
+
+  const domain = fullDomain;
+  retryCachedIcon = async (url, alreadyFetching) => {
+    await clearFaviconCache(domain, url);
+    if (isCancelled || alreadyFetching) return;
+    if (await hasRecentFaviconError(domain)) {
+      if (!isCancelled) attempt = 'failed';
+      return;
+    }
+    if (isCancelled) return;
+    attempt = 'full';
+    await fetchFaviconChain(() => isCancelled);
+  };
 
   // Warm the context-wide mirror (fire-and-forget; no-ops once ready) and
   // re-snapshot so this component benefits the moment hydration lands.
@@ -156,12 +164,12 @@ $effect(() => {
     attempt = 'cached';
     void (async () => {
       const [err, stale] = await Promise.all([
-        hasRecentFaviconError(rootDomain),
-        isFaviconCacheStale(rootDomain),
+        hasRecentFaviconError(fullDomain),
+        isFaviconCacheStale(fullDomain),
       ]);
       if (isCancelled) return;
       hasRecentErr = err;
-      if (stale && !err) {
+      if (stale && !err && !cachedFailed) {
         revalidating = true;
         void revalidateInBackground(() => isCancelled);
       }
@@ -178,9 +186,9 @@ $effect(() => {
 
   void (async () => {
     const [url, err, stale] = await Promise.all([
-      getCachedFaviconUrl(rootDomain),
-      hasRecentFaviconError(rootDomain),
-      isFaviconCacheStale(rootDomain),
+      getCachedFaviconUrl(fullDomain),
+      hasRecentFaviconError(fullDomain),
+      isFaviconCacheStale(fullDomain),
     ]);
     if (isCancelled) return;
 
@@ -216,11 +224,11 @@ async function revalidateInBackground(isCancelled: () => boolean) {
   try {
     if (await fetchFaviconChain(isCancelled)) return;
     if (isCancelled()) return;
-    // Failure: keep old cache; error entry blocks retry for 24h
-    await setFaviconCacheError(rootDomain);
+    // The completed chain recorded its error backoff; keep the old icon.
     revalidating = false;
   } catch {
     /* ignore */
+    if (isCancelled()) return;
     revalidating = false;
     if (cachedFailed) {
       attempt = 'failed';
@@ -230,12 +238,7 @@ async function revalidateInBackground(isCancelled: () => boolean) {
 }
 
 async function fetchFaviconChain(isCancelled: () => boolean): Promise<boolean> {
-  const candidates = [
-    { url: fullUrl, attempt: 'full' as const },
-    { url: strippedUrl, attempt: 'stripped' as const },
-    { url: rootUrl, attempt: 'root' as const },
-    { url: googleUrl, attempt: 'google' as const },
-  ];
+  const candidates = getFaviconCandidates(fullDomain, px);
   const visited = new Set<string>();
 
   for (const candidate of candidates) {
@@ -249,11 +252,23 @@ async function fetchFaviconChain(isCancelled: () => boolean): Promise<boolean> {
       continue;
     }
 
+    // A successful HTTP response can still contain a broken or unsupported image.
+    const image = document.createElement('img');
+    image.src = result.dataUrl;
+    if (typeof image.decode === 'function') {
+      try {
+        await image.decode();
+      } catch {
+        continue;
+      }
+    }
+    if (isCancelled()) return false;
+
     await setFaviconCacheSuccess(
-      rootDomain,
+      fullDomain,
       result.dataUrl,
       candidate.attempt === 'google' ? undefined : candidate.url
-    );
+    ).catch((error) => logError('favicon: could not cache a decoded image', error));
     if (isCancelled()) return false;
     cachedUrl = result.dataUrl;
     cachedFailed = false;
@@ -264,6 +279,13 @@ async function fetchFaviconChain(isCancelled: () => boolean): Promise<boolean> {
   }
 
   if (!isCancelled()) {
+    // A completed cold miss needs the same bounded backoff as revalidation.
+    // Otherwise every list remount repeats the entire failed guarded chain.
+    // Cancelled/unmounted chains must remain eligible for a later attempt.
+    await setFaviconCacheError(fullDomain).catch((error) =>
+      logError('favicon: failed to record lookup backoff', error)
+    );
+    if (isCancelled()) return false;
     attempt = cachedUrl && !cachedFailed ? 'cached' : 'failed';
     if (!cachedUrl || cachedFailed) onError?.();
   }
@@ -281,22 +303,17 @@ function handleError() {
 }
 
 function advanceFromCachedError() {
-  // Cached image failed to render - try network chain, but do not delete cache yet
-  if (revalidating) {
-    // Stale icon broken during revalidation: restore the letter avatar instead
-    // of leaving a blank circle behind the stuck cached img.
-    cachedFailed = true;
-    return;
-  }
+  if (!cachedUrl || cachedFailed) return;
   cachedFailed = true;
   loaded = false;
-  attempt = 'full';
-  void fetchFaviconChain(() => false);
+  void retryCachedIcon?.(cachedUrl, revalidating).catch((error) =>
+    logError('favicon: could not recover a corrupt cache entry', error)
+  );
 }
 </script>
 
 <!--
-  Favicon resolution: sync mirror / cache (stale-ok) → full → stripped → root → google → letter fallback.
+  Favicon resolution: host cache → exact direct/Google → root/www/Google → mail-removed direct/www/Google → letter.
 
   Anti-flash contract:
   • Cached (mirror/storage) favicon: the letter avatar is NOT rendered at all -

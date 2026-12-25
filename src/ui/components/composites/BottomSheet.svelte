@@ -23,6 +23,7 @@ interface Props {
   /** Dismiss on backdrop click / Escape. Defaults true; set false for
    * non-closable overlays (must be closed programmatically). */
   dismissible?: boolean;
+  dismissOnBackdrop?: boolean;
   /** Bottom sheet max width - constrains the sheet on wide screens. */
   maxWidth?: 'sm' | 'md' | 'lg' | 'full';
   ariaLabel?: string;
@@ -51,6 +52,7 @@ let {
   compact = false,
   showCloseButton = true,
   dismissible = true,
+  dismissOnBackdrop = true,
   maxWidth = 'md',
   ariaLabel,
   onClose,
@@ -143,7 +145,7 @@ $effect(() => {
       aria-hidden="true"
       onclick={(e) => {
         e.stopPropagation();
-        if (dismissible) onClose();
+        if (dismissible && dismissOnBackdrop) onClose();
       }}
     ></div>
 

@@ -72,6 +72,37 @@ function sendFrom(sender: RuntimeMessageSender, message: Record<string, unknown>
 }
 
 describe('background sender gate', () => {
+  test('a checkout-only OTP policy changes the observed checkout without blocking login', async () => {
+    const settings = {
+      masterKey: 'secret',
+      loginInfo: [{ id: 'l1' }],
+      featureMode: { mode: 'extended' },
+      automationRules_v1: {
+        siteRules: [
+          {
+            id: 'checkout',
+            domainPattern: 'shop.example.com',
+            enabled: true,
+            otpAutofill: 'off-checkout',
+          },
+        ],
+      },
+    };
+    storageGet.mockResolvedValueOnce(settings).mockResolvedValueOnce(settings);
+    const sender: RuntimeMessageSender = {
+      id: mockBrowser.runtime.id,
+      url: 'https://shop.example.com/checkout',
+      tab: { id: 42, url: 'https://shop.example.com/checkout' },
+      frameId: 0,
+    };
+    const read = (checkout: boolean) =>
+      new Promise((resolve) => {
+        capturedListener?.({ type: 'getSitePrivacySettings', checkout }, sender, resolve);
+      });
+    expect(await read(true)).toMatchObject({ success: true, settings: { otpDetection: false } });
+    expect(await read(false)).toMatchObject({ success: true, settings: { otpDetection: true } });
+  });
+
   test('another extension is rejected even with an extension-shaped sender URL', () => {
     const foreign: RuntimeMessageSender = {
       id: 'a-different-extension',

@@ -1,0 +1,157 @@
+{
+  "lane": "engine-preview",
+  "nativeExtensionCoverage": false,
+  "status": "passed",
+  "projects": ["mirror-chrome", "mirror-firefox", "mirror-safari-webkit"],
+  "summary": {
+    "mirror-chrome": {
+      "scheduled": 3,
+      "passed": 3,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "mirror-firefox": {
+      "scheduled": 3,
+      "passed": 3,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "mirror-safari-webkit": {
+      "scheduled": 3,
+      "passed": 3,
+      "flaky": 0,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "scenarios": [
+    {
+      "project": "mirror-chrome",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > mailbox folders stay in the visible sidebar while searching and return when it collapses",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-chrome",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > refresh failure is the first dock category and disappears after recovery",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-chrome",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > Saved login details use a dismissible dialog and full-page expansion preserves the selected tab",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > mailbox folders stay in the visible sidebar while searching and return when it collapses",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > refresh failure is the first dock category and disappears after recovery",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-firefox",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > Saved login details use a dismissible dialog and full-page expansion preserves the selected tab",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > mailbox folders stay in the visible sidebar while searching and return when it collapses",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > refresh failure is the first dock category and disappears after recovery",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    },
+    {
+      "project": "mirror-safari-webkit",
+      "file": "mailbox-navigation.e2e.ts",
+      "title": "mailbox-navigation.e2e.ts > Saved login details use a dismissible dialog and full-page expansion preserves the selected tab",
+      "outcome": "expected",
+      "expectedStatus": "passed",
+      "attempts": [
+        {
+          "status": "passed",
+          "errors": []
+        }
+      ],
+      "annotations": []
+    }
+  ]
+}

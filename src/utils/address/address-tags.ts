@@ -15,11 +15,7 @@ export function addressTagsList(account: Address | null | undefined): AddressTag
 }
 
 /**
- * Both tag schemas on one account as name+color pairs, de-duplicated by
- * LOWER-CASED name (one address counts once per tag).
- *
- * `tags[]` first, then the legacy `tag`/`tagColor` mirror - which normally repeats
- * `tags[0]`, so the de-dupe is what stops one address being counted twice.
+ * An account's tags as name+color pairs, de-duplicated by lower-cased name.
  */
 function tagEntriesOf(account: Address | null | undefined): AddressTagEntry[] {
   if (!account) return [];
@@ -34,7 +30,6 @@ function tagEntriesOf(account: Address | null | undefined): AddressTagEntry[] {
     entries.push({ name: trimmed, color: color || DEFAULT_TAG_COLOR });
   };
   for (const entry of addressTagsList(account)) push(entry.name, entry.color);
-  push(account.tag, account.tagColor);
   return entries;
 }
 
@@ -44,11 +39,13 @@ function tagEntriesOf(account: Address | null | undefined): AddressTagEntry[] {
  *
  * One spelling per tag, because the tag dialog lists these as separate chips: a
  * case-sensitive `Set` shows `Banking` and `banking` as two different tags, which
- * reads as the same tag printed twice. Both schemas are read - `tags[]` and the
- * legacy single `tag` (which mirrors `tags[0]`, so the union cannot double-add).
+ * reads as the same tag printed twice.
  */
-export function existingTagNames(addresses: readonly Address[]): string[] {
-  const byLower = new Map<string, string>();
+export function existingTagNames(
+  addresses: readonly Address[],
+  registered: readonly { tag: string }[] = []
+): string[] {
+  const byLower = new Map(registered.map(({ tag }) => [tag.toLowerCase(), tag]));
   for (const account of addresses) {
     for (const name of tagNamesOf(account)) {
       const lower = name.toLowerCase();
@@ -131,9 +128,13 @@ function winningColor(tally: ColorTally): string {
   return winner;
 }
 
-export function buildTagColors(addresses: readonly Address[]): Record<string, string> {
+export function buildTagColors(
+  addresses: readonly Address[],
+  registered: readonly { tag: string; color: string }[] = []
+): Record<string, string> {
   const result = Object.create(null) as Record<string, string>;
   for (const [key, tally] of tagColorTallies(addresses)) result[key] = winningColor(tally);
+  for (const { tag, color } of registered) result[tag.toLowerCase()] = color;
   return result;
 }
 
@@ -163,12 +164,10 @@ export type CaseVariantTag = {
   spellings: TagSpelling[];
 };
 
-/** Every spelling written on one account, both schemas, WITHOUT case de-dupe. */
+/** Every spelling written on one account, without case de-dupe. */
 function tagSpellingsOn(account: Address | null | undefined): string[] {
   if (!account) return [];
   const names = addressTagsList(account).map((entry) => entry.name);
-  const legacy = account.tag?.trim();
-  if (legacy) names.push(legacy);
   return names;
 }
 
@@ -259,23 +258,18 @@ export function caseVariantTags(
  *   without it, each address keeps the color it already had.
  * - An address that somehow holds two casings of the same tag ends with ONE
  *   entry: the whole point of the merge is that a tag is one tag.
- * - The legacy `tag`/`tagColor` mirror follows `tags[0]`, exactly as
- *   `applyTagToAddresses` / `addressWithTags` in the Organize view write it, so
- *   both schemas stay in step.
- *
  * Unaffected addresses come back as the SAME object, so a caller can tell whether
  * anything needs persisting at all:
  * `next.some((account, i) => account !== addresses[i])`.
  */
 /**
- * Rewrite the entries of ONE tag - matched by lower-cased name, in both schemas -
+ * Rewrite the entries of ONE tag - matched by lower-cased name -
  * on every address that carries it.
  *
  * `rewrite` gets that address's `tags[]` and returns the new list:
  * `mergeTagSpellings` collapses the spellings with it, `unifyTagColors` recolors
  * them. Sharing the walk is what keeps the two from disagreeing about which
- * addresses count as carriers, which entries collapse, or how the legacy
- * `tag`/`tagColor` mirror follows `tags[0]`.
+ * addresses count as carriers and which entries collapse.
  *
  * An address nothing changes on comes back as the SAME object, so a caller can tell
  * whether anything needs persisting:
@@ -293,21 +287,15 @@ function rewriteTag(
   return addresses.map((account) => {
     const tags = addressTagsList(account);
     const inList = tags.some((entry) => matches(entry.name));
-    const inLegacy = matches(account.tag);
-    if (!inList && !inLegacy) return account;
+    if (!inList) return account;
 
     const next = rewrite(tags, account);
-    const first = next[0];
     const unchanged =
       next.length === tags.length &&
       next.every(
         (entry, index) => entry.name === tags[index]?.name && entry.color === tags[index]?.color
-      ) &&
-      account.tag === first?.name &&
-      account.tagColor === first?.color;
-    return unchanged
-      ? account
-      : { ...account, tags: next, tag: first?.name, tagColor: first?.color };
+      );
+    return unchanged ? account : { ...account, tags: next };
   });
 }
 
@@ -325,8 +313,7 @@ export function mergeTagSpellings(
   if (!target) return addresses;
   const isVariant = (name: string | undefined): boolean =>
     (name ?? '').trim().toLowerCase() === target.toLowerCase();
-  return rewriteTag(addresses, target, (tags, account) => {
-    const inList = tags.some((entry) => isVariant(entry.name));
+  return rewriteTag(addresses, target, (tags) => {
     const next: AddressTagEntry[] = [];
     let merged = false;
     for (const entry of tags) {
@@ -338,9 +325,6 @@ export function mergeTagSpellings(
       merged = true;
       next.push({ name: target, color: color || entry.color || DEFAULT_TAG_COLOR });
     }
-    // The tag lived only on the legacy `tag` field - append rather than prepend,
-    // so the address's primary tag (tags[0]) is not re-ordered by the merge.
-    if (!inList) next.push({ name: target, color: color || account.tagColor || DEFAULT_TAG_COLOR });
     return next;
   });
 }
@@ -406,11 +390,7 @@ export function unifyTagColors(addresses: Address[], tag: string, color: string)
     (name ?? '').trim().toLowerCase() === target.toLowerCase();
   // No `account` in this rewrite: only the entry's color changes here.
   return rewriteTag(addresses, target, (tags) => {
-    const inList = tags.some((entry) => isSame(entry.name));
     const next = tags.map((entry) => (isSame(entry.name) ? { ...entry, color } : entry));
-    // A tag living only on the legacy field has no `tags[]` entry to recolor, so the
-    // mirror is written with it - the same shape `mergeTagSpellings` produces.
-    if (!inList) next.push({ name: target, color });
     return next;
   });
 }
@@ -507,7 +487,7 @@ export function tagUsageInfo(
   };
 }
 
-/** Both tag schemas on one account, in `tags[]` order, de-duped case-insensitively. */
+/** Tag names in `tags[]` order, de-duplicated case-insensitively. */
 function tagNamesOf(account: Address | null | undefined): string[] {
   return tagEntriesOf(account).map((entry) => entry.name);
 }

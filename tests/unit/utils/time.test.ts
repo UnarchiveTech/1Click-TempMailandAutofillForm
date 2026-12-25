@@ -24,6 +24,13 @@ beforeAll(async () => {
 });
 
 describe('timeAgo', () => {
+  test('long elapsed times use days, weeks, months and years rather than accumulated hours', () => {
+    const now = Date.UTC(2026, 9, 23);
+    expect(formatDurationRemaining(199 * 60 + 31)).toBe('8d 7h');
+    expect(timeAgo(now - 8 * 86400000, now)).toBe('1 week ago');
+    expect(timeAgo(now - 61 * 86400000, now)).toBe('2 months ago');
+    expect(timeAgo(now - 730 * 86400000, now)).toBe('2 years ago');
+  });
   test('returns empty string for falsy timestamp', () => {
     expect(timeAgo(0)).toBe('');
     expect(timeAgo(null as unknown as number)).toBe('');

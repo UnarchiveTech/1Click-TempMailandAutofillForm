@@ -57,14 +57,8 @@ const {
   getOrCreateMasterKey,
   MASTER_KEY_ID,
 } = await import('@/utils/security/crypto.js');
-const {
-  cancelVaultRekey,
-  lockVault,
-  preflightVaultReKey,
-  rotateVaultKey,
-  setupMasterPassword,
-  verifyVaultRekey,
-} = await import('@/utils/storage/vault-lock.js');
+const { cancelVaultRekey, lockVault, preflightVaultReKey, rotateVaultKey, verifyVaultRekey } =
+  await import('@/utils/storage/vault-lock.js');
 
 const VAULT_CONFIG_KEY = 'vault_security_config';
 const BACKUP_KEY = 'vault_security_config_backup';
@@ -99,8 +93,19 @@ async function seedStores() {
 
 async function seedProtectedVault(password: string) {
   await seedStores();
-  const ok = await setupMasterPassword(password);
-  expect(ok).toBe(true);
+  // Rotation must retain access to existing short-password vaults.
+  const keyJson = JSON.stringify(
+    await crypto.subtle.exportKey('jwk', await getOrCreateMasterKey())
+  );
+  const salt = 'b'.repeat(32);
+  localStorage[VAULT_CONFIG_KEY] = {
+    mode: 'password',
+    salt,
+    kdf: ARGON2ID_KDF,
+    encryptedMasterKey: await encryptMasterKeyWithPassword(keyJson, password, salt, ARGON2ID_KDF),
+  };
+  sessionStorage[MASTER_KEY_ID] = keyJson;
+  delete localStorage[MASTER_KEY_ID];
 }
 
 /** Decrypt the CURRENT config's wrapped key with `password`, then the first login. */

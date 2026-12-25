@@ -1,0 +1,38 @@
+[
+  {
+    "source": "public/icons/icon128.png",
+    "artifact": "assets/icons/icon128.png",
+    "bytes": 1870,
+    "sha256": "0f713382a5b0812da973c95f9734745fb347bf30527da8c134bac129f029a08a"
+  },
+  {
+    "source": "public/icons/icon16.png",
+    "artifact": "assets/icons/icon16.png",
+    "bytes": 615,
+    "sha256": "1d80b9c1017e21c125363b1cc467bc04c8c2e8986e7438b10ea88fe78bb10884"
+  },
+  {
+    "source": "public/icons/icon32.png",
+    "artifact": "assets/icons/icon32.png",
+    "bytes": 887,
+    "sha256": "c180f19ac1af8b6d15432c78e6b776eec77085ac6eed24aa1ac857deeee2d173"
+  },
+  {
+    "source": "public/icons/icon48.png",
+    "artifact": "assets/icons/icon48.png",
+    "bytes": 1403,
+    "sha256": "b4c8958ed9d49abf6af6516b95bc984ea5b18a00d73ceac9f2f5d549b1b8f3ed"
+  },
+  {
+    "source": "public/icons/icon64.png",
+    "artifact": "assets/icons/icon64.png",
+    "bytes": 1413,
+    "sha256": "45cc7215a1b7a3ca3edfd44a2992d6ee6a2439be3e5a1b3c54b875d1b3ffbaf5"
+  },
+  {
+    "source": "public/welcome-icon.webp",
+    "artifact": "assets/welcome-icon.webp",
+    "bytes": 21398,
+    "sha256": "dd8878c947b40e773dafaadd44700a6ebd51d6c389d35a60f6eb74eeabfe1805"
+  }
+]

@@ -3,10 +3,7 @@ import { t } from '@/utils/i18n/i18n-utils.js';
 import { logError } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
 import { getAddresses, setAddresses } from '@/utils/storage/storage-keys.js';
-import {
-  captureStorageSnapshot,
-  restoreStorageSnapshot,
-} from '@/utils/storage/storage-snapshot.js';
+import { restoreStorageSnapshot } from '@/utils/storage/storage-snapshot.js';
 import type { Address } from '@/utils/types.js';
 import type { ConfirmDialogOptions } from '@/utils/ui/shared-ui.js';
 import { canUnarchive } from './address-management.js';
@@ -55,6 +52,7 @@ export async function archiveSelected(
   try {
     const selectedIds = new Set(state.selectedAddresses);
     let archivedAddresses: Address[] = [];
+    let revision = '';
     await withAddressLock(async () => {
       const addresses = await getAddresses();
       archivedAddresses = addresses.filter((i: Address) => selectedIds.has(i.id));
@@ -71,6 +69,7 @@ export async function archiveSelected(
             }
           : i
       );
+      revision = await markAddressMutation();
       await setAddresses(updated);
     });
 
@@ -82,9 +81,6 @@ export async function archiveSelected(
 
     await setters.loadAddresses();
     const archivedCount = archivedAddresses.length;
-    // The archive landed: an undo offered before it (e.g. a delete undo whose
-    // snapshot still holds these inboxes as active) is stale from here on.
-    const revision = await markAddressMutation();
     setters.setSelectedAddresses(new Set());
     setters.setShowToast(
       await t(
@@ -129,7 +125,8 @@ export async function archiveSelected(
             },
           ])
         );
-        await withAddressLock(async () => {
+        const restoredCurrent = await withAddressLock(async () => {
+          if (!(await isUndoCurrent(revision))) return false;
           const currentAddresses = await getAddresses();
           const restored = currentAddresses.map((i: Address) => {
             if (!previousStatuses.has(i.id)) return i;
@@ -150,8 +147,14 @@ export async function archiveSelected(
             else address.autoExtend = priorAutoExtend;
             return address;
           });
+          await markAddressMutation();
           await setAddresses(restored);
+          return true;
         });
+        if (!restoredCurrent) {
+          setters.setShowToast(await t('toasts.undoSuperseded'), 'warning');
+          return;
+        }
         await setters.loadAddresses();
         setters.setShowToast(await t('toasts.archiveUndone'));
       }
@@ -199,6 +202,7 @@ export async function unarchiveSelected(
       const updated = addresses.map((i) =>
         canUnarchiveIds.has(i.id) ? { ...i, accountStatus: 'active' as const } : i
       );
+      await markAddressMutation();
       await setAddresses(updated);
       actualUnarchivedCount = canUnarchiveIds.size;
     });
@@ -226,7 +230,6 @@ export async function unarchiveSelected(
 
     if (actualUnarchivedCount > 0) {
       await setters.loadAddresses();
-      await markAddressMutation();
       setters.setSelectedAddresses(new Set());
       setters.setShowToast(
         await t(
@@ -268,7 +271,6 @@ export async function deleteSelected(
     confirmMsg,
     async () => {
       try {
-        const storageSnapshot = await captureStorageSnapshot(ext);
         // Transactional delete: attempt every selected id, collect per-id
         // results so a mid-loop failure doesn't leave a half-deleted state with
         // no undo path for the ones that actually succeeded.
@@ -280,7 +282,14 @@ export async function deleteSelected(
           type: 'deleteAddresses',
           addressIds: [...state.selectedAddresses],
           preserveEmails: false,
-        })) as { results?: Array<{ addressId?: string; success?: boolean }> } | undefined;
+          captureUndo: true,
+        })) as
+          | {
+              results?: Array<{ addressId?: string; success?: boolean }>;
+              undoRevision?: string;
+              undoSnapshot?: import('@/utils/storage/storage-snapshot.js').StorageSnapshot;
+            }
+          | undefined;
         const succeededIds = Array.isArray(result?.results)
           ? result.results
               .filter((r) => r?.success && typeof r.addressId === 'string')
@@ -288,7 +297,8 @@ export async function deleteSelected(
           : [];
         const failedCount = totalCount - succeededIds.length;
         // Only the addresses actually deleted server-side are eligible for undo.
-        const deletedAddresses = (storageSnapshot.addresses || []).filter((record) =>
+        const storageSnapshot = result?.undoSnapshot;
+        const deletedAddresses = (storageSnapshot?.addresses || []).filter((record) =>
           succeededIds.includes(record.id)
         );
         await setters.loadAddresses();
@@ -297,9 +307,8 @@ export async function deleteSelected(
           setters.setShowToast(await t('toasts.deleteFailed'), 'error');
           return;
         }
-        // The delete landed, so this undo describes the newest lifecycle state -
-        // and every undo offered before it stops being able to overwrite it.
-        const revision = await markAddressMutation();
+        // This revision was published by the background under the address lock.
+        const revision = typeof result?.undoRevision === 'string' ? result.undoRevision : '';
         setters.setShowToast(
           await t(
             pluralKey(
@@ -316,11 +325,14 @@ export async function deleteSelected(
             // A newer delete / archive / restore landed while this toast was on
             // screen: this undo restores a pre-delete snapshot of the mailbox
             // surface, so running it would walk that newer work back.
-            if (!(await isUndoCurrent(revision))) {
+            if (!storageSnapshot || !(await isUndoCurrent(revision))) {
               setters.setShowToast(await t('toasts.undoSuperseded'), 'warning');
               return;
             }
-            await restoreStorageSnapshot(ext, storageSnapshot, deletedAddresses);
+            if (!(await restoreStorageSnapshot(ext, storageSnapshot, deletedAddresses, revision))) {
+              setters.setShowToast(await t('toasts.undoSuperseded'), 'warning');
+              return;
+            }
             await setters.loadAddresses();
             setters.setShowToast(await t('toasts.deleteUndone'));
           }
@@ -339,7 +351,7 @@ export async function deleteSelected(
         setters.setShowToast(await t('toasts.deleteFailed'), 'error');
       }
     },
-    { destructive: true }
+    { destructive: true, dependencyAddressIds: [...state.selectedAddresses] }
   );
 }
 

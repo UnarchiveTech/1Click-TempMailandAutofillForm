@@ -1,6 +1,24 @@
 {
+  "mailActions": {
+    "renewNow": "ต่ออายุทันที",
+    "extendNow": "ขยายเวลาทันที",
+    "openInbox": "เปิดกล่องจดหมาย"
+  },
   "automation": {
+    "fleetStopToast": "ถึงขีดจำกัดจำนวนที่อยู่แล้ว กฎหยุดทำงานแล้ว",
+    "quotaProtection": "การป้องกันเมื่อโควตาผู้ให้บริการต่ำ",
+    "quotaAlert": "โควตาที่เหลือของ {address} คือ {remaining} หยุดแจ้งเตือนอีเมลใหม่ชั่วคราวแล้ว",
+    "inactiveInboxNotice": "ไม่มีอีเมลถึง {address} ในช่วงที่ไม่มีกิจกรรมตามที่กำหนด",
+    "ruleStoppedBudget": "หยุดเมื่อถึงขีดจำกัดการทำงานอัตโนมัติ",
+    "summaryTitle": "สรุประบบอัตโนมัติ",
+    "summaryMessage": "{name} · ตรงกัน {count}",
+    "switchProvider": "เปลี่ยนผู้ให้บริการเริ่มต้น",
+    "ruleTriggerOtpDetected": "ตรวจพบรหัสยืนยัน",
+    "runActionsFailed": "การดำเนินการที่ล้มเหลว",
     "ruleLimit": "บันทึกได้สูงสุด 40 กฎต่อแท็บ ลบกฎก่อนเพิ่มกฎใหม่"
+  },
+  "backup": {
+    "vaultLockedWarning": "ตู้นิรภัยถูกล็อก ปลดล็อกหรือเปิดใช้ “ไม่รวมข้อมูลลับ” ก่อนส่งออกข้อมูลที่ได้รับการป้องกัน"
   },
   "common": {
     "cancel": "ยกเลิก",
@@ -106,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · พบฟอร์มสมัคร - เปิดป๊อปอัพหรือเติมหน้านี้อัตโนมัติ",
-    "tempMailAndAutofill": "1Click: อีเมลชั่วคราว & กรอกฟอร์มอัตโนมัติ",
+    "tempMailAndAutofill": "1Click อีเมลชั่วคราวและกรอกฟอร์มอัตโนมัติ",
     "contentReloadRequired": "โหลดหน้านี้ใหม่เพื่อเชื่อมต่อ 1Click อีกครั้ง"
   },
   "omnibox": {
@@ -289,5 +307,8 @@
     "today": "วันนี้",
     "yesterday": "เมื่อวาน",
     "never": "ไม่เคย"
+  },
+  "toasts": {
+    "operationFailed": "การดำเนินการล้มเหลว"
   }
 }

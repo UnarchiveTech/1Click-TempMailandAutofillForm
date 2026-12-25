@@ -44,6 +44,17 @@ export function isLive(a: AddressLike | null | undefined, now = Date.now()): boo
   return true;
 }
 
+export function pickInitialAddress<T extends AddressLike & { id: string }>(
+  addresses: readonly T[],
+  activeId: unknown
+): T | undefined {
+  return (
+    addresses.find(({ id }) => id === activeId) ??
+    addresses.find((address) => isLive(address)) ??
+    addresses[0]
+  );
+}
+
 export function isExpiredNotArchived(a: AddressLike | null | undefined, now = Date.now()): boolean {
   return !isDeleted(a) && !isArchived(a) && isTimeExpired(a, now);
 }

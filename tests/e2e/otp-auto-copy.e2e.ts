@@ -15,12 +15,15 @@
  */
 
 import { expect, test } from './fixtures';
+import { extensionUrl } from './preview-harness';
 
 const GITHUB_OTP = '482901'; // DEMO_SENDERS[0] - security@github.com
 
 test.describe('Per-site OTP auto-copy', () => {
+  test.use({ legacyDemo: true });
   test('copies an OTP from a listed domain to the clipboard and shows a value-free toast', async ({
     extensionPage,
+    extensionId,
   }) => {
     // 1. Opt in github.com for auto-copy and reset the demo receive index so
     //    the next simulated mail is the GitHub OTP (482901).
@@ -37,11 +40,7 @@ test.describe('Per-site OTP auto-copy', () => {
     //    popup can copy + read the clipboard without extra grants. Nothing to
     //    do here - proceed to the delivery.
 
-    // 3. More → Settings → Simulate new mail (demo mode only). Keyboard
-    //    activation avoids toggling the hover-open menu closed on click.
-    await extensionPage.getByRole('button', { name: 'More' }).press('Enter');
-    await extensionPage.getByRole('menuitem', { name: 'Settings' }).click();
-    await extensionPage.waitForTimeout(400);
+    await extensionPage.goto(extensionUrl(extensionId, 'app.html?view=settings'));
     const simulateBtn = extensionPage.getByRole('button', { name: /Simulate new mail/i });
     await expect(simulateBtn).toBeVisible();
     await simulateBtn.click();
@@ -62,7 +61,10 @@ test.describe('Per-site OTP auto-copy', () => {
     await expect(toast).not.toContainText(GITHUB_OTP);
   });
 
-  test('does NOT auto-copy when the sender domain is not listed', async ({ extensionPage }) => {
+  test('does NOT auto-copy when the sender domain is not listed', async ({
+    extensionPage,
+    extensionId,
+  }) => {
     // Only apple.com is listed; the first simulated mail (GitHub) must not copy.
     await extensionPage.evaluate(
       () =>
@@ -76,11 +78,11 @@ test.describe('Per-site OTP auto-copy', () => {
     await extensionPage.bringToFront();
     await extensionPage.evaluate(() => navigator.clipboard.writeText(''));
 
-    await extensionPage.getByRole('button', { name: 'More' }).press('Enter');
-    await extensionPage.getByRole('menuitem', { name: 'Settings' }).click();
-    await extensionPage.waitForTimeout(400);
+    await extensionPage.goto(extensionUrl(extensionId, 'app.html?view=settings'));
     await extensionPage.getByRole('button', { name: /Simulate new mail/i }).click();
-    await extensionPage.waitForTimeout(1_500); // let any (wrong) copy settle
+    await expect(
+      extensionPage.getByText('Demo message received', { exact: true }).last()
+    ).toBeVisible();
 
     await extensionPage.bringToFront();
     const clip = await extensionPage.evaluate(() => navigator.clipboard.readText().catch(() => ''));

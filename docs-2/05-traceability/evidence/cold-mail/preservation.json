@@ -1,0 +1,22 @@
+{
+  "unchanged": 1763,
+  "changed": [
+    "docs-2/04-engineering/Mailbox-Reuse-and-Poll-Deltas.md",
+    "docs-2/04-engineering/Verified-Mailbox-Performance-Costs.md",
+    "docs-2/05-traceability/Documentation-Gaps.md",
+    "docs-2/SPEC-INDEX.md",
+    "src/ui/blocks/layout/AppShell.svelte",
+    "src/utils/email/sanitize-html.ts",
+    "src/utils/otp/email-code-evidence.ts",
+    "tests/e2e/lazy-shell.e2e.ts",
+    "tests/unit/utils/email-code-evidence.test.ts",
+    "tests/unit/utils/sanitize-html.test.ts"
+  ],
+  "missing": [],
+  "stagedPreserved": true,
+  "previousClassificationStampPreserved": true,
+  "previousHtmlSettingsRevisionPreserved": true,
+  "routePropsPreserved": true,
+  "linkCount": 4221,
+  "badLinks": []
+}

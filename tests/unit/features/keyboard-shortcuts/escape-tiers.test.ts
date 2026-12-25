@@ -155,6 +155,12 @@ describe('Escape tiers', () => {
     expect(escapeWith({ currentView: 'settings' })).toEqual(['setCurrentView:mailbox']);
     expect(escapeWith({ currentView: 'mailbox' })).toEqual([]);
   });
+
+  test('an Autofill tab returns to its area, and the area returns to the mailbox', () => {
+    expect(escapeWith({ currentView: 'identities' })).toEqual(['setCurrentView:autofill']);
+    expect(escapeWith({ currentView: 'loginInfo' })).toEqual(['setCurrentView:autofill']);
+    expect(escapeWith({ currentView: 'autofill' })).toEqual(['setCurrentView:mailbox']);
+  });
 });
 
 describe('legacy keybinding validation', () => {
@@ -187,6 +193,31 @@ describe('legacy keybinding validation', () => {
 });
 
 describe('clipboard shortcuts', () => {
+  test('native copy preserves selected message text', () => {
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { getSelection: () => ({ toString: () => 'selected message' }) },
+    });
+    try {
+      const { calls, callbacks } = makeCallbacks();
+      let prevented = false;
+      const event = {
+        ...pressEscape(),
+        key: 'c',
+        ctrlKey: true,
+        preventDefault: () => {
+          prevented = true;
+        },
+      } as KeyboardEvent;
+      handleKeydown(event, makeState(), callbacks, DEFAULT_KEYBINDINGS);
+      expect(calls).toEqual([]);
+      expect(prevented).toBe(false);
+    } finally {
+      if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+      else Reflect.deleteProperty(globalThis, 'window');
+    }
+  });
   for (const key of ['c', 'o']) {
     test(`Ctrl+${key} is suppressed while a blocking modal is open`, () => {
       const { calls, callbacks } = makeCallbacks();

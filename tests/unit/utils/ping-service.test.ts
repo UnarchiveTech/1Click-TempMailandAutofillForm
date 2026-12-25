@@ -35,6 +35,20 @@ describe('ping-service', () => {
     global.fetch = originalFetch;
   });
 
+  test('rejects redirects on every probe attempt', async () => {
+    __pingCacheForTests().clear();
+    const fetchMock = mock(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.redirect === 'error') throw new TypeError('Redirect rejected');
+      return new Response(null, { status: 200 });
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const provider = { id: 'redirect-test', apiUrl: 'https://api.test.com' } as ProviderConfig;
+    const result = await pingProviderInstances(provider, []);
+    expect(result.get('redirect-test')).toBe('timeout');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    for (const [, options] of fetchMock.mock.calls) expect(options?.redirect).toBe('error');
+  });
+
   test('pingProviderInstances pings provider API URL when instances list is empty and URL is valid', async () => {
     const provider: ProviderConfig = {
       id: 'test-provider',

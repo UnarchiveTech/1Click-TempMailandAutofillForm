@@ -108,13 +108,13 @@ describe('replacement constraints', () => {
     expect(candidate).not.toBe('a');
     expect(candidate).toMatch(/^[a-z]$/);
   });
-  test('unsatisfiable lengths and complex patterns fall back to manual editing', () => {
+  test('incompatible length and pattern constraints fall back to manual editing', () => {
     field().minLength = 12;
     field().maxLength = 3;
     expect(proposeUsername(field(), 'alice', new Set())).toBeNull();
     field().minLength = 3;
     field().maxLength = 3;
-    field().pattern = 'XYZ';
+    field().pattern = 'XYZXYZ';
     expect(proposeUsername(field(), 'alice', new Set())).toBeNull();
   });
   test('ignores stale custom server validity when validating a new candidate', () => {

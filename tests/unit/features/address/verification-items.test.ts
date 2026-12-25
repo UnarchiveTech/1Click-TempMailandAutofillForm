@@ -54,3 +54,53 @@ describe('collectVerificationMagicLinks', () => {
     expect(result.map((link) => link.url)).toEqual(['https://example.com/live']);
   });
 });
+
+test('shared label recovery skips headline-only links and keeps a later concise CTA', () => {
+  const url = 'https://example.com/verify?token=abcdefghijklmnopqrstuvwxyz';
+  const other = 'https://example.com/confirm?token=abcdefghijklmnopqrstuvwxyz';
+  const links = [
+    { url, score: 8 },
+    { url: other, score: 8 },
+  ];
+  const message = {
+    id: 'mail',
+    received_at: Date.now(),
+    body_html: `<a href="${url}">Read all about our new product today</a>
+      <a href="${other}">An article about account verification tips</a>
+      <a href="${url}">Verify email</a>`,
+  };
+  const result = collectVerificationMagicLinks([{ ...message, magicLinks: links }]);
+  expect(result.map(({ url, label }) => ({ url, label }))).toEqual([
+    { url, label: 'Verify email' },
+  ]);
+  const newer = {
+    ...message,
+    id: 'newer',
+    received_at: Math.floor(message.received_at / 1000) + 1,
+  };
+  const repeated = collectVerificationMagicLinks([
+    { ...message, magicLinks: links },
+    { ...newer, magicLinks: links },
+  ]);
+  expect(repeated[0]?.email.id).toBe('newer');
+});
+
+test('recovers original labels for percent-encoded stored URLs without changing their tokens', () => {
+  const url = 'https://example.com/verify?token=a%252Fb';
+  const other = 'https://example.com/confirm?token=c%252Fd';
+  const result = collectVerificationMagicLinks([
+    {
+      id: 'encoded',
+      received_at: Date.now(),
+      body_html: `<a href="${url}">An article about account verification tips</a>
+      <a href="${other}">Confirm email</a>`,
+      magicLinks: [
+        { url, label: 'Sign in', score: 10 },
+        { url: other, label: 'Sign in', score: 9 },
+      ],
+    },
+  ]);
+  expect(result.map(({ url, label }) => ({ url, label }))).toEqual([
+    { url: other, label: 'Confirm email' },
+  ]);
+});

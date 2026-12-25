@@ -140,6 +140,7 @@ export interface AutofillPlan {
   identityId: string | null;
   identityReason: IdentityRouteResult['reason'];
   useReplay: boolean;
+  preferNewAddress?: boolean;
   mode: 'replay' | 'generate';
 }
 

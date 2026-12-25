@@ -49,17 +49,23 @@ const fakeBrowser = {
         if (!deleteShouldSucceed) {
           return { results: ids.map((addressId) => ({ addressId, success: false })) };
         }
+        const undoSnapshot = await captureStorageSnapshot(fakeBrowser as never);
         store.addresses = ((store.addresses as Address[]) || []).filter(
           (record) => !ids.includes(record.id)
         );
-        return { results: ids.map((addressId) => ({ addressId, success: true })) };
+        return {
+          results: ids.map((addressId) => ({ addressId, success: true })),
+          undoRevision: await markAddressMutation(),
+          undoSnapshot,
+        };
       }
       if (message?.type === 'deleteAddress') {
         if (!deleteShouldSucceed) return { success: false };
+        const undoSnapshot = await captureStorageSnapshot(fakeBrowser as never);
         store.addresses = ((store.addresses as Address[]) || []).filter(
           (record) => record.id !== message.addressId
         );
-        return { success: true };
+        return { success: true, undoRevision: await markAddressMutation(), undoSnapshot };
       }
       return { success: true };
     },
@@ -73,6 +79,7 @@ const { archiveSelected, deleteSelected } = await import(
   '@/features/address/address-bulk-actions.js'
 );
 const { removeAddress } = await import('@/features/address/address-management.js');
+const { captureStorageSnapshot } = await import('@/utils/storage/storage-snapshot.js');
 const { __resetUndoGenerationForTests, isUndoCurrent, markAddressMutation } = await import(
   '@/features/address/undo-generation.js'
 );
@@ -163,6 +170,39 @@ describe('undo generation guard', () => {
 });
 
 describe('bulk delete-undo', () => {
+  test('an older archive cannot publish its revision after a newer delete', async () => {
+    store.addresses = [record('a1', 'one@x.com'), record('a2', 'two@x.com')];
+    let release!: () => void;
+    let entered!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const loading = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const archive = makeSetters(() => {});
+    archive.setters.loadAddresses = async () => {
+      entered();
+      await blocked;
+    };
+    const archiveTask = archiveSelected(
+      fakeBrowser as never,
+      { selectedAddresses: new Set(['a1']) } as never,
+      archive.setters as never
+    );
+    await loading;
+    const deletion = await fakeBrowser.runtime.sendMessage({
+      type: 'deleteAddress',
+      addressId: 'a2',
+    });
+    const deletionRevision = deletion.undoRevision;
+    release();
+    await archiveTask;
+    expect(await isUndoCurrent(deletionRevision ?? '')).toBe(true);
+    await archive.toasts.find((toast) => toast.undo)?.undo?.();
+    expect(lastToast(archive.toasts)?.message).toBe(SUPERSEDED);
+  });
+
   test('a fresh undo still restores the deleted inbox', async () => {
     store.addresses = [record('a1', 'one@x.com'), record('a2', 'two@x.com')];
     const { setters, toasts, runConfirm } = makeSetters(() => {});

@@ -74,6 +74,12 @@ function termFor(locale: string, canonicalKey: string): string {
 // ─── 1. The live dictionaries pass ───────────────────────────────────────────
 
 describe('the shipped dictionaries pass the gate', () => {
+  test('Arabic mailbox navigation and page heading share the canonical name', () => {
+    expect(termFor('ar', 'nav.mailbox')).toBe(termFor('ar', 'inbox.title'));
+    expect(
+      TERMINOLOGY_GROUPS.find((group) => group.name === 'mailbox destination')?.canonical
+    ).toBe('inbox.title');
+  });
   test('every locale renders each curated concept with a single term', () => {
     expect(findDrift(flatByLocale)).toEqual([]);
   });

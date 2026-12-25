@@ -20,6 +20,10 @@ mock.module('@/utils/ui/toastStore.js', () => ({
   toastStore: { error: (message: string) => failures.push(message) },
 }));
 mock.module('@/utils/logger.js', () => ({ logError: () => {} }));
+mock.module('@/features/address/post-unsubscribe.js', () => ({
+  beginUnsubscribeReview: async () => null,
+  cancelUnopenedUnsubscribeReview: async () => {},
+}));
 afterAll(() => mock.restore());
 addMessages('en', en);
 init({ fallbackLocale: 'en', initialLocale: 'en' });
@@ -49,6 +53,7 @@ test('the native button opens the sender destination and does not claim remote s
   expect(button?.textContent?.trim()).toBe('Unsubscribe');
   button?.click();
   await Promise.resolve();
+  await Promise.resolve();
   expect(opened).toEqual(['https://sender.test/leave']);
   expect(target.textContent).not.toContain('Unsubscribed');
 });
@@ -56,6 +61,7 @@ test('navigation failure is visible', async () => {
   rejectOpen = true;
   const target = await render('<a href="https://sender.test/leave">Unsubscribe</a>');
   target.querySelector<HTMLButtonElement>('button')?.click();
+  await Promise.resolve();
   await Promise.resolve();
   expect(failures).toEqual(['Operation failed']);
 });

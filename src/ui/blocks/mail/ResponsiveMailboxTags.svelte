@@ -2,12 +2,7 @@
 import { onMount, tick } from 'svelte';
 import { locale, t } from 'svelte-i18n';
 import TagPill from '@/ui/components/primitives/TagPill.svelte';
-import {
-  addressTagsList,
-  DEFAULT_TAG_COLOR,
-  tagColorFor,
-  tagUsageInfo,
-} from '@/utils/address/address-tags.js';
+import { addressTagsList, tagColorFor, tagUsageInfo } from '@/utils/address/address-tags.js';
 import type { Address } from '@/utils/types.js';
 import { fitTagPillCount } from '@/utils/ui/tag-pill-fit.js';
 
@@ -25,9 +20,6 @@ let {
 
 const tags = $derived.by(() => {
   const entries = addressTagsList(account);
-  if (entries.length === 0 && account.tag) {
-    entries.push({ name: account.tag, color: account.tagColor || DEFAULT_TAG_COLOR });
-  }
   const seen = new Set<string>();
   return entries.filter((entry) => {
     const key = entry.name.toLowerCase();

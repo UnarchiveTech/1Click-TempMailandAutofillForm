@@ -1,9 +1,10 @@
-import { expect, test } from './fixtures';
+import { dismissFirstRunTour, expect, test } from './fixtures';
 
 test('ordinary links open and media links stay separate from attachments', async ({
   extensionPage: page,
   context,
 }, info) => {
+  await dismissFirstRunTour(page);
   await page.setViewportSize({ width: 360, height: 600 });
   await page.evaluate(async () => {
     await chrome.storage.local.set({
@@ -30,7 +31,16 @@ test('ordinary links open and media links stay separate from attachments', async
   await page.reload();
   await page.locator('#email-button-links-fixture').click();
   const header = page.locator('[data-message-header]');
-  await header.getByRole('button', { name: 'Links in this email (1)', exact: true }).click();
+  const links = header.getByRole('button', { name: 'Links in this email (1)', exact: true });
+  await expect(links).toContainText('Links');
+  await expect(header.getByRole('button', { name: 'Attachments', exact: true })).toBeVisible();
+  const pillSizes = await header
+    .locator('.message-pills > *')
+    .evaluateAll((pills) =>
+      pills.map((pill) => [pill.getBoundingClientRect().height, getComputedStyle(pill).fontSize])
+    );
+  expect(pillSizes).toEqual(pillSizes.map(() => [24, '11px']));
+  await links.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('[data-email-link]')).toHaveCount(1);
   await expect(dialog).toContainText('Account');
@@ -43,8 +53,8 @@ test('ordinary links open and media links stay separate from attachments', async
   await expect(destination).toHaveURL('https://api.guerrillamail.com/__e2e__/ordinary');
   await destination.close();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await header.getByRole('button', { name: 'Media links', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveAccessibleName('Media links');
+  await header.getByRole('button', { name: 'Media', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Media (1)');
   await expect(page.getByRole('dialog').locator('[data-email-link]')).toHaveCount(1);
   await expect(page.getByRole('dialog')).toContainText('/photo.png');
   await expect(page.getByRole('dialog')).not.toContainText('receipt.pdf');
@@ -56,7 +66,9 @@ test('site choices enforce permanent, tab-only and denied access; renewal is a f
   context,
 }, info) => {
   page.on('pageerror', (error) => console.error('Consent fixture page error:', error.message));
-  await page.setViewportSize({ width: 360, height: 640 });
+  // Several permission transitions and document reloads share this scenario.
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 360, height: 600 });
   const website = await context.newPage();
   const url = 'https://api.guerrillamail.com/__e2e__/consent';
   await website.route('https://api.guerrillamail.com/__e2e__/**', (route) =>
@@ -83,18 +95,12 @@ test('site choices enforce permanent, tab-only and denied access; renewal is a f
   await page.reload();
   if (await page.getByText('Error details', { exact: true }).isVisible()) {
     await page.getByText('Error details', { exact: true }).click();
-    throw new Error(await page.locator('#app').innerText());
+    throw new Error((await page.locator('#app').textContent()) || 'Application error');
   }
   const accessTab = page
     .locator('[data-strip-dock]')
     .getByRole('tab', { name: 'Site access', exact: true });
-  await expect(accessTab)
-    .toBeVisible({ timeout: 5000 })
-    .catch(async () => {
-      const details = page.getByText('Error details', { exact: true });
-      if (await details.isVisible()) await details.click();
-      throw new Error(await page.locator('body').innerText());
-    });
+  await expect(accessTab).toBeVisible();
   await accessTab.click();
   const strip = page.locator('.bottom-strip-webmcp');
   const tabId = await page.evaluate(

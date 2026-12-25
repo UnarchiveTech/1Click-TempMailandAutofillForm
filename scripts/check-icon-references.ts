@@ -104,6 +104,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import ts from 'typescript';
 import { isUntypedType, normalizeType, vocabularyById } from './shared-vocabularies';
 import { collectAbsoluteFiles, REPO_ROOT } from './source-files';
 import { analyzeSource, stripComments } from './source-lexer';
@@ -258,13 +259,28 @@ function nameExpressions(text: string): Array<{ expression: string; line: number
  */
 function identifiersIn(expression: string): string[] {
   const found: string[] = [];
-  for (const match of expression.matchAll(/[A-Za-z_$][A-Za-z0-9_$]*/g)) {
-    const index = match.index ?? 0;
-    const after = index + match[0].length;
-    if (expression[index - 1] === '.' || expression[after] === '.') continue;
-    if (EXPRESSION_KEYWORDS.has(match[0])) continue;
-    found.push(match[0]);
-  }
+  const source = ts.createSourceFile(
+    'icon-expression.ts',
+    `(${expression});`,
+    ts.ScriptTarget.Latest,
+    true
+  );
+  const visit = (node: ts.Node) => {
+    if (ts.isConditionalExpression(node)) {
+      // The condition chooses a value; it is not itself handed to Icon.
+      visit(node.whenTrue);
+      visit(node.whenFalse);
+      return;
+    }
+    if (ts.isIdentifier(node)) {
+      if (!ts.isPropertyAccessExpression(node.parent) && !EXPRESSION_KEYWORDS.has(node.text)) {
+        found.push(node.text);
+      }
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(source, visit);
   return found;
 }
 

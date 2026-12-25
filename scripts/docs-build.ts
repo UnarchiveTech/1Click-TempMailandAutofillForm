@@ -1,11 +1,12 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve } from 'node:path';
+import { siteBasePath } from './site-path';
 
 const ROOT = resolve(import.meta.dir, '..');
 const CONTENT_DIR = join(ROOT, 'docs-site', 'content');
 const PUBLIC_DIR = join(ROOT, 'docs-site', 'public');
 const DIST_DIR = join(ROOT, 'docs-site', 'dist');
-const BASE_PATH = process.env.DOCS_BASE_PATH || '/1click/';
+const BASE_PATH = process.env.DOCS_BASE_PATH || siteBasePath();
 const PRODUCTION_BASE_PATH = '/1click/';
 const PRODUCTION_ORIGIN = 'https://docs.unarchive.tech';
 

@@ -3,10 +3,14 @@ import { onMount } from 'svelte';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import type { View } from '@/features/types/view-types.js';
+import SettingCard from '@/ui/components/composites/SettingCard.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
-import { Btn, Dropdown } from '@/ui/components/primitives';
+import { Btn, Dropdown, InputField } from '@/ui/components/primitives';
 import { CONSTANTS } from '@/utils/constants.js';
+import { type MailCleanupSettings, parseMailCleanupSettings } from '@/utils/email/mail-cleanup.js';
 import { logError } from '@/utils/logger.js';
+import { withLock } from '@/utils/mutex.js';
+import { updateStoredObject } from '@/utils/storage/rmw.js';
 import {
   DEFAULT_MAX_ARCHIVED_INBOXES,
   getArchivedAddressOverflow,
@@ -69,6 +73,34 @@ let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 let maxArchivedAddresses = $state(DEFAULT_MAX_ARCHIVED_INBOXES);
 let overflowAddresses = $state<Address[]>([]);
 let restoringId = $state('');
+let cleanupSettings = $state(parseMailCleanupSettings(undefined));
+let cleanupSaving = $state(false);
+let customRetention = $state(false);
+
+async function loadCleanupSettings() {
+  const data = await browser.storage.local.get('mailCleanupSettings');
+  cleanupSettings = parseMailCleanupSettings(data.mailCleanupSettings);
+}
+
+async function saveCleanupSettings(patch: Partial<MailCleanupSettings>) {
+  if (cleanupSaving) return;
+  cleanupSaving = true;
+  try {
+    cleanupSettings = await withLock('mail_cleanup_settings_lock', () =>
+      updateStoredObject(
+        'mailCleanupSettings',
+        (current) => parseMailCleanupSettings({ ...current, ...patch }),
+        parseMailCleanupSettings
+      )
+    );
+    toastStore.success($t('common.saved'));
+  } catch (error) {
+    logError('Failed to save mail cleanup settings', error);
+    toastStore.error($t('toasts.operationFailed'));
+  } finally {
+    cleanupSaving = false;
+  }
+}
 
 const retentionOptions = [
   { value: 0, labelKey: 'storagePerformance.neverDelete' },
@@ -89,6 +121,7 @@ onMount(() => {
     await updateFaviconCacheCount();
     await loadStorageUsage();
     await loadArchivedAddressSettings();
+    await loadCleanupSettings();
   };
   init().catch((err) => {
     logError('Failed to initialize storage view', undefined, err);
@@ -99,6 +132,8 @@ onMount(() => {
   // (debounced - storage.local.get(null) is not free).
   const onChanged = (_changes: Record<string, { newValue?: unknown }>, area: string) => {
     if (area !== 'local') return;
+    if (_changes.mailCleanupSettings)
+      cleanupSettings = parseMailCleanupSettings(_changes.mailCleanupSettings.newValue);
     if (refreshTimer) clearTimeout(refreshTimer);
     refreshTimer = setTimeout(() => {
       void (async () => {
@@ -361,7 +396,8 @@ $effect(() => {
         <Icon name="mail" class="w-4 h-4 text-md-primary" />
         <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('storagePerformance.emailData')}</span>
       </div>
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 flex items-center justify-between gap-3">
+      <SettingCard variant="row" class="space-y-3">
+        <div class="flex items-center justify-between gap-3">
           <div>
             <div class="text-sm font-medium text-md-on-surface">{$t('settings.emailRetention')}</div>
             <div class="text-xs text-md-on-surface/50">{$t('settings.emailRetentionDescription')}</div>
@@ -371,15 +407,49 @@ $effect(() => {
             variant="secondary"
             size="sm"
             ariaLabel={$t('storagePerformance.selectRetention')}
-            value={emailRetentionDays}
+            value={customRetention || !retentionOptions.some((option) => option.value === emailRetentionDays) ? 'custom' : emailRetentionDays}
             placeholder={$t('storagePerformance.days30')}
             onchange={(v) => {
+              customRetention = v === 'custom';
+              if (customRetention) return;
               onSetEmailRetentionDays?.(Number(v));
               onSaveSettings();
             }}
-            options={retentionOptions.map((o) => ({ value: o.value, label: $t(o.labelKey) }))}
+            options={[...retentionOptions.map((o) => ({ value: o.value, label: $t(o.labelKey) })), { value: 'custom', label: $t('storagePerformance.customRetention') }]}
           />
       </div>
+    {#if customRetention || !retentionOptions.some((option) => option.value === emailRetentionDays)}
+      <InputField type="number" min={0} max={365} step={1} value={emailRetentionDays} label={$t('storagePerformance.cleanupAgeDays')}
+        onblur={(event) => {
+          const days = Number(event.currentTarget.value);
+          if (event.currentTarget.value.trim() && Number.isInteger(days) && days >= 0 && days <= 365) {
+            onSetEmailRetentionDays?.(days);
+            onSaveSettings();
+          } else event.currentTarget.value = String(emailRetentionDays);
+        }} />
+    {/if}
+    <div class="space-y-3">
+      <label class="block ui-label" for="mail-cleanup-action">{$t('storagePerformance.cleanupAction')}</label>
+      <Dropdown id="mail-cleanup-action" ariaLabel={$t('storagePerformance.cleanupAction')} value={cleanupSettings.action} disabled={cleanupSaving}
+        options={[
+          { value: 'bin', label: $t('storagePerformance.cleanupBin') },
+          { value: 'archive', label: $t('storagePerformance.cleanupArchive') },
+          { value: 'delete', label: $t('storagePerformance.cleanupDelete') },
+        ]}
+        onchange={(action) => void saveCleanupSettings({ action: action === 'archive' || action === 'delete' ? action : 'bin' })} />
+      <p class="ui-support text-md-on-surface-variant">{$t('storagePerformance.cleanupHint')}</p>
+      {#if cleanupSettings.action === 'delete'}<p class="ui-support text-md-error">{$t('storagePerformance.cleanupDeleteWarning')}</p>{/if}
+      <InputField type="number" min={0} max={3650} step={1} disabled={cleanupSaving} value={cleanupSettings.binDays}
+        label={$t('storagePerformance.binRetentionDays')}
+        onblur={(event) => {
+          const days = Number(event.currentTarget.value);
+          if (event.currentTarget.value.trim() && Number.isInteger(days) && days >= 0 && days <= 3650)
+            void saveCleanupSettings({ binDays: days });
+          else event.currentTarget.value = String(cleanupSettings.binDays);
+        }} />
+      <p class="ui-support text-md-on-surface-variant">{$t('storagePerformance.binRetentionHint')}</p>
+    </div>
+      </SettingCard>
     </section>
 
     <!-- Archived mailboxes: cap + recoverable overflow records -->

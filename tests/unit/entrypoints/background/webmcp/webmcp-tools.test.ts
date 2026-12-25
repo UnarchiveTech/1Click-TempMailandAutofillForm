@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Address, Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -169,6 +170,12 @@ function makeEmail(
 function seedActiveAddress(record = makeAddress()) {
   store.addresses = [record];
   store.activeAddressId = record.id;
+  // Explicit inbox consent accompanies the host-grant fixtures below.
+  store.webmcpInboxScopes = {
+    'example.com': record.id,
+    'login.example.com': record.id,
+    'evil.example': record.id,
+  };
   return record;
 }
 
@@ -191,6 +198,41 @@ beforeEach(() => {
 // ── Argument validation ──────────────────────────────────────────────────────
 
 describe('argument validation', () => {
+  test('every page read and destructive tool rejects an inbox selected after consent, before fetching', async () => {
+    const first = seedActiveAddress();
+    store.webmcpAccessList = ['example.com'];
+    const next = makeAddress({ id: 'inbox-b', address: 'private@test.com' });
+    store.addresses = [first, next];
+    store.activeAddressId = next.id;
+    store.latestOtp = { otp: '482901', recipient: next.address, received_at: NOW };
+    for (const tool of [
+      'get_active_email',
+      'get_latest_emails',
+      'search_emails',
+      'get_latest_otp',
+      'get_otp_from',
+      'list_addresses',
+      'get_email',
+      'burn_inbox',
+    ]) {
+      const result = await handleWebmcpTool(
+        tool,
+        { emailId: 'e1', sender: 'github.com' },
+        811,
+        'https://example.com/'
+      );
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('not approved');
+      expect(result.result).toBeUndefined();
+    }
+    expect(mockCheckNewEmails).not.toHaveBeenCalled();
+    expect(mockDeleteAddress).not.toHaveBeenCalled();
+    delete store.webmcpInboxScopes;
+    store.activeAddressId = first.id;
+    expect(
+      (await handleWebmcpTool('get_active_email', {}, 811, 'https://example.com/')).success
+    ).toBe(false);
+  });
   test('rejects non-object args for any tool', async () => {
     const res = await handleWebmcpTool('get_active_email', [1, 2, 3]);
     expect(res.success).toBe(false);
@@ -248,6 +290,7 @@ describe('argument validation', () => {
     const url = 'https://shop.example.com/signup';
     store.webmcpSiteDecisions = { 'shop.example.com': 'once' };
     sessionStore.webmcpOnce_807 = url;
+    sessionStore.webmcpOnceInbox_807 = 'inbox-1';
     expect((await handleWebmcpTool('get_active_email', {}, 807, url)).success).toBe(true);
     expect((await handleWebmcpTool('get_active_email', {}, 808, url)).success).toBe(false);
     delete sessionStore.webmcpOnce_807;
@@ -703,7 +746,7 @@ describe('get_latest_emails / search_emails', () => {
     expect(emails.map((e) => e.id)).toEqual(['api2', 'local', 'api1']);
 
     // Only non-local API messages were persisted (storeNewMessages path).
-    const stored = store[storedEmailsByAddressKey(record.id)] as Array<{ id: string }>;
+    const stored = await readTestMailbox(store, storedEmailsByAddressKey(record.id));
     expect(stored.map((e) => e.id).sort()).toEqual(['api1', 'api2']);
   });
 
@@ -739,7 +782,7 @@ describe('get_latest_emails / search_emails', () => {
     ]);
     expect(mockCheckNewEmails).not.toHaveBeenCalled();
     // No API-persistence write for demo mail.
-    expect(store[storedEmailsByAddressKey(record.id)]).toEqual([
+    expect(await readTestMailbox(store, storedEmailsByAddressKey(record.id))).toEqual([
       expect.objectContaining({ id: 'demo1' }),
     ]);
 
@@ -780,6 +823,26 @@ describe('get_latest_otp', () => {
     const res = await handleWebmcpTool('get_latest_otp', {});
     expect(res.success).toBe(true);
     expect(res.result).toMatchObject({ otp: '555555', sender: 'no-reply@stripe.com' });
+  });
+
+  test('ignores a fresh cached code when its source was archived', async () => {
+    const address = 'alpha@test.com';
+    const received = Math.floor(NOW / 1000) - 3;
+    seedMailbox('a', address, {
+      stored: [
+        {
+          ...makeEmail({ id: 'archived', otp: '555555', received_at: received * 1000 }),
+          local_archived: true,
+        },
+        makeEmail({ id: 'live', otp: '777777', received_at: received - 1 }),
+      ],
+    });
+    seedActiveAddress(makeAddress({ id: 'a', address }));
+    store.latestOtp = { otp: '555555', received_at: received, recipient: address };
+    const res = await handleWebmcpTool('get_latest_otp', {});
+    expect(res.result).toMatchObject({ otp: '777777' });
+    const fromSender = await handleWebmcpTool('get_otp_from', { sender: 'github.com' });
+    expect(fromSender.result).toMatchObject({ otp: '777777' });
   });
 
   test('falls back to scanning stored emails', async () => {

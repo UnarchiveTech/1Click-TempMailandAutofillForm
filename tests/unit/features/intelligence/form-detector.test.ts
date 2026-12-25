@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { JSDOM } from 'jsdom';
 import {
   classifyFormIntent,
+  detectPageFormType,
   findSignupForm,
   isSigninForm,
   isSignupForm,
@@ -70,6 +71,19 @@ afterAll(() => {
   dom.window.close();
 });
 
+test('gallery 36 and 38 classify visible checkout and signup forms before autofill', () => {
+  document.body.innerHTML = `
+    <form hidden><input autocomplete="cc-number"><button>Pay</button></form>
+    <form><input type="email" autocomplete="email"><input type="password" autocomplete="new-password">
+      <button>Create your account</button>
+    </form>`;
+  expect(detectPageFormType()).toBe('signup');
+  document.body.innerHTML = '<form><input autocomplete="cc-number"><button>Pay</button></form>';
+  expect(detectPageFormType()).toBe('checkout');
+  document.body.innerHTML = '<p>Sign up and checkout</p>';
+  expect(detectPageFormType()).toBe('unknown');
+});
+
 function setPageBody(html: string): HTMLFormElement {
   document.body.innerHTML = html;
   const form = document.getElementById('f') as HTMLFormElement;
@@ -78,6 +92,12 @@ function setPageBody(html: string): HTMLFormElement {
 }
 
 describe('form intent classification', () => {
+  test('heading collection keeps its length cutoff with normalized text', () => {
+    const form = setPageBody(`<form id="f">${'<span>İ</span>'.repeat(1300)}
+      <h1>Sign in</h1><input type="email"><input type="password"></form>`);
+    expect(classifyFormIntent(form)).not.toBe('signin');
+  });
+
   test('classifies a signup form as signup', () => {
     const form = setPageBody(`
       <form id="f">

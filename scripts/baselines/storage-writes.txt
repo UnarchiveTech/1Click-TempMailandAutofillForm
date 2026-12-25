@@ -1,0 +1,11 @@
+# Raw storage-mutation baseline - a ratchet: counts may only decrease.
+# Format: <path> <count> # reason
+# Every row is a site that deliberately skips the retry wrapper
+# (writeWithRetry / removeWithRetry in src/utils/storage/storage-write.ts),
+# and the reason is REQUIRED while the file still has a site: an unreasoned
+# row fails scripts/check-storage-writes.ts as unexamined debt. A NEW raw
+# storage.local.set/remove - or one more of them in a listed file - fails too.
+# Shrink with:
+#   bun scripts/check-storage-writes.ts --update
+
+src/utils/storage/storageMonitor.ts 2 # cosmetic storageQuotaWarning clear; best-effort in a permission branch, so a retry would only delay it

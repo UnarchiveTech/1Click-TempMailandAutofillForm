@@ -8,6 +8,45 @@ Documentation about agent configurations, behaviors, and integration patterns.
 
 Before changing product behavior or adding a feature, read [Product Context](docs/PRODUCT_CONTEXT.md) for the extension's purpose, core concepts, and product boundaries.
 
+## Modern Web Guidance (optional reference)
+
+Chrome's Modern Web Guidance is an optional lookup for web-platform performance,
+accessibility and Baseline questions. It is **not a dependency**: no `package.json`
+entry, no CI step, no MCP server. A pinned copy lives at
+`.claude/skills/modern-web-guidance/`, which `.gitignore` covers, so it is invisible
+to Biome, `bun run check` and every `scripts/source-files.ts` gate. Do not move it
+to a tracked path.
+
+From the project root (harness-agnostic, works in any shell):
+
+```bash
+node .claude/skills/modern-web-guidance/modern-web.mjs search "long task INP"
+node .claude/skills/modern-web-guidance/modern-web.mjs retrieve break-up-long-tasks
+```
+
+Harnesses without a skills loader can run `npx modern-web-guidance@latest search|retrieve`
+from **outside** the project (inside it, npm's override resolution fails). Guidance is
+Baseline-relative, so state your target (for example Baseline newly available) in the
+prompt instead of accepting the widely-available default silently.
+
+## Change notes
+
+Every code change that ships in a release writes a note at
+`docs/changes/<release>/<agent>.md` in the same commit. `<release>` is the version
+tag the change ships under (reuse the directory for the release's other changes);
+`<agent>` is the harness that made it (`freebuff.md`, `codex.md`). Append a section
+rather than rewriting the file, and never edit another agent's file. Record the
+behavior and why, the checks actually run (and what was not verified), known
+limits, and before/after measurements for performance work. Do not restate the
+commit log. See [docs/changes/README.md](docs/changes/README.md).
+
+`bun run check-change-notes` (part of `bun run audit` and the pre-commit hook)
+enforces this: a changed `src/`, `scripts/` or root build-config path
+(`tsconfig*.json`, `vite.config.*`, `wxt.config.*`, `biome.json(c)`,
+`bunfig.toml`, `playwright*.config.*`, `lefthook.yml`) with no changed
+`docs/changes/<release>/<agent>.md` in the same change set fails the gate. Tests
+and docs alone do not owe a note; the manifest and lockfile are out of scope.
+
 ## Development Guidelines
 
 ### 1. Entrypoint Svelte File Changes
@@ -42,29 +81,29 @@ When making changes that affect user-facing text or labels, update the translati
 
 #### Localization Policy - What Must Be Localized vs What Stays English (Mandatory)
 
-`en.json` is the canonical *source* language, but "English by default" applies to
+`en.json` is the canonical _source_ language, but "English by default" applies to
 **developer-facing** text only. Anything a user can see, hear, or read -
 screen-reader text included - is user-facing and must be routed through a key,
 even when English is the value most locales end up using.
 
-| Must be localized (route through `t()` / `tSync()` / `$t()`) | Stays English (do not add a key) |
-|--------------------------------------------------------------|----------------------------------|
-| Visible UI text: labels, buttons, headings, empty states, hints - e.g. the preferred-domain `<label>` in `CreateAddressDialog.svelte` (`disposable.preferredDomain`) | Diagnostic logs: `logError` / `logWarn` / `logDebug` / `console.*` - e.g. `safeStorageSet: Write blocked due to storage quota limits.` |
-| Toasts (`toastStore.*`, `showToast`) - e.g. `toasts.operationFailed` in `OrganizeView.svelte` | Error objects whose message is only ever logged, in background/utility code - e.g. `logError('Failed to copy email', …)`. Error prose in `src/features/**` is **not** exempt: the gate flags it, because feature errors reach toasts and dialogs - return a code from there instead |
-| Dialogs, confirm prompts and destructive-action copy - e.g. `backup.importTitle` | Machine error *codes*: `invalid-current-password`, `locked-out` (`SettingsView.svelte` vault flow), `duplicate_live` (`address-actions.ts`) - the code is a protocol token; only its rendering is localized |
-| Desktop notifications - `createBrowserNotification({ title, message })` is 100% `tSync` today (`email-storage.ts`, `notifications.*`) | Page-content matching corpora: `form-detector.ts` phrase lists, `promotional-email-detector.ts`, `iconMapping.ts` - they match English text *in the host page*; translating them is a functional regression |
-| Accessibility text: `aria-label` / `title` / `alt` / `placeholder` - e.g. `title={$t('identities.exportCsv')}` in `IdentitiesView.svelte` | Technical tokens: user-agent strings (`user-agent.ts`, e.g. `MacIntel`), MIME types, header names, provider ids/URLs, and brand display names (`providers.jsonc`, e.g. "Gmail") |
-| Content-script UI injected into host pages (OTP wait panel, autofill buttons, tooltips) - `autofill-buttons.ts` is fully keyed, `dom/tooltip.ts` receives already-translated text | Demo/content fixtures that emulate received mail - `demo-mode.ts` sample email bodies |
-| User-visible error/status detail, including interpolated values - e.g. `preferences.aiRescanFailed` with `values: { … }` | The `default:` option of `$t(key, { default })` - a fallback *message* for a missing key, never the shipped string and never a key name (a counted message selects its key by count; see the plural rule below) |
-| Browser surfaces outside the app shell: extension `name` / `description` / `commands.*.description` in `wxt.config.ts` (shown on `chrome://extensions`, the shortcuts page and the store listing) and entrypoint HTML `<title>` | - |
-| Unit tokens (byte units) - see the unit-token rule below | - |
+| Must be localized (route through `t()` / `tSync()` / `$t()`)                                                                                                                                                                    | Stays English (do not add a key)                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Visible UI text: labels, buttons, headings, empty states, hints - e.g. the preferred-domain `<label>` in `CreateAddressDialog.svelte` (`disposable.preferredDomain`)                                                            | Diagnostic logs: `logError` / `logWarn` / `logDebug` / `console.*` - e.g. `safeStorageSet: Write blocked due to storage quota limits.`                                                                                                                                              |
+| Toasts (`toastStore.*`, `showToast`) - e.g. `toasts.operationFailed` in `OrganizeView.svelte`                                                                                                                                   | Error objects whose message is only ever logged, in background/utility code - e.g. `logError('Failed to copy email', …)`. Error prose in `src/features/**` is **not** exempt: the gate flags it, because feature errors reach toasts and dialogs - return a code from there instead |
+| Dialogs, confirm prompts and destructive-action copy - e.g. `backup.importTitle`                                                                                                                                                | Machine error _codes_: `invalid-current-password`, `locked-out` (`SettingsView.svelte` vault flow), `duplicate_live` (`address-actions.ts`) - the code is a protocol token; only its rendering is localized                                                                         |
+| Desktop notifications - `createBrowserNotification({ title, message })` is 100% `tSync` today (`email-storage.ts`, `notifications.*`)                                                                                           | Page-content matching corpora: `form-detector.ts` phrase lists, `promotional-email-detector.ts`, `iconMapping.ts` - they match English text _in the host page_; translating them is a functional regression                                                                         |
+| Accessibility text: `aria-label` / `title` / `alt` / `placeholder` - e.g. `title={$t('identities.exportCsv')}` in `IdentitiesView.svelte`                                                                                       | Technical tokens: user-agent strings (`user-agent.ts`, e.g. `MacIntel`), MIME types, header names, provider ids/URLs, and brand display names (`providers.jsonc`, e.g. "Gmail")                                                                                                     |
+| Content-script UI injected into host pages (OTP wait panel, autofill buttons, tooltips) - `autofill-buttons.ts` is fully keyed, `dom/tooltip.ts` receives already-translated text                                               | Demo/content fixtures that emulate received mail - `demo-mode.ts` sample email bodies                                                                                                                                                                                               |
+| User-visible error/status detail, including interpolated values - e.g. `preferences.aiRescanFailed` with `values: { … }`                                                                                                        | The `default:` option of `$t(key, { default })` - a fallback _message_ for a missing key, never the shipped string and never a key name (a counted message selects its key by count; see the plural rule below)                                                                     |
+| Browser surfaces outside the app shell: extension `name` / `description` / `commands.*.description` in `wxt.config.ts` (shown on `chrome://extensions`, the shortcuts page and the store listing) and entrypoint HTML `<title>` | -                                                                                                                                                                                                                                                                                   |
+| Unit tokens (byte units) - see the unit-token rule below                                                                                                                                                                        | -                                                                                                                                                                                                                                                                                   |
 
 **Unit tokens are routable, not necessarily translated.** Byte units use
 `preferences.storage{Bytes,Kilobytes,Megabytes,Gigabytes}`: `fr` renders
 `o / Ko / Mo / Go` and `ar` renders `بايت / كيلوبايت / ميجابايت`, while the other
 five locales keep the English value verbatim. "KB" being understood almost
 everywhere is fine - the requirement is that the token comes from a key, so a
-locale that *does* differ typographically can, and so two call sites cannot drift
+locale that _does_ differ typographically can, and so two call sites cannot drift
 apart on rounding. Never inline a unit or a formatted size ("4.2 MB") in a view:
 a string spelled at the call site is invisible to every gate. One formatter,
 `formatBytes` in `@/utils/storage/storageMonitor.js`, is the only byte formatter.
@@ -82,7 +121,7 @@ rather than re-invented per handler.
 (`message-handler.ts`) and `src/entrypoints/background/webmcp/tools.ts` answer in
 English prose **by design**: `webmcp-bridge.content.ts` forwards those payloads to
 the page's model context, where an agent reads them - no extension UI ever renders
-them - so the English detail *is* the product there (the dispatch comment on
+them - so the English detail _is_ the product there (the dispatch comment on
 `webmcpTool` is the authority). Do not localize them to `errors.*` codes; and do
 not pass an `errors.*` UI code through into that payload either - map it to
 English at the boundary (as `burn_inbox`'s delete failure does).
@@ -123,18 +162,18 @@ the "never render a raw `{slot}`" guard as its runtime belt.
 
 **What the gates enforce - and what they miss.** Hardcoded user-facing English is
 policed by `bun run check-hardcoded-english`, part of `bun run audit` (the
-pre-commit *and* CI gate). It scans four layers:
+pre-commit _and_ CI gate). It scans four layers:
 
-| Layer | Catches |
-|-------|---------|
-| `.svelte` | literal `placeholder` / `aria-label` / `ariaLabel` / `title` / `label` / `alt`, `toastStore.*('literal')`, `prompt` / `confirm` / `alert`, `$t('…') || 'Literal'`, visible text nodes, user-facing option-property literals |
-| `entrypoints/background` | notification, context-menu, toolbar-tooltip and omnibox copy |
-| `entrypoints/content` | DOM-assigned copy in the injected UI |
-| `features` | sentence-cased error/result strings (`throw new Error('…')`, `{ error: '…' }`, `|| '…'`) that surface in toasts and dialogs |
+| Layer                    | Catches                                                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.svelte`                | literal `placeholder` / `aria-label` / `ariaLabel` / `title` / `label` / `alt`, `toastStore.*('literal')`, `prompt` / `confirm` / `alert`, `$t('…') |     | 'Literal'`, visible text nodes, user-facing option-property literals |
+| `entrypoints/background` | notification, context-menu, toolbar-tooltip and omnibox copy                                                                                        |
+| `entrypoints/content`    | DOM-assigned copy in the injected UI                                                                                                                |
+| `features`               | sentence-cased error/result strings (`throw new Error('…')`, `{ error: '…' }`, `                                                                    |     | '…'`) that surface in toasts and dialogs                             |
 
 **Code → key existence is now gated too.** `bun run check-locale-key-references`
-(pre-commit + audit + CI) checks every literal sitting in a *translation-key
-position* - `$t`/`t`/`tSync`/`translate`/`get(t)` arguments,
+(pre-commit + audit + CI) checks every literal sitting in a _translation-key
+position_ - `$t`/`t`/`tSync`/`translate`/`get(t)` arguments,
 `translateResultMessage`, the fallback-key argument of `renderResultError` /
 `localizedErrorMessageOrFallback`, `*Key:` and `default:` properties, `*KEY` /
 `*KEYS` string-record map values, a key-shaped literal **returned** from a helper
@@ -153,8 +192,8 @@ Still **not** covered - for these, you are the gate:
   pattern the check looks for, so the raw English silently wins (anti-pattern 1).
 - **Background `{ success: false, error: '…' }` payloads** - the background scan
   targets notification/menu/tooltip/omnibox copy, not response payloads.
-- **Entrypoint HTML `<title>`** - never substituted (see *Browser surfaces*
-  below), so it is assigned at runtime instead. The manifest fields *are* covered
+- **Entrypoint HTML `<title>`** - never substituted (see _Browser surfaces_
+  below), so it is assigned at runtime instead. The manifest fields _are_ covered
   by `check-locale-messages`, but routing a **new** manifest string through
   `src/locales` + the `MESSAGE_SOURCES` map is still on you.
 
@@ -214,13 +253,13 @@ Two platform limits to accept:
   (`document.title = $t('actionTitle.tempMailAndAutofill')`). The static
   `<title>` is a pre-hydration fallback - except in `popup/index.html`, where it
   must stay `__MSG_extName__` because WXT lifts that value into
-  `action.default_title`, which Chrome *does* substitute.
+  `action.default_title`, which Chrome _does_ substitute.
 
 There is **no path-level allowlist** for hardcoded English: `.hardcoded-english-ignore`
 is gone, and `bun run check-hardcoded-english` scans every file - `src/features/**`
 included, which now reports zero findings. "Every file" means every file
 `.gitignore` does not cover, resolved through one shared lister for all gates
-(§16) - so an ignored file is invisible to this gate and to `bun run check` alike. The script keeps a *value* allowlist for
+(§16) - so an ignored file is invisible to this gate and to `bun run check` alike. The script keeps a _value_ allowlist for
 holds that are intentionally English in every locale (brand names, keycaps, format
 badges, abbreviations, search-pill syntax, shell commands, examples); a whole file
 is never excused. Migrate English to locale keys (UI text) or stable codes the UI
@@ -231,20 +270,22 @@ removing it closed.
 
 An automated checker enforces the above rules at multiple levels:
 
-| Layer | Command | When it runs |
-|-------|---------|--------------|
-| **Pre-commit hook** | `bun run check-translations` | On every `git commit` via lefthook |
-| **Unit test** | `bun test` | Locally and in CI - file: `tests/unit/utils/i18n-check.test.ts` |
-| **CI step** | `Check translation completeness` | On every PR via `pr-validation.yml` |
-| **Manual** | `bun run check-translations` | Run anytime to audit locale files |
+| Layer               | Command                          | When it runs                                                    |
+| ------------------- | -------------------------------- | --------------------------------------------------------------- |
+| **Pre-commit hook** | `bun run check-translations`     | On every `git commit` via lefthook                              |
+| **Unit test**       | `bun test`                       | Locally and in CI - file: `tests/unit/utils/i18n-check.test.ts` |
+| **CI step**         | `Check translation completeness` | On every PR via `pr-validation.yml`                             |
+| **Manual**          | `bun run check-translations`     | Run anytime to audit locale files                               |
 
 **Adding a new translation key** - workflow:
+
 1. Add the key and English value to `src/locales/en.json`
 2. Add the translated value to every other locale file in the same section
 3. Run `bun run check-translations` to confirm no keys are missing
 4. Commit - the pre-commit hook will re-verify automatically
 
 **What the checker detects:**
+
 - Keys present in `en.json` but missing from another locale (❌ error - blocks CI)
 - Keys present in a locale but absent from `en.json` (⚠️ warning - does not block CI)
 - Interpolation variables present in an English string but missing from a translation (❌ error)
@@ -264,12 +305,13 @@ carried the established term, and de used "Erscheinung" in the settings nav wher
 assertion that its members name one concept, so every locale must render them with one term.
 Two member modes:
 
-| Mode | Meaning |
-|------|---------|
-| `exact` | every exact member's value must be IDENTICAL within a locale (the bare keys - a dialog title, a nav section, a shortcut-row label) |
+| Mode       | Meaning                                                                                                                                                                                       |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exact`    | every exact member's value must be IDENTICAL within a locale (the bare keys - a dialog title, a nav section, a shortcut-row label)                                                            |
 | `contains` | the member is a composite (an "Open X (Alt)" action, a combined shortcut-list row) whose text must CONTAIN the term - catches the English term embedded inside an otherwise-translated string |
 
 Rules:
+
 - Recall is deliberately manual - "do these keys mean the same thing" is a translation judgment a
   script cannot make. When you spot a drifting pair, add a group to `TERMINOLOGY_GROUPS` (with the
   finding in `rationale`) and a regression sentinel in
@@ -285,14 +327,14 @@ Rules:
 
 The MV3 service worker is bundled as a single self-contained file, so any
 locale dictionary it imports - even via `import()` - is inlined into
-`background.js`. The full UI dictionaries (all 2,491 keys × 8 languages,
-≈ 1,323 KiB (1,355,253 bytes) must therefore never enter the background bundle:
+`background.js`. The full UI dictionaries (all 3,371 keys × 8 languages,
+≈ 1,805 KiB (1,848,573 bytes) must therefore never enter the background bundle:
 
-| Context | Module | Dictionaries |
-|---------|--------|--------------|
-| UI / utilities | `@/utils/i18n/i18n-utils.js` | full `src/locales/*.json` |
-| Background worker | `@/utils/i18n/i18n-background.js` | minimal `src/locales/background/*.json` |
-| Content scripts | `@/utils/i18n/content-i18n.js` | background `translate` handler (no bundled dicts) |
+| Context           | Module                            | Dictionaries                                      |
+| ----------------- | --------------------------------- | ------------------------------------------------- |
+| UI / utilities    | `@/utils/i18n/i18n-utils.js`      | full `src/locales/*.json`                         |
+| Background worker | `@/utils/i18n/i18n-background.js` | minimal `src/locales/background/*.json`           |
+| Content scripts   | `@/utils/i18n/content-i18n.js`    | background `translate` handler (no bundled dicts) |
 
 Both i18n modules share the same engine (`@/utils/i18n/i18n-shared.js`) and expose
 identical APIs (`t`, `tSync`, `preloadTranslations`, …) - switching contexts is
@@ -305,11 +347,13 @@ fails if:
 - any background/content-graph file imports `@/utils/i18n/i18n-utils.js`.
 
 **When you add a translation call to background or content code:**
+
 1. Add the key to `src/locales/en.json` + every locale (as above).
 2. Run `bun run generate-background-locales` to update the minimal sets.
 3. The pre-commit check re-verifies both steps.
 
 **Notes:**
+
 - `t()`/`tSync()` keys in background/content code must be string literals -
   the generator rejects dynamic keys (`${...}`) so nothing can silently
   regress to a raw key.
@@ -324,12 +368,12 @@ When working with dynamic storage keys:
 
 ```typescript
 // ✅ Correct - use dynamic key to access result
-const storageKey = `selectedInstance_${providerId}` as const;
-const result = await browser.storage.local.get([storageKey as string]) as Record<string, string>;
-const selectedInstance = result[storageKey];
+const storageKey = `defaultDomain_${providerId}` as const;
+const result = (await browser.storage.local.get([storageKey as string])) as Record<string, string>;
+const selectedDomain = result[storageKey];
 
 // ❌ Incorrect - destructuring with dynamic key doesn't work
-const { [storageKey]: selectedInstance } = await browser.storage.local.get([storageKey as string]);
+const { [storageKey]: selectedDomain } = await browser.storage.local.get([storageKey as string]);
 ```
 
 ### Svelte 5 Reactivity Patterns
@@ -339,7 +383,9 @@ const { [storageKey]: selectedInstance } = await browser.storage.local.get([stor
 
 ```typescript
 // ✅ Correct - functional update preserves computed fields
-setAllInboxes((prev) => prev.map(acc => acc.id === account.id ? { ...acc, autoExtend: newValue } : acc));
+setAllInboxes((prev) =>
+  prev.map((acc) => (acc.id === account.id ? { ...acc, autoExtend: newValue } : acc))
+);
 
 // ❌ Incorrect - passes raw storage objects without computed fields
 setAllInboxes(updated);
@@ -363,7 +409,7 @@ When implementing setters that support both direct values and functional updates
 ```typescript
 setAllInboxes: (v) => {
   allInboxes = typeof v === 'function' ? (v as (prev: Account[]) => Account[])(allInboxes) : v;
-}
+};
 ```
 
 ### Skip Email Selection Pattern
@@ -376,11 +422,28 @@ await setters.loadInboxes(true); // skipEmailSelection = true
 
 ### Build Verification
 
-Always run these **four** commands after substantive changes (in order):
+During edits, use `bun run verify:changed` for fast feedback. It reads staged,
+unstaged, and untracked changes relative to HEAD, runs Biome on the changed
+files, and selects isolated Bun tests by file name. Shared unit inputs and
+source files without a matching test select the full isolated Bun suite.
+Changed Playwright specs run directly, and shared browser fixtures select a
+smoke test. Build the relevant browser target or web demo before running E2E.
+
+- On a dirty working tree, pass only the files for your task:
+  `bun run verify:changed -- src/utils/clipboard/clipboard.ts`.
+- Add a focused browser check with `--e2e tests/e2e/mailbox-address-share.e2e.ts`.
+  Use `--list` to inspect the selection, or `--base origin/main` to include
+  changes since the branch point.
+
+Selection by file name is a quick feedback tool. Run related regressions the
+selection missed, and run the full checks below once for the final change.
+
+For final verification of substantive changes, always run these **four**
+commands in order:
 
 1. `bun run typecheck`
 2. `bun run format`
-3. `bun run check`  (Biome)
+3. `bun run check` (Biome)
 4. `bun run build`
 
 Also run `bun run check-translations` when any locale key changes.
@@ -428,19 +491,20 @@ Any `::before`/`::after` used purely for decoration - a 1px divider line, a spec
 Single source of truth: `src/utils/ui/portal-layers.ts` (`PORTAL_Z`, plus
 `CONTENT_Z` for the injected page UI, which is a separate document).
 
-| Layer | z-index | Rule |
-|-------|--------:|------|
-| App + view chrome (nav island, sticky view headers) | **30** | Above content, below every overlay |
-| Account selector overlay | **40** | Never raise above dialogs |
-| Inline menus / in-pane overlays | **50** | Above chrome, below nav menus |
-| Nav / more menus | ~100 | Below dialogs |
-| Account ⋮ menus | 110 | Below dialogs |
-| Toasts | **9000** | Below modal dialogs |
-| Confirm / Tag / Export dialogs | **10000** | Body-portaled |
-| Product tour | 10050 | Above dialogs |
-| App tooltips | 100000 | Highest |
+| Layer                                               |   z-index | Rule                               |
+| --------------------------------------------------- | --------: | ---------------------------------- |
+| App + view chrome (nav island, sticky view headers) |    **30** | Above content, below every overlay |
+| Account selector overlay                            |    **40** | Never raise above dialogs          |
+| Inline menus / in-pane overlays                     |    **50** | Above chrome, below nav menus      |
+| Nav / more menus                                    |      ~100 | Below dialogs                      |
+| Account ⋮ menus                                     |       110 | Below dialogs                      |
+| Toasts                                              |  **9000** | Below modal dialogs                |
+| Confirm / Tag / Export dialogs                      | **10000** | Body-portaled                      |
+| Product tour                                        |     10050 | Above dialogs                      |
+| App tooltips                                        |    100000 | Highest                            |
 
 **Rules:**
+
 - Confirm/Tag/any blocking dialog MUST portal to `document.body` and use `PORTAL_Z.dialog` (or `z-[10000]`).
 - Do **not** invent ad-hoc z-index values on overlays. A number written at a call
   site cannot be reordered with the rest of the app: it at or above `PORTAL_Z.chrome`
@@ -455,9 +519,9 @@ Single source of truth: `src/utils/ui/portal-layers.ts` (`PORTAL_Z`, plus
 #### A number only works when no ancestor is a stacking context (mandatory)
 
 An overlay nested under a stacking-context ancestor is JAILED: its z-index resolves
-*inside* that ancestor, so it can never paint above a SIBLING of it however large the
+_inside_ that ancestor, so it can never paint above a SIBLING of it however large the
 number. This is how the Settings language selector came to paint behind the floating
-nav island while carrying the *higher* layer (`menu` 50 vs `chrome` 30):
+nav island while carrying the _higher_ layer (`menu` 50 vs `chrome` 30):
 `.view-crossfade`, the wrapper around every view, kept a `transform` from its entry
 animation, and the island is a sibling of the shell.
 
@@ -506,25 +570,23 @@ When fixing bugs or adding features, agents MUST:
 13. **No Inline Lint Suppressions** - NEVER silence a diagnostic with an inline directive (`biome-ignore`, `svelte-ignore`, `@ts-expect-error`, `@ts-nocheck`, `eslint-disable`). A suppressed diagnostic is invisible to the linter, the zero-warning gate, CI, and reviewers - it is the exact failure mode the strict gates exist to prevent. Fix the root cause instead. `bun run check-suppressions` (pre-commit + audit + CI) ratchets the frozen inventory in `scripts/baselines/suppressions.txt`: any NEW directive or grown count fails the build; counts may only decrease, and after a genuine fix shrink the baseline with `bun scripts/check-suppressions.ts --update`. If suppression is truly unavoidable, add a baseline row in the PR with justification - that is a visible exception, not a bypass.
 14. **Restore every module mock** - Bun runs the whole unit suite in ONE process, and `mock.module()` replaces a module in the process-wide registry with no automatic undo. An unrestored mock therefore silently rewrites the world for whichever test file runs next, making the suite's verdict depend on file ORDER rather than on the code: renaming or moving a test file can break tests it never touched (67 files leaked this way before the gate existed). Every test file that calls `mock.module` MUST restore it - conventionally `afterAll(() => { mock.restore(); });` directly under its `bun:test` imports. `bun run check-mock-restore` (pre-commit + audit + CI) fails any file that mocks without restoring. Per-file isolation additionally hands every test file a fresh global object and module registry, so process-wide module state - e.g. the memoized master key in `src/utils/security/crypto.ts` - cannot leak between files either. **It is the `--isolate` FLAG that enforces this, not the bunfig key**: Bun 1.4.2 does NOT honour `[test] isolate = true`, and relying on that key alone is how twelve order-dependent tests in the expiry and email-storage suites came to fail in a full run while passing standalone (the shared registry kept whichever file loaded `notification-permission.ts` FIRST as the `wxt/browser` binding every later file then used, so their `mock.module` fakes were invisible to it and their notification counters stayed at zero). Every runner therefore passes the flag explicitly - the `test`/`test:watch`/`test:coverage` npm scripts, the pre-commit hook and CI (`--parallel` implies it, so `test:parallel` needs nothing) - and `tests/unit/harness/isolation-{a,b}.test.ts` is the guard: two files that each check what they can see of the other's module state and `globalThis` write BEFORE leaving their own mark, so exactly one fails if a runner ever drops the flag, in either run order. The bunfig key is kept only for a Bun that learns to read it. Because isolation makes the run order irrelevant, every test file must be able to pass entirely on its own: never rely on another file's mocks, cached state, or leftover storage.
 
-15. **One lexer for every source scanner** - `scripts/source-lexer.ts` is the ONLY place that decides what counts as code: comment bodies, quoted strings (delimiters included), the static text of a template literal, `${…}` interpolations, regex literals, and the same-line bounding that keeps an apostrophe in Svelte prose (`Don't`) or a `/['"]/` regex from swallowing the rest of the file. A scanner reads a file through it - `stripComments()` (comments blanked, strings intact), `codeOnly()` (syntax only) or `analyzeSource()` (`inCode` / `inString` byte views) - rather than carrying its own comment/string state machine: `check-hardcoded-english`, `check-layer-tokens`, `check-locale-key-references`, `check-message-types`, `check-mock-restore`, `check-plural-keys` and `generate-background-locales` all classify through it today. `tests/unit/scripts/source-lexer.test.ts` fails a scanner that re-declares a comment-state variable, re-implements the classifier, or drops the import - so two gates can no longer disagree about what counts as code in the same file. Adding a scanner means importing the lexer, not writing a second one. (The suppression ratchet is the deliberate exception: its payload *is* the comment text.)
+15. **One lexer for every source scanner** - `scripts/source-lexer.ts` is the ONLY place that decides what counts as code: comment bodies, quoted strings (delimiters included), the static text of a template literal, `${…}` interpolations, regex literals, and the same-line bounding that keeps an apostrophe in Svelte prose (`Don't`) or a `/['"]/` regex from swallowing the rest of the file. A scanner reads a file through it - `stripComments()` (comments blanked, strings intact), `codeOnly()` (syntax only) or `analyzeSource()` (`inCode` / `inString` byte views) - rather than carrying its own comment/string state machine: `check-hardcoded-english`, `check-layer-tokens`, `check-locale-key-references`, `check-message-types`, `check-mock-restore`, `check-plural-keys` and `generate-background-locales` all classify through it today. `tests/unit/scripts/source-lexer.test.ts` fails a scanner that re-declares a comment-state variable, re-implements the classifier, or drops the import - so two gates can no longer disagree about what counts as code in the same file. Adding a scanner means importing the lexer, not writing a second one. (The suppression ratchet is the deliberate exception: its payload _is_ the comment text.)
 
-16. **One file-discovery mechanism for every gate** - `scripts/source-files.ts` is the ONLY place that decides which files a scanner looks at, and the rule it enforces is "gitignored ⇒ invisible". Ten scripts used to carry a private `collectSvelteFiles` / `collectFiles` / `walk` with its own skip list - one walked the entire repository, another skipped dotfiles and `node_modules` and `.output` - while `biome.json` sets `vcs.useIgnoreFile: true`, so `bun run check` (the last step of `bun run audit`, and of every pre-commit run) skipped `.gitignore` matches the walkers read anyway. The same scratch file could fail one gate and be invisible to another. The lister takes its file list from `git ls-files --cached --others --exclude-standard` (so ignored directories are never descended into and index entries whose file is gone are dropped), then removes the paths `git check-ignore --no-index` matches: `--no-index` is the point, because without it git shields *tracked* paths from its own rules and a tracked file under an ignored directory (this repo has several, e.g. `audit/*.md`) would read as not-ignored, contradicting biome, which skips it. If git cannot answer, both helpers fail OPEN and everything is scanned - a gate that scans too much is noisy, a gate that scans too little hides the violation. Gates call it rather than walking: `collectSourceFiles({ dirs, extensions, flat })` (repo-relative, sorted, so a finding never depends on filesystem order) or `collectAbsoluteFiles(dir, exts, { flat })`, with `flat` for the `src/locales/*.json` vs `src/locales/background/*.json` collision. Three exceptions are documented in `tests/unit/scripts/source-files.test.ts`, which also ratchets the wiring: every script invoked by `bun run audit` must import the lister, be classified as a named-input reader (checked to contain no walk), or be a justified walker of something not ours (`check-stale-builds` measures `.output/` mtimes; the responsive fitting checks walk browser caches in the user's home). `bun run audit` is `scripts/audit.ts`, and its `AUDIT_GATES` list IS the chain: the runner runs every gate and reports them all (a failing gate no longer stops the run, so one invocation shows every finding), and that same list is what this ratchet resolves - adding a gate to `audit` therefore cannot opt out of the rule by accident.
+16. **One file-discovery mechanism for every gate** - `scripts/source-files.ts` is the ONLY place that decides which files a scanner looks at, and the rule it enforces is "gitignored ⇒ invisible". Ten scripts used to carry a private `collectSvelteFiles` / `collectFiles` / `walk` with its own skip list - one walked the entire repository, another skipped dotfiles and `node_modules` and `.output` - while `biome.json` sets `vcs.useIgnoreFile: true`, so `bun run check` (the last step of `bun run audit`, and of every pre-commit run) skipped `.gitignore` matches the walkers read anyway. The same scratch file could fail one gate and be invisible to another. The lister takes its file list from `git ls-files --cached --others --exclude-standard` (so ignored directories are never descended into and index entries whose file is gone are dropped), then removes the paths `git check-ignore --no-index` matches: `--no-index` is the point, because without it git shields _tracked_ paths from its own rules and a tracked file under an ignored directory (this repo has several, e.g. `audit/*.md`) would read as not-ignored, contradicting biome, which skips it. If git cannot answer, both helpers fail OPEN and everything is scanned - a gate that scans too much is noisy, a gate that scans too little hides the violation. Gates call it rather than walking: `collectSourceFiles({ dirs, extensions, flat })` (repo-relative, sorted, so a finding never depends on filesystem order) or `collectAbsoluteFiles(dir, exts, { flat })`, with `flat` for the `src/locales/*.json` vs `src/locales/background/*.json` collision. Three exceptions are documented in `tests/unit/scripts/source-files.test.ts`, which also ratchets the wiring: every script invoked by `bun run audit` must import the lister, be classified as a named-input reader (checked to contain no walk), or be a justified walker of something not ours (`check-stale-builds` measures `.output/` mtimes; the responsive fitting checks walk browser caches in the user's home). `bun run audit` is `scripts/audit.ts`, and its `AUDIT_GATES` list IS the chain: the runner runs every gate and reports them all (a failing gate no longer stops the run, so one invocation shows every finding), and that same list is what this ratchet resolves - adding a gate to `audit` therefore cannot opt out of the rule by accident.
 
 17. **Every module-level cache names its lifetime** - `bun run check-stale-caches` (pre-commit + audit + CI) flags a container declared at module scope and written after initialization with **no lifetime story**: a `Map`/`Set`/array/object record alive for the lifetime of its context (a service worker that runs for minutes-to-hours, an app tab for days, a content script for the page). Nothing evicts those entries on its own, so they outlive the truth they hold - a provider config captured before the user changed it, an address list from before a delete, a selection registry left behind by a view that was torn down, `cachedHtmlSettings` (which this gate found) still sanitizing with the flags another entrypoint replaced. The gate does not demand the cache be removed - caches are how the app stays usable - it demands each one NAME its lifetime, with at least one of: a **ttl** (entries stamped and compared to a clock: `Date.now()` / `performance.now()` beside `ttl` / `maxAge` / `expiresAt` / `timestamp` / `staleAfter`), an **invalidation path** (`.delete(` / `.clear(` / `delete x[k]` / `.shift()` / `.pop()` / `.splice(` / `x.length = 0`, a whole-container reset, or a `clear*` / `invalidate*` / `purge*` / `evict*` / `reset*` path the owner calls on teardown), a **bound** (`.size >` / `.length >` / `.slice(0,` / a `max*` constant, for a genuinely append-only cache), or **`WeakMap`/`WeakSet`** (keys are held weakly, so entries die with their owner). Evidence is read only from lines that mention the container, in the same file, AFTER its declaration - a clock elsewhere in the file is not a lifetime story for this container. A container never written after initialization is a lookup table (`new Set(['a'])`, a domain list), not a cache, and is not reported; a Svelte file is scanned in its `<script module>` block only, since instance state dies with the component while module state does not. `scripts/check-stale-caches.ts` owns the rules and documents what it cannot see (aliased writes, factory-built containers, property writes on a record, indented declarations, a `clear*` exported only for tests) - read that header before extending it, and import `scripts/source-lexer.ts` / `scripts/source-files.ts` rather than re-deciding what code is or which files to read (rules 15 and 16). The ratchet is `scripts/baselines/stale-caches.txt` (`<path><TAB><container><TAB># why`): a new finding fails, and so does a row whose container later grows evidence - the list may only shrink, and after a genuine fix remove rows with `bun scripts/check-stale-caches.ts --update`. Because a row that is NOT debt - a permanent registry whose entries can never go stale, like `registeredLocales` mirroring svelte-i18n's own process-global registry - is legitimate here (unlike the pure-debt `scripts/baselines/storage-rmw.txt`), the third column carries its reason and `--update` PRESERVES it; a row added without one reads as unexamined debt.
 
 18. **Every toast undo callback names the generation guard** - `bun run check-undo-guards` (pre-commit via `audit` + CI) flags a toast registered with an undo callback that does not call `isUndoCurrent(...)` (`src/utils/storage/undo-generation.ts`) inside that callback. An undo that restores a storage snapshot is only meaningful while the state it describes is still the newest state; an unguarded one revives the exact stale-snapshot clobber the shared revision counter exists to prevent (delete A, do newer work, click A's still-visible Undo - newer work silently walked back). Registrations are matched through the canonical emitter signatures (`showToast`/`setShowToast` arg 3, `toastStore.success|warning|info|error` arg 3, `toastStore.add` arg 4); an inline arrow is inspected directly, a same-file `const`/`function` callback is resolved to its body, and any other expression reads conservatively as UNGUARDED (the gate cannot see through it, so the site must be baselined to ship). A callback that is not a snapshot undo does not need the guard - it needs a baseline row with a reason instead, using the repo's reason tags: `PLUMBING` (pass-through; the guard belongs at the producer, which this gate checks separately), `NOT-AN-UNDO` (an action button, e.g. "Go to mailbox"), `DIFF-BASED` (re-derives from CURRENT state, restores no snapshot), or `DEBT` (a snapshot-style undo genuinely without a guard - fix it, then drop the row). The ratchet is `scripts/baselines/undo-guards.txt` (`<path> <count> # reason`): a NEW unguarded site - or a grown count - fails the build, counts may only shrink, and after guarding a site remove rows with `bun scripts/check-undo-guards.ts --update` (reasons are preserved). `scripts/check-undo-guards.ts` owns the emitter table and documents what it cannot see (cross-file callbacks, guards behind indirection); the pure core is pinned by `tests/unit/scripts/check-undo-guards.test.ts`, which also asserts the live repository carries zero non-baselined sites.
 
-19. **Every icon reference resolves against the catalog** - `bun run check-icon-references` (pre-commit + audit + CI) flags an `<Icon>` reference whose name the catalog in `src/ui/components/icons/Icon.svelte` does not define. The prop is deliberately open (`IconName = KnownIconName | (string & Record<never, never>)`, so an app-local composite needs no union edit) and an unknown name renders **nothing** - `if (!svg) return ''` - so a typo, or a name left behind by a catalog rename, is an invisible icon: no compile error, no runtime error, no gate. That is exactly how the rename to upstream Material Symbols names (`trash` → `delete`, `bell` → `notifications`, `x` → `close`, `plus` → `add`, `copy` → `contentCopy`) shipped five blank icons - three in the onboarding checklist, one in the shortcuts cheat sheet, one in the diagnostics perf panel. The gate reads the catalog **from the component itself** (its union, its path map, and any runtime alias it installs, `ICONS.gitHub = ICONS.github`), so adding a glyph there is all it takes to make a reference legal, and the gate can never disagree with the component it guards. Three shapes are checked: a `<Icon … name="…">` attribute or the string literals inside `name={…}` (`name={done ? 'checkCircle' : 'add'}` is two references; a literal an operator *compares against* - `fabKind === 'createAddress'` - is not one); an `icon:` / `iconName:` property literal **in a file that renders `<Icon>`** (the same-file metadata table a template drives through `name={row.icon}`), which is what keeps `ICON_KEYWORD_MAPPING` out of scope: its values are `ToastType` members fed to Toast, a different vocabulary that happens to share the word; and the string literal that reaches `name` through a **same-file binding** - `const glyph = 'trash'; … <Icon name={glyph} />` - which the other two miss because the expression carries no literal and there is no table to read. Two DECLARATION checks sit behind those, and they are what close the within-file and cross-module holes. The first is a same-file binding handed to `name={…}` whose declared type leaves the compiler nothing to check: `const glyph: string = raw` (also `: IconName`, `= $derived<string>(…)`, `= raw as string`) is a finding and must name the catalog, while inference from already-typed sources (`const glyph = $derived(header.icon)`) and an annotated `KnownIconName` are not. The second is an icon **field** - `icon`, `iconName`, every `…Icon` compound (`pageIcon`, `headerPageIcon`, `secondaryIcon`) - declared `string`, or as the open `IconName` union `Icon`'s own `name` prop is deliberately typed as. Both leave the compiler nothing to check, so a new metadata table or local would ship a typo'd glyph with no gate at all. Neither has a ledger - `--update` refuses while either is red - so the fix is always a declaration that names the catalog; the field half's one exception is the provider-config schema's `ui.icon`, named in `VOCABULARY_FIELD_EXCEPTIONS` in `scripts/shared-vocabularies.ts` rather than in a ledger (a new untyped field has no row to hide in, and a row that stops matching a live untyped field fails too, so the exception list can only shrink - rule 20 owns the registry the field rule now lives in), and the binding half has none at all. What it cannot see, stated because the gate is a ratchet and not a proof: a name arriving from another module (`name={importedTable.icon}`), a computed name, references outside `src`, a `$props()` destructuring (its type lives in the annotation object literal the FIELD half reads - so a prop named `icon` / `iconName` / `…Icon` is covered there and one named something else is not), a binding whose type the file never writes down (`= computeGlyph()`) or writes twice (the first declaration is the one resolved), and a field declaration that is not a `:` annotation at all (an expression in a claimed property, e.g. `{ icon: size || 'sm' }`) - only a cast inside such an expression is judged, since a cast is a type assertion - and both rules flag only the two tokens (`string`, the open `IconName`) that leave a declaration unchecked. The field half follows a same-file `type X = …` alias transitively (rule 20), so `type Glyphs = string` no longer hides its `string`; an alias imported from another module stays a review duty for the reason stated there.
+19. **Every icon reference resolves against the catalog** - `bun run check-icon-references` (pre-commit + audit + CI) flags an `<Icon>` reference whose name the catalog in `src/ui/components/icons/Icon.svelte` does not define. The prop is deliberately open (`IconName = KnownIconName | (string & Record<never, never>)`, so an app-local composite needs no union edit) and an unknown name renders **nothing** - `if (!svg) return ''` - so a typo, or a name left behind by a catalog rename, is an invisible icon: no compile error, no runtime error, no gate. That is exactly how the rename to upstream Material Symbols names (`trash` → `delete`, `bell` → `notifications`, `x` → `close`, `plus` → `add`, `copy` → `contentCopy`) shipped five blank icons - three in the onboarding checklist, one in the shortcuts cheat sheet, one in the diagnostics perf panel. The gate reads the catalog **from the component itself** (its union, its path map, and any runtime alias it installs, `ICONS.gitHub = ICONS.github`), so adding a glyph there is all it takes to make a reference legal, and the gate can never disagree with the component it guards. Three shapes are checked: a `<Icon … name="…">` attribute or the string literals inside `name={…}` (`name={done ? 'checkCircle' : 'add'}` is two references; a literal an operator _compares against_ - `fabKind === 'createAddress'` - is not one); an `icon:` / `iconName:` property literal **in a file that renders `<Icon>`** (the same-file metadata table a template drives through `name={row.icon}`), which is what keeps `ICON_KEYWORD_MAPPING` out of scope: its values are `ToastType` members fed to Toast, a different vocabulary that happens to share the word; and the string literal that reaches `name` through a **same-file binding** - `const glyph = 'trash'; … <Icon name={glyph} />` - which the other two miss because the expression carries no literal and there is no table to read. Two DECLARATION checks sit behind those, and they are what close the within-file and cross-module holes. The first is a same-file binding handed to `name={…}` whose declared type leaves the compiler nothing to check: `const glyph: string = raw` (also `: IconName`, `= $derived<string>(…)`, `= raw as string`) is a finding and must name the catalog, while inference from already-typed sources (`const glyph = $derived(header.icon)`) and an annotated `KnownIconName` are not. The second is an icon **field** - `icon`, `iconName`, every `…Icon` compound (`pageIcon`, `headerPageIcon`, `secondaryIcon`) - declared `string`, or as the open `IconName` union `Icon`'s own `name` prop is deliberately typed as. Both leave the compiler nothing to check, so a new metadata table or local would ship a typo'd glyph with no gate at all. Neither has a ledger - `--update` refuses while either is red - so the fix is always a declaration that names the catalog; the field half's one exception is the provider-config schema's `ui.icon`, named in `VOCABULARY_FIELD_EXCEPTIONS` in `scripts/shared-vocabularies.ts` rather than in a ledger (a new untyped field has no row to hide in, and a row that stops matching a live untyped field fails too, so the exception list can only shrink - rule 20 owns the registry the field rule now lives in), and the binding half has none at all. What it cannot see, stated because the gate is a ratchet and not a proof: a name arriving from another module (`name={importedTable.icon}`), a computed name, references outside `src`, a `$props()` destructuring (its type lives in the annotation object literal the FIELD half reads - so a prop named `icon` / `iconName` / `…Icon` is covered there and one named something else is not), a binding whose type the file never writes down (`= computeGlyph()`) or writes twice (the first declaration is the one resolved), and a field declaration that is not a `:` annotation at all (an expression in a claimed property, e.g. `{ icon: size || 'sm' }`) - only a cast inside such an expression is judged, since a cast is a type assertion - and both rules flag only the two tokens (`string`, the open `IconName`) that leave a declaration unchecked. The field half follows a same-file `type X = …` alias transitively (rule 20), so `type Glyphs = string` no longer hides its `string`; an alias imported from another module stays a review duty for the reason stated there.
 
+**All three entrypoints are walked, one test per shell, each at the width where ITS chrome renders.** Sharing `AppLayout` does not make them the same page: the layout ladder is width-driven (`src/utils/ui/breakpoints.ts`), so `app.html` at popup width renders the popup's island - appending `app.html` to a URL list would measure the same chrome three times and leave the sidebar rail unseen. The popup is walked at 360×640 and the sidepanel at 420×820 (below `LAYOUT_WIDE_MIN` → floating island + Footer + More menu); the app shell at 1440×900 (≥ `LAYOUT_WIDE_MIN` → the rail, ≥ `LAYOUT_SPLIT_MIN` → the true list|detail split), where the rail is ASSERTED present before the walk claims to cover it (a wide layout with an undismissed offline banner renders that banner instead) and the icon-only state is reached the way a user reaches it, by clicking the rail's own collapse control. Splitting per shell is what makes a failure name its entrypoint, gives each its own budget, and lets `-g "app:"` re-run one shell - the single-test version reported a hang in one shell as all three failing and took longer than a CI step allows.
 
-  **All three entrypoints are walked, one test per shell, each at the width where ITS chrome renders.** Sharing `AppLayout` does not make them the same page: the layout ladder is width-driven (`src/utils/ui/breakpoints.ts`), so `app.html` at popup width renders the popup's island - appending `app.html` to a URL list would measure the same chrome three times and leave the sidebar rail unseen. The popup is walked at 360×640 and the sidepanel at 420×820 (below `LAYOUT_WIDE_MIN` → floating island + Footer + More menu); the app shell at 1440×900 (≥ `LAYOUT_WIDE_MIN` → the rail, ≥ `LAYOUT_SPLIT_MIN` → the true list|detail split), where the rail is ASSERTED present before the walk claims to cover it (a wide layout with an undismissed offline banner renders that banner instead) and the icon-only state is reached the way a user reaches it, by clicking the rail's own collapse control. Splitting per shell is what makes a failure name its entrypoint, gives each its own budget, and lets `-g "app:"` re-run one shell - the single-test version reported a hang in one shell as all three failing and took longer than a CI step allows.
+**An icon that is invisible until hover is PROVED, not excused.** This design language hides controls until the pointer reaches them - `.split-collapse-btn` in `SplitViewShell.svelte` is `opacity: 0` because it "appears on hover for discoverability" - and no DOM read can tell that from a glyph a CSS regression faded out. So a page-side pass reports such icons instead of judging them (marking them `data-icon-blind`), the driver hovers each one's own control with a real mouse move, and the surface is measured again: one that comes back is counted as revealed on hover; one that does not is a blank, named `invisible (opacity:0 subtree, no hover reveal)`. Measured both ways - deleting the reveal rule turns the seven nav/split chevrons in the app shell into exactly those findings. That hover is the only reason anything is hit-tested (a faded icon covered by an open modal's scrim cannot be reached to be proved, so it is counted as `unproven` and printed rather than failed, while every other icon is still measured - testing instead of hovering would drop a scrolled list's rows, which no other surface carries).
+20. **Every carrier of a shared vocabulary names its union, and every vocabulary-keyed table declares its key type** - `bun run check-vocabulary-fields` (pre-commit via `audit` + CI) is the general half of rule 19. Rule 19 is about _references_ (`<Icon name=…>` must resolve); this one is about _declarations_, and it is **registry-driven** so the next shared vocabulary costs one entry, not a new script. `scripts/shared-vocabularies.ts` names each vocabulary - the union a declaration must name (`KnownIconName`, `View`, `ActivityViewId`, `AddressStatus`), the module that exports it, the field-name pattern that CARRIES it (`icon` / `iconName` / `…Icon`; `view` / `viewId` / `…ViewId`; `accountStatus` / `…AccountStatus`), the **open types** that leave the compiler nothing to check (`string`, plus `IconName` - the open union `Icon`'s own prop is deliberately typed as), the runtime validator a boundary narrows untrusted input through (`isView`, `isActivityViewId`, `isAddressStatus`, or the member array itself for the icon catalog), the `membersArray` the tokens are read from, and, for each, the `why` and the `fieldExclusions` that say what it deliberately leaves out (`name` is a form input's field; `icons` is a list). Two rules read it:
 
-  **An icon that is invisible until hover is PROVED, not excused.** This design language hides controls until the pointer reaches them - `.split-collapse-btn` in `SplitViewShell.svelte` is `opacity: 0` because it "appears on hover for discoverability" - and no DOM read can tell that from a glyph a CSS regression faded out. So a page-side pass reports such icons instead of judging them (marking them `data-icon-blind`), the driver hovers each one's own control with a real mouse move, and the surface is measured again: one that comes back is counted as revealed on hover; one that does not is a blank, named `invisible (opacity:0 subtree, no hover reveal)`. Measured both ways - deleting the reveal rule turns the seven nav/split chevrons in the app shell into exactly those findings. That hover is the only reason anything is hit-tested (a faded icon covered by an open modal's scrim cannot be reached to be proved, so it is counted as `unproven` and printed rather than failed, while every other icon is still measured - testing instead of hovering would drop a scrolled list's rows, which no other surface carries).
-
-20. **Every carrier of a shared vocabulary names its union, and every vocabulary-keyed table declares its key type** - `bun run check-vocabulary-fields` (pre-commit via `audit` + CI) is the general half of rule 19. Rule 19 is about *references* (`<Icon name=…>` must resolve); this one is about *declarations*, and it is **registry-driven** so the next shared vocabulary costs one entry, not a new script. `scripts/shared-vocabularies.ts` names each vocabulary - the union a declaration must name (`KnownIconName`, `View`, `ActivityViewId`, `AddressStatus`), the module that exports it, the field-name pattern that CARRIES it (`icon` / `iconName` / `…Icon`; `view` / `viewId` / `…ViewId`; `accountStatus` / `…AccountStatus`), the **open types** that leave the compiler nothing to check (`string`, plus `IconName` - the open union `Icon`'s own prop is deliberately typed as), the runtime validator a boundary narrows untrusted input through (`isView`, `isActivityViewId`, `isAddressStatus`, or the member array itself for the icon catalog), the `membersArray` the tokens are read from, and, for each, the `why` and the `fieldExclusions` that say what it deliberately leaves out (`name` is a form input's field; `icons` is a list). Two rules read it:
-
-    - **A carrier must be declared with the vocabulary's type**, so a value the compiler cannot check becomes one it can: `view: string` → `view: View`. The TYPE is read as an expression (`readTypeExpression`), not line by line, because three shapes move the offending token off the line a reader would look at: a union broken across lines (`pageIcon:\n  | string\n  | undefined` - read line-bounded, its `string` member was never judged), a CAST (`icon: raw as string`, also `raw as unknown as string` - a cast IS a type assertion, so only a literal type is exempt: `'raw as string'` is the string-literal type and is not judged), a same-file ALIAS (`type GlyphName = string` makes `{ icon: GlyphName }` a finding; aliases are followed transitively - `scanTypeAliases` + `resolveAliases` - and a finding shows both readings, `icon: GlyphName  - same-file aliases expand it to: string`), and a DERIVED type (`view: Meta['view']`, `pageIcon: Pick<Meta, 'pageGlyph'>['pageGlyph']`, `Readonly<Meta['view']>`, an `Omit`/alias chain - followed to the member it looks up by `derivedCarrierType` + `scanTypeBodies`, which also read `interface` bodies, and reported with the path: `view: Meta['destination']  - derived from Meta.destination, which is declared string`, because the fix is in the OTHER declaration). A name declared in ANOTHER module is not followed - not as an alias, not as a lookup base: the gate reads one file's own declarations, and an imported name could be the union, so the boundary is stated rather than guessed (as is a lookup whose key is not literals this file can read, `Meta[Kind]`). A carrier is a finding only when EVERY vocabulary that claims its name is left unchecked - `viewId: ActivityViewId` is as checked as `viewId: View` - and a raw payload read from storage or off a message is excused only by a `VOCABULARY_FIELD_EXCEPTIONS` row, named **in code with its reason** because it is a trust boundary rather than debt: wrapping it in `View` would be a lie the compiler accepts, so the row says what narrows it instead. The list may only shrink (a row whose carrier is now typed fails, and `--update` refuses while a carrier rule is red). A `$props()` destructuring's annotation, a callback's own parameter (`setCurrentView: (view: string) => void` - the type is the callback, its parameter is what is judged), and a declaration quoted in a comment or a string body are all handled as such rather than as findings. What the address-status entry buys on top of the other three is the failure mode: a lifecycle carrier the compiler cannot check is a misspelling that reads as NEITHER `archived` NOR `deleted`, so the comparison simply fails, the address stays live, and a deleted inbox keeps being filled into host-page forms - silence rather than a blank glyph or empty cell. `accountStatus` is the persisted vocabulary the writers write (`AddressStatus`); the DERIVED display status (`status`, `LifecycleStatus`, which also admits `expired`) and its neighbours are named in that entry's `fieldExclusions`, and `AutofillAddressLike` in `src/entrypoints/content/shared/address-liveness.ts` keeps its runtime tolerance for a stranger value - the type states what the writers write, the predicate is what guards the reader.
-    - **A lookup table keyed by a vocabulary must declare its key type.** The evidence is the keys, not the name: a `Record<string, T>` whose keys are ≥ `TABLE_MIN_MEMBERS` (6) tokens of a vocabulary, at ≥ `TABLE_MEMBER_RATIO` (half) of its keys, is a finding - so a country-code or keyword map is untouched - and only the vocabulary with the MOST matches is named (a `View | dialog:*` table is advised the wider `ActivityViewId`). Accepted: `Record<View, T>`, `Partial<Record<View, T>>`, `{…} satisfies Record<View, T>`, a named alias, a mapped type, and - judged by what they derive, through `typeKeysChecked` - `Pick<X, K>` (whose keys ARE K, so `Pick<Record<string, T>, 'a' | 'b'>` is CHECKED: those literals are the key set, a case the old `Record<string,` text match got wrong in the safe direction), `Omit<X, K>` (whose keys are X's, so `Omit<Record<string, T>, 'x'>` is not), a mapped type's domain (`{ [K in string]: T }` is not, `{ [K in keyof StringKeyed]: T }` is not), `keyof X`, a same-file alias of any of them, and `Record<K, …>` where K is a union containing `string`/`number` in any position (`Record<string | View, T>` was previously missed because the match expected `string` first and alone). `Record<string, View>` is still `string`-keyed, which is the whole point: `Record<string, T>` says any string is a key, so a missing or misspelled entry is `undefined` at runtime instead of an error. A name this file does not declare stays the boundary, exactly as for a carrier: the rule's claim is about `string`, not about the registry.
+- **A carrier must be declared with the vocabulary's type**, so a value the compiler cannot check becomes one it can: `view: string` → `view: View`. The TYPE is read as an expression (`readTypeExpression`), not line by line, because three shapes move the offending token off the line a reader would look at: a union broken across lines (`pageIcon:\n  | string\n  | undefined` - read line-bounded, its `string` member was never judged), a CAST (`icon: raw as string`, also `raw as unknown as string` - a cast IS a type assertion, so only a literal type is exempt: `'raw as string'` is the string-literal type and is not judged), a same-file ALIAS (`type GlyphName = string` makes `{ icon: GlyphName }` a finding; aliases are followed transitively - `scanTypeAliases` + `resolveAliases` - and a finding shows both readings, `icon: GlyphName  - same-file aliases expand it to: string`), and a DERIVED type (`view: Meta['view']`, `pageIcon: Pick<Meta, 'pageGlyph'>['pageGlyph']`, `Readonly<Meta['view']>`, an `Omit`/alias chain - followed to the member it looks up by `derivedCarrierType` + `scanTypeBodies`, which also read `interface` bodies, and reported with the path: `view: Meta['destination']  - derived from Meta.destination, which is declared string`, because the fix is in the OTHER declaration). A name declared in ANOTHER module is not followed - not as an alias, not as a lookup base: the gate reads one file's own declarations, and an imported name could be the union, so the boundary is stated rather than guessed (as is a lookup whose key is not literals this file can read, `Meta[Kind]`). A carrier is a finding only when EVERY vocabulary that claims its name is left unchecked - `viewId: ActivityViewId` is as checked as `viewId: View` - and a raw payload read from storage or off a message is excused only by a `VOCABULARY_FIELD_EXCEPTIONS` row, named **in code with its reason** because it is a trust boundary rather than debt: wrapping it in `View` would be a lie the compiler accepts, so the row says what narrows it instead. The list may only shrink (a row whose carrier is now typed fails, and `--update` refuses while a carrier rule is red). A `$props()` destructuring's annotation, a callback's own parameter (`setCurrentView: (view: string) => void` - the type is the callback, its parameter is what is judged), and a declaration quoted in a comment or a string body are all handled as such rather than as findings. What the address-status entry buys on top of the other three is the failure mode: a lifecycle carrier the compiler cannot check is a misspelling that reads as NEITHER `archived` NOR `deleted`, so the comparison simply fails, the address stays live, and a deleted inbox keeps being filled into host-page forms - silence rather than a blank glyph or empty cell. `accountStatus` is the persisted vocabulary the writers write (`AddressStatus`); the DERIVED display status (`status`, `LifecycleStatus`, which also admits `expired`) and its neighbours are named in that entry's `fieldExclusions`, and `AutofillAddressLike` in `src/entrypoints/content/shared/address-liveness.ts` keeps its runtime tolerance for a stranger value - the type states what the writers write, the predicate is what guards the reader.
+- **A lookup table keyed by a vocabulary must declare its key type.** The evidence is the keys, not the name: a `Record<string, T>` whose keys are ≥ `TABLE_MIN_MEMBERS` (6) tokens of a vocabulary, at ≥ `TABLE_MEMBER_RATIO` (half) of its keys, is a finding - so a country-code or keyword map is untouched - and only the vocabulary with the MOST matches is named (a `View | dialog:*` table is advised the wider `ActivityViewId`). Accepted: `Record<View, T>`, `Partial<Record<View, T>>`, `{…} satisfies Record<View, T>`, a named alias, a mapped type, and - judged by what they derive, through `typeKeysChecked` - `Pick<X, K>` (whose keys ARE K, so `Pick<Record<string, T>, 'a' | 'b'>` is CHECKED: those literals are the key set, a case the old `Record<string,` text match got wrong in the safe direction), `Omit<X, K>` (whose keys are X's, so `Omit<Record<string, T>, 'x'>` is not), a mapped type's domain (`{ [K in string]: T }` is not, `{ [K in keyof StringKeyed]: T }` is not), `keyof X`, a same-file alias of any of them, and `Record<K, …>` where K is a union containing `string`/`number` in any position (`Record<string | View, T>` was previously missed because the match expected `string` first and alone). `Record<string, View>` is still `string`-keyed, which is the whole point: `Record<string, T>` says any string is a key, so a missing or misspelled entry is `undefined` at runtime instead of an error. A name this file does not declare stays the boundary, exactly as for a carrier: the rule's claim is about `string`, not about the registry.
 
 The verdict is reported (`checked`) for every table the rule reads, not only for the failures - a green run that read zero tables is the same silence as a bug, and that silence is exactly how a table whose type carries braces of its own (`Record<string, { icon: string }>`) once read as no table at all: the scanner took the annotation's `{ … }` for the body, balanced it and returned. `bun run check-vocabulary-fields --list` prints every carrier and every table with its verdict. Nothing here has a baseline file: `--update` does not exist, because the fix is always a declaration that names the union. `tests/unit/scripts/check-vocabulary-fields.test.ts` pins the pure core and asserts the live tree is non-vacuous (carriers and read tables both > 0, no unchecked table anywhere in `src`).
 
@@ -619,13 +681,13 @@ through `tagUsageEmails`/`tagUsageInfo` so a chip can never miss on casing.
   It then reseeds a COLOR split with no spelling split (three addresses, two of
   them writing the majority color) and drives that cleanup: the hub must offer it
   - and not a spelling merge - and the color that survives must be the MOST-USED
-  one, which is what tells "majority wins" apart from "first seen wins". A missing
-  offer is polled for and reported as a failure rather than an unexplained timeout.
-  A third scenario reseeds that split, opens the tag dialog from the mailbox on the
-  address holding the MINORITY color and picks Red - a color no address writes, so
-  the result cannot be reached by accident - then asserts all three addresses store
-  it. Every view wait polls and reports instead of throwing, so "the address list
-  never appeared" reads as a missing surface rather than a stack trace.
+    one, which is what tells "majority wins" apart from "first seen wins". A missing
+    offer is polled for and reported as a failure rather than an unexplained timeout.
+    A third scenario reseeds that split, opens the tag dialog from the mailbox on the
+    address holding the MINORITY color and picks Red - a color no address writes, so
+    the result cannot be reached by accident - then asserts all three addresses store
+    it. Every view wait polls and reports instead of throwing, so "the address list
+    never appeared" reads as a missing surface rather than a stack trace.
 - **Storage that disagrees with the chips is an ACTION, not a shrug.** The hub's
   card carries one cleanup button when - and only when - storage holds a
   disagreement the UI has already resolved, and there are two of them, one per axis:
@@ -635,8 +697,8 @@ through `tagUsageEmails`/`tagUsageInfo` so a chip can never miss on casing.
   - `unifyTagColors(addresses, tag, color)` rewrites ONLY the colors - the
     spellings are left exactly as they are, unlike `mergeTagSpellings`, which is
     why the two cannot be one button. They share `rewriteTag`, the single walk that
-    matches a tag by lower-cased name in both schemas, decides which addresses
-    count as carriers, and keeps the legacy `tag`/`tagColor` mirror on `tags[0]`.
+    matches a tag by lower-cased name in `tags[]` and decides which addresses
+    count as carriers. Store tags only in `tags[]`.
   - The color offer is SUPPRESSED while the spelling merge is on the card: that
     merge already writes `buildTagColors`'s answer, so two buttons would be the
     same fix offered twice. `{:else if}` on `group.otherColors.length > 0` is that
@@ -656,13 +718,13 @@ logins, sidebar destinations, palette and menu results, dropdown rows - states
 its state through one contract, and no view supplies a fill, an edge or a hover
 wash of its own:
 
-| | API (`src/utils/ui/row-surface.ts`) | painted by (`src/styles/row-surfaces.css`) |
-|---|---|---|
-| resting | `rowSurface({})` → `.row-surface` | the hover / pressed wash |
-| selected (ticked) | `rowSurface({ selected: true })` | `.row-surface-selected`: `secondary-container`, deepened toward its own ink in the two `standard` palettes |
-| active (open / current) | `rowSurface({ active: true })` | `.row-surface-active`: `secondary-container/60`, deepened the same way and always a step BELOW `selected` |
-| highlighted (jumped to) | `rowSurface({ highlighted: true })` | `.row-surface-highlighted`: `primary/50` (`/28` in the dark palettes) - the one state in a different HUE |
-| unread (modifier) | `rowSurface({ unread: true })` | `.row-surface-unread`: the quietest wash; emitted only when no state applies |
+|                         | API (`src/utils/ui/row-surface.ts`) | painted by (`src/styles/row-surfaces.css`)                                                                 |
+| ----------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| resting                 | `rowSurface({})` → `.row-surface`   | the hover / pressed wash                                                                                   |
+| selected (ticked)       | `rowSurface({ selected: true })`    | `.row-surface-selected`: `secondary-container`, deepened toward its own ink in the two `standard` palettes |
+| active (open / current) | `rowSurface({ active: true })`      | `.row-surface-active`: `secondary-container/60`, deepened the same way and always a step BELOW `selected`  |
+| highlighted (jumped to) | `rowSurface({ highlighted: true })` | `.row-surface-highlighted`: `primary/50` (`/28` in the dark palettes) - the one state in a different HUE   |
+| unread (modifier)       | `rowSurface({ unread: true })`      | `.row-surface-unread`: the quietest wash; emitted only when no state applies                               |
 
 `rowSurface` emits the resting class plus **at most one** state class
 (precedence: selected > active > highlighted > unread), and `rowInk(role, state)`
@@ -701,11 +763,11 @@ fill.
   the numbers are worst-case across every surface base a selectable row rests on
   (`surface`, `-container-low`, `-container`, `-container-high`):
 
-  | palette | selected (was) | active (was) |
-  |---|---|---|
-  | `light-standard` | **2.20:1** (1.22) | 1.90:1 (1.12) |
-  | `dark-standard` | **2.07:1** (1.98) | 1.90:1 (1.44) |
-  | medium / high | unchanged 4.91:1…10.49:1 | unchanged 2.28:1…4.30:1 |
+  | palette          | selected (was)           | active (was)            |
+  | ---------------- | ------------------------ | ----------------------- |
+  | `light-standard` | **2.20:1** (1.22)        | 1.90:1 (1.12)           |
+  | `dark-standard`  | **2.07:1** (1.98)        | 1.90:1 (1.44)           |
+  | medium / high    | unchanged 4.91:1…10.49:1 | unchanged 2.28:1…4.30:1 |
 
   The percentages belong to the PALETTE, which is why they are written as
   `:root[data-theme=…]` rules in the sheet rather than picked per view.
@@ -728,7 +790,7 @@ fill.
   `active` > hover in every palette, or hovering an unselected row reads as
   opening it. `dark-high` is where that bites: its container is light, so a 60%
   wash is a mid tone - 3.05:1 of separation, but the row's own light ink only
-  measures 3.1:1 on it - so its `active` is *weaker* (40%) and its hover weaker
+  measures 3.1:1 on it - so its `active` is _weaker_ (40%) and its hover weaker
   still, and a 50% hover wash that out-painted `active` (3.50:1 vs 2.66:1) is
   exactly the inversion the control contract exists to prevent, on rows.
 - **Hierarchy on a tinted row comes from size and weight, never from opacity.**
@@ -752,12 +814,13 @@ from the stylesheet, so a retoken or a percentage change fails on the numbers),
 `tests/unit/utils/mail-row-state.test.ts` (the mailbox's vocabulary over it) and
 by `bun scripts/row-selection-shot.ts`, which
 drives the built extension in `light-standard`, `dark-standard` and `ar` (RTL)
+
 - ticking two adjacent rows through the avatar control, then reading computed
-styles **and pixels**: the row's dominant pixel must be the fill the sheet
-declares FOR THAT PALETTE, the inline-start column must be that same fill (there
-is no bar to find there any more), the row must paint no `box-shadow` at all,
-the untouched row must not be painted, hovering must not change the background,
-and every line of ink must clear 4:1 on it.
+  styles **and pixels**: the row's dominant pixel must be the fill the sheet
+  declares FOR THAT PALETTE, the inline-start column must be that same fill (there
+  is no bar to find there any more), the row must paint no `box-shadow` at all,
+  the untouched row must not be painted, hovering must not change the background,
+  and every line of ink must clear 4:1 on it.
 
 The same probe then walks the four surfaces beyond the mailbox that state a row's
 state through the contract - the addresses list (ticked), the identity rows (the
@@ -930,21 +993,21 @@ Every letter avatar and favicon takes a TIER from
 `src/utils/ui/avatar-size.ts` - never a px number, and never a `w-N h-N` pair
 invented at the call site.
 
-| tier  | px | role |
-|-------|----|------|
-| `xs`  | 16 | inline inside a text line: filter chips, provider pills, strips |
-| `sm`  | 20 | inline metadata: a message's sender, usage-map favicons, credits |
-| `md`  | 24 | overlapping sender stacks, and the favicon in a 24px padded disc |
-| `lg`  | 28 | compact rows and strips: grouped mail rows, OTP/autofill strips, menus |
-| `xl`  | 32 | the address card and the panel-header avatar |
-| `row` | 36 | **the list-row avatar - one size for every list row** |
+| tier  | px  | role                                                                   |
+| ----- | --- | ---------------------------------------------------------------------- |
+| `xs`  | 16  | inline inside a text line: filter chips, provider pills, strips        |
+| `sm`  | 20  | inline metadata: a message's sender, usage-map favicons, credits       |
+| `md`  | 24  | overlapping sender stacks, and the favicon in a 24px padded disc       |
+| `lg`  | 28  | compact rows and strips: grouped mail rows, OTP/autofill strips, menus |
+| `xl`  | 32  | the address card and the panel-header avatar                           |
+| `row` | 36  | **the list-row avatar - one size for every list row**                  |
 
 **The rule that matters most: a list row's leading avatar is `row`.** Mailbox
 rows (both renderings), address rows, identity rows and saved-login rows all take
 it, so two lists can never show two sizes for the same thing again.
 
 Why the call site does not get to decide. The same role had shipped at eight
-sizes: the leading avatar of a *list row* was **35px** in the mailbox, **36px** in
+sizes: the leading avatar of a _list row_ was **35px** in the mailbox, **36px** in
 the addresses list, **40px** on the identity row and **28px** in the mailbox's
 grouped list. And because a `w-*` class on the component suppresses the inline
 size style, `size={35}` inside a `w-9 h-9` wrapper declared 35 and painted 36;
@@ -1081,14 +1144,14 @@ Follow [Design.md](docs/Design.md) for Material Design 3 guidance and the comple
    - `settings`: Main extension settings hub (never `mailSettings`).
    - `organize`: Unified Tags, Labels, and Filters hub.
    - `autofill`: Profiles and Credentials hub.
-3. **Exhaustive Propagated Renames**: Whenever a view name, prop name, or storage key is renamed or modified, agents MUST perform a global search and update **every single reference** across the codebase in the same turn. This includes:
+4. **Exhaustive Propagated Renames**: Whenever a view name, prop name, or storage key is renamed or modified, agents MUST perform a global search and update **every single reference** across the codebase in the same turn. This includes:
    - Type definitions (`src/features/types/view-types.ts`)
    - Registry metadata (`src/ui/views/view-registry.ts`)
    - Shell layouts & navs (`AppLayout.svelte`, `SidebarNav.svelte`, `Footer.svelte`, `Header.svelte`)
    - View components (`ExtensionSettingsView.svelte`, `AddressesView.svelte`, etc.)
    - Utilities (`sidebar-fab.ts`, `view-display-names.ts`)
    - Shortcuts, tour steps, and background handlers (`shortcuts.ts`, `tour-steps.ts`, `background/index.ts`)
-4. **Zero Legacy Aliases**: Never leave partial string aliases, fallback checks for old names, or split logic across files. Any view rename must be 100% atomic and unified across all entrypoints.
+5. **Zero Legacy Aliases**: Never leave partial string aliases, fallback checks for old names, or split logic across files. Any view rename must be 100% atomic and unified across all entrypoints.
 
 ### 12. Allowed Tools for Code Editing (Mandatory)
 

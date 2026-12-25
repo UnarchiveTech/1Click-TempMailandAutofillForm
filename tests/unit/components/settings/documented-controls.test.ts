@@ -25,7 +25,15 @@ const area = {
     for (const listener of listeners) listener(changes, 'local');
   },
   remove: async (keys: string | string[]) => {
-    for (const key of Array.isArray(keys) ? keys : [keys]) delete store[key];
+    const changes: Parameters<ChangeListener>[0] = {};
+    for (const key of Array.isArray(keys) ? keys : [keys]) {
+      if (!(key in store)) continue;
+      delete store[key];
+      changes[key] = {};
+    }
+    if (Object.keys(changes).length) {
+      for (const listener of listeners) listener(changes, 'local');
+    }
   },
 };
 const browser = {
@@ -88,16 +96,22 @@ describe('documented controls use their saved state', () => {
     store.emailLabelCatalog = [{ name: 'Receipts', color: '#123456' }];
     store.emailLabels = { 'user@example.test_mail': ['Receipts'] };
     const target = await mount('src/ui/views/OrganizeView.svelte', { initialTab: 'labels' });
-    await until(() => !!textButton(target, get(t)('labelManagement.rename')));
-    textButton(target, get(t)('labelManagement.rename'))?.click();
+    const renameButton = () =>
+      Array.from(target.querySelectorAll<HTMLButtonElement>('button')).find(
+        (button) => button.getAttribute('aria-label') === get(t)('labelManagement.rename')
+      );
+    await until(() => !!renameButton());
+    renameButton()?.click();
     await settle();
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     const color = dialog?.querySelector<HTMLInputElement>('input[type="color"]');
     expect(color).toBeDefined();
     if (!color) throw new Error('Missing color editor');
+    await until(() => !color.matches(':disabled'));
     color.value = '#654321';
     color.dispatchEvent(new Event('input', { bubbles: true }));
+    color.dispatchEvent(new Event('change', { bubbles: true }));
     writes.length = 0;
     textButton(dialog as Element, get(t)('common.save'))?.click();
     await until(
@@ -158,7 +172,7 @@ describe('documented controls use their saved state', () => {
 
   test('message reader hides each configured action and follows changes and removal', async () => {
     const ids = [
-      'button-star-header',
+      'button-star-message',
       'button-archive-detail',
       'button-delete-detail',
       'button-download',
@@ -190,11 +204,11 @@ describe('documented controls use their saved state', () => {
     for (const id of ids) expect(target.querySelector(`#${id}`)).toBeNull();
     await area.set({ toolbarButtonVisibility: { archive: true, star: false } });
     await until(() => !!target.querySelector('#button-archive-detail'));
-    expect(target.querySelector('#button-star-header')).toBeNull();
-    for (const id of ids.filter((id) => id !== 'button-star-header'))
+    expect(target.querySelector('#button-star-message')).toBeNull();
+    for (const id of ids.filter((id) => id !== 'button-star-message'))
       expect(target.querySelector(`#${id}`)).not.toBeNull();
-    await area.set({ toolbarButtonVisibility: undefined });
-    await until(() => !!target.querySelector('#button-star-header'));
+    await area.remove('toolbarButtonVisibility');
+    await until(() => !!target.querySelector('#button-star-message'));
     for (const id of ids) expect(target.querySelector(`#${id}`)).not.toBeNull();
   });
 });

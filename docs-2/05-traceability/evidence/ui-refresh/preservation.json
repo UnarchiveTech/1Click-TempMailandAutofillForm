@@ -1,0 +1,145 @@
+{
+  "stagedPreserved": true,
+  "originalUnstaged": [
+    {
+      "file": "docs-2/04-engineering/Verified-Mailbox-Performance-Costs.md",
+      "status": "byte-identical"
+    },
+    {
+      "file": "docs-2/05-traceability/Documentation-Gaps.md",
+      "status": "byte-identical"
+    },
+    {
+      "file": "docs-2/05-traceability/Helper-Semantic-Ownership.md",
+      "status": "byte-identical"
+    },
+    {
+      "file": "docs-2/05-traceability/Requirements-Matrix.md",
+      "status": "original-lines-preserved-with-additions"
+    },
+    {
+      "file": "docs-2/05-traceability/Test-Semantic-Ownership.md",
+      "status": "byte-identical"
+    },
+    {
+      "file": "docs-2/SPEC-INDEX.md",
+      "status": "original-lines-preserved-with-additions"
+    },
+    {
+      "file": "src/entrypoints/background/address/email-storage.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/features/address/address-actions.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/features/address/email-filters.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/features/address/email-sync.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/features/settings/backup-actions.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/ui/blocks/layout/AppLayout.svelte",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/utils/email/email-mapper.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/utils/email/text-evidence-cache.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/utils/i18n/i18n-shared.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "src/utils/types.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "tests/e2e/mailbox-performance.e2e.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "tests/unit/entrypoints/background/address/email-storage-seen-loop.test.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "tests/unit/features/address/address-actions-loadaddresses.test.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "tests/unit/features/address/email-filters.test.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "tests/unit/features/settings/backup-actions.test.ts",
+      "status": "byte-identical"
+    },
+    {
+      "file": "tests/unit/utils/classification-cache.test.ts",
+      "status": "byte-identical"
+    }
+  ],
+  "changedExisting": [
+    "docs-2/02-interface/Navigation-and-Layout.md",
+    "docs-2/02-interface/Sidebar-Settings-Tabs-and-Editable-Shortcuts.md",
+    "docs-2/02-interface/Sidebar-Timestamps-and-Explorable-Backup.md",
+    "docs-2/03-architecture/Attachment-Reputation-and-Workspace-Tabs.md",
+    "docs-2/03-architecture/Physical-Mail-Storage.md",
+    "docs-2/05-traceability/Component-Inventory.md",
+    "docs-2/05-traceability/Requirements-Matrix.md",
+    "docs-2/05-traceability/Screen-Component-Matrix.md",
+    "docs-2/05-traceability/evidence/document-validation.json",
+    "docs-2/SPEC-INDEX.md",
+    "src/locales/ar.json",
+    "src/locales/de.json",
+    "src/locales/en.json",
+    "src/locales/es.json",
+    "src/locales/fr.json",
+    "src/locales/ja.json",
+    "src/locales/th.json",
+    "src/locales/zh.json",
+    "src/ui/blocks/layout/SidebarNav.svelte",
+    "src/ui/blocks/mail/MailSubject.svelte",
+    "src/ui/blocks/overlays/KeyboardShortcutsCheatSheet.svelte",
+    "src/ui/blocks/widgets/LanguageSwitcher.svelte",
+    "src/ui/components/composites/LanguageMenu.svelte",
+    "src/ui/components/composites/SearchBar.svelte",
+    "src/ui/views/SettingsView.svelte",
+    "src/ui/views/mailbox/MailboxView.svelte",
+    "src/ui/views/settings/KeyboardShortcutsView.svelte",
+    "src/utils/email/mail-subject.ts",
+    "tests/e2e/sidebar-time-archive.e2e.ts",
+    "tests/e2e/workspace-reputation.e2e.ts",
+    "tests/unit/components/composites/search-bar.test.ts",
+    "tests/unit/utils/mail-brand-domain.test.ts"
+  ],
+  "added": [
+    "docs-2/02-interface/Mailbox-Rows-Sidebar-and-Search-States.md",
+    "docs-2/05-traceability/evidence/ui-refresh/README.md",
+    "docs-2/05-traceability/evidence/ui-refresh/mailbox-hover.png",
+    "docs-2/05-traceability/evidence/ui-refresh/mailbox-idle.png",
+    "docs-2/05-traceability/evidence/ui-refresh/onboarding-providers-ar-firefox.png",
+    "docs-2/05-traceability/evidence/ui-refresh/onboarding-providers-ar-webkit.png",
+    "docs-2/05-traceability/evidence/ui-refresh/onboarding-providers-de.png",
+    "docs-2/05-traceability/evidence/ui-refresh/preservation.json",
+    "docs-2/05-traceability/evidence/ui-refresh/shortcuts-initial-focus.png",
+    "docs-2/05-traceability/evidence/ui-refresh/shortcuts-settings.png",
+    "docs-2/05-traceability/evidence/ui-refresh/sidebar-collapsed-languages.png",
+    "docs-2/05-traceability/evidence/ui-refresh/sidebar-expanded.png",
+    "docs-2/05-traceability/evidence/ui-refresh/validation.json",
+    "src/ui/components/primitives/CountryFlag.svelte",
+    "tests/e2e/mailbox-sidebar-refresh.e2e.ts",
+    "tests/unit/components/composites/language-flags.test.ts"
+  ]
+}

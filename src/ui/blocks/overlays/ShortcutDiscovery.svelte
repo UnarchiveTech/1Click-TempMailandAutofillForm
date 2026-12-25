@@ -31,8 +31,8 @@ function caps(binding: Keybinding): string {
     .join(' + ');
 }
 const rows = $derived([
-  { labelKey: 'keyboardShortcuts.focusSearch', keys: '/' },
-  { labelKey: 'keyboardShortcuts.fixedCommandPalette', keys: `${isMac ? '⌘' : 'Ctrl'} + K` },
+  { labelKey: 'keyboardShortcuts.focusSearch', keys: caps(keybindings.searchShortcut) },
+  { labelKey: 'keyboardShortcuts.fixedCommandPalette', keys: caps(keybindings.commandPalette) },
   { labelKey: 'keyboardShortcuts.createAddress', keys: caps(keybindings.createAddress) },
   ...(hasEmail
     ? [{ labelKey: 'keyboardShortcuts.copyEmail', keys: caps(keybindings.copyEmail) }]
@@ -43,13 +43,16 @@ const rows = $derived([
     : []),
   ...(['mailbox', 'mailView'].includes(currentView) && hasMessages
     ? [
-        { labelKey: 'keyboardShortcuts.fixedNextMessage', keys: 'J' },
-        { labelKey: 'keyboardShortcuts.fixedPreviousMessage', keys: 'K' },
+        { labelKey: 'keyboardShortcuts.fixedNextMessage', keys: caps(keybindings.nextMessage) },
+        {
+          labelKey: 'keyboardShortcuts.fixedPreviousMessage',
+          keys: caps(keybindings.previousMessage),
+        },
       ]
     : []),
   ...(hasSelectableRows
     ? [
-        { labelKey: 'keyboardShortcuts.fixedSelectRow', keys: 'X' },
+        { labelKey: 'keyboardShortcuts.fixedSelectRow', keys: caps(keybindings.selectFocused) },
         { labelKey: 'keyboardShortcuts.fixedMoveRow', keys: '↑ / ↓' },
       ]
     : []),

@@ -1,6 +1,19 @@
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 
-import { EmailService, type ProviderConfig } from '@/utils/email/email-service';
+import {
+  EmailService,
+  type ProviderConfig,
+  readProviderQuotaRemaining,
+} from '@/utils/email/email-service';
+
+test('provider quota uses explicit response headers and treats malformed values as unknown', () => {
+  expect(readProviderQuotaRemaining(new Headers({ 'RateLimit-Remaining': '0' }))).toBe(0);
+  expect(readProviderQuotaRemaining(new Headers({ 'X-RateLimit-Remaining': '4' }))).toBe(4);
+  expect(
+    readProviderQuotaRemaining(new Headers({ 'RateLimit-Remaining': '12, 0' }))
+  ).toBeUndefined();
+  expect(readProviderQuotaRemaining(new Headers())).toBeUndefined();
+});
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -36,7 +49,7 @@ function makeConfig(overrides: Partial<ProviderConfig>): ProviderConfig {
           id: 'alphac',
           name: 'alphac',
           displayName: 'Alphac',
-          apiUrl: 'https://alphac.qzz.io/api/v2',
+          apiUrl: 'https://alphac.qd.je/api/v2',
         },
         {
           id: 'raceco',
@@ -73,7 +86,7 @@ const NOOP_BROWSER = {} as unknown as Browser;
 describe('safeFetch skipDns (templated {instanceUrl} hosts)', () => {
   test('skips the DNS round-trip for a bundled multi-instance host', async () => {
     const service = new EmailService(makeConfig({}), NOOP_BROWSER);
-    const { skipDns, threw } = await safeFetchVia(service, 'https://alphac.qzz.io/api/v2/emails');
+    const { skipDns, threw } = await safeFetchVia(service, 'https://alphac.qd.je/api/v2/emails');
     expect(threw).toBe(false);
     expect(skipDns).toBe(true);
   });
@@ -81,6 +94,13 @@ describe('safeFetch skipDns (templated {instanceUrl} hosts)', () => {
   test('still runs the full DNS validation for a custom (non-bundled) host', async () => {
     const service = new EmailService(makeConfig({}), NOOP_BROWSER);
     const { skipDns, threw } = await safeFetchVia(service, 'https://custom.attacker.io/api/emails');
+    expect(threw).toBe(false);
+    expect(skipDns).toBe(false);
+  });
+
+  test('a retired bundled endpoint goes through DNS validation', async () => {
+    const service = new EmailService(makeConfig({}), NOOP_BROWSER);
+    const { skipDns, threw } = await safeFetchVia(service, 'https://alphac.qzz.io/api/v2/emails');
     expect(threw).toBe(false);
     expect(skipDns).toBe(false);
   });
@@ -105,8 +125,7 @@ describe('safeFetch skipDns (templated {instanceUrl} hosts)', () => {
 
   test('unrelated host with the same suffix still gets DNS validation', async () => {
     const service = new EmailService(makeConfig({}), NOOP_BROWSER);
-    // Bundled host is alphac.qzz.io - a sibling subdomain must NOT match.
-    const { skipDns } = await safeFetchVia(service, 'https://evil.qzz.io/phish');
+    const { skipDns } = await safeFetchVia(service, 'https://sibling.qd.je/api/emails');
     expect(skipDns).toBe(false);
   });
 });

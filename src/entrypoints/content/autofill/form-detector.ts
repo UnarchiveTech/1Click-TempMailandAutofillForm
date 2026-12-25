@@ -4,6 +4,7 @@
  * Also pierces same-origin iframes via collectFormsDeep.
  */
 
+import type { FormPageType } from '@/features/automation/fields.js';
 import { collectFormsDeep, collectInputsDeep } from '@/features/intelligence/dom-pierce.js';
 import {
   safeAccessibleName,
@@ -12,10 +13,32 @@ import {
   safePlaceholder,
 } from '@/utils/security/dom-safe.js';
 
-export type FormPageType = 'signup' | 'login' | 'unknown';
-
 export function detectPageFormType(): FormPageType {
   try {
+    const inputs = collectInputsDeep(document).filter(
+      (input): input is HTMLInputElement =>
+        input.ownerDocument === document &&
+        input instanceof HTMLInputElement &&
+        isAvailableInput(input)
+    );
+    const tokens = inputs.map((input) => input.autocomplete.toLowerCase().split(/\s+/).pop());
+    if (tokens.some((token) => token?.startsWith('cc-'))) return 'checkout';
+    const forms = new Set(inputs.map((input) => input.form).filter(Boolean));
+    for (const form of forms) {
+      if (!form || !/\b(checkout|shipping address|payment details)\b/i.test(form.textContent ?? ''))
+        continue;
+      if (
+        inputs.some(
+          (input) =>
+            input.form === form &&
+            /\b(?:shipping|address-line1|street-address|postal-code)\b/.test(input.autocomplete)
+        )
+      )
+        return 'checkout';
+    }
+    if (tokens.includes('new-password') && !tokens.includes('current-password')) return 'signup';
+    if (tokens.includes('current-password') && !tokens.includes('new-password')) return 'login';
+    if (!inputs.some((input) => isEmailish(input) || isPasswordish(input))) return 'unknown';
     const pageText = (document.body?.textContent || '').toLowerCase();
     const isSignup = /\b(create account|sign up|register|get started|free trial|join now)\b/i.test(
       pageText
@@ -199,6 +222,7 @@ function collectForms(root: Document | ShadowRoot | Element): HTMLFormElement[] 
 /** Text from headings / labels only - exclude buttons/submits (they often say "Create account"). */
 function headingAndLabelText(form: HTMLFormElement): string {
   const parts: string[] = [];
+  let partsLength = 0;
   try {
     const nodes = form.querySelectorAll(
       'h1, h2, h3, h4, h5, h6, legend, label, [role="heading"], p, span, div'
@@ -214,8 +238,10 @@ function headingAndLabelText(form: HTMLFormElement): string {
       if (!text || text.length > 100) continue;
       // Skip if element itself is clickable control
       if (el.getAttribute('role') === 'button') continue;
-      parts.push(text.toLowerCase());
-      if (parts.join(' ').length > 2500) break;
+      const normalized = text.toLowerCase();
+      parts.push(normalized);
+      partsLength += normalized.length + (parts.length > 1 ? 1 : 0);
+      if (partsLength > 2500) break;
     }
   } catch {
     /* ignore */
@@ -400,6 +426,7 @@ export function findProgressiveAuthContainer(): HTMLElement | null {
 
   let best: HTMLElement | null = null;
   let bestScore = 0;
+  const parentCache = new Map<HTMLElement, { text: string; inputCount: number }>();
 
   for (const field of filteredStepInputs) {
     // Prefer containers that look like auth steps
@@ -409,7 +436,17 @@ export function findProgressiveAuthContainer(): HTMLElement | null {
         parent = parent.parentElement;
         continue;
       }
-      const text = (parent.textContent || '').toLowerCase().slice(0, 2500);
+      let cached = parentCache.get(parent);
+      if (!cached) {
+        cached = {
+          text: (parent.textContent || '').toLowerCase().slice(0, 2500),
+          inputCount: availableInputs(parent).filter(
+            (input) => input.type !== 'submit' && input.type !== 'button'
+          ).length,
+        };
+        parentCache.set(parent, cached);
+      }
+      const { text, inputCount } = cached;
       // A password field only seeds a progressive step when the container
       // clearly asks the user to CREATE a new password (signup/reset), not to
       // ENTER one (login). Otherwise a 2-step login's password screen would
@@ -432,9 +469,6 @@ export function findProgressiveAuthContainer(): HTMLElement | null {
         /sign\s*up|log\s*in|sign\s*in|register|email|phone|continue|welcome|create|account|verify|code|otp|one.?time|name|join|get\s+started/i.test(
           text
         ) || hasContinue;
-      const inputCount = availableInputs(parent).filter(
-        (input) => input.type !== 'submit' && input.type !== 'button'
-      ).length;
       // Reasonable dialog/panel size (not whole page)
       let areaOk = true;
       try {

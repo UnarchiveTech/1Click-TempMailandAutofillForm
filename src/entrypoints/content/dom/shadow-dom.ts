@@ -3,6 +3,7 @@ import { getStorageViaBg } from '@/utils/content/content-bg-bridge.js';
 import { CONTENT_DEFAULT_THEME_COLORS } from '@/utils/content/content-default-theme-colors.js';
 import { CONTENT_TYPE_TOKENS } from '@/utils/content/content-typography.js';
 import { CONTENT_Z } from '@/utils/ui/portal-layers.js';
+import { observeDocumentMutations } from './document-mutations.js';
 
 let shadowRoot: ShadowRoot | null = null;
 // Keep the host id session-random and unbranded. A stable prefix or marker
@@ -36,8 +37,34 @@ const HOST_STYLE =
   CONTENT_Z.popup +
   '!important;opacity:1!important;visibility:visible!important;display:block!important;transform:none!important;clip:auto!important;clip-path:none!important;filter:none!important;';
 
-let hostGuardObserver: MutationObserver | null = null;
+let unobserveHostGuard: (() => void) | null = null;
 let hostEl: HTMLElement | null = null;
+
+/**
+ * True when the host still carries the inline structural style we set.
+ *
+ * `style.cssText = …` re-parses ~330 characters and wipes (then re-applies) every
+ * theme token, which invalidates style for the whole shadow subtree. The host is
+ * otherwise re-styled on EVERY `getOrCreateShadowRoot()` - i.e. on every injected
+ * button, chip, tooltip, popup and panel append - so a form with many fields paid
+ * that cost dozens of times per fill (measured: 65-75 ms per 12 s session on a
+ * 15 k-node page, the second-largest content-script cost).
+ */
+function hostStylesIntact(host: HTMLElement): boolean {
+  const style = host.style;
+  return (
+    style.getPropertyValue('position') === 'fixed' &&
+    style.getPropertyValue('display') === 'block' &&
+    style.getPropertyValue('visibility') === 'visible' &&
+    style.getPropertyValue('opacity') === '1' &&
+    style.getPropertyValue('z-index') === String(CONTENT_Z.popup)
+  );
+}
+
+/** Re-style only when a site stripped or overrode the host's inline style. */
+function ensureHostStyled(host: HTMLElement): void {
+  if (!hostStylesIntact(host)) applyHostStyle(host);
+}
 
 function applyHostStyle(host: HTMLElement): void {
   host.style.cssText = HOST_STYLE;
@@ -105,8 +132,10 @@ function ensureHostInBody(host: HTMLElement): void {
 }
 
 function startHostGuard(host: HTMLElement): void {
-  if (hostGuardObserver || typeof document === 'undefined') return;
-  hostGuardObserver = new MutationObserver(() => {
+  if (unobserveHostGuard || typeof document === 'undefined') return;
+  // Shares the runtime's document-wide observer (dom/document-mutations.ts)
+  // instead of opening a second one over the same subtree; childList only.
+  unobserveHostGuard = observeDocumentMutations(() => {
     if (!host.isConnected) {
       try {
         document.body?.appendChild(host);
@@ -117,7 +146,7 @@ function startHostGuard(host: HTMLElement): void {
     } else {
       // Re-assert styles if site stripped them
       try {
-        if (host.style.display === 'none' || host.style.visibility === 'hidden') {
+        if (!hostStylesIntact(host)) {
           applyHostStyle(host);
         }
       } catch {
@@ -125,11 +154,6 @@ function startHostGuard(host: HTMLElement): void {
       }
     }
   });
-  try {
-    hostGuardObserver.observe(document.documentElement, { childList: true, subtree: true });
-  } catch {
-    /* ignore */
-  }
 }
 
 /** Re-assert host on top of SPA DOM churn (Canva etc.). */
@@ -137,7 +161,15 @@ export function protectShadowHost(): void {
   const root = getOrCreateShadowRoot();
   if (!root || !hostEl) return;
   ensureHostInBody(hostEl);
-  applyHostStyle(hostEl);
+  ensureHostStyled(hostEl);
+}
+
+export function removeAutofillShadowHost(): void {
+  unobserveHostGuard?.();
+  unobserveHostGuard = null;
+  hostEl?.remove();
+  hostEl = null;
+  shadowRoot = null;
 }
 
 export function getOrCreateShadowRoot(): ShadowRoot | null {
@@ -163,7 +195,7 @@ export function getOrCreateShadowRoot(): ShadowRoot | null {
     startHostGuard(host);
   } else {
     hostEl = host as HTMLElement;
-    applyHostStyle(hostEl);
+    ensureHostStyled(hostEl);
     ensureHostInBody(hostEl);
     startHostGuard(hostEl);
   }

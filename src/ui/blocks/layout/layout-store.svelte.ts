@@ -1,5 +1,10 @@
 import { get } from 'svelte/store';
 import { locale, t } from 'svelte-i18n';
+import {
+  allowsView,
+  type FeatureMode,
+  parseFeatureMode,
+} from '@/features/settings/feature-mode.js';
 import { localeFontScale } from '@/utils/i18n/locale-font-scale.js';
 import { resolveLabelTrackingPx } from '@/utils/ui/fit-label-font.js';
 import { normalizeAutoArrangeMore } from '@/utils/ui/more-menu-layout.js';
@@ -16,6 +21,7 @@ import {
   NAV_LABEL_KEYS,
   NAV_LABEL_MIN_FONT_PX,
   type NavIndicatorMode,
+  navItemFor,
   normalizeNavIndicatorModes,
   normalizeNavOrder,
   normalizePrimaryItemsPref,
@@ -77,6 +83,8 @@ export const layoutStore = (() => {
    */
   let navFloorItemWidths = $state<Record<string, number>>({});
 
+  let mode = $state<FeatureMode>(parseFeatureMode(undefined));
+
   /** Adaptive nav layout: primary items, More contents, stage - locale-aware. */
   const navLayout = $derived(
     computeNavLayout(
@@ -84,7 +92,8 @@ export const layoutStore = (() => {
       customNavOrder,
       navLabelWidths,
       minPrimaryItems,
-      navFloorItemWidths
+      navFloorItemWidths,
+      (key) => allowsView(mode, navItemFor(key).view)
     )
   );
 
@@ -209,6 +218,9 @@ export const layoutStore = (() => {
     },
     get navLayout() {
       return navLayout;
+    },
+    setFeatureMode(next: FeatureMode) {
+      mode = next;
     },
     setNavShellWidth,
     setCustomNavOrder,

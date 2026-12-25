@@ -1,13 +1,16 @@
 <script lang="ts">
 import { tick } from 'svelte';
 import { t } from 'svelte-i18n';
-import { messageTabDomId, type OpenedMessageTab } from '@/features/address/message-tabs.js';
+import { messageTabDomId } from '@/features/address/message-tabs.js';
+import { UTILITY_TABS, type WorkspaceTab } from '@/features/address/workspace-tabs.js';
+import Icon from '@/ui/components/icons/Icon.svelte';
 import Dropdown from '@/ui/components/primitives/Dropdown.svelte';
 import FaviconImage from '@/ui/components/primitives/FaviconImage.svelte';
 import IconButton from '@/ui/components/primitives/IconButton.svelte';
 import { avatarInitial } from '@/utils/theme/avatar-initials.js';
 import { enableHorizontalWheelScroll } from '@/utils/ui/horizontal-wheel-scroll.js';
 import { controlSurface } from '@/utils/ui/row-surface.js';
+import { selectScrolledTab } from '@/utils/ui/select-scrolled-tab.js';
 
 let {
   tabs,
@@ -16,17 +19,43 @@ let {
   onSelect,
   onClose,
 }: {
-  tabs: OpenedMessageTab[];
+  tabs: WorkspaceTab[];
   activeKey: string;
   idPrefix: string;
   onSelect: (key: string) => void;
   onClose: (key: string) => void;
 } = $props();
 
-const label = (tab: OpenedMessageTab) => tab.thread[0]?.subject?.trim() || $t('activity.noSubject');
+const label = (tab: WorkspaceTab) =>
+  'view' in tab
+    ? $t(UTILITY_TABS[tab.view].labelKey)
+    : tab.thread[0]?.subject?.trim() || $t('activity.noSubject');
+const hint = (tab: WorkspaceTab) => ('view' in tab ? '' : tab.mailboxAddress);
 const options = $derived(
-  tabs.map((tab) => ({ value: tab.key, label: label(tab), hint: tab.mailboxAddress }))
+  tabs.map((tab) => ({ value: tab.key, label: label(tab), hint: hint(tab) }))
 );
+let row = $state<HTMLElement | null>(null);
+let tabList = $state<HTMLElement | null>(null);
+let hasOverflow = $state(false);
+
+$effect(() => {
+  const container = row;
+  const list = tabList;
+  void options;
+  if (!container || !list) return;
+  const measure = () => {
+    const tabsWidth = Array.from(list.children).reduce(
+      (width, tab) => width + tab.getBoundingClientRect().width,
+      0
+    );
+    hasOverflow = tabsWidth > container.clientWidth + 0.5;
+  };
+  const observer = new ResizeObserver(measure);
+  observer.observe(container);
+  for (const tab of list.children) observer.observe(tab);
+  measure();
+  return () => observer.disconnect();
+});
 
 async function focusTab(key: string) {
   await tick();
@@ -70,8 +99,8 @@ function handleKey(event: KeyboardEvent, key: string) {
 }
 </script>
 
-<div class="flex min-w-0 shrink-0 items-center gap-1 border-b border-md-outline-variant/30" data-message-tabs>
-  <div class="flex min-w-0 flex-1 overflow-x-auto" role="tablist" aria-label={$t('inbox.messageTabsLabel')} aria-orientation="horizontal" use:enableHorizontalWheelScroll>
+<div bind:this={row} class="flex min-w-0 shrink-0 items-center gap-1 border-b border-md-outline-variant/30" data-message-tabs>
+  <div bind:this={tabList} class="flex min-w-0 flex-1 overflow-x-auto" role="tablist" aria-label={$t('inbox.messageTabsLabel')} aria-orientation="horizontal" use:enableHorizontalWheelScroll use:selectScrolledTab={true}>
     {#each tabs as tab (tab.key)}
       {@const active = tab.key === activeKey}
       <div class="flex shrink-0 items-center text-md-on-surface-variant {controlSurface(active, 'underline')}" role="presentation">
@@ -83,20 +112,21 @@ function handleKey(event: KeyboardEvent, key: string) {
           aria-selected={active}
           aria-label={label(tab)}
           tabindex={active || (!activeKey && tab === tabs[0]) ? 0 : -1}
-          title={`${label(tab)} · ${tab.mailboxAddress}`}
+          title={hint(tab) ? `${label(tab)} · ${hint(tab)}` : label(tab)}
           class="flex h-10 min-w-0 max-w-[192px] items-center gap-2 px-2 text-sm font-semibold text-inherit focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-[-2px]"
           onclick={() => select(tab.key)}
           onkeydown={(event) => handleKey(event, tab.key)}
           onauxclick={(event) => { if (event.button === 1) { event.preventDefault(); void close(tab.key); } }}
         >
-          <FaviconImage email={tab.thread[0]?.from || ''} size="xs" fallbackLetter={avatarInitial(tab.thread[0]?.from_name || tab.thread[0]?.from)} />
+          {#if 'view' in tab}<Icon name={UTILITY_TABS[tab.view].icon} class="h-4 w-4 shrink-0" />
+          {:else}<FaviconImage email={tab.thread[0]?.from || ''} size="xs" fallbackLetter={avatarInitial(tab.thread[0]?.from_name || tab.thread[0]?.from)} />{/if}
           <span class="min-w-0 truncate">{label(tab)}</span>
         </button>
         <IconButton icon="close" size="sm" ariaLabel={$t('inbox.closeMessageTab', { values: { subject: label(tab) } })} tabindex={active ? 0 : -1} onclick={() => { void close(tab.key); }} />
       </div>
     {/each}
   </div>
-  <Dropdown
+  {#if hasOverflow}<Dropdown
     value={activeKey}
     {options}
     size="button"
@@ -105,5 +135,5 @@ function handleKey(event: KeyboardEvent, key: string) {
     ariaLabel={$t('inbox.messageTabsLabel')}
     class="w-10 shrink-0"
     onchange={(value) => select(String(value))}
-  />
+  />{/if}
 </div>

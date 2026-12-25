@@ -30,6 +30,7 @@ export function fabKindForView(
 ): SidebarFabKind {
   switch (view) {
     case 'mailbox':
+      return 'refresh';
     case 'addresses':
       return 'createAddress';
     case 'identities':

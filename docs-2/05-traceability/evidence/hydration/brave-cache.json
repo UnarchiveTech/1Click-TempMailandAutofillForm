@@ -1,0 +1,33 @@
+{
+  "scope": "Real before/after evidence cache; 500 HTML bodies with long common prefixes; two opposite-order runs; exact output and admission counts",
+  "runs": [
+    {
+      "phase": "before",
+      "fillMs": 62.600000001490116,
+      "fivePassHitMs": 294.30000000447035,
+      "calls": 500,
+      "checksum": 748500
+    },
+    {
+      "phase": "after",
+      "fillMs": 1.3000000044703484,
+      "fivePassHitMs": 1.8999999985098839,
+      "calls": 500,
+      "checksum": 748500
+    },
+    {
+      "phase": "after",
+      "fillMs": 0.6000000014901161,
+      "fivePassHitMs": 0.8999999985098839,
+      "calls": 500,
+      "checksum": 748500
+    },
+    {
+      "phase": "before",
+      "fillMs": 1.8999999985098839,
+      "fivePassHitMs": 9.700000002980232,
+      "calls": 500,
+      "checksum": 748500
+    }
+  ]
+}

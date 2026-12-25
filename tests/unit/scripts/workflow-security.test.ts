@@ -1,0 +1,63 @@
+import { describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+const workflows = join(import.meta.dir, '../../../.github/workflows');
+
+function readWorkflow(name: string) {
+  return Bun.YAML.parse(readFileSync(join(workflows, name), 'utf8')) as {
+    jobs: Record<string, { steps?: { run?: string; if?: string }[] }>;
+  };
+}
+
+describe('workflow supply chain', () => {
+  test('release actions use immutable commit hashes', () => {
+    const release = readFileSync(join(workflows, 'release.yml'), 'utf8');
+    const references = [...release.matchAll(/^\s*(?:-\s*)?uses:\s*([^\s#]+)/gm)];
+    expect(references.length).toBeGreaterThan(0);
+    for (const [, reference] of references) {
+      expect(reference).toMatch(/@[0-9a-f]{40}$/);
+    }
+  });
+
+  test('every workflow installs the locked dependency graph', () => {
+    let installs = 0;
+    for (const file of readdirSync(workflows).filter((name) => name.endsWith('.yml'))) {
+      const workflow = readFileSync(join(workflows, file), 'utf8');
+      for (const match of workflow.matchAll(/\bbun install\b[^\r\n]*/g)) {
+        installs++;
+        expect(match[0]).toContain('--frozen-lockfile');
+      }
+    }
+    expect(installs).toBeGreaterThan(0);
+  });
+
+  test('the bundled esbuild version includes the development server fix', () => {
+    const require = createRequire(import.meta.url);
+    const { version } = require('esbuild/package.json') as { version: string };
+    const [major, minor, patch] = version.split('.').map(Number);
+    expect(major > 0 || minor > 28 || (minor === 28 && patch >= 1)).toBe(true);
+  });
+
+  test('automatic demo builds depend on validation and manual runs still validate', () => {
+    for (const caller of ['pr-validation.yml', 'main-push-validation.yml']) {
+      expect(readWorkflow(caller).jobs['web-demo']).toMatchObject({
+        needs: 'validate',
+        uses: './.github/workflows/web-demo.yml',
+      });
+    }
+
+    const demo = readWorkflow('web-demo.yml').jobs;
+    expect(demo.deploy).toMatchObject({ needs: 'build', environment: 'web-demo' });
+    const steps = demo.build.steps ?? [];
+    for (const command of ['bun run audit', 'bun run typecheck']) {
+      expect(steps.filter((step) => step.run === command)).toEqual([
+        expect.objectContaining({ if: "github.event_name == 'workflow_dispatch'" }),
+      ]);
+    }
+    const unconditionalCommands = steps.filter((step) => !step.if).map((step) => step.run);
+    expect(unconditionalCommands).toContain('bun run test:web-demo');
+    expect(unconditionalCommands).toContain('bun run test:web-demo offline-mail.e2e.ts');
+  });
+});

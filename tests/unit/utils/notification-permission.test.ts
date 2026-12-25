@@ -58,6 +58,28 @@ mock.module('@/utils/logger.js', () => ({
 const { createBrowserNotification, getNotificationPermissionStatus, openNotificationSettingsPage } =
   await import('@/utils/notifications/notification-permission.js');
 
+test('unsupported action buttons retry once as a basic card and retain the diagnostic', async () => {
+  const calls: unknown[][] = [];
+  loggerCalls.length = 0;
+  api.createNotification = async (...args) => {
+    calls.push(args);
+    if ((args[1] as { buttons?: unknown }).buttons) throw new Error('buttons unsupported');
+    return 'notice';
+  };
+  createBrowserNotification('actions', {
+    type: 'basic',
+    iconUrl: 'icon.png',
+    title: 'Fixture',
+    message: 'Fixture',
+    buttons: [{ title: 'Fixture action' }],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls).toHaveLength(2);
+  expect((calls[1][1] as { buttons?: unknown }).buttons).toBeUndefined();
+  expect(loggerCalls).toHaveLength(1);
+  api.createNotification = undefined;
+});
+
 describe('getNotificationPermissionStatus', () => {
   test('returns denied when the native API reports denied', async () => {
     api.getPermissionLevel = async () => 'denied';

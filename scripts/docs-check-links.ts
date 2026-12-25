@@ -1,9 +1,10 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { siteBasePath } from './site-path';
 
 const ROOT = resolve(import.meta.dir, '..');
 const DIST_DIR = join(ROOT, 'docs-site', 'dist');
-const BASE_PATH = process.env.DOCS_BASE_PATH || '/1click/';
+const BASE_PATH = process.env.DOCS_BASE_PATH || siteBasePath();
 
 async function filesUnder(directory: string): Promise<string[]> {
   const result: string[] = [];

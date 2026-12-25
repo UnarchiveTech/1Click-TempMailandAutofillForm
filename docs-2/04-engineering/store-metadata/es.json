@@ -1,0 +1,30 @@
+{
+  "detail": "Deja de teclear correos, códigos OTP y contraseñas. Genera direcciones de correo temporales desechables, recibe los códigos de verificación al instante y deja que 1Click los rellene automáticamente en formularios de registro e inicio de sesión, directamente en tu navegador. Tu bandeja real permanece privada; las direcciones caducan cuando terminas con ellas. Funciona con GitHub, Linear, tiendas en línea, pruebas gratuitas y cualquier sitio donde no quieras dar tu correo principal.",
+  "screenshots": [
+    {
+      "name": "mailbox-overview",
+      "file": "mailbox-overview-light.png",
+      "caption": "Bandeja temporal al instante: los códigos de verificación llegan en tiempo real"
+    },
+    {
+      "name": "autofill",
+      "file": "autofill-light.png",
+      "caption": "Un clic rellena los campos de correo, OTP y contraseña en cualquier sitio"
+    },
+    {
+      "name": "organize",
+      "file": "organize-light.png",
+      "caption": "Etiquetas y filtros mantienen organizadas las direcciones por servicio"
+    },
+    {
+      "name": "settings-data",
+      "file": "settings-data-light.png",
+      "caption": "Copia de seguridad y restauración de direcciones y ajustes en un solo lugar"
+    },
+    {
+      "name": "mailbox-detail",
+      "file": "mailbox-detail-light.png",
+      "caption": "Lee conversaciones y copia códigos OTP con un solo toque"
+    }
+  ]
+}

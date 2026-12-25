@@ -3,17 +3,12 @@ name: Documentation Preview
 on:
   pull_request:
     types: [opened, reopened, synchronize, closed]
-    paths:
-      - 'docs-site/**'
-      - 'scripts/docs-*.ts'
-      - 'tests/e2e/docs-screenshots.e2e.ts'
-      - 'src/**'
-      - 'public/**'
-      - 'package.json'
-      - 'bun.lock'
-      - 'wxt.config.ts'
-      - '.github/workflows/docs-preview.yml'
   workflow_dispatch:
+    inputs:
+      refresh_screenshots:
+        description: Capture fresh extension screenshots in the preview artifact
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -29,18 +24,55 @@ jobs:
     # Fork PRs get a read-only token - pr-preview-action cannot comment or
     # publish for them, so only build previews for same-repo PRs / dispatches.
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      DOCS_BASE_PATH: ${{ github.event_name == 'pull_request' && format('/pr-preview/pr-{0}/', github.event.number) || '' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          # On open PRs the checkout is the merge commit, whose first parent is
+          # the base revision. Keep close events available for preview cleanup.
+          fetch-depth: 2
+
+      - name: Select documentation preview work
+        id: scope
+        if: github.event.action != 'closed'
+        env:
+          REFRESH_SCREENSHOTS: ${{ inputs.refresh_screenshots && 'true' || 'false' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "preview=true" >> "$GITHUB_OUTPUT"
+            echo "screenshots=$REFRESH_SCREENSHOTS" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed() {
+            if git diff --quiet HEAD^1 HEAD -- "$@"; then
+              return 1
+            else
+              result=$?
+              if [ "$result" -ne 1 ]; then exit "$result"; fi
+              return 0
+            fi
+          }
+
+          if changed docs-site/ ':(glob)scripts/docs-*.ts' scripts/site-path.ts \
+              package.json bun.lock .github/workflows/docs-preview.yml \
+              tests/e2e/docs-screenshots.e2e.ts; then
+            echo "preview=true" >> "$GITHUB_OUTPUT"
+          fi
+          if changed tests/e2e/docs-screenshots.e2e.ts; then
+            echo "screenshots=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Bun
-        if: github.event.action != 'closed'
+        if: steps.scope.outputs.preview == 'true'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
 
       - name: Cache Bun dependencies
-        if: github.event.action != 'closed'
+        if: steps.scope.outputs.preview == 'true'
         uses: actions/cache@v6
         with:
           path: |
@@ -51,35 +83,31 @@ jobs:
             ${{ runner.os }}-bun-
 
       - name: Install dependencies
-        if: github.event.action != 'closed'
+        if: steps.scope.outputs.preview == 'true'
         run: bun install --frozen-lockfile
 
       - name: Install Chromium for Playwright
-        if: github.event.action != 'closed'
+        if: steps.scope.outputs.screenshots == 'true'
         run: bun x playwright install --with-deps chromium
 
       - name: Build extension used by screenshots
-        if: github.event.action != 'closed'
+        if: steps.scope.outputs.screenshots == 'true'
         run: bun run build
 
       - name: Capture real-extension screenshots
-        if: github.event.action != 'closed'
+        if: steps.scope.outputs.screenshots == 'true'
         run: xvfb-run -a bun x playwright test tests/e2e/docs-screenshots.e2e.ts --project=extension-chrome
 
       - name: Build documentation site
-        if: github.event.action != 'closed'
-        env:
-          DOCS_BASE_PATH: /pr-preview/pr-${{ github.event.number }}/
+        if: steps.scope.outputs.preview == 'true'
         run: bun run docs:build
 
       - name: Validate documentation links
-        if: github.event.action != 'closed'
-        env:
-          DOCS_BASE_PATH: /pr-preview/pr-${{ github.event.number }}/
+        if: steps.scope.outputs.preview == 'true'
         run: bun run docs:check-links
 
       - name: Upload documentation artifact
-        if: github.event.action != 'closed'
+        if: steps.scope.outputs.preview == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: 1click-docs-preview
@@ -89,6 +117,7 @@ jobs:
       # Requires GitHub Pages to be enabled for the repository. The action
       # publishes a temporary /pr-preview/pr-${{ github.event.number }}/ URL.
       - name: Publish PR preview
+        if: github.event_name == 'pull_request' && (github.event.action == 'closed' || steps.scope.outputs.preview == 'true')
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: docs-site/dist/

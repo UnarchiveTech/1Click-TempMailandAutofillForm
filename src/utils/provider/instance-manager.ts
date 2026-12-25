@@ -13,7 +13,6 @@ import {
   disabledInstancesKey,
   getStorage,
   type ProviderStorageKey,
-  selectedInstanceKey,
   setStorage,
 } from '@/utils/storage/storage-keys.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
@@ -53,37 +52,13 @@ export async function getProviderInstancesWithCustom(
 
 /**
  * Disabled (blacklist) instance ids for a provider. When absent/empty, ALL
- * instances are enabled. Migrates the legacy single-pin
- * `selectedInstance_<provider>` key (kept for backwards compatibility):
- *   • 'random' / missing → all enabled (empty blacklist)
- *   • a concrete id     → blacklist everything except that id (preserves the
- *                         user's current pin intent as "only this instance")
+ * instances are enabled.
  */
 export async function getDisabledInstances(providerId: string): Promise<string[]> {
   const key = disabledInstancesKey(providerId);
   const result = await getStorage<string[]>(key);
   const stored = result && typeof result === 'object' ? result[key] : undefined;
-  if (Array.isArray(stored)) return stored;
-
-  // No blacklist yet - migrate the legacy single-pin selection if present.
-  const legacyKey = selectedInstanceKey(providerId);
-  const legacyResult = await getStorage<string>(legacyKey);
-  const legacy =
-    legacyResult && typeof legacyResult === 'object' ? legacyResult[legacyKey] : undefined;
-
-  if (typeof legacy === 'string' && legacy !== 'random') {
-    const instances = await getProviderInstancesWithCustom(providerId);
-    const blacklist = instances.map((i) => i.id).filter((id) => id !== legacy);
-    await setStorage(key, blacklist);
-    // Retire the legacy single-pin key so it can never re-assert a stale pin
-    // (e.g. a pinned instance the user later disabled via the new checkboxes).
-    await browser.storage.local.remove(legacyKey).catch(() => {});
-    return blacklist;
-  }
-
-  await setStorage(key, []);
-  await browser.storage.local.remove(legacyKey).catch(() => {});
-  return [];
+  return Array.isArray(stored) ? stored : [];
 }
 
 /**
@@ -155,6 +130,40 @@ export async function setProviderInstance(providerId: string, instanceId: string
   );
 }
 
+function normalizeInstanceUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    url.search = '';
+    url.hash = '';
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return value;
+  }
+}
+
+export async function updateCustomProviderInstance(
+  providerId: string,
+  instanceId: string,
+  instance: Omit<ProviderInstance, 'id' | 'isCustom'>
+): Promise<void> {
+  await withLock('custom_instances_lock', async () => {
+    const key: ProviderStorageKey = `customInstances_${providerId}`;
+    const stored = await getStorage<ProviderInstance[]>(key);
+    const instances = stored[key] || [];
+    if (!instances.some((item) => item.id === instanceId)) {
+      throw new ProviderInstanceNotFoundError(instanceId);
+    }
+    await setStorage(
+      key,
+      instances.map((item) =>
+        item.id === instanceId
+          ? { ...item, ...instance, apiUrl: normalizeInstanceUrl(instance.apiUrl) }
+          : item
+      )
+    );
+  });
+}
+
 /**
  * Add custom instance for a provider
  */
@@ -166,19 +175,9 @@ export async function addCustomProviderInstance(
     const storageKey: ProviderStorageKey = `customInstances_${providerId}`;
     const result = await getStorage<ProviderInstance[]>(storageKey);
     const customInstances: ProviderInstance[] = result[storageKey] || [];
-    // Strip query strings from apiUrl to prevent leaking tokens in stored instance URLs
-    let sanitizedApiUrl = instance.apiUrl;
-    try {
-      const u = new URL(instance.apiUrl);
-      u.search = '';
-      u.hash = '';
-      sanitizedApiUrl = u.toString().replace(/\/$/, '');
-    } catch {
-      /* invalid URL - keep as-is for validation to catch */
-    }
     const newInstance: ProviderInstance = {
       ...instance,
-      apiUrl: sanitizedApiUrl,
+      apiUrl: normalizeInstanceUrl(instance.apiUrl),
       id: `custom_${providerId}_${Date.now()}_${randomToken(6)}`,
       isCustom: true,
     };
@@ -193,29 +192,28 @@ export async function addCustomProviderInstance(
 export async function removeCustomProviderInstance(
   providerId: string,
   instanceId: string
-): Promise<void> {
-  await withLock('custom_instances_lock', async () => {
-    const storageKey: ProviderStorageKey = `customInstances_${providerId}`;
-    const result = await getStorage<ProviderInstance[]>(storageKey);
-    const customInstances: ProviderInstance[] = result[storageKey] || [];
-    const filtered = customInstances.filter(
-      (instance: ProviderInstance) => instance.id !== instanceId
-    );
-    await setStorage(storageKey, filtered);
-
-    // Also purge the deleted instance's id from the disabled-instances
-    // blacklist so removal doesn't leave a zombie entry behind forever.
-    const disabledKey = disabledInstancesKey(providerId);
-    const disabledResult = await getStorage<string[]>(disabledKey);
-    const disabled: string[] = Array.isArray(disabledResult[disabledKey])
-      ? disabledResult[disabledKey]
-      : [];
-    if (disabled.includes(instanceId)) {
-      await setStorage(
-        disabledKey,
-        disabled.filter((id) => id !== instanceId)
-      );
+): Promise<boolean> {
+  return withLock('custom_instances_lock', async () => {
+    const key: ProviderStorageKey = `customInstances_${providerId}`;
+    const stored = await getStorage<ProviderInstance[]>(key);
+    const current = stored[key] || [];
+    const remaining = current.filter((instance) => instance.id !== instanceId);
+    if (remaining.length === current.length) return true;
+    const disabled = await getDisabledInstances(providerId);
+    if (
+      loadProviderConfig(providerId).multiInstance?.enabled &&
+      ![...getProviderInstances(providerId), ...remaining].some(
+        (item) => !disabled.includes(item.id)
+      )
+    ) {
+      return false;
     }
+    const patch: Record<string, unknown> = { [key]: remaining };
+    if (disabled.includes(instanceId)) {
+      patch[disabledInstancesKey(providerId)] = disabled.filter((id) => id !== instanceId);
+    }
+    await writeWithRetry(patch);
+    return true;
   });
 }
 

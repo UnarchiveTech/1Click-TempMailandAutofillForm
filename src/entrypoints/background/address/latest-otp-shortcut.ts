@@ -19,7 +19,13 @@ import { tSync } from '@/utils/i18n/i18n-background.js';
 import { logDebug, logError } from '@/utils/logger.js';
 import { createBrowserNotification } from '@/utils/notifications/notification-permission.js';
 import { playNotificationSoundIfEnabled } from '@/utils/notifications/notification-sound.js';
-import { isOtpCacheFresh, type OtpCacheRecord } from '@/utils/otp/otp-cache.js';
+import {
+  hasUnavailableOtpSource,
+  isOtpCacheFresh,
+  type OtpCacheRecord,
+} from '@/utils/otp/otp-cache.js';
+import { getStoredEmailsForAddress } from '@/utils/storage/storage-keys.js';
+import { removeWithRetry } from '@/utils/storage/storage-write.js';
 
 /** Authoritative cache shape written by the email-storage M5 step. */
 type LatestOtpRecord = OtpCacheRecord;
@@ -46,7 +52,7 @@ export async function resolveLatestOtpForCopy(): Promise<string> {
       if (!isOtpCacheFresh(latestOtp)) {
         logDebug('latestOtp cache is stale - refusing to copy, clearing key');
         try {
-          await browser.storage.local.remove('latestOtp');
+          await removeWithRetry('latestOtp');
         } catch {
           /* self-heal is best-effort */
         }
@@ -58,6 +64,13 @@ export async function resolveLatestOtpForCopy(): Promise<string> {
         ) {
           logDebug('latestOtp recipient does not match the active inbox - refusing to copy');
           return '';
+        }
+        if (latestOtp.recipient) {
+          const sources = await getStoredEmailsForAddress(
+            activeAddress ? activeAddressId : undefined,
+            latestOtp.recipient
+          );
+          if (hasUnavailableOtpSource(latestOtp, sources)) return '';
         }
         return latestOtp.otp;
       }

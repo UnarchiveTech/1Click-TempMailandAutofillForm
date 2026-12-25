@@ -4,15 +4,8 @@
  *
  */
 import { browser } from 'wxt/browser';
-import {
-  isScopedEmailLabelKey,
-  migrateLegacyEmailLabelKeys,
-} from '@/utils/email/email-label-key.js';
-import {
-  getEmailLabelsMap,
-  getEmailMaps,
-  updateEmailLabelsMap,
-} from '@/utils/storage/storage-keys.js';
+import type { UserLabelTarget } from '@/features/automation/read-journal.js';
+import { getEmailLabelsMap, updateEmailLabelsMap } from '@/utils/storage/storage-keys.js';
 
 export function sanitizeEmailLabelsMap(
   raw: Record<string, string[]> | undefined | null
@@ -80,13 +73,6 @@ class EmailLabelsStore {
     return this.initPromise;
   }
 
-  private async migrateLegacyKeys(): Promise<void> {
-    const current = await getEmailLabelsMap();
-    if (!Object.keys(current).some((key) => !isScopedEmailLabelKey(key))) return;
-    const emailMaps = await getEmailMaps();
-    await updateEmailLabelsMap((current) => migrateLegacyEmailLabelKeys(current, emailMaps));
-  }
-
   async refresh(): Promise<void> {
     const generation = ++this.refreshGeneration;
     if (this.retryTimer) {
@@ -94,7 +80,6 @@ class EmailLabelsStore {
       this.retryTimer = null;
     }
     try {
-      await this.migrateLegacyKeys();
       const loaded = await getEmailLabelsMap();
       if (generation !== this.refreshGeneration) return;
       this.map = sanitizeEmailLabelsMap(loaded);
@@ -118,8 +103,24 @@ class EmailLabelsStore {
   }
 
   async replaceMap(next: Record<string, string[]>): Promise<void> {
-    const sanitized = sanitizeEmailLabelsMap(next);
-    await updateEmailLabelsMap(() => sanitized);
+    await this.updateMap(() => next);
+  }
+
+  async updateMap(
+    updater: (current: Record<string, string[]>) => Record<string, string[]>,
+    expectedRevision?: string,
+    targets?: readonly UserLabelTarget[]
+  ): Promise<string | null> {
+    let sanitized: Record<string, string[]> = {};
+    const revision = await updateEmailLabelsMap(
+      (current) => {
+        sanitized = sanitizeEmailLabelsMap(updater(current));
+        return sanitized;
+      },
+      expectedRevision,
+      targets
+    );
+    if (revision === null) return null;
     this.refreshGeneration += 1;
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
@@ -129,6 +130,7 @@ class EmailLabelsStore {
     this.status = 'ready';
     this.retryDelayMs = 1_000;
     this.notify();
+    return revision;
   }
 
   getSnapshot(): Record<string, string[]> {

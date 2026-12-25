@@ -9,7 +9,7 @@
  *
  * Run: bun run test:e2e
  */
-import { expect, test } from './fixtures';
+import { expect, openExtensionView, test } from './fixtures';
 
 const ANALYTICS_SEED = {
   activityEvents: [
@@ -37,29 +37,34 @@ const ANALYTICS_SEED = {
   },
 };
 
-function activityNavButton(page: import('playwright').Page) {
-  return page.locator('.sidebar-nav [data-sidebar-destination]', {
-    has: page.locator('span.truncate', { hasText: 'Activity' }),
-  });
+async function seedPerformance(page: import('playwright').Page) {
+  // The background caches its analytics record briefly. Wait for the
+  // production reader to observe the seed before mounting Activity.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async (seed) => {
+          const result = await chrome.runtime.sendMessage({ type: 'getAnalytics' });
+          const average = result?.performanceSummary?.avgEmailFetchTime;
+          if (average !== 200) await chrome.storage.local.set(seed);
+          return average;
+        }, ANALYTICS_SEED),
+      { timeout: 15_000 }
+    )
+    .toBe(200);
 }
 
 test.describe('Activity view - performance summary', () => {
   test('shows the background-computed averages for seeded samples', async ({
     sidepanelPage: page,
   }) => {
-    await page.evaluate(
-      (seed) =>
-        new Promise<void>((resolve) => {
-          chrome.storage.local.set(seed, () => resolve());
-        }),
-      ANALYTICS_SEED
-    );
+    await seedPerformance(page);
 
-    await activityNavButton(page).click();
+    await openExtensionView(page, 'analytics');
     const section = page.locator('#activity-section-performance');
     await expect(section).toBeVisible({ timeout: 10_000 });
 
-    const body = await section.innerText();
+    const body = await section.textContent();
     // avg(100, 200, 300) = 200ms email fetch (localized as "200 ms")
     expect(body).toContain('200 ms');
     // avg(50, 150) = 100ms UI render, and outlook avg([100]) = 100ms
@@ -71,18 +76,14 @@ test.describe('Activity view - performance summary', () => {
   test('reset returns the performance section to its empty state', async ({
     sidepanelPage: page,
   }) => {
-    await page.evaluate(
-      (seed) =>
-        new Promise<void>((resolve) => {
-          chrome.storage.local.set(seed, () => resolve());
-        }),
-      ANALYTICS_SEED
-    );
+    await seedPerformance(page);
 
-    await activityNavButton(page).click();
+    await openExtensionView(page, 'analytics');
     const section = page.locator('#activity-section-performance');
     await expect(section).toBeVisible({ timeout: 10_000 });
-    await expect(section).toContainText('200 ms', { timeout: 10_000 });
+    // Opening Activity can itself append a fetch sample after seeding. The
+    // reset test needs a populated metric, not a fixed average.
+    await expect(section).toContainText(/Avg Email Fetch\s+\d+\s*ms/, { timeout: 10_000 });
 
     // Toolbar reset → ConfirmDialog. The view passes `confirmLabel:
     // $t('common.reset')` and the dialog aligns its accessible name with the
@@ -138,10 +139,15 @@ test.describe('Activity view - performance summary', () => {
 test('Activity grids adapt to pane width beyond two columns without overflowing', async ({
   sidepanelPage: page,
 }) => {
-  await page.evaluate((seed) => chrome.storage.local.set(seed), ANALYTICS_SEED);
+  await page.evaluate(
+    (seed) => chrome.storage.local.set({ ...seed, uiDensity: 'expanded' }),
+    ANALYTICS_SEED
+  );
   await page.setViewportSize({ width: 360, height: 820 });
   await page.goto(page.url().replace(/sidepanel\.html.*/, 'sidepanel.html?view=analytics'));
-  const charts = page.locator('[data-activity-grid="charts"]');
+  // Resizing can move Activity into the workspace while its outgoing fly
+  // transition retains an inert copy. Measure the interactive view only.
+  const charts = page.locator('.view-crossfade:not([inert]) [data-activity-grid="charts"]');
   await expect(charts).toBeVisible();
   const report = () =>
     charts.evaluate((grid) => {
@@ -182,4 +188,44 @@ test('Activity grids adapt to pane width beyond two columns without overflowing'
   await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
   await expect.poll(async () => (await report()).columns).toBeGreaterThan(expanded);
   expect(await report()).toMatchObject({ contained: true, readable: true, fullWidth: true });
+});
+
+test('Activity polling preferences reschedule without reloading the visible snapshot', async ({
+  sidepanelPage: page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(async () => {
+    await chrome.storage.local.set({ autoRefreshInterval: 0 });
+    const state = window as Window & { activityRenderWrites?: number };
+    state.activityRenderWrites = 0;
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    chrome.runtime.sendMessage = new Proxy(send, {
+      apply(target, thisArg, args) {
+        if (args[0]?.type === 'recordUIRenderTime')
+          state.activityRenderWrites = (state.activityRenderWrites ?? 0) + 1;
+        return Reflect.apply(target, thisArg, args);
+      },
+    });
+  });
+  await page.locator('.sidebar-nav [data-sidebar-destination="analytics"]').click();
+  await expect(page.locator('#activity-section-feed')).toBeVisible();
+  const writes = () =>
+    page.evaluate(
+      () => (window as Window & { activityRenderWrites?: number }).activityRenderWrites
+    );
+  // One mount sample and one initial event load, including nondefault stored
+  // preferences. Interval hydration must not trigger a second event load.
+  await expect.poll(writes).toBe(2);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.evaluate(() => chrome.storage.local.set({ autoRefreshInterval: 60000 }));
+  await page.clock.runFor(1000);
+  expect(await writes()).toBe(2);
+  await page.clock.runFor(59500);
+  await expect.poll(writes).toBe(3);
+  await page.evaluate(() => chrome.storage.local.set({ autoRefreshInterval: 0 }));
+  await page.clock.runFor(1000);
+  expect(await writes()).toBe(3);
+  await page.clock.runFor(61000);
+  expect(await writes()).toBe(3);
 });

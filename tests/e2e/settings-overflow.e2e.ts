@@ -12,12 +12,10 @@
  *
  * Run: bun run test:e2e
  */
-import { expect, test } from './fixtures';
+import { expect, openExtensionView, test } from './fixtures';
 
 async function openSettings(page: import('playwright').Page) {
-  // Use the keyboard toggle so a pre-click hover cannot close the More menu.
-  await page.getByRole('button', { name: 'More' }).press('Enter');
-  await page.getByRole('menuitem', { name: 'Settings' }).click({ force: true });
+  await openExtensionView(page, 'settings');
   await expect(page.locator('.settings-scroll')).toBeAttached({ timeout: 10_000 });
 }
 

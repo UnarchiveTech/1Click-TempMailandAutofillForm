@@ -15,7 +15,13 @@
  */
 
 import { decodeHtmlEntities } from './decode-html-entities.js';
-import { findTagEnd, parseAnchors, stripAnchors } from './html-scan.js';
+import {
+  findTagEnd,
+  parseAnchors,
+  stripAnchors,
+  stripHtmlComments,
+  stripTagBlocks,
+} from './html-scan.js';
 import { escapeHtmlText } from './sanitize-html.js';
 
 export interface EmailLink {
@@ -71,6 +77,21 @@ const SOCIAL_LINK_DOMAINS = [
 /** Match bare http(s) URLs in text (stop at whitespace/quotes/angle brackets). */
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 
+/** HTML metadata URLs are resources, not destinations in the message. */
+function stripLinkMetadata(html: string): string {
+  const body = stripTagBlocks(stripHtmlComments(html), ['head', 'script', 'style']);
+  const metadataTag = /<(?:html|base|link|meta)(?=[\s/>])/gi;
+  let result = '';
+  let cursor = 0;
+  for (let tag = metadataTag.exec(body); tag; tag = metadataTag.exec(body)) {
+    result += `${body.slice(cursor, tag.index)} `;
+    const end = findTagEnd(body, tag.index);
+    if (end < 0) return result;
+    cursor = metadataTag.lastIndex = end + 1;
+  }
+  return result + body.slice(cursor);
+}
+
 /** Normalize a candidate URL - null when it isn't a usable http(s) link. */
 function normalizeUrl(raw: string): string | null {
   // Strip trailing punctuation/quote characters that aren't part of the URL.
@@ -106,8 +127,8 @@ export function extractEmailLinks(input: {
   bodyPlain?: string;
   body?: string;
 }): EmailLink[] {
-  const html = input.bodyHtml || '';
-  const text = input.bodyPlain || input.body || '';
+  const html = stripLinkMetadata(input.bodyHtml || '');
+  const text = input.bodyPlain || (input.body !== input.bodyHtml ? input.body : '') || '';
 
   const seen = new Set<string>();
   const out: EmailLink[] = [];

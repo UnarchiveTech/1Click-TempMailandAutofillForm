@@ -9,7 +9,9 @@ const local: Record<string, unknown> = {};
 const session: Record<string, unknown> = {};
 const notifications: unknown[] = [];
 const opened: { id: number; url: string }[] = [];
+const commits: Record<string, unknown>[] = [];
 let messages: Email[] = [];
+let rejectSignupReview = false;
 function area(store: Record<string, unknown>) {
   return {
     get: async (keys: string | string[]) =>
@@ -17,7 +19,13 @@ function area(store: Record<string, unknown>) {
         (Array.isArray(keys) ? keys : [keys]).map((k) => [k, structuredClone(store[k])])
       ),
     set: async (items: Record<string, unknown>) => {
+      if (rejectSignupReview && 'loginInfo' in items && 'automationWorkflowReviews' in items)
+        throw new Error('interrupted signup commit');
+      if (store === local) commits.push(structuredClone(items));
       Object.assign(store, structuredClone(items));
+    },
+    remove: async (keys: string | string[]) => {
+      for (const key of Array.isArray(keys) ? keys : [keys]) delete store[key];
     },
   };
 }
@@ -39,6 +47,9 @@ mock.module('wxt/browser', () => ({
   },
 }));
 mock.module('@/utils/storage/storage-write.js', () => ({
+  resolveLocalArea: () => localArea,
+  removeWithRetry: async (keys: string | string[], opts?: { area?: ReturnType<typeof area> }) =>
+    (opts?.area ?? localArea).remove(keys),
   writeWithRetry: async (
     items: Record<string, unknown>,
     opts?: { area?: ReturnType<typeof area> }
@@ -46,8 +57,18 @@ mock.module('@/utils/storage/storage-write.js', () => ({
     await (opts?.area ?? localArea).set(items);
   },
 }));
+mock.module('@/utils/email/email-service.js', () => ({ loadProviderConfig: () => null }));
 mock.module('@/utils/storage/storage-keys.js', () => ({
-  getStoredEmailsForAddress: async () => messages,
+  parseNotificationSettings: (value: { enabled?: boolean } | undefined) => ({
+    enabled: value?.enabled ?? true,
+    soundEnabled: true,
+    expiryWarningThreshold: 0,
+  }),
+  getRetainedEmailsForAddress: async () => messages,
+  getRawAddresses: async () => structuredClone(local.addresses ?? []),
+  setAddresses: async (addresses: unknown[], additional: Record<string, unknown>) =>
+    localArea.set({ addresses, ...additional }),
+  updateAddresses: mock(),
 }));
 mock.module('@/utils/i18n/i18n-background.js', () => ({ tSync: (key: string) => key }));
 mock.module('@/utils/notifications/notification-permission.js', () => ({
@@ -91,7 +112,9 @@ beforeEach(() => {
   for (const key of Object.keys(session)) delete session[key];
   notifications.length = 0;
   opened.length = 0;
+  commits.length = 0;
   messages = [];
+  rejectSignupReview = false;
   local.loginInfo = [credential('A'), credential('B')];
 });
 
@@ -182,6 +205,33 @@ describe('background-owned exact signup attempts', () => {
   test('only the exact freshly stored confirmation link can bind a new tab', async () => {
     const attempt = await startAttempt();
     await reportSignupProgress(attempt.id, 'submitted', caller);
+    local.featureMode = { mode: 'extended' };
+    const revision = Date.now();
+    local.automationRules_v1 = {
+      siteRules: [
+        {
+          id: 'site',
+          domainPattern: caller.host,
+          enabled: true,
+          updatedAt: revision,
+          workflowId: 'flow',
+          workflowTrigger: 'verification.linkOpened',
+        },
+      ],
+    };
+    local.accountWorkspace_v1 = {
+      workflows: [
+        {
+          id: 'flow',
+          name: 'Review verification',
+          domain: caller.host,
+          identityId: '',
+          provider: '',
+          steps: ['open_site'],
+          updatedAt: revision,
+        },
+      ],
+    };
     local.addresses = [{ id: 'inbox-A', address: 'A@inbox.example' }];
     messages = [
       {
@@ -193,6 +243,7 @@ describe('background-owned exact signup attempts', () => {
       },
     ] as Email[];
     await openSignupVerificationLink('https://verify.example.com/confirm?token=other', 'inbox-A');
+    expect(local.automationWorkflowReviews).toBeUndefined();
     expect(
       await getSignupAttempt({
         tabId: 100,
@@ -202,6 +253,15 @@ describe('background-owned exact signup attempts', () => {
       })
     ).toBeNull();
     await openSignupVerificationLink('https://verify.example.com/confirm?token=test', 'inbox-A');
+    expect(local.automationWorkflowReviews).toMatchObject([
+      {
+        ruleId: 'site',
+        workflowId: 'flow',
+        site: { host: caller.host, workflowRevision: revision },
+      },
+    ]);
+    expect(JSON.stringify(local.automationWorkflowReviews)).not.toContain('token');
+    expect(records()[0].emailVerificationStatus).not.toBe('confirmed');
     const bound = { tabId: 101, frameId: 0, host: 'verify.example.com', url: opened[1].url };
     expect((await getSignupAttempt(bound))?.id).toBe(attempt.id);
     expect(
@@ -235,4 +295,106 @@ describe('background-owned exact signup attempts', () => {
     ).toBeNull();
     await expect(openSignupVerificationLink('javascript:alert(1)')).rejects.toThrow('invalid-url');
   });
+});
+
+test('trusted signup and verification apply separate inbox tags with their credential commit', async () => {
+  local.featureMode = { mode: 'extended' };
+  local.addresses = [
+    { id: 'a', address: records()[0].email },
+    { id: 'b', address: records()[1].email },
+  ];
+  local.addressTagRules = [
+    {
+      trigger: 'signup.completed',
+      field: 'website',
+      terms: 'example.com',
+      tag: 'Account',
+      color: '#123456',
+    },
+    {
+      trigger: 'verification.completed',
+      field: 'website',
+      terms: 'accounts.example.com',
+      tag: 'Verified',
+      color: '#123456',
+    },
+    {
+      trigger: 'signup.completed',
+      field: 'website',
+      terms: 'example.com.invalid',
+      tag: 'Wrong site',
+      color: '#123456',
+    },
+  ];
+  const attempt = await startAttempt();
+  await reportSignupProgress(attempt.id, 'submitted', caller);
+  await reportSignupProgress(attempt.id, 'created', caller);
+  expect(local.addresses).toMatchObject([{ id: 'a', tags: [{ name: 'Account' }] }, { id: 'b' }]);
+  expect(records()[0].emailVerificationStatus).not.toBe('confirmed');
+  await reportSignupProgress(attempt.id, 'email_confirmed', caller);
+  const automationCommits = commits.filter(
+    (commit) => 'addresses' in commit && 'loginInfo' in commit
+  );
+  expect(automationCommits).toHaveLength(2);
+  expect(automationCommits[1].addresses).toMatchObject([
+    { id: 'a', tags: [{ name: 'Account' }, { name: 'Verified' }] },
+    { id: 'b' },
+  ]);
+  expect(records()[0].emailVerificationStatus).toBe('confirmed');
+  await reportSignupProgress(attempt.id, 'email_confirmed', caller);
+  expect(commits.filter((commit) => 'addresses' in commit)).toHaveLength(2);
+});
+
+test.each([
+  ['created', 'signup.completed'],
+  ['email_confirmed', 'verification.completed'],
+] as const)('only accepted %s progress queues the scoped playbook', async (progress, trigger) => {
+  local.featureMode = { mode: 'extended' };
+  const revision = Date.now();
+  local.automationRules_v1 = {
+    siteRules: [
+      {
+        id: 'site',
+        domainPattern: caller.host,
+        enabled: true,
+        updatedAt: revision,
+        workflowId: 'flow',
+        workflowTrigger: trigger,
+      },
+    ],
+  };
+  local.accountWorkspace_v1 = {
+    workflows: [
+      {
+        id: 'flow',
+        name: 'Shop account',
+        domain: caller.host,
+        identityId: '',
+        provider: '',
+        steps: ['open_site'],
+        updatedAt: revision,
+      },
+    ],
+  };
+  const attempt = await startAttempt();
+  expect(await reportSignupProgress(attempt.id, progress, caller)).toBe(false);
+  await reportSignupProgress(attempt.id, 'submitted', caller);
+  expect(await reportSignupProgress(attempt.id, progress, { ...caller, tabId: 2 })).toBe(false);
+  expect(local.automationWorkflowReviews).toBeUndefined();
+  rejectSignupReview = true;
+  await expect(reportSignupProgress(attempt.id, progress, caller)).rejects.toThrow(
+    'interrupted signup commit'
+  );
+  expect(records()[0].verified).toBeUndefined();
+  expect(local.automationWorkflowReviews).toBeUndefined();
+  rejectSignupReview = false;
+  await reportSignupProgress(attempt.id, progress, caller);
+  await reportSignupProgress(attempt.id, progress, caller);
+  expect(local.automationWorkflowReviews).toMatchObject([
+    { ruleId: 'site', workflowId: 'flow', site: { host: caller.host, workflowRevision: revision } },
+  ]);
+  const reviewCommits = commits.filter((patch) => patch.automationWorkflowReviews);
+  expect(reviewCommits).toHaveLength(1);
+  expect(reviewCommits[0].loginInfo).toMatchObject([{ verified: true }, { id: 'B' }]);
+  expect(opened).toHaveLength(0);
 });

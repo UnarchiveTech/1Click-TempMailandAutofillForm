@@ -81,6 +81,7 @@ mock.module('@/utils/notifications/notification-permission.js', () => ({
   createBrowserNotification: createNotification,
 }));
 mock.module('@/utils/notifications/notification-sound.js', () => ({
+  playNotificationSound: playSound,
   playNotificationSoundIfEnabled: playSound,
 }));
 
@@ -101,6 +102,22 @@ beforeEach(() => {
 });
 
 describe('resolveLatestOtpForCopy', () => {
+  test('does not copy a fresh code whose source was moved to the bin', async () => {
+    const received = Math.floor(Date.now() / 1000) - 1;
+    store.addresses = [{ id: 'active', address: 'active@example.com' }];
+    store.activeAddressId = 'active';
+    store.latestOtp = { otp: '482901', received_at: received, recipient: 'active@example.com' };
+    store.storedEmailsByAddress_active = [
+      {
+        id: 'deleted',
+        otp: '482901',
+        received_at: received * 1000,
+        local_deleted: true,
+      },
+    ];
+    expect(await resolveLatestOtpForCopy()).toBe('');
+  });
+
   test('regression: reads the REAL latestOtp cache from storage.local', async () => {
     store.latestOtp = { otp: '482901', sender: 'n@example.com', received_at: Date.now() };
     await expect(resolveLatestOtpForCopy()).resolves.toBe('482901');

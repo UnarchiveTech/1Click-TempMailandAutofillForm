@@ -20,8 +20,16 @@ export interface FloatingActionDescriptor {
 export const activeFabActionStore = writable<FloatingActionDescriptor | null>(null);
 
 let currentFab: FloatingActionDescriptor | null = null;
+// Crossfade can briefly mount two instances of the incoming view. Keep every
+// live publisher until its own teardown, then restore the newest remaining one.
+const mountedActions = new Map<FloatingActionDescriptor, true>();
 
 export function setActiveFabAction(action: FloatingActionDescriptor | null) {
+  if (action === null) mountedActions.clear();
+  else {
+    mountedActions.delete(action);
+    mountedActions.set(action, true);
+  }
   if (action === null && currentFab === null) return;
   if (action === null) {
     currentFab = null;
@@ -38,10 +46,20 @@ export function setActiveFabAction(action: FloatingActionDescriptor | null) {
     // Closure-only update: publish a fresh object so subscribers (FAB /
     // SidebarNav) pick up the new onclick - in-place mutation without
     // store.set() leaves them invoking the stale closure.
-    currentFab = { ...currentFab, onclick: action.onclick };
+    currentFab = action;
     activeFabActionStore.set(currentFab);
     return;
   }
   currentFab = action;
   activeFabActionStore.set(action);
+}
+
+/** A departing view must not remove an action registered by its successor. */
+export function clearActiveFabAction(action: FloatingActionDescriptor) {
+  mountedActions.delete(action);
+  if (currentFab === action) {
+    const remaining = Array.from(mountedActions.keys());
+    currentFab = remaining[remaining.length - 1] ?? null;
+    activeFabActionStore.set(currentFab);
+  }
 }

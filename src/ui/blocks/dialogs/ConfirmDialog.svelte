@@ -13,12 +13,18 @@ interface Props {
     secondaryLabel?: string;
     onSecondary?: () => void;
     note?: string;
+    dependencyAddressIds?: string[];
     destructive?: boolean;
   } | null;
   confirmDialogRef?: HTMLElement | null;
   onClose: () => void;
 }
 let { confirmDialog, confirmDialogRef = $bindable(null), onClose }: Props = $props();
+let dependenciesReady = $state(false);
+$effect(() => {
+  void confirmDialog?.dependencyAddressIds;
+  dependenciesReady = false;
+});
 </script>
 
 {#if confirmDialog}
@@ -35,6 +41,17 @@ let { confirmDialog, confirmDialogRef = $bindable(null), onClose }: Props = $pro
     <p class="text-sm text-md-on-surface">{confirmDialog.message}</p>
     {#if confirmDialog.note}
       <p class="text-xs text-md-on-surface-variant bg-md-surface-container-high rounded-lg px-3 py-2">{confirmDialog.note}</p>
+    {/if}
+    {#if confirmDialog.dependencyAddressIds?.length}
+      {#key JSON.stringify(confirmDialog.dependencyAddressIds)}
+        {#await import('@/ui/blocks/accounts/AddressDependencies.svelte')}
+          <p role="status">{$t('common.loading')}</p>
+        {:then module}
+          <module.default addressIds={confirmDialog.dependencyAddressIds} onReady={(ready) => { dependenciesReady = ready; }} />
+        {:catch}
+          <p role="alert" class="text-sm text-md-error">{$t('toasts.operationFailed')}</p>
+        {/await}
+      {/key}
     {/if}
     {#if confirmDialog.onSecondary && confirmDialog.secondaryLabel}
       <Btn
@@ -61,6 +78,7 @@ let { confirmDialog, confirmDialogRef = $bindable(null), onClose }: Props = $pro
           variant={confirmDialog.destructive ? 'danger' : 'primary'}
           label={confirmDialog.confirmLabel ?? $t('common.confirm')}
           aria-label={confirmDialog.confirmLabel ?? $t('common.confirm')}
+          disabled={!!confirmDialog.dependencyAddressIds?.length && !dependenciesReady}
           onclick={() => {
             const fn = confirmDialog.onConfirm;
             fn();

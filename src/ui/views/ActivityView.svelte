@@ -1,11 +1,12 @@
 <script lang="ts">
-import { onDestroy, onMount, tick } from 'svelte';
+import { onDestroy, onMount, tick, untrack } from 'svelte';
 import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import { registerEscapeTier } from '@/features/keyboard-shortcuts/escape-stack.js';
 import { ACTIVITY_DIALOG_KEYS, ACTIVITY_PAGE_KEYS } from '@/features/types/view-types.js';
 import ActivityDashboardDialog from '@/ui/blocks/activity/ActivityDashboardDialog.svelte';
 import ActivityExplorer from '@/ui/blocks/activity/ActivityExplorer.svelte';
+import AutomationRuns from '@/ui/blocks/activity/AutomationRuns.svelte';
 import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
 import FloatingAction from '@/ui/components/composites/FloatingAction.svelte';
 import ScrollSpy from '@/ui/components/composites/ScrollSpy.svelte';
@@ -36,7 +37,11 @@ import {
 } from '@/utils/storage/storage-keys.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import { formatBytes, getStorageUsage } from '@/utils/storage/storageMonitor.js';
-import { formatMilliseconds, localDateStamp } from '@/utils/time/time-format.js';
+import {
+  formatCompactDuration,
+  formatMilliseconds,
+  localDateStamp,
+} from '@/utils/time/time-format.js';
 import type { ActivityEvent, Address, Analytics, StorageTrendPoint } from '@/utils/types.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
 import { PORTAL_Z_CLASS } from '@/utils/ui/portal-layers.js';
@@ -54,6 +59,8 @@ function labelForVisit(viewId: string): string {
 }
 
 let {
+  active = true,
+  titleInShell = false,
   context = 'popup',
   onBack = () => {},
   analytics = {
@@ -68,6 +75,8 @@ let {
   onResetAnalytics = () => {},
   onOpenActivityEvent,
 }: {
+  active?: boolean;
+  titleInShell?: boolean;
   context?: 'popup' | 'sidepanel' | 'app';
   onBack?: () => void;
   analytics?: Analytics;
@@ -114,6 +123,8 @@ let visitBreakdown = $derived.by(() => {
 });
 
 let refreshInterval: ReturnType<typeof setInterval> | null = null;
+let documentVisible = $state(typeof document === 'undefined' || !document.hidden);
+const activityVisible = $derived(active && documentVisible);
 let activityEvents = $state<ActivityEvent[]>([]);
 let activityHistory = $state<ActivityHistory | null>(null);
 let dashboardCards = $state(normalizeActivityCards(null));
@@ -215,7 +226,7 @@ let activeSpySection = $state('visual');
 
 // The shared dropdowns own Escape. Pinned chart points register separately.
 $effect(() => {
-  if (pinnedTimelineIdx === null && pinnedHour === null) return;
+  if (!active || (pinnedTimelineIdx === null && pinnedHour === null)) return;
   return registerEscapeTier('activity.pin', () => {
     pinnedTimelineIdx = null;
     pinnedHour = null;
@@ -229,7 +240,8 @@ let resetDialogOpen = $state(false);
 
 async function handleReset() {
   try {
-    await Promise.all([clearActivityEvents(), onResetAnalytics()]);
+    const { clearAutomationRuns } = await import('@/features/automation/read-journal.js');
+    await Promise.all([clearActivityEvents(), clearAutomationRuns(), onResetAnalytics()]);
     const snapshot = await getActivitySnapshot();
     activityEvents = snapshot.events;
     activityHistory = snapshot.history;
@@ -339,13 +351,19 @@ async function loadStorageSnapshot() {
   }
 }
 
+let refreshDelay = $state(30000);
+let intervalGeneration = 0;
+let destroyed = false;
 function setupInterval(ms: number) {
+  const generation = ++intervalGeneration;
   if (refreshInterval) clearTimeout(refreshInterval);
-  if (ms > 0) {
+  if (ms > 0 && activityVisible && !destroyed) {
     const loop = () => {
+      if (!activityVisible || destroyed || generation !== intervalGeneration) return;
       onLoadAnalytics();
       loadActivityEvents().finally(() => {
-        if (ms > 0) refreshInterval = setTimeout(loop, ms);
+        if (activityVisible && !destroyed && generation === intervalGeneration)
+          refreshInterval = setTimeout(loop, ms);
       });
     };
     refreshInterval = setTimeout(loop, ms);
@@ -370,9 +388,6 @@ const onStorageChange = (
   areaName: string
 ) => {
   if (areaName !== 'local') return;
-  if (changes.activityEvents) activityEvents = parseActivityEvents(changes.activityEvents.newValue);
-  if (changes.activityDailyHistory)
-    activityHistory = parseActivityHistory(changes.activityDailyHistory.newValue);
   if (changes.activityDashboard)
     dashboardCards = normalizeActivityCards(changes.activityDashboard.newValue);
   if (changes.autoRefreshInterval) {
@@ -380,8 +395,14 @@ const onStorageChange = (
       typeof changes.autoRefreshInterval.newValue === 'number'
         ? changes.autoRefreshInterval.newValue
         : 30000;
-    setupInterval(ms);
+    refreshDelay = ms;
   }
+  // Preferences can change in another extension surface while this one is
+  // hidden. Retain them without doing the expensive mail/activity reloads.
+  if (!activityVisible) return;
+  if (changes.activityEvents) activityEvents = parseActivityEvents(changes.activityEvents.newValue);
+  if (changes.activityDailyHistory)
+    activityHistory = parseActivityHistory(changes.activityDailyHistory.newValue);
   // The snapshot is cached and refreshed only when data it displays changed:
   // email bags (stored/archived), the address index (an index shrink with
   // retained bags drops counted mail without any bag-key write), or identities.
@@ -394,11 +415,16 @@ const onStorageChange = (
 
 onMount(() => {
   const mountStartTime = performance.now();
+  const onVisibilityChange = () => {
+    documentVisible = !document.hidden;
+  };
+  onVisibilityChange();
+  document.addEventListener('visibilitychange', onVisibilityChange);
   browser.storage.local
     .get(['autoRefreshInterval', 'activityDashboard'])
     .then((res) => {
       const ms = typeof res.autoRefreshInterval === 'number' ? res.autoRefreshInterval : 30000;
-      setupInterval(ms);
+      refreshDelay = ms;
       dashboardCards = normalizeActivityCards(res.activityDashboard);
     })
     .catch((error) => {
@@ -407,15 +433,15 @@ onMount(() => {
     });
   browser.storage.onChanged.addListener(onStorageChange);
 
-  // Load immediately on mount
-  onLoadAnalytics();
-  loadActivityEvents();
-  void loadStorageSnapshot();
+  // The visibility effect owns initial/resumed loads as well as polling.
   const mountRenderTime = performance.now() - mountStartTime;
   recordRenderTime(mountRenderTime);
+  return () => document.removeEventListener('visibilitychange', onVisibilityChange);
 });
 
 onDestroy(() => {
+  destroyed = true;
+  intervalGeneration += 1;
   if (refreshInterval) {
     clearTimeout(refreshInterval);
   }
@@ -423,6 +449,28 @@ onDestroy(() => {
     clearTimeout(snapshotRefreshTimer);
   }
   browser.storage.onChanged.removeListener(onStorageChange);
+});
+
+$effect(() => {
+  const visible = activityVisible,
+    delay = refreshDelay;
+  untrack(() => setupInterval(visible ? delay : 0));
+});
+
+// Loading preferences reschedules polling, but does not make the displayed
+// data stale. Only entering/resuming the visible view needs a fresh snapshot.
+$effect(() => {
+  const visible = activityVisible;
+  untrack(() => {
+    if (visible) {
+      onLoadAnalytics();
+      void loadActivityEvents();
+      void loadStorageSnapshot();
+    } else if (snapshotRefreshTimer) {
+      clearTimeout(snapshotRefreshTimer);
+      snapshotRefreshTimer = null;
+    }
+  });
 });
 
 function getEventIcon(type: ActivityEvent['type']): KnownIconName {
@@ -441,6 +489,8 @@ function getEventIcon(type: ActivityEvent['type']): KnownIconName {
       return 'schedule';
     case 'toast_notification':
       return 'notifications';
+    case 'automation_rule':
+      return 'automation';
     case 'auto_extend':
       return 'refresh';
     case 'hard_reset':
@@ -468,6 +518,8 @@ function getEventTitle(type: ActivityEvent['type'], data: ActivityEvent['data'])
       return tr('activity.eventAutoFill', { values: { website: data.website } });
     case 'toast_notification':
       return data.message || tr('activity.notification');
+    case 'automation_rule':
+      return data.message || tr('nav.automation');
     case 'auto_extend':
       return tr('activity.eventAutoExtended', { values: { address: data.address } });
     case 'hard_reset':
@@ -495,6 +547,24 @@ function getEventSubtitle(type: ActivityEvent['type'], data: ActivityEvent['data
       return data.website;
     case 'toast_notification':
       return data.provider || tr('activity.toastInfo');
+    case 'automation_rule': {
+      const actionLabels = new Map([
+        ['label', tr('automation.ruleSucceededLabel')],
+        ['inboxProfile', tr('automation.actionInboxProfile')],
+        ['archive', tr('automation.ruleSucceededArchive')],
+        ['silence', tr('automation.ruleSucceededSilence')],
+        ['notify', tr('ruleNotifications.notify')],
+        ['copy', tr('automation.ruleSucceededCopy')],
+        ['forward', tr('automation.ruleSucceededForward')],
+        ['site', tr('automation.openVerificationSite')],
+        ['archiveMessage', tr('automation.ruleArchiveMessage')],
+      ]);
+      const actions = (data.ruleActions ?? []).flatMap((action) => actionLabels.get(action) ?? []);
+      return [
+        ...(actions.length ? actions : [tr('automation.ruleActivityMatched')]),
+        ...(data.outcome === 'failure' ? [tr('toasts.operationFailed')] : []),
+      ].join(' · ');
+    }
     case 'auto_extend':
       return data.address;
     case 'hard_reset':
@@ -940,10 +1010,10 @@ let addressesExpanded = $state(false);
     <!-- Page heading -->
     <header class="flex flex-col gap-3 @md:flex-row @md:items-center @md:justify-between">
       <div class="flex flex-1 min-w-0 items-start justify-between gap-2">
-        <h1 class="pt-0.5 text-title-lg text-md-on-surface">
-          {$t('activity.title')}
-          <span class="block ui-support font-normal text-md-on-surface-variant mt-0.5">{$t('activity.subtitle')}</span>
-        </h1>
+        <div>
+          <h1 class={titleInShell ? 'sr-only' : 'pt-0.5 text-title-lg text-md-on-surface'}>{$t('activity.title')}</h1>
+          <p class="ui-support font-normal text-md-on-surface-variant mt-0.5">{$t('activity.subtitle')}</p>
+        </div>
         <IconButton icon="settings" ariaLabel={$t('activityExplorer.dashboard')} onclick={() => { dashboardOpen = true; }} />
       </div>
       <div
@@ -987,7 +1057,7 @@ let addressesExpanded = $state(false);
       <p class="ui-support text-md-on-surface-variant">{$t('activityExplorer.allTime')}</p>
       <div data-activity-grid="totals" class="activity-totals-grid gap-px overflow-hidden rounded-2xl border border-md-outline-variant/30 bg-md-outline-variant/30">
         <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
-          <div class="text-xl font-bold tabular-nums text-md-primary">{$t('activity.timeSavedFormat', { values: { h: timeSaved.hours, m: timeSaved.minutes } })}</div>
+          <div class="text-xl font-bold tabular-nums text-md-primary">{formatCompactDuration(timeSaved.totalSeconds * 1000)}</div>
           <div class="truncate text-label-sm text-md-on-surface/55">{$t('activity.timeSavedLabel')}</div>
         </div>
         <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
@@ -1752,7 +1822,8 @@ let addressesExpanded = $state(false);
       <Icon name="schedule" class="w-4 h-4 text-md-primary" />
       {$t('activity.recentActivity')}
     </h2>
-    <ActivityExplorer events={activityEvents} history={activityHistory} loading={loadingEvents} {chartDay} {chartHour} {chartType} {chartQuery} onClearChart={clearChartFilter} onOpen={onOpenActivityEvent} titleFor={getEventTitle} subtitleFor={getEventSubtitle} iconFor={getEventIcon} timeFor={formatTime} onCopy={copyOtp} />
+    {#if activityVisible}<AutomationRuns />{/if}
+    <ActivityExplorer active={activityVisible} events={activityEvents} history={activityHistory} loading={loadingEvents} {chartDay} {chartHour} {chartType} {chartQuery} onClearChart={clearChartFilter} onOpen={onOpenActivityEvent} titleFor={getEventTitle} subtitleFor={getEventSubtitle} iconFor={getEventIcon} timeFor={formatTime} onCopy={copyOtp} />
   </section>
 
   <!-- ── Since Info ── -->

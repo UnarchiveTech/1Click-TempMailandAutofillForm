@@ -1,7 +1,10 @@
 import { browser } from 'wxt/browser';
 import { CONSTANTS } from '@/utils/constants.js';
+import { mailRemovedDomain } from '@/utils/email/sender-brand-domain.js';
 import { logDebug, logError } from '@/utils/logger.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { withLock } from '@/utils/mutex.js';
+import { getRootDomain } from '@/utils/security/root-domain.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 import { beforeStorageWrite } from '@/utils/storage/storageMonitor.js';
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -9,6 +12,9 @@ import { beforeStorageWrite } from '@/utils/storage/storageMonitor.js';
 export const FAVICON_CACHE_KEY = 'favicon_success_cache';
 export const FAVICON_ERROR_CACHE_KEY = 'favicon_error_cache';
 export const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
+// Retry old negative results once when the resolution chain gains new fallbacks.
+export const FAVICON_RESOLUTION_VERSION = 4;
+const FAVICON_CACHE_LOCK = 'favicon_cache_lock';
 
 /** Share concurrent favicon reads/revalidations across visible components. */
 const faviconRequestRegistry = new Map<string, Promise<unknown>>();
@@ -118,6 +124,7 @@ export const GOOGLE_DEFAULT_HASH =
 
 export interface FaviconCacheEntry {
   timestamp: number;
+  resolutionVersion?: number;
   url?: string;
   webpDataUrl?: string;
   originalUrl?: string;
@@ -125,6 +132,7 @@ export interface FaviconCacheEntry {
 
 export interface FaviconErrorEntry {
   timestamp: number;
+  resolutionVersion?: number;
 }
 
 // ── Domain Parsing ──────────────────────────────────────────────────────────
@@ -135,11 +143,40 @@ export function getDomainFromEmail(email: string): string {
   return match ? match[1].toLowerCase() : '';
 }
 
-/** Strip dash and preceding word from domain (email-staples.co.uk → staples.co.uk) */
+/** Last-resort display hint: remove mail from the registrable label only.
+ * Never change a subdomain, public suffix, personal-mail provider, IP or IDN.
+ * The resulting host is not proof of sender/website ownership.
+ */
 export function getStrippedDomain(domain: string): string {
-  const dashIndex = domain.indexOf('-');
-  if (dashIndex === -1) return domain;
-  return domain.substring(dashIndex + 1);
+  return mailRemovedDomain(domain);
+}
+
+export interface FaviconCandidate {
+  url: string;
+  attempt: 'full' | 'google' | 'root' | 'stripped';
+}
+
+/** Resolve exact-host icons before parent domains and speculative mail aliases. */
+export function getFaviconCandidates(domain: string, size = 32): FaviconCandidate[] {
+  if (!domain) return [];
+  const root = getRootDomain(domain);
+  const stripped = getStrippedDomain(domain);
+  const candidates: FaviconCandidate[] = [
+    { url: getFaviconRequestUrl(domain), attempt: 'full' as const },
+    { url: getGoogleFaviconUrl(domain, size), attempt: 'google' as const },
+    { url: getFaviconRequestUrl(root), attempt: 'root' as const },
+    { url: getFaviconRequestUrl(`www.${root}`), attempt: 'root' as const },
+    { url: getGoogleFaviconUrl(root, size), attempt: 'google' as const },
+  ];
+  if (stripped !== domain && stripped !== root)
+    candidates.push(
+      { url: getFaviconRequestUrl(stripped), attempt: 'stripped' },
+      { url: getFaviconRequestUrl(`www.${stripped}`), attempt: 'stripped' },
+      { url: getGoogleFaviconUrl(stripped, size), attempt: 'google' }
+    );
+  return candidates.filter(
+    (candidate, index) => candidates.findIndex((item) => item.url === candidate.url) === index
+  );
 }
 
 // ── URL Builders ──────────────────────────────────────────────────────────
@@ -299,9 +336,6 @@ export async function setFaviconCacheSuccess(
   url: string,
   originalUrl?: string
 ): Promise<void> {
-  let cache = await getFaviconCache();
-  cache = cleanExpiredEntries(cache);
-
   const settings = (await browser.storage.local.get(['faviconCaching'])) as {
     faviconCaching?: 'direct' | 'local';
   };
@@ -316,26 +350,37 @@ export async function setFaviconCacheSuccess(
     }
   }
 
-  cache[domain] = { timestamp: Date.now(), url, webpDataUrl, originalUrl };
-  _evictIfNeeded(cache);
-  // Mirror stays coherent with the intended write. Benign divergence is
-  // possible only when storeCache skips persisting (quota) or LRU evicts
-  // other entries - both display-only and self-healing on the next full read.
-  updateMemoryMirror(domain, cache[domain]);
-  await storeCache(FAVICON_CACHE_KEY, cache);
+  await withLock(FAVICON_CACHE_LOCK, async () => {
+    const cache = cleanExpiredEntries(await getFaviconCache());
+    cache[domain] = {
+      timestamp: Date.now(),
+      resolutionVersion: FAVICON_RESOLUTION_VERSION,
+      url,
+      webpDataUrl,
+      originalUrl,
+    };
+    _evictIfNeeded(cache);
+    // Mirror stays coherent with the intended write. Benign divergence is
+    // possible only when storeCache skips persisting (quota) or LRU evicts
+    // other entries - both display-only and self-healing on the next full read.
+    updateMemoryMirror(domain, cache[domain]);
+    await storeCache(FAVICON_CACHE_KEY, cache);
 
-  // Remove from error cache if present
-  const errorCache = await getFaviconErrorCache();
-  if (errorCache[domain]) {
-    delete errorCache[domain];
-    await storeCache(FAVICON_ERROR_CACHE_KEY, errorCache);
-  }
+    // Remove from error cache if present
+    const errorCache = await getFaviconErrorCache();
+    if (errorCache[domain]) {
+      delete errorCache[domain];
+      await storeCache(FAVICON_ERROR_CACHE_KEY, errorCache);
+    }
+  });
 }
 
 export async function setFaviconCacheError(domain: string): Promise<void> {
-  const errorCache = await getFaviconErrorCache();
-  errorCache[domain] = { timestamp: Date.now() };
-  await storeCache(FAVICON_ERROR_CACHE_KEY, errorCache);
+  await withLock(FAVICON_CACHE_LOCK, async () => {
+    const errorCache = await getFaviconErrorCache();
+    errorCache[domain] = { timestamp: Date.now(), resolutionVersion: FAVICON_RESOLUTION_VERSION };
+    await storeCache(FAVICON_ERROR_CACHE_KEY, errorCache);
+  });
 }
 
 /**
@@ -344,7 +389,9 @@ export async function setFaviconCacheError(domain: string): Promise<void> {
  * revalidate in the background. We never drop a good icon just because it aged.
  */
 export function resolveFaviconEntryUrl(entry: FaviconCacheEntry | undefined): string | null {
-  if (!entry) return null;
+  // Older root-shared entries may contain a sibling subdomain's icon.
+  if (!entry || ![3, FAVICON_RESOLUTION_VERSION].includes(entry.resolutionVersion || 0))
+    return null;
   const url = entry.webpDataUrl || entry.url || null;
   // Older versions stored remote URLs here; never hand them back to a view as
   // an image source. Remote fetches must pass through fetchFaviconViaBackground.
@@ -377,26 +424,33 @@ export async function isFaviconCacheStale(domain: string): Promise<boolean> {
 
 export async function hasRecentFaviconError(domain: string): Promise<boolean> {
   return dedupeFaviconRequest(`error:${domain}`, async () => {
-    const raw = await getFaviconErrorCache();
-    const cleaned = cleanExpiredEntries(raw);
+    let raw = await getFaviconErrorCache();
+    let cleaned = cleanExpiredEntries(raw);
     // Only prune error entries - success cache is kept (stale-while-revalidate)
     if (Object.keys(cleaned).length !== Object.keys(raw).length) {
-      await storeCache(FAVICON_ERROR_CACHE_KEY, cleaned);
+      await withLock(FAVICON_CACHE_LOCK, async () => {
+        // Another icon may have completed while this reader waited. Prune the
+        // live cache, never the snapshot from before lock acquisition.
+        raw = await getFaviconErrorCache();
+        cleaned = cleanExpiredEntries(raw);
+        if (Object.keys(cleaned).length !== Object.keys(raw).length)
+          await storeCache(FAVICON_ERROR_CACHE_KEY, cleaned);
+      });
     }
-    return domain in cleaned;
+    return cleaned[domain]?.resolutionVersion === FAVICON_RESOLUTION_VERSION;
   });
 }
 
-/**
- * Only clear a domain from success cache when explicitly requested
- * (e.g. user wipe). Failed revalidations must NOT call this.
- */
-export async function clearFaviconCache(domain: string): Promise<void> {
-  const cache = await getFaviconCache();
-  if (!(domain in cache)) return;
-  delete cache[domain];
-  updateMemoryMirror(domain, null);
-  await storeCache(FAVICON_CACHE_KEY, cache);
+/** With an expected URL, evict only the cache entry that failed to render. */
+export async function clearFaviconCache(domain: string, expectedUrl?: string): Promise<void> {
+  await withLock(FAVICON_CACHE_LOCK, async () => {
+    const cache = await getFaviconCache();
+    if (!(domain in cache)) return;
+    if (expectedUrl !== undefined && resolveFaviconEntryUrl(cache[domain]) !== expectedUrl) return;
+    delete cache[domain];
+    updateMemoryMirror(domain, null);
+    await storeCache(FAVICON_CACHE_KEY, cache);
+  });
 }
 
 /**
@@ -404,8 +458,10 @@ export async function clearFaviconCache(domain: string): Promise<void> {
  */
 export async function clearAllFaviconCache(): Promise<void> {
   try {
-    faviconMemoryMirror?.clear();
-    await browser.storage.local.remove([FAVICON_CACHE_KEY, FAVICON_ERROR_CACHE_KEY]);
+    await withLock(FAVICON_CACHE_LOCK, async () => {
+      faviconMemoryMirror?.clear();
+      await removeWithRetry([FAVICON_CACHE_KEY, FAVICON_ERROR_CACHE_KEY]);
+    });
   } catch (e) {
     logError('favicon: failed to remove cache from browser.storage.local', e);
   }

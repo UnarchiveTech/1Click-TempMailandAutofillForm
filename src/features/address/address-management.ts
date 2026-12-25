@@ -6,12 +6,9 @@ import { t, tSync } from '@/utils/i18n/i18n-utils.js';
 import { logError } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
 import { getAddresses, setAddresses } from '@/utils/storage/storage-keys.js';
-import {
-  captureStorageSnapshot,
-  restoreStorageSnapshot,
-} from '@/utils/storage/storage-snapshot.js';
+import { restoreStorageSnapshot } from '@/utils/storage/storage-snapshot.js';
 import type { Address, Email } from '@/utils/types.js';
-import { isUndoCurrent, markAddressMutation } from './undo-generation.js';
+import { isUndoCurrent } from './undo-generation.js';
 
 export interface ManagementState {
   selectedEmail: string;
@@ -243,12 +240,11 @@ export async function removeAddress(
     acct.accountStatus !== 'deleted';
 
   try {
-    const storageSnapshot = await captureStorageSnapshot(ext);
-
     const result = await ext.runtime.sendMessage({
       type: 'deleteAddress',
       addressId: acct.id,
       preserveEmails: false,
+      captureUndo: true,
     });
 
     if (!result?.success) {
@@ -265,9 +261,11 @@ export async function removeAddress(
       return;
     }
 
-    // The delete landed, so this undo describes the newest lifecycle state -
-    // and every undo offered before it stops being able to overwrite it.
-    const revision = await markAddressMutation();
+    // The background publishes this while it still owns the address lock.
+    const revision = typeof result.undoRevision === 'string' ? result.undoRevision : '';
+    const storageSnapshot = result.undoSnapshot as
+      | import('@/utils/storage/storage-snapshot.js').StorageSnapshot
+      | undefined;
     await setters.loadAddresses();
 
     // Handle navigation after deletion - only if it was the active selected account
@@ -317,7 +315,7 @@ export async function removeAddress(
         // A newer delete / archive / restore landed while this toast was on
         // screen: this undo restores a pre-delete snapshot of the mailbox
         // surface, so running it would walk that newer work back.
-        if (!(await isUndoCurrent(revision))) {
+        if (!storageSnapshot || !(await isUndoCurrent(revision))) {
           setters.setShowToast({ message: await t('toasts.undoSuperseded'), type: 'warning' });
           return;
         }
@@ -326,7 +324,10 @@ export async function removeAddress(
         // schema synchronization apply consistently to both actions.
         const originalAddress =
           storageSnapshot.addresses?.find((record) => record.id === acct.id) || acct;
-        await restoreStorageSnapshot(ext, storageSnapshot, [originalAddress]);
+        if (!(await restoreStorageSnapshot(ext, storageSnapshot, [originalAddress], revision))) {
+          setters.setShowToast({ message: await t('toasts.undoSuperseded'), type: 'warning' });
+          return;
+        }
         await setters.loadAddresses(true);
         setters.setShowToast(await t('toasts.deleteUndone'));
       }
@@ -380,9 +381,7 @@ export async function archiveAddress(
         ? result.previousAutoExtend
         : account.autoExtend === true;
     await setters.loadAddresses();
-    // The archive landed: a pending delete undo still holds this inbox as
-    // active in its snapshot, so it must not run any more.
-    const revision = await markAddressMutation();
+    const revision = typeof result.undoRevision === 'string' ? result.undoRevision : '';
 
     // If the active selected account was archived, navigate to next active account
     if (wasActiveAndSelected) {
@@ -471,7 +470,6 @@ export async function unarchiveAddress(ext: Browser, account: Address, setters: 
       return;
     }
     await setters.loadAddresses();
-    await markAddressMutation();
     // Switch back to live tab
     if (setters.setArchivedSectionOpen) {
       await setters.setArchivedSectionOpen(false);
@@ -505,7 +503,6 @@ export async function restoreAddress(ext: Browser, account: Address, setters: Ma
       return;
     }
     await setters.loadAddresses();
-    await markAddressMutation();
     // Switch back to live tab
     if (setters.setArchivedSectionOpen) {
       await setters.setArchivedSectionOpen(false);

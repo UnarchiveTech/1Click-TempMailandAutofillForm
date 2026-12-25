@@ -35,13 +35,13 @@ Object.assign(globalThis, { browser: fakeBrowser });
 
 const { normalizeUiDensity } = await import('@/utils/storage/storage-keys.js');
 
-describe('normalizeUiDensity (legacy density migration)', () => {
-  test('legacy comfortable maps to expanded', () => {
-    expect(normalizeUiDensity('comfortable')).toBe('expanded');
+describe('normalizeUiDensity', () => {
+  test('unsupported comfortable value defaults to minimised', () => {
+    expect(normalizeUiDensity('comfortable')).toBe('minimised');
   });
 
-  test('legacy compact maps to expanded (intentional semantic change)', () => {
-    expect(normalizeUiDensity('compact')).toBe('expanded');
+  test('unsupported compact value defaults to minimised', () => {
+    expect(normalizeUiDensity('compact')).toBe('minimised');
   });
 
   test('the new minimised value is preserved (icon-only rail)', () => {
@@ -52,11 +52,11 @@ describe('normalizeUiDensity (legacy density migration)', () => {
     expect(normalizeUiDensity('expanded')).toBe('expanded');
   });
 
-  test('missing or malformed stored values default to expanded', () => {
-    expect(normalizeUiDensity(undefined)).toBe('expanded');
-    expect(normalizeUiDensity(null)).toBe('expanded');
-    expect(normalizeUiDensity(42)).toBe('expanded');
-    expect(normalizeUiDensity({})).toBe('expanded');
-    expect(normalizeUiDensity('')).toBe('expanded');
+  test('missing or malformed stored values default to minimised', () => {
+    expect(normalizeUiDensity(undefined)).toBe('minimised');
+    expect(normalizeUiDensity(null)).toBe('minimised');
+    expect(normalizeUiDensity(42)).toBe('minimised');
+    expect(normalizeUiDensity({})).toBe('minimised');
+    expect(normalizeUiDensity('')).toBe('minimised');
   });
 });

@@ -1,25 +1,37 @@
 <script lang="ts">
-import { onMount } from 'svelte';
+import { getContext, onMount } from 'svelte';
 import { get } from 'svelte/store';
 import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import { retargetAddressTagRule } from '@/features/address/address-automation.js';
 import { buildLabelUsage } from '@/features/address/label-usage.js';
 import {
+  createFilter,
   deleteFilterFromStorage,
   renameFilterInStorage,
+  saveFilterToStorage,
 } from '@/features/address/use-email-filters.js';
+import { hasFeature } from '@/features/settings/feature-mode.js';
+import { featureMode } from '@/features/settings/feature-mode-store.js';
 import type { OrganizeTab } from '@/features/types/view-types.js';
+import AutomationActionDialog from '@/ui/blocks/dialogs/AutomationActionDialog.svelte';
 import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
+import LabelEditDialog from '@/ui/blocks/dialogs/LabelEditDialog.svelte';
 import ColorPicker from '@/ui/components/composites/ColorPicker.svelte';
 import EmptyState from '@/ui/components/composites/EmptyState.svelte';
 import FloatingAction from '@/ui/components/composites/FloatingAction.svelte';
+import LabelIconPicker from '@/ui/components/composites/LabelIconPicker.svelte';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
+import {
+  MANAGEMENT_DIALOG,
+  type ManagementDialogContext,
+} from '@/ui/components/composites/management-dialog-context.js';
 import SearchFilterHeader from '@/ui/components/composites/SearchFilterHeader.svelte';
 import type { TabItem } from '@/ui/components/composites/Tabs.svelte';
 import Tabs from '@/ui/components/composites/Tabs.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
+import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import { Btn, Checkbox, IconButton, InputField } from '@/ui/components/primitives';
-import Badge from '@/ui/components/primitives/Badge.svelte';
 import Skeleton from '@/ui/components/primitives/Skeleton.svelte';
 import TagPill from '@/ui/components/primitives/TagPill.svelte';
 import {
@@ -36,14 +48,18 @@ import {
 } from '@/utils/address/address-tags.js';
 import type { EmailLabelDef } from '@/utils/email/email-label-catalog.js';
 import {
+  editEmailLabel,
+  getAddressTagCatalog,
   getEmailLabelCatalog,
   labelColorFor,
-  setEmailLabelCatalog,
+  labelIconFor,
+  updateAddressTagCatalog,
+  updateEmailLabelCatalog,
 } from '@/utils/email/email-label-catalog.js';
 import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
 import { logError } from '@/utils/logger.js';
+import { withAddressLock } from '@/utils/mutex.js';
 import { emailLabelsStore } from '@/utils/storage/email-labels-store.js';
-import { updateStoredObject } from '@/utils/storage/rmw.js';
 import {
   EMAIL_STORAGE_ADDRESS_INDEX_KEY,
   getAddresses,
@@ -56,6 +72,7 @@ import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import { getContrastColor } from '@/utils/theme/color-utils.js';
 import { timeAgo } from '@/utils/time/time-format.js';
 import type { Address, Email, SavedSearchFilter } from '@/utils/types.js';
+import { horizontalRowScroll } from '@/utils/ui/horizontal-row-scroll.js';
 import { portalDialogAction } from '@/utils/ui/portal-layers.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import { controlSurface, rowSurface } from '@/utils/ui/row-surface.js';
@@ -83,6 +100,8 @@ let {
   ) => {},
   tagCreateSignal = 0,
   labelCreateSignal = 0,
+  filterCreateSignal = 0,
+  onFilterCreateHandled = () => {},
   tabSignal = 0,
   tabSignalValue = 'tags' as OrganizeTab,
   onTabChange = (_tab: OrganizeTab) => {},
@@ -102,6 +121,8 @@ let {
   ) => void;
   tagCreateSignal?: number;
   labelCreateSignal?: number;
+  filterCreateSignal?: number;
+  onFilterCreateHandled?: () => void;
   /** Increment to force tab switch from parent (FAB / deep links) */
   tabSignal?: number;
   tabSignalValue?: OrganizeTab;
@@ -112,6 +133,10 @@ let {
   onApplyFilter?: (filter: SavedSearchFilter) => Promise<void>;
 } = $props();
 
+const manager = getContext<ManagementDialogContext | undefined>(MANAGEMENT_DIALOG);
+const cancelStep = (cancel: () => void) => (manager ? manager.back() : cancel());
+
+let automationTarget = $state<{ kind: 'tag' | 'label'; name: string; color: string }>();
 let activeTab = $state<OrganizeTab>('tags');
 let lastTabSignal = 0;
 let lastInitial = '';
@@ -214,8 +239,6 @@ let tagCount = $derived.by(() => {
       // Lower-cased: `Banking` and `banking` are one tag, and the hub shows one
       // card for them - a case-sensitive count advertised two.
       for (const tagName of tags) if (tagName.name) set.add(tagName.name.toLowerCase());
-    } else if (account.tag) {
-      set.add(account.tag);
     }
   }
   return set.size;
@@ -233,23 +256,28 @@ let labelCount = $derived.by(() => {
 let filterCount = $derived(savedSearchFilters.length);
 
 const tabItems = $derived<TabItem[]>([
-  { id: 'tags', label: $t('nav.tagManagement'), badge: tagCount, icon: 'tag' },
-  { id: 'labels', label: $t('nav.labelManagement'), badge: labelCount, icon: 'mail' },
+  {
+    id: 'tags',
+    label: $t('nav.tagManagement'),
+    description: $t('organize.tagsHint'),
+    badge: tagCount,
+    icon: 'tag',
+  },
+  {
+    id: 'labels',
+    label: $t('nav.labelManagement'),
+    description: $t('organize.labelsHint'),
+    badge: labelCount,
+    icon: 'label',
+  },
   {
     id: 'filters',
     label: $t('nav.savedSearches'),
+    description: $t('organize.filtersHint'),
     badge: filterCount,
     icon: 'filter',
   },
 ]);
-
-const activeSubtitle = $derived(
-  activeTab === 'tags'
-    ? $t('organize.tagsHint')
-    : activeTab === 'labels'
-      ? $t('organize.labelsHint')
-      : $t('organize.filtersHint')
-);
 
 // ── Tags ────────────────────────────────────────────────────────────────────
 
@@ -257,14 +285,7 @@ let tagCatalog = $state<CatalogTag[]>([]);
 
 async function loadTagCatalog() {
   try {
-    const res = (await browser.storage.local.get(['mailboxTagCatalog'])) as {
-      mailboxTagCatalog?: CatalogTag[];
-    };
-    tagCatalog = (res.mailboxTagCatalog || []).map((c) => ({
-      tag: c.tag,
-      color: c.color || '#6750a4',
-      createdAt: c.createdAt || Date.now(),
-    }));
+    tagCatalog = await getAddressTagCatalog();
   } catch {
     /* ignore */
     tagCatalog = [];
@@ -275,42 +296,16 @@ $effect(() => {
   void loadTagCatalog();
 });
 
-/**
- * Persist the tag catalog through the serialized RMW helper. `edit` runs
- * against the last landed write for the key - not this component's `tagCatalog`
- * snapshot - so a tag edit made in another surface survives instead of being
- * clobbered by a stale whole-array write. Resolves with the written array.
- */
-async function persistTagCatalog(
-  edit: (current: CatalogTag[]) => CatalogTag[]
-): Promise<CatalogTag[]> {
-  return updateStoredObject<CatalogTag[]>('mailboxTagCatalog', edit, (raw) =>
-    ((Array.isArray(raw) ? raw : []) as Partial<CatalogTag>[])
-      .filter(
-        (c): c is Partial<CatalogTag> & { tag: string } =>
-          typeof c?.tag === 'string' && c.tag.length > 0
-      )
-      .map((c) => ({
-        tag: c.tag,
-        color: c.color || '#6750a4',
-        createdAt: c.createdAt || Date.now(),
-      }))
-  );
-}
+const persistTagCatalog = updateAddressTagCatalog;
 
 function tagsForAddress(account: Address): Array<{ name: string; color: string }> {
-  const tags = addressTagsList(account);
-  if (tags.length > 0) return tags;
-  return account.tag ? [{ name: account.tag, color: account.tagColor || '#6750a4' }] : [];
+  return addressTagsList(account);
 }
 
 function addressWithTags(account: Address, tags: Array<{ name: string; color: string }>): Address {
-  const first = tags[0];
   return {
     ...account,
     tags,
-    tag: first?.name,
-    tagColor: first?.color,
   };
 }
 
@@ -325,7 +320,7 @@ let tagAddressUsage = $derived(buildTagAddressUsage(allAddresses));
 // One color per tag, keyed case-insensitively like the usage map - so a card's
 // color is the same color the address rows and the tag dialog show for that tag,
 // even when a case split is in play.
-let tagColors = $derived(buildTagColors(allAddresses));
+let tagColors = $derived(buildTagColors(allAddresses, tagCatalog));
 
 /**
  * The usage a tag chip shows. Read through `$t` inside the template's own render,
@@ -459,8 +454,8 @@ function tagOpenEditor(draft: TagEditDraft) {
   postCreateAssign = null;
 }
 
-function tagStartCreate() {
-  tagOpenEditor({ oldTag: '', newTag: '', color: '#6750a4', isNew: true, assignIds: [] });
+function tagStartCreate(color = '#6750a4', assignIds: string[] = []) {
+  tagOpenEditor({ oldTag: '', newTag: '', color, isNew: true, assignIds });
 }
 
 let lastTagCreateSignal = 0;
@@ -517,37 +512,40 @@ async function applyTagToAddresses(
   assignIds: string[],
   oldTag?: string
 ) {
-  const addresses = await getAddresses();
-  const assignSet = new Set(assignIds);
-  const updated = addresses.map((a) => {
-    let nextTags = tagsForAddress(a);
-    if (oldTag) {
-      nextTags = nextTags.filter((entry) => entry.name.toLowerCase() !== oldTag.toLowerCase());
-    }
-    if (assignSet.has(a.id)) {
-      const existingIndex = nextTags.findIndex(
-        (entry) => entry.name.toLowerCase() === tag.toLowerCase()
-      );
-      if (existingIndex >= 0) {
-        nextTags = nextTags.map((entry, index) =>
-          index === existingIndex ? { name: tag, color } : entry
-        );
-      } else {
-        nextTags = [...nextTags, { name: tag, color }];
+  await withAddressLock(async () => {
+    const addresses = await getAddresses();
+    const assignSet = new Set(assignIds);
+    const updated = addresses.map((a) => {
+      let nextTags = tagsForAddress(a);
+      if (oldTag) {
+        nextTags = nextTags.filter((entry) => entry.name.toLowerCase() !== oldTag.toLowerCase());
       }
-    }
-    if (
-      nextTags.length === tagsForAddress(a).length &&
-      nextTags.every((entry, index) => {
-        const previous = tagsForAddress(a)[index];
-        return previous?.name === entry.name && previous?.color === entry.color;
-      })
-    ) {
-      return a;
-    }
-    return addressWithTags(a, nextTags);
+      if (assignSet.has(a.id)) {
+        const existingIndex = nextTags.findIndex(
+          (entry) => entry.name.toLowerCase() === tag.toLowerCase()
+        );
+        if (existingIndex >= 0) {
+          nextTags = nextTags.map((entry, index) =>
+            index === existingIndex ? { name: tag, color } : entry
+          );
+        } else {
+          nextTags = [...nextTags, { name: tag, color }];
+        }
+      }
+      if (
+        nextTags.length === tagsForAddress(a).length &&
+        nextTags.every((entry, index) => {
+          const previous = tagsForAddress(a)[index];
+          return previous?.name === entry.name && previous?.color === entry.color;
+        })
+      ) {
+        return a;
+      }
+      return addressWithTags(a, nextTags);
+    });
+    await setAddresses(updated);
+    if (oldTag) await retargetAddressTagRule(oldTag, { tag, color });
   });
-  await setAddresses(updated);
 }
 
 async function tagSaveEdit() {
@@ -619,13 +617,18 @@ async function deleteTag(tag: string) {
       void (async () => {
         tagSaving = true;
         try {
-          const addresses = await getAddresses();
-          const updated = addresses.map((a) => {
-            const previous = tagsForAddress(a);
-            const next = previous.filter((entry) => entry.name.toLowerCase() !== tag.toLowerCase());
-            return next.length === previous.length ? a : addressWithTags(a, next);
+          await withAddressLock(async () => {
+            const addresses = await getAddresses();
+            const updated = addresses.map((a) => {
+              const previous = tagsForAddress(a);
+              const next = previous.filter(
+                (entry) => entry.name.toLowerCase() !== tag.toLowerCase()
+              );
+              return next.length === previous.length ? a : addressWithTags(a, next);
+            });
+            await setAddresses(updated);
+            await retargetAddressTagRule(tag);
           });
-          await setAddresses(updated);
           // Also remove from catalog (tags with 0 addresses)
           tagCatalog = await persistTagCatalog((current) => current.filter((c) => c.tag !== tag));
           await onReloadAddresses();
@@ -661,11 +664,13 @@ function mergeSpellingVariants(group: { tag: string; spellings: string[] }) {
           // exists so the stored data matches what the UI already shows, and the
           // card has been showing one color all along.
           const sharedColor = tagColorFor(tagColors, group.tag);
-          const addresses = await getAddresses();
-          const merged = mergeTagSpellings(addresses, group.tag, sharedColor);
-          if (merged.some((account, index) => account !== addresses[index])) {
-            await setAddresses(merged);
-          }
+          await withAddressLock(async () => {
+            const addresses = await getAddresses();
+            const merged = mergeTagSpellings(addresses, group.tag, sharedColor);
+            if (merged.some((account, index) => account !== addresses[index])) {
+              await setAddresses(merged);
+            }
+          });
 
           // The catalog holds the spellings too, so collapse it the same way:
           // only the canonical entry survives, keeping its creation time and its
@@ -732,11 +737,13 @@ function unifyColorVariants(group: { tag: string; color: string; otherColors: Ta
       void (async () => {
         tagSaving = true;
         try {
-          const addresses = await getAddresses();
-          const unified = unifyTagColors(addresses, group.tag, group.color);
-          if (unified.some((account, index) => account !== addresses[index])) {
-            await setAddresses(unified);
-          }
+          await withAddressLock(async () => {
+            const addresses = await getAddresses();
+            const unified = unifyTagColors(addresses, group.tag, group.color);
+            if (unified.some((account, index) => account !== addresses[index])) {
+              await setAddresses(unified);
+            }
+          });
 
           // The catalog is where a later assignment copies a new tag's color from,
           // so it moves with the addresses - a stale entry would write the color
@@ -823,22 +830,28 @@ $effect(() => {
   return () => window.removeEventListener('resize', updateSkeletonCount);
 });
 let renamingLabel = $state<string | null>(null);
-let labelRenameValue = $state('');
-let labelRenameColor = $state('#6750a4');
 let deleteConfirmTarget = $state<string | null>(null);
 let creatingLabel = $state(false);
 let createLabelValue = $state('');
 let createLabelColor = $state('#6750a4');
+let createLabelUsesSender = $state(true);
+let createLabelIcon = $state<KnownIconName>('label');
 let labelCatalog = $state<EmailLabelDef[]>([]);
+
+function labelStartCreate(color?: string, icon: KnownIconName = 'label') {
+  createLabelValue = '';
+  createLabelColor = color ?? '#6750a4';
+  createLabelUsesSender = !color;
+  createLabelIcon = icon;
+  creatingLabel = true;
+}
 
 let lastLabelCreateSignal = 0;
 $effect(() => {
   const n = labelCreateSignal;
   if (n > 0 && n !== lastLabelCreateSignal) {
     lastLabelCreateSignal = n;
-    creatingLabel = true;
-    createLabelValue = '';
-    createLabelColor = '#6750a4';
+    labelStartCreate();
   }
 });
 
@@ -884,15 +897,20 @@ async function saveNewLabel() {
     return;
   }
   try {
-    const next = [
-      ...labelCatalog.filter((d) => d.name.toLowerCase() !== trimmed.toLowerCase()),
-      { name: trimmed, color: createLabelColor },
-    ];
+    const next = await updateEmailLabelCatalog((current) => [
+      ...current.filter((d) => d.name.toLowerCase() !== trimmed.toLowerCase()),
+      {
+        name: trimmed,
+        color: createLabelColor,
+        icon: createLabelIcon,
+        colorMode: createLabelUsesSender ? 'sender' : undefined,
+      },
+    ]);
     labelCatalog = next;
-    await setEmailLabelCatalog(next);
     creatingLabel = false;
     createLabelValue = '';
     createLabelColor = '#6750a4';
+    createLabelIcon = 'label';
     await loadLabels();
   } catch (error) {
     logError('Failed to create label', error instanceof Error ? error : new Error(String(error)));
@@ -908,18 +926,8 @@ async function handleConfirmDeleteLabel() {
   if (!deleteConfirmTarget) return;
   const labelName = deleteConfirmTarget;
   deleteConfirmTarget = null;
-  const emailLabels = await getEmailLabelsMap();
-  const updated: Record<string, string[]> = {};
-  for (const [id, labels] of Object.entries(emailLabels)) {
-    if (!Array.isArray(labels)) continue;
-    const filtered = labels.filter((labelName2) => labelName2 !== labelName);
-    if (filtered.length > 0) updated[id] = filtered;
-  }
   try {
-    await emailLabelsStore.replaceMap(updated);
-    const nextCatalog = labelCatalog.filter((def) => def.name !== labelName);
-    labelCatalog = nextCatalog;
-    await setEmailLabelCatalog(nextCatalog);
+    await editEmailLabel(labelName, null);
     await loadLabels();
   } catch (error) {
     logError('Failed to delete label', error instanceof Error ? error : new Error(String(error)));
@@ -927,55 +935,12 @@ async function handleConfirmDeleteLabel() {
   }
 }
 
-async function renameLabel(oldName: string, newName: string, color: string) {
-  const trimmed = newName.trim();
-  if (!trimmed || (trimmed === oldName && color === labelColorFor(labelCatalog, oldName))) {
-    renamingLabel = null;
-    return;
-  }
-  if (
-    labels.some(
-      (label) => label.name !== oldName && label.name.toLowerCase() === trimmed.toLowerCase()
-    )
-  ) {
-    toastStore.error($t('labelManagement.duplicateName'));
-    return;
-  }
-  try {
-    if (trimmed !== oldName) {
-      const emailLabels = await getEmailLabelsMap();
-      const updated: Record<string, string[]> = {};
-      for (const [id, currentLabels] of Object.entries(emailLabels)) {
-        if (!Array.isArray(currentLabels)) continue;
-        const renamed = currentLabels.map((labelName) =>
-          labelName === oldName ? trimmed : labelName
-        );
-        updated[id] = [...new Set(renamed)];
-      }
-      await emailLabelsStore.replaceMap(updated);
-    }
-    const nextCatalog = labelCatalog.map((def) =>
-      def.name === oldName ? { name: trimmed, color } : def
-    );
-    await setEmailLabelCatalog(nextCatalog);
-    labelCatalog = nextCatalog;
-    renamingLabel = null;
-    labelRenameValue = '';
-    labelRenameColor = '#6750a4';
-    await loadLabels();
-  } catch (error) {
-    logError('Failed to rename label', error instanceof Error ? error : new Error(String(error)));
-    toastStore.error($t('toasts.operationFailed'));
-  }
-}
-
 function labelStartRename(name: string) {
   renamingLabel = name;
-  labelRenameValue = name;
-  labelRenameColor = labelColorFor(labelCatalog, name);
 }
 
 function labelCancelCreate() {
+  createLabelIcon = 'label';
   creatingLabel = false;
   createLabelValue = '';
   createLabelColor = '#6750a4';
@@ -983,8 +948,6 @@ function labelCancelCreate() {
 
 function labelCancelRename() {
   renamingLabel = null;
-  labelRenameValue = '';
-  labelRenameColor = '#6750a4';
 }
 
 onMount(() => {
@@ -997,6 +960,7 @@ onMount(() => {
     areaName: string
   ) => {
     if (areaName !== 'local') return;
+    if (changes.emailLabelCatalog || changes.mailboxTagCatalog) void loadTagCatalog();
     if (
       changes.emailLabels ||
       changes.emailLabelCatalog ||
@@ -1026,6 +990,7 @@ let filterRenameValue = $state('');
 let filterSaving = $state(false);
 /** Full edit of filter conditions (not just rename) */
 let filterEditingId = $state<string | null>(null);
+let filterCreating = $state(false);
 let filterEditDraft = $state({
   name: '',
   searchQuery: '',
@@ -1062,6 +1027,7 @@ async function filterSaveRename() {
 }
 
 function filterStartEdit(filter: SavedSearchFilter) {
+  filterCreating = false;
   filterEditingId = filter.id;
   filterRenamingId = null;
   filterEditDraft = {
@@ -1077,17 +1043,59 @@ function filterStartEdit(filter: SavedSearchFilter) {
 
 function filterCancelEdit() {
   filterEditingId = null;
+  filterCreating = false;
 }
+
+function filterStartCreate() {
+  activeTab = 'filters';
+  filterEditingId = null;
+  filterCreating = true;
+  filterEditDraft = {
+    name: '',
+    searchQuery: '',
+    hasOTP: false,
+    senderDomain: '',
+    dateFrom: '',
+    dateTo: '',
+    sortBy: 'newest',
+  };
+}
+$effect(() => {
+  if (filterCreateSignal > 0) {
+    filterStartCreate();
+    onFilterCreateHandled();
+  }
+});
 
 // Each editor uses ModalDialog, which owns its Escape tier and focus lifecycle.
 // A second parent registration can sit above the modal and block its handler.
 
 async function filterSaveEdit() {
-  if (!filterEditingId) return;
+  if (!filterEditingId && !filterCreating) return;
   const name = filterEditDraft.name.trim();
   if (!name) return;
   filterSaving = true;
   try {
+    if (filterCreating) {
+      const filter = createFilter(
+        name,
+        filterEditDraft.searchQuery.trim(),
+        filterEditDraft.hasOTP,
+        false,
+        filterEditDraft.senderDomain.trim(),
+        filterEditDraft.dateFrom,
+        filterEditDraft.dateTo
+      );
+      const result = await saveFilterToStorage(browser.storage.local, filter);
+      if (!result.some((entry) => entry.id === filter.id)) {
+        toastStore.warning($t('toasts.filterDuplicate'));
+        return;
+      }
+      await onFiltersChange();
+      filterCreating = false;
+      toastStore.success($t('toasts.filterSaved'));
+      return;
+    }
     const next = savedSearchFilters.map((f: SavedSearchFilter) =>
       f.id === filterEditingId
         ? {
@@ -1105,6 +1113,9 @@ async function filterSaveEdit() {
     await writeWithRetry({ savedSearchFilters: next });
     await onFiltersChange();
     filterEditingId = null;
+  } catch (error) {
+    logError('Failed to save search filter', error);
+    toastStore.error($t('toasts.filterSaveFailed'));
   } finally {
     filterSaving = false;
   }
@@ -1140,8 +1151,24 @@ const filteredTagGroups = $derived(
   )
 );
 const filteredLabels = $derived(
-  labels.filter((label) => label.name.toLowerCase().includes(searches.labels.trim().toLowerCase()))
+  labels.filter((label) => {
+    const term = searches.labels.trim().toLowerCase();
+    const group = labelCatalog.find(({ name }) => name === label.name)?.group;
+    return label.name.toLowerCase().includes(term) || group?.toLowerCase().includes(term);
+  })
 );
+const labelGroups = $derived.by(() => {
+  const catalogGroups = new Map(labelCatalog.map(({ name, group }) => [name, group ?? '']));
+  const groups = new Map<string, { name: string; labels: typeof filteredLabels }>();
+  for (const label of filteredLabels) {
+    const group = catalogGroups.get(label.name) ?? '';
+    const key = group.toLowerCase();
+    const entry = groups.get(key) ?? { name: group, labels: [] };
+    entry.labels.push(label);
+    groups.set(key, entry);
+  }
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+});
 
 function getFilterSummary(f: SavedSearchFilter): string {
   const tr = $t;
@@ -1167,13 +1194,14 @@ function getFilterSummary(f: SavedSearchFilter): string {
 </script>
 
 <div class="scroll-frame relative flex flex-col h-full min-h-0">
-  <div class="scroll-edge shrink-0 pt-2 pb-2 border-b border-md-outline-variant/30 space-y-2">
+  <div class="scroll-edge shrink-0 pt-2 pb-2 border-b border-md-outline-variant/30 space-y-1">
     <Tabs
       tabs={tabItems}
       bind:activeTab
       idPrefix={tabsIdPrefix}
       ariaLabel={$t('nav.organize')}
-      showInSidebar={true}
+      showInSidebar={!manager}
+      sidebarView="organize"
       variant="pill"
       fullWidth={true}
       onchange={(id) => {
@@ -1187,13 +1215,13 @@ function getFilterSummary(f: SavedSearchFilter): string {
         if (activeTab === 'tags') {
           tagStartCreate();
         } else if (activeTab === 'labels') {
-          creatingLabel = true;
-          createLabelValue = '';
-          createLabelColor = '#6750a4';
+          labelStartCreate();
+        } else {
+          filterStartCreate();
         }
       }}
     />
-    <p class="ui-support text-md-on-surface-variant">{activeSubtitle}</p>
+    {#if automationTarget && hasFeature($featureMode, 'automation')}<AutomationActionDialog target={automationTarget} onClose={() => { automationTarget = undefined; }} />{/if}
     <SearchFilterHeader bind:value={searches[activeTab]} scope={`organize-${activeTab}`} placeholder={searchPlaceholder} ariaLabel={searchPlaceholder} totalCount={activeTab === 'tags' ? tagGroups.length : activeTab === 'labels' ? labels.length : savedSearchFilters.length} filteredCount={activeTab === 'tags' ? filteredTagGroups.length : activeTab === 'labels' ? filteredLabels.length : filteredSavedFilters.length} showSlashButton borderBottom={false} paddingClass="p-0" onInputRef={(input) => { organizeSearchInput = input; }} />
   </div>
 
@@ -1223,8 +1251,8 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <EmptyState compact icon="search" title={$t('savedLoginInfo.noResultsMatchSearch')} description={$t('common.noMatchesHint')} actionLabel={$t('common.clearSearch')} onAction={() => { searches.tags = ''; organizeSearchInput?.focus(); }} />
               {/if}
               {#each filteredTagGroups as group (group.tag)}
-                <div class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0">
-                  <div class="flex items-center justify-between gap-2">
+                <div use:horizontalRowScroll={tagSaving ? null : { delete: () => void deleteTag(group.tag) }} class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
                     <!-- The chip edits the tag; its separate usage action opens
                          the same addresses named by the shared usage helper. -->
                     <TagPill
@@ -1235,7 +1263,8 @@ function getFilterSummary(f: SavedSearchFilter): string {
                       showUsageCount={false}
                       onClick={() => tagStartEdit(group.tag, group.color, group.accounts)}
                     />
-                    <button type="button" class="min-h-8 rounded-lg px-2 ui-label text-md-primary {controlSurface(false)}" onclick={() => { usageTarget = { kind: 'tag', name: group.tag }; }} aria-label={$t('organize.openTagUsage', { values: { name: group.tag } })}>
+                    {#if hasFeature($featureMode, 'automation')}<button type="button" class="md-action size-9 shrink-0 rounded-lg" aria-label={$t('automation.ruleAdd')} title={$t('automation.ruleAdd')} onclick={(event) => { event.stopPropagation(); automationTarget = { kind: 'tag', name: group.tag, color: group.color }; }}><Icon name="automation" class="size-5 mx-auto" /></button>{/if}
+                    <button type="button" class="flex-1 min-w-0 min-h-8 rounded-lg px-2 text-start ui-label text-md-primary {controlSurface(false)}" onclick={() => { usageTarget = { kind: 'tag', name: group.tag }; }} aria-label={$t('organize.openTagUsage', { values: { name: group.tag } })}>
                       {pluralMessage($t, { oneKey: 'mailProvider.addressCount', otherKey: 'mailProvider.addressCountPlural' }, tagUsageFor(group.tag)?.count || 0)}
                     </button>
                     <div class="flex flex-nowrap gap-2" use:responsiveButtonLayout data-action-tier="XS">
@@ -1248,6 +1277,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                       >
                         <Icon name="editSquare" class="w-5 h-5" />
                       </button>
+                      <button type="button" class="md-action size-8 flex items-center justify-center rounded-full" aria-label={$t('common.duplicate')} title={$t('common.duplicate')} onclick={(event) => { event.stopPropagation(); tagStartCreate(group.color, group.accounts.map((account) => account.id)); }}><Icon name="contentCopy" class="size-4" /></button>
                       <button
                         type="button"
                         class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-error transition-colors"
@@ -1339,7 +1369,10 @@ function getFilterSummary(f: SavedSearchFilter): string {
               : $t('tagManagement.editTag', { values: { name: editingTag.oldTag } })}
             subtitle={editingTag.isNew ? $t('tagManagement.createHint') : $t('tagManagement.editHint')}
             compact
-            onClose={tagCancelEdit}
+            managementStep
+            dirty={() => tagFormHasChanges}
+            busy={() => tagSaving}
+            onClose={manager ? tagCloseEditor : tagCancelEdit}
             maxWidth="sm"
             wrapTitle
             showCloseButton={false}
@@ -1434,11 +1467,11 @@ function getFilterSummary(f: SavedSearchFilter): string {
                   variant="ghost"
                   class="flex-1"
                   disabled={tagSaving}
-                  title={tagFormHasChanges ? $t('identities.resetChangesHint') : undefined}
-                  onClick={tagFormHasChanges ? tagResetChanges : tagCancelEdit}
+                  title={!manager && tagFormHasChanges ? $t('identities.resetChangesHint') : undefined}
+                  onClick={() => manager ? manager.back() : tagFormHasChanges ? tagResetChanges() : tagCancelEdit()}
                   style="border-radius: var(--md-shape-full); color: var(--md-primary);"
                 >
-                  {tagFormHasChanges ? $t('identities.resetChanges') : $t('common.cancel')}
+                  {!manager && tagFormHasChanges ? $t('identities.resetChanges') : $t('common.cancel')}
                 </Btn>
               </div>
             {/snippet}
@@ -1447,6 +1480,9 @@ function getFilterSummary(f: SavedSearchFilter): string {
 
         {#if postCreateAssign}
           <ModalDialog
+            managementStep
+            draft={() => postAssignIds}
+            busy={() => tagSaving}
             open={!!postCreateAssign}
             title={$t('tagManagement.assignAfterCreate', {
               values: { name: postCreateAssign.tag },
@@ -1527,44 +1563,47 @@ function getFilterSummary(f: SavedSearchFilter): string {
               {#if filteredLabels.length === 0}
                 <EmptyState compact icon="search" title={$t('savedLoginInfo.noResultsMatchSearch')} description={$t('common.noMatchesHint')} actionLabel={$t('common.clearSearch')} onAction={() => { searches.labels = ''; organizeSearchInput?.focus(); }} />
               {/if}
-              {#each filteredLabels as label}
-                <div
-                  class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 flex items-center gap-3 min-w-0"
-                >
-                  <Badge
-                    variant="tag"
-                    size="md"
-                    icon="tag"
-                    customColor={labelColorFor(labelCatalog, label.name)}
-                    label={label.name}
-                    class="shrink-0"
-                  />
-                  <button type="button" class="flex-1 min-w-0 rounded-lg p-1 ui-label text-md-primary {controlSurface(false)}" onclick={() => { usageTarget = { kind: 'label', name: label.name }; }} aria-label={$t('organize.openLabelUsage', { values: { name: label.name } })}>
-                      {pluralMessage(
-                        $t,
-                        {
-                          oneKey: 'labelManagement.emailCount',
-                          otherKey: 'labelManagement.emailCountPlural',
-                        },
-                        label.count
-                      )}
+              {#each labelGroups as [key, group] (key)}
+                {#if group.name}<h2 class="col-span-full ui-label break-words" dir="auto">{group.name}</h2>{/if}
+              {#each group.labels as label (label.name)}
+                {@const color = labelColorFor(labelCatalog, label.name)}
+                {@const description = labelCatalog.find(({ name }) => name === label.name)?.description}
+                <article use:horizontalRowScroll={{ delete: () => deleteLabel(label.name) }} class="label-card rounded-xl min-w-0 p-3" style:--label-card-accent={color || undefined}>
+                  <header class="flex flex-wrap items-start justify-between gap-2">
+                    <span class="label-card-icon flex size-10 shrink-0 items-center justify-center rounded-xl" style:color={color ? getContrastColor(color) : undefined}>
+                      <Icon name={labelIconFor(labelCatalog, label.name)} class="size-5" />
+                    </span>
+                    <div class="flex flex-wrap gap-1">
+                      {#if hasFeature($featureMode, 'automation')}<button type="button" class="label-card-action md-action size-9 flex items-center justify-center rounded-lg" aria-label={$t('automation.ruleAdd')} title={$t('automation.ruleAdd')} onclick={(event) => { event.stopPropagation(); automationTarget = { kind: 'label', name: label.name, color }; }}><Icon name="automation" class="size-4" /></button>{/if}
+                      <button
+                        type="button"
+                        class="label-card-action md-action size-9 flex items-center justify-center rounded-lg text-md-on-surface"
+                        aria-label={$t('labelManagement.rename')}
+                        title={$t('labelManagement.rename')}
+                        onclick={(event) => { event.stopPropagation(); labelStartRename(label.name); }}
+                      ><Icon name="editSquare" class="size-4" /></button>
+                      <button type="button" class="label-card-action md-action size-9 flex items-center justify-center rounded-lg" aria-label={$t('common.duplicate')} title={$t('common.duplicate')} onclick={(event) => { event.stopPropagation(); labelStartCreate(color, labelIconFor(labelCatalog, label.name)); }}><Icon name="contentCopy" class="size-4" /></button>
+                      <button
+                        type="button"
+                        class="label-card-action md-action size-9 flex items-center justify-center rounded-lg text-md-error"
+                        aria-label={$t('labelManagement.deleteLabel')}
+                        title={$t('labelManagement.deleteLabel')}
+                        onclick={(event) => { event.stopPropagation(); void deleteLabel(label.name); }}
+                      ><Icon name="delete" class="size-4" /></button>
+                    </div>
+                  </header>
+                  <h3 class="mt-2 font-semibold text-md-on-surface break-words">{label.name}</h3>
+                  {#if description}<p class="ui-support break-words">{description}</p>{/if}
+                  <button
+                    type="button"
+                    class="md-action rounded text-start ui-support text-md-on-surface-variant"
+                    onclick={(event) => { event.stopPropagation(); usageTarget = { kind: 'label', name: label.name }; }}
+                    aria-label={$t('organize.openLabelUsage', { values: { name: label.name } })}
+                  >
+                    {pluralMessage($t, { oneKey: 'labelManagement.emailCount', otherKey: 'labelManagement.emailCountPlural' }, label.count)}
                   </button>
-                  <div class="flex flex-nowrap items-center gap-2 min-w-0" use:responsiveButtonLayout data-action-tier="XS">
-                    <button
-                      type="button"
-                      class="md-action h-8 rounded-lg bg-md-secondary-container text-md-on-secondary-container transition-colors"
-                      onclick={() => labelStartRename(label.name)}
-                    ><span class="btn-label">{$t('labelManagement.rename')}</span></button>
-                    <button
-                      type="button"
-                      class="md-action h-8 flex items-center justify-center rounded-full text-md-error transition-colors"
-                      aria-label={$t('labelManagement.deleteLabel')}
-                      onclick={() => deleteLabel(label.name)}
-                    >
-                      <Icon name="delete" class="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
+                </article>
+              {/each}
               {/each}
             </div>
           {/if}
@@ -1577,16 +1616,20 @@ function getFilterSummary(f: SavedSearchFilter): string {
 
         {#if creatingLabel}
           <ModalDialog
+            managementStep
+            draft={() => [createLabelValue, createLabelColor, createLabelUsesSender, createLabelIcon]}
             open={creatingLabel}
             title={$t('labelManagement.newLabelPlaceholder')}
             onClose={labelCancelCreate}
             maxWidth="sm"
           >
+            <LabelIconPicker bind:value={createLabelIcon} name={createLabelValue} />
             <div class="flex items-center gap-2">
               <input
                 type="color"
                 class="w-8 h-8 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
                 bind:value={createLabelColor}
+                oninput={() => { createLabelUsesSender = false; }}
                 aria-label={$t('labelManagement.labelColor')}
                 title={$t('labelManagement.labelColor')}
               />
@@ -1596,7 +1639,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 bind:value={createLabelValue}
                 onkeydown={(e) => {
                   if (e.key === 'Enter') void saveNewLabel();
-                  else if (e.key === 'Escape') labelCancelCreate();
+                  else if (!manager && e.key === 'Escape') labelCancelCreate();
                 }}
               />
             </div>
@@ -1605,7 +1648,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <Btn
                   variant="ghost"
                   class="flex-1"
-                  onClick={labelCancelCreate}
+                  onClick={() => cancelStep(labelCancelCreate)}
                 >
                   {$t('common.cancel')}
                 </Btn>
@@ -1622,51 +1665,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
         {/if}
 
         {#if renamingLabel}
-          <ModalDialog
-            open={!!renamingLabel}
-            title={$t('labelManagement.rename')}
-            onClose={labelCancelRename}
-            maxWidth="sm"
-          >
-            <div class="flex items-center gap-2">
-              <input
-                type="color"
-                class="w-8 h-8 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
-                bind:value={labelRenameColor}
-                aria-label={$t('labelManagement.labelColor')}
-                title={$t('labelManagement.labelColor')}
-              />
-              <input
-                class="flex-1 bg-md-secondary-container rounded-lg px-3 py-2 text-sm text-md-on-secondary-container outline-none border border-md-primary min-w-0"
-                bind:value={labelRenameValue}
-                onkeydown={(e) => {
-                  if (e.key === 'Enter' && renamingLabel)
-                    void renameLabel(renamingLabel, labelRenameValue, labelRenameColor);
-                  else if (e.key === 'Escape') labelCancelRename();
-                }}
-              />
-            </div>
-            {#snippet footer()}
-              <div class="flex flex-nowrap gap-3 w-full" use:responsiveButtonLayout data-action-tier="S">
-                <Btn
-                  variant="ghost"
-                  class="flex-1"
-                  onClick={labelCancelRename}
-                >
-                  {$t('common.cancel')}
-                </Btn>
-                <Btn
-                  variant="primary"
-                  class="flex-1"
-                  onClick={() =>
-                    renamingLabel && void renameLabel(renamingLabel, labelRenameValue, labelRenameColor)
-                  }
-                >
-                  {$t('common.save')}
-                </Btn>
-              </div>
-            {/snippet}
-          </ModalDialog>
+          <LabelEditDialog name={renamingLabel} onClose={labelCancelRename} onSaved={() => void loadLabels()} />
         {/if}
       </div>
     {:else}
@@ -1688,7 +1687,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <EmptyState compact icon="search" title={$t('savedLoginInfo.noResultsMatchSearch')} description={$t('common.noMatchesHint')} actionLabel={$t('common.clearSearch')} onAction={() => { searches.filters = ''; organizeSearchInput?.focus(); }} />
               {/if}
               {#each filteredSavedFilters as filter}
-                <div class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0 flex items-start justify-between gap-2">
+                <div use:horizontalRowScroll={{ delete: () => void deleteFilter(filter.id, filter.name) }} class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0 flex items-start justify-between gap-2">
                     <button
                       type="button"
                       class="flex-1 text-start min-w-0"
@@ -1752,10 +1751,13 @@ function getFilterSummary(f: SavedSearchFilter): string {
           ></div>
         </div>
 
-        {#if filterEditingId}
+        {#if filterEditingId || filterCreating}
           <ModalDialog
-            open={!!filterEditingId}
-            title={$t('filtersManagement.editFilter', {
+            managementStep
+            draft={() => filterEditDraft}
+            busy={() => filterSaving}
+            open={!!filterEditingId || filterCreating}
+            title={filterCreating ? $t('filtersManagement.filterName') : $t('filtersManagement.editFilter', {
               values: { name: filterEditDraft.name || '' },
             })}
             onClose={filterCancelEdit}
@@ -1825,7 +1827,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <Btn
                   variant="ghost"
                   class="flex-1"
-                  onClick={filterCancelEdit}
+                  onClick={() => cancelStep(filterCancelEdit)}
                 >
                   {$t('common.cancel')}
                 </Btn>
@@ -1845,6 +1847,9 @@ function getFilterSummary(f: SavedSearchFilter): string {
 
         {#if filterRenamingId}
           <ModalDialog
+            managementStep
+            draft={() => filterRenameValue}
+            busy={() => filterSaving}
             open={!!filterRenamingId}
             title={$t('filtersManagement.filterName')}
             onClose={filterCancelRename}
@@ -1862,7 +1867,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <Btn
                   variant="ghost"
                   class="flex-1"
-                  onClick={filterCancelRename}
+                  onClick={() => cancelStep(filterCancelRename)}
                 >
                   {$t('common.cancel')}
                 </Btn>
@@ -1885,7 +1890,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
 </div>
 
 {#if usageTarget}
-  <ModalDialog open title={usageTarget.kind === 'tag' ? $t('organize.tagUsageTitle', { values: { name: usageTarget.name } }) : $t('organize.labelUsageTitle', { values: { name: usageTarget.name } })} onClose={() => { if (!usageBusy) usageTarget = null; }} maxWidth="lg">
+  <ModalDialog open managementStep busy={() => usageBusy} title={usageTarget.kind === 'tag' ? $t('organize.tagUsageTitle', { values: { name: usageTarget.name } }) : $t('organize.labelUsageTitle', { values: { name: usageTarget.name } })} onClose={() => { if (!usageBusy) usageTarget = null; }} maxWidth="lg">
     <div class="divide-y divide-md-outline-variant/30" data-organize-usage={usageTarget.kind}>
       {#if usageTarget.kind === 'tag'}
         {#each usageAddresses as address (address.id)}
@@ -1930,3 +1935,15 @@ function getFilterSummary(f: SavedSearchFilter): string {
     deleteConfirmTarget = null;
   }}
 />
+
+<style>
+  .label-card {
+    --accent: var(--label-card-accent, var(--md-primary));
+    border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--md-outline-variant));
+    background:
+      radial-gradient(ellipse at 105% 110%, color-mix(in srgb, var(--accent) 17%, transparent) 0 33%, transparent 34%),
+      color-mix(in srgb, var(--accent) 7%, var(--md-surface-container-low));
+  }
+  .label-card-icon { background: var(--accent); color: var(--md-on-primary); }
+  .label-card-action { border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--md-outline-variant)); }
+</style>

@@ -2,6 +2,8 @@
 import { tick } from 'svelte';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import { AUTOMATION_RULES_KEY } from '@/features/automation/rule-storage.js';
+import { createExportPreparation } from '@/features/backup/export-preparation.js';
 import {
   buildWebDAVConfig,
   loadWebDAVSettings,
@@ -14,21 +16,30 @@ import {
   BACKUP_CATEGORY_META,
   type BackupCategory,
   type BackupInspection,
+  type BackupSelection,
   exportBackup,
   inspectLocalForExport,
+  keysForCategories,
   MIN_BACKUP_PASSWORD_LENGTH,
+  type PreparedBackupDownload,
+  prepareBackupDownload,
 } from '@/features/settings/backup-actions.js';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import { Checkbox, Radio } from '@/ui/components/primitives';
+import Dropdown from '@/ui/components/primitives/Dropdown.svelte';
 import IconButton from '@/ui/components/primitives/IconButton.svelte';
 import { localizedErrorMessageOrFallback, translateResultMessage } from '@/utils/errors.js';
 import { logError } from '@/utils/logger.js';
+import {
+  EMAIL_STORAGE_ADDRESS_INDEX_KEY,
+  isEmailStorageBagKey,
+} from '@/utils/storage/storage-keys.js';
 import { isVaultLocked } from '@/utils/storage/vault-lock.js';
 import { localDateStamp } from '@/utils/time/time-format.js';
 import { subscribeBottomSheetPreference } from '@/utils/ui/bottom-sheet-preference.js';
 import { beginDialogLifecycle } from '@/utils/ui/dialog-lifecycle.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
-import { PORTAL_Z_CLASS, portalToBody } from '@/utils/ui/portal-layers.js';
+import { PORTAL_Z, PORTAL_Z_CLASS, portalToBody } from '@/utils/ui/portal-layers.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 
 let {
@@ -51,6 +62,7 @@ let selected = $state<Record<BackupCategory, boolean>>({
   filters: true,
   mailboxRules: true,
   siteRules: true,
+  addressTagRules: true,
 });
 let excludeSecrets = $state(false);
 let usePassword = $state(false);
@@ -65,10 +77,55 @@ let isProcessing = $state(false);
 let isDone = $state(false);
 /** Export destination: download the file, or upload straight to WebDAV. */
 let exportDest = $state<'download' | 'webdav'>('download');
+let exportFormat = $state<'json' | 'zip'>('json');
 let webdavSettings = $state<WebDAVSettings | null>(null);
 let dialogRef = $state<HTMLElement | null>(null);
 let overlayEl = $state<HTMLElement | null>(null);
 let useBottomSheet = $state(false);
+let preparation = $state<ReturnType<typeof createExportPreparation<PreparedBackupDownload>> | null>(
+  null
+);
+let preparationRevision = $state(0);
+let preparationReady = $state(false);
+
+// Start both formats after controls paint; a completed password is never persisted.
+$effect(() => {
+  const cache = preparation;
+  const enabled = open && preparationReady && exportDest === 'download';
+  const revision = preparationRevision;
+  const categories = [...selectedCategories];
+  const omitSecrets = excludeSecrets;
+  const locked = vaultLocked;
+  const protectedExport = usePassword;
+  const pw = password;
+  const confirmed = passwordConfirm;
+  void revision;
+  if (
+    !enabled ||
+    !cache ||
+    !categories.length ||
+    (locked &&
+      !omitSecrets &&
+      (categories.includes('identities') || categories.includes('savedLogins')))
+  )
+    return;
+  if (protectedExport && (pw.length < MIN_BACKUP_PASSWORD_LENGTH || pw !== confirmed)) return;
+  const timer = setTimeout(() => {
+    for (const format of ['json', 'zip'] as const) {
+      void cache
+        .get({
+          categories,
+          excludeSecrets: omitSecrets,
+          password: protectedExport ? pw : undefined,
+          format,
+        })
+        .catch((error) => {
+          if (open) logError('Export preparation failed; export can retry', error);
+        });
+    }
+  }, 300);
+  return () => clearTimeout(timer);
+});
 
 $effect(() =>
   subscribeBottomSheetPreference((value) => {
@@ -84,7 +141,9 @@ $effect(() => {
 
 let selectedCategories = $derived(ALL_BACKUP_CATEGORIES.filter((c) => selected[c]));
 let canExport = $derived(selectedCategories.length > 0 && !isProcessing);
-let secretsWarning = $derived(!excludeSecrets && (selected.savedLogins || selected.identities));
+let secretsWarning = $derived(
+  !excludeSecrets && (selected.savedLogins || selected.identities || selected.addressTagRules)
+);
 
 function resetState() {
   selected = {
@@ -95,6 +154,7 @@ function resetState() {
     filters: true,
     mailboxRules: true,
     siteRules: true,
+    addressTagRules: true,
   };
   excludeSecrets = false;
   usePassword = false;
@@ -107,6 +167,7 @@ function resetState() {
   isDone = false;
   showPasswordNudge = false;
   exportDest = 'download';
+  exportFormat = 'json';
   webdavSettings = null;
 }
 
@@ -151,13 +212,57 @@ function handleKeydown(e: KeyboardEvent) {
 $effect(() => {
   if (open) {
     resetState();
+    preparationReady = false;
+    let active = true;
+    let vaultRevision = 0;
+    const cache = createExportPreparation(async (selection: BackupSelection) => {
+      if (
+        !selection.excludeSecrets &&
+        (selection.categories.includes('savedLogins') ||
+          selection.categories.includes('identities')) &&
+        (await isVaultLocked())
+      )
+        throw new Error('errors.exportFailed');
+      return prepareBackupDownload(browser, selection);
+    });
+    preparation = cache;
+    const exportKeys = new Set([
+      ...keysForCategories(ALL_BACKUP_CATEGORIES),
+      AUTOMATION_RULES_KEY,
+      EMAIL_STORAGE_ADDRESS_INDEX_KEY,
+      '1click_master_encryption_key',
+      'vault_security_config',
+    ]);
+    const invalidate = (changes: Record<string, unknown>, area: string) => {
+      const vaultChanged =
+        (area === 'session' || area === 'local') &&
+        ('1click_master_encryption_key' in changes || 'vault_security_config' in changes);
+      if (
+        !vaultChanged &&
+        (area !== 'local' ||
+          !Object.keys(changes).some((key) => exportKeys.has(key) || isEmailStorageBagKey(key)))
+      )
+        return;
+      cache.invalidate();
+      preparationRevision++;
+      if (vaultChanged) {
+        vaultLocked = true;
+        const revision = ++vaultRevision;
+        void isVaultLocked()
+          .then((locked) => {
+            if (active && revision === vaultRevision) vaultLocked = locked;
+          })
+          .catch((error) => logError('Failed to refresh export vault state', error));
+      }
+    };
+    browser.storage.onChanged.addListener(invalidate);
     const lifecycle = beginDialogLifecycle();
     window.addEventListener('keydown', handleKeydown);
-    let active = true;
     void (async () => {
       const locked = await isVaultLocked();
       if (!active) return;
       vaultLocked = locked;
+      preparationReady = true;
       await refreshPreview();
       try {
         const wd = await loadWebDAVSettings();
@@ -171,6 +276,8 @@ $effect(() => {
     void tick().then(() => lifecycle.attach(dialogRef));
     return () => {
       active = false;
+      cache.dispose();
+      browser.storage.onChanged.removeListener(invalidate);
       window.removeEventListener('keydown', handleKeydown);
       lifecycle.cleanup();
     };
@@ -197,12 +304,14 @@ async function handleExport() {
     return;
   }
   if (!validatePassword()) return;
-  if (vaultLocked && !excludeSecrets && (selected.savedLogins || selected.identities)) {
-    onError($t('backup.vaultLockedWarning'));
-    return;
-  }
   isProcessing = true;
   try {
+    vaultLocked = await isVaultLocked();
+    if (vaultLocked && !excludeSecrets && (selected.savedLogins || selected.identities)) {
+      onError($t('backup.vaultLockedWarning'));
+      isProcessing = false;
+      return;
+    }
     if (exportDest === 'webdav' && webdavSettings?.url) {
       const config = await buildWebDAVConfig(webdavSettings);
       const isFull = selectedCategories.length === ALL_BACKUP_CATEGORIES.length;
@@ -219,11 +328,13 @@ async function handleExport() {
       isDone = true;
       onSuccess($t('webdav.uploadSuccess'));
     } else {
-      await exportBackup(browser, {
+      const selection: BackupSelection = {
         categories: selectedCategories,
         excludeSecrets,
         password: usePassword ? password : undefined,
-      });
+        format: exportFormat,
+      };
+      await exportBackup(browser, selection, preparation?.get(selection));
       isDone = true;
       // Plain (integrity-hash-only) exports stay readable by anyone with the
       // file - nudge toward password-protected (AES-GCM) exports, but only on
@@ -358,6 +469,7 @@ async function handleExport() {
                     {:else if cat.id === 'filters'}{preview.counts.filters}
                     {:else if cat.id === 'mailboxRules'}{preview.counts.mailboxRules}
                     {:else if cat.id === 'siteRules'}{preview.counts.siteRules}
+                    {:else if cat.id === 'addressTagRules'}{preview.counts.addressTagRules}
                     {:else}·{/if}
                   </span>
                 {/if}
@@ -401,6 +513,16 @@ async function handleExport() {
             <p class="text-xs text-md-error leading-snug">{$t('backup.vaultLockedWarning')}</p>
           {/if}
 
+          {#if exportDest === 'download'}
+            <Dropdown value={exportFormat} label={$t('backupArchive.format')} disabled={isProcessing} zIndex={PORTAL_Z.dialogMenu}
+              options={[{ value: 'json', label: 'JSON' }, { value: 'zip', label: 'ZIP' }]}
+              onchange={(value) => {
+                exportFormat = value === 'zip' ? 'zip' : 'json';
+              }} />
+            {#if exportFormat === 'zip'}
+              <p class="ui-support text-md-on-surface-variant">{$t('backupArchive.hint')}</p>
+            {/if}
+          {/if}
           <label class="flex items-start gap-2 text-sm cursor-pointer">
             <Checkbox class="mt-0.5" bind:checked={usePassword} disabled={isProcessing} />
             <span class="font-semibold">{$t('preferences.encryptBackupPrompt')}</span>
@@ -428,6 +550,7 @@ async function handleExport() {
                   checked={exportDest === 'webdav'}
                   onchange={() => {
                     exportDest = 'webdav';
+                    exportFormat = 'json';
                   }}
                 />
                 <span>

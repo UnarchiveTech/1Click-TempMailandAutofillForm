@@ -6,6 +6,27 @@ import {
   linkifyHtmlBareUrls,
   splitEmailLinks,
 } from '@/utils/email/email-links.js';
+import { extractHtmlPartFromRawSource } from '@/utils/email/mime-html.js';
+
+test('MIME email metadata and Google Fonts assets are not reader links', () => {
+  const raw = [
+    'Subject: Service Expiring Soon',
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: quoted-printable',
+    '',
+    '<html xmlns=3D"http://www.w3.org/1999/xhtml"><head>',
+    '<link rel=3D"stylesheet" href=3D"https://fonts.googleapis.com/css?family=3DRoboto">',
+    '<style>@import url(https://fonts.googleapis.com/css?family=3DRoboto);</style>',
+    '</head><body><a href=3D"https://example.test/account">Account</a>',
+    '<p>https://example.test/help</p></body></html>',
+  ].join('\r\n');
+  const body = extractHtmlPartFromRawSource(raw) ?? '';
+  const result = splitEmailLinks({ body_html: body, body });
+  expect(result.links.map((link) => link.url)).toEqual([
+    'https://example.test/account',
+    'https://example.test/help',
+  ]);
+});
 
 describe('separate media links', () => {
   test('recognizes extensionless responsive image sources without fetching them', () => {

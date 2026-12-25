@@ -1,4 +1,5 @@
 <script lang="ts">
+import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import {
@@ -9,7 +10,8 @@ import {
 } from '@/features/settings/keybinding-recorder.svelte.js';
 import type { View } from '@/features/types/view-types.js';
 import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
-import Icon from '@/ui/components/icons/Icon.svelte';
+import BrowserShortcutSettings from '@/ui/blocks/widgets/BrowserShortcutSettings.svelte';
+import SettingCard from '@/ui/components/composites/SettingCard.svelte';
 import Badge from '@/ui/components/primitives/Badge.svelte';
 import type { Keybinding, Keybindings } from '@/utils/types.js';
 import { DEFAULT_KEYBINDINGS } from '@/utils/types.js';
@@ -86,7 +88,62 @@ const KEYBINDING_LABELS: Record<keyof Keybindings, { labelKey: string; descripti
     labelKey: 'keyboardShortcuts.focusSearch',
     descriptionKey: 'keyboardShortcuts.focusSearchDescription',
   },
+  searchShortcut: {
+    labelKey: 'keyboardShortcuts.sysFocusSearch',
+    descriptionKey: 'keyboardShortcuts.focusSearchDescription',
+  },
+  commandPalette: {
+    labelKey: 'keyboardShortcuts.sysCommandPalette',
+    descriptionKey: 'keyboardShortcuts.fixedCommandPalette',
+  },
+  commandPaletteAlt: {
+    labelKey: 'keyboardShortcuts.sysCommandPaletteAlt',
+    descriptionKey: 'keyboardShortcuts.fixedCommandPalette',
+  },
+  selectAll: {
+    labelKey: 'keyboardShortcuts.sysSelectAll',
+    descriptionKey: 'keyboardShortcuts.fixedExtendSelection',
+  },
+  toggleSplitPane: {
+    labelKey: 'keyboardShortcuts.sysToggleSplitPane',
+    descriptionKey: 'keyboardShortcuts.sysToggleSplitPane',
+  },
+  deleteSelection: {
+    labelKey: 'keyboardShortcuts.sysDeleteItem',
+    descriptionKey: 'keyboardShortcuts.sysDeleteItem',
+  },
+  deleteSelectionAlt: {
+    labelKey: 'keyboardShortcuts.sysDeleteItem',
+    descriptionKey: 'keyboardShortcuts.sysDeleteItem',
+  },
+  nextMessage: {
+    labelKey: 'keyboardShortcuts.fixedNextMessage',
+    descriptionKey: 'keyboardShortcuts.fixedNextMessage',
+  },
+  previousMessage: {
+    labelKey: 'keyboardShortcuts.fixedPreviousMessage',
+    descriptionKey: 'keyboardShortcuts.fixedPreviousMessage',
+  },
+  shortcutHelp: {
+    labelKey: 'keyboardShortcuts.title',
+    descriptionKey: 'keyboardShortcuts.cheatSheetSubtitle',
+  },
+  selectFocused: {
+    labelKey: 'keyboardShortcuts.fixedSelectRow',
+    descriptionKey: 'keyboardShortcuts.fixedSelectRow',
+  },
+  reorderUp: {
+    labelKey: 'keyboardShortcuts.reorderUp',
+    descriptionKey: 'keyboardShortcuts.fixedReorderRow',
+  },
+  reorderDown: {
+    labelKey: 'keyboardShortcuts.reorderDown',
+    descriptionKey: 'keyboardShortcuts.fixedReorderRow',
+  },
 };
+function focusRecorder(node: HTMLButtonElement) {
+  void tick().then(() => node.focus());
+}
 
 function formatBinding(binding: Keybinding): string {
   return formatKeybinding(binding, get(t));
@@ -113,13 +170,9 @@ function requestResetAll(): void {
 </script>
 
 <div class="scroll-frame flex flex-col h-full">
-  <!-- Title + actions - back lives in app header on this deep page -->
-  <div class="scroll-edge py-3 border-b border-md-outline-variant/30 flex items-center gap-3">
-    <h1 class="flex-1 min-w-0 font-semibold text-sm">
-      {$t('keyboardShortcuts.title')}
-      <span class="block text-xs font-normal text-md-on-surface/50">{$t('keyboardShortcuts.subtitle')}</span>
-    </h1>
+  <!-- The app header owns the page title and back navigation. -->
     {#if hasCustomized}
+    <div class="scroll-edge py-3 border-b border-md-outline-variant/30 flex justify-end">
       <button
         type="button"
         class="text-xs text-md-error hover:text-md-error/80 transition-colors px-2 py-1 rounded-lg hover:bg-md-error/10 active:bg-md-error/30 shrink-0"
@@ -127,16 +180,17 @@ function requestResetAll(): void {
       >
         {$t('keyboardShortcuts.resetAll')}
       </button>
+    </div>
     {/if}
-  </div>
 
   <!-- Shortcut list -->
-  <div class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-2">
+  <div class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-3">
+  <div class="shortcut-grid">
     {#each Object.keys(KEYBINDING_LABELS) as action}
       {@const info = KEYBINDING_LABELS[action as keyof Keybindings]}
       {@const binding = keybindings[action as keyof Keybindings]}
       {@const isDefault = isDefaultBinding(binding, action as keyof Keybindings)}
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 flex items-center justify-between gap-3">
+      <SettingCard variant="row" class="flex flex-col gap-3 min-w-0" data-shortcut-action={action}>
         <div class="min-w-0">
           <div class="text-sm font-medium text-md-on-surface flex items-center gap-2">
             {$t(info.labelKey)}
@@ -146,13 +200,14 @@ function requestResetAll(): void {
           </div>
           <div class="text-xs text-md-on-surface/50">{$t(info.descriptionKey)}</div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2 flex-wrap min-w-0">
           {#if recorderState.editingKeybinding === action && recorderState.recordingKeybinding}
             <div class="flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="XS">
               <button
                 class="h-8 bg-md-secondary-container text-md-primary px-3 rounded-lg font-medium animate-pulse outline-none min-w-[140px] text-center flex flex-col items-center gap-1"
                 onkeydown={handleRecordingKeydown}
                 onblur={cancelRecording}
+                use:focusRecorder
               >
                 {recorderState.recordedKeys || $t('keyboardShortcuts.pressKeys')}
               </button>
@@ -170,7 +225,6 @@ function requestResetAll(): void {
             </div>
           {/if}
         </div>
-          </div>
           {#if recorderState.editingKeybinding === action && (recorderState.recordingError || recorderState.conflict?.attempted === action)}
             <p class="mt-1 text-xs text-md-error" role="status">{recorderState.conflict?.attempted === action
               ? $t('keyboardShortcuts.duplicateBinding', {
@@ -178,34 +232,28 @@ function requestResetAll(): void {
                 })
               : recorderState.recordingError}</p>
           {/if}
+      </SettingCard>
         {/each}
-  </div>
-
-  <!-- Built-in System & Navigation Shortcuts reference -->
-  <div class="scroll-edge py-3 border-t border-md-outline-variant/20 space-y-2">
-    <div class="flex items-center gap-2 mb-1">
-      <Icon name="dragHandle" class="w-4 h-4 text-md-primary" />
-      <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('keyboardShortcuts.systemShortcutsTitle')}</span>
-    </div>
-    <div class="grid gap-2">
       {#each [
-        { label: 'keyboardShortcuts.sysCommandPalette', keys: 'Ctrl + K / Cmd + K' },
-        { label: 'keyboardShortcuts.sysCommandPaletteAlt', keys: 'Ctrl + Shift + P' },
-        { label: 'keyboardShortcuts.sysFocusSearch', keys: '/' },
-        { label: 'keyboardShortcuts.sysSelectAll', keys: 'Ctrl + A / Cmd + A' },
         { label: 'keyboardShortcuts.sysCloseDialog', keys: 'Escape' },
-        { label: 'keyboardShortcuts.sysToggleSplitPane', keys: 'Ctrl + Shift + S' },
         { label: 'keyboardShortcuts.sysRangeSelect', keys: 'Shift + Click' },
         { label: 'keyboardShortcuts.sysMarqueeSelect', keys: 'Shift + Drag' },
-        { label: 'keyboardShortcuts.sysDeleteItem', keys: 'Delete / Backspace' }
+        { label: 'keyboardShortcuts.fixedMoveRow', keys: '↑ / ↓' },
+        { label: 'keyboardShortcuts.fixedExtendSelection', keys: 'Shift + ↑ / ↓' },
+        { label: 'keyboardShortcuts.fixedRunSelectionAction', keys: 'Enter' }
       ] as item (item.label)}
         <div class="bg-md-surface-container-low border border-md-outline-variant/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-md-on-surface">{$t(item.label)}</span>
           <span class="font-mono text-xs bg-md-secondary-container px-2 py-0.5 rounded text-md-on-secondary-container font-semibold shrink-0">{item.keys}</span>
         </div>
       {/each}
-    </div>
+  </div>
+  <BrowserShortcutSettings />
   </div>
 </div>
 
 <ConfirmDialog confirmDialog={resetAllConfirm} onClose={() => (resetAllConfirm = null)} />
+
+<style>
+  .shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 12px; align-items: start; }
+</style>

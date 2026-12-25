@@ -24,7 +24,7 @@ import {
   parseBaseline,
   scanFile,
 } from '../../../scripts/check-undo-guards';
-import { REPO_ROOT } from '../../../scripts/source-files';
+import { collectAbsoluteFiles, REPO_ROOT } from '../../../scripts/source-files';
 import { REPO_SCAN_TIMEOUT_MS } from '../harness/repo-scan-timeout.js';
 
 const scan = (text: string, lineOffset = 0) => findUndoRegistrations(text, lineOffset);
@@ -133,11 +133,10 @@ describe('findUndoRegistrations', () => {
 
   test(
     'the repo itself carries no NEW unguarded registration',
-    async () => {
+    () => {
       const baselinePath = join(REPO_ROOT, 'scripts', 'baselines', 'undo-guards.txt');
       expect(existsSync(baselinePath)).toBe(true);
       const baseline = parseBaseline(readFileSync(baselinePath, 'utf8'));
-      const { collectAbsoluteFiles } = await import('../../../scripts/source-files');
       const files = collectAbsoluteFiles(join(REPO_ROOT, 'src'), [
         '.ts',
         '.tsx',
@@ -147,7 +146,7 @@ describe('findUndoRegistrations', () => {
       ]);
       const findings: FileFinding[] = [];
       for (const file of files) {
-        findings.push(...(await scanFile(file)));
+        findings.push(...scanFile(file));
       }
       const current = countFindings(findings);
       const { violations } = diffAgainstBaseline(current, baseline);

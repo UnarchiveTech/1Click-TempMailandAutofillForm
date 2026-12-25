@@ -53,7 +53,6 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await expect(search).toHaveValue('');
     await expect(search).toBeFocused();
     await search.fill('shop.example');
-    await search.press('Escape');
     await sites
       .getByRole('button', { name: /shop\.example/ })
       .first()

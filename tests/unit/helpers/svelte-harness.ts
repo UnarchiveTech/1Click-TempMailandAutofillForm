@@ -41,13 +41,14 @@ import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSyn
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { compile } from 'svelte/compiler';
+import { compile, compileModule, VERSION as SVELTE_VERSION } from 'svelte/compiler';
 // The one classifier for "which bytes are code" - a doc comment that mentions an
 // import is prose, and rewriting it made this harness compile a barrel into itself.
 import { analyzeSource } from '../../../scripts/source-lexer';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const SRC = join(ROOT, 'src');
+const stripTypes = new Bun.Transpiler({ loader: 'ts' });
 const OUT = join(ROOT, '.wxt', 'component-test-modules');
 const SVELTE_CLIENT_URL = pathToFileURL(
   join(ROOT, 'node_modules', 'svelte', 'src', 'index-client.js')
@@ -98,6 +99,7 @@ export function setupDom(): void {
   Object.assign(globalThis, {
     window: w,
     document: w.document,
+    customElements: w.customElements,
     navigator: w.navigator,
     HTMLElement: w.HTMLElement,
     Element: w.Element,
@@ -160,12 +162,13 @@ export function cleanupDom(): void {
 
 /**
  * The harness's own compile/rewrite rules, hashed into every artifact's cache key:
- * the rules decide what a cached module CONTAINS, so editing them must invalidate
+ * the rules and Svelte compiler version decide what an artifact contains and must invalidate
  * the cache. Keying on the component source alone left stale modules compiled under
  * the old rules in place - a rewritten import was simply never re-applied, and the
  * failure surfaced as an unrelated crash inside a component nobody had touched.
  */
 const HARNESS_REVISION = createHash('sha1')
+  .update(SVELTE_VERSION)
   .update(readFileSync(new URL(import.meta.url)))
   .digest('hex')
   .slice(0, 8);
@@ -226,15 +229,18 @@ function resolveSpecifier(fromFile: string, spec: string): string | null {
   return candidates.find((p) => existsSync(p) && statSync(p).isFile()) ?? null;
 }
 
-/** A `.ts` module that (re-)exports `.svelte` components - a barrel. */
-function reExportsComponents(file: string): boolean {
-  return statSync(file).isFile() && /\.svelte['"]/.test(readFileSync(file, 'utf8'));
+/** Barrels and helpers using Svelte's component runtime need client imports. */
+function needsClientImports(file: string): boolean {
+  return /(?:\.svelte['"]|\bfrom\s+['"]svelte['"])/.test(readFileSync(file, 'utf8'));
 }
 
 /** The import target to emit for a resolved file: components compile, barrels re-emit. */
 function compiledTarget(absPath: string): string {
   if (absPath.endsWith('.svelte')) return pathToFileURL(compileComponent(absPath)).href;
-  if (absPath.endsWith('.ts') && reExportsComponents(absPath)) {
+  if (absPath.endsWith('.svelte.ts') || absPath.endsWith('.svelte.js')) {
+    return pathToFileURL(compileTsModule(absPath, true)).href;
+  }
+  if (absPath.endsWith('.ts') && needsClientImports(absPath)) {
     return pathToFileURL(compileTsModule(absPath)).href;
   }
   return pathToFileURL(absPath).href;
@@ -245,23 +251,32 @@ function compiledTarget(absPath: string): string {
  * (`src/ui/components/primitives/index.ts`), with every component re-export
  * pointing at a compiled module.
  *
+ * Rune modules also need Svelte's module compiler after TypeScript stripping.
  * Bun imports `.svelte` natively as an ASSET: the "component" a barrel hands back
  * is its own file path, so mounting one dies with `Btn is not a function`. A barrel
  * therefore has to be copied and rewritten like a component is. The copy keeps the
  * `.ts` extension so Bun still strips types from whatever else the barrel exports.
  */
-function compileTsModule(sourcePath: string): string {
+function compileTsModule(sourcePath: string, runes = false): string {
   const content = readFileSync(sourcePath, 'utf8');
   const hash = createHash('sha1')
     .update(`${HARNESS_REVISION}\0${sourcePath}\0${content}`)
     .digest('hex')
     .slice(0, 12);
-  const outPath = join(OUT, `${hash}.ts`);
+  const outPath = join(OUT, `${hash}.${runes ? 'mjs' : 'ts'}`);
   if (existsSync(outPath)) return outPath;
 
   // The copy lives in OUT, so every local specifier becomes absolute - a relative
   // one would resolve against the wrong directory.
-  const code = rewriteImports(content, (spec) => {
+  // Svelte's module compiler expects JavaScript, just as it receives from Vite.
+  const source = runes
+    ? compileModule(sourcePath.endsWith('.ts') ? stripTypes.transformSync(content) : content, {
+        generate: 'client',
+        filename: sourcePath,
+      }).js.code
+    : content;
+  const code = rewriteImports(source, (spec) => {
+    if (spec === 'svelte') return SVELTE_CLIENT_URL;
     if (!spec.startsWith('@/') && !spec.startsWith('.')) return spec;
     const target = resolveSpecifier(sourcePath, spec);
     return target ? compiledTarget(target) : spec;

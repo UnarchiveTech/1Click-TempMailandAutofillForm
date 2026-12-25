@@ -19,10 +19,16 @@ import {
   AUDIT_GATES,
   type AuditGate,
   commandOf,
+  DEFAULT_AUDIT_CONCURRENCY,
   type GateResult,
+  MAX_AUDIT_CONCURRENCY,
   main,
+  mainAsync,
+  resolveAuditConcurrency,
   runGates,
+  runGatesPooled,
 } from '../../../scripts/audit';
+import { listRepoFiles } from '../../../scripts/source-files';
 
 /** A gate with no extra args. */
 function gate(name: string): AuditGate {
@@ -194,7 +200,176 @@ describe('audit runner - the report', () => {
   });
 });
 
+interface AsyncChain {
+  exec: (argv: string[]) => Promise<GateResult>;
+  /** Gate names in the order they were STARTED. */
+  readonly invoked: string[];
+  /** The largest number of gates that were running at the same time. */
+  readonly maxInFlight: number;
+  /** The largest number of gates that EVER ran at the same time. */
+  readonly peakInFlight: number;
+}
+
+/** An async chain with per-gate delays, so completion order can be inverted. */
+function asyncChainOf(
+  failing: Record<string, number> = {},
+  delays: Record<string, number> = {},
+  throwFor = ''
+): AsyncChain {
+  const invoked: string[] = [];
+  let inFlight = 0;
+  let peakInFlight = 0;
+  const exec = async (argv: string[]): Promise<GateResult> => {
+    const name = argv[1] ?? '';
+    invoked.push(name);
+    inFlight += 1;
+    peakInFlight = Math.max(peakInFlight, inFlight);
+    await new Promise((resolve) => setTimeout(resolve, delays[name] ?? 0));
+    inFlight -= 1;
+    if (name === throwFor) throw new Error(`${name} exploded`);
+    const status = failing[name];
+    if (status !== undefined && status !== 0) {
+      return { status, stdout: `${name}: finding\n`, stderr: '' };
+    }
+    return { status: 0, stdout: `${name}: ok\n`, stderr: '' };
+  };
+  return {
+    exec,
+    get invoked() {
+      return invoked;
+    },
+    get maxInFlight() {
+      return peakInFlight;
+    },
+    get peakInFlight() {
+      return peakInFlight;
+    },
+  };
+}
+
+describe('audit runner - the parallel chain', () => {
+  it('prints every gate in chain order even when later gates finish first', async () => {
+    const gates = [gate('a'), gate('b'), gate('c')];
+    const chain = asyncChainOf({}, { a: 40, b: 10, c: 1 });
+    const report: string[] = [];
+
+    const failures = await runGatesPooled(gates, chain.exec, (text) => report.push(text), 3);
+    const printed = report.join('');
+
+    expect(failures).toEqual([]);
+    expect(printed.indexOf('── bun run a')).toBeLessThan(printed.indexOf('── bun run b'));
+    expect(printed.indexOf('── bun run b')).toBeLessThan(printed.indexOf('── bun run c'));
+    // c finished long before a, but its block still prints after a's.
+    expect(printed.indexOf('✓ c: ok')).toBeGreaterThan(printed.indexOf('✓ a: ok'));
+  });
+
+  it('never has more than the configured number of gates in flight', async () => {
+    const gates = ['a', 'b', 'c', 'd', 'e', 'f'].map(gate);
+    const chain = asyncChainOf({}, Object.fromEntries(gates.map((g) => [g.name, 20])));
+
+    const failures = await runGatesPooled(gates, chain.exec, () => {}, 2);
+
+    expect(failures).toEqual([]);
+    expect(chain.invoked).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(chain.maxInFlight).toBe(2);
+  });
+
+  it('starts one gate at a time at concurrency 1, in order', async () => {
+    const gates = [gate('a'), gate('b'), gate('c')];
+    const chain = asyncChainOf({}, { a: 15, b: 5, c: 1 });
+
+    await runGatesPooled(gates, chain.exec, () => {}, 1);
+
+    expect(chain.invoked).toEqual(['a', 'b', 'c']);
+    expect(chain.maxInFlight).toBe(1);
+  });
+
+  it('reports EVERY failing gate and returns exit code 1', async () => {
+    const gates = ['a', 'b', 'c', 'd'].map(gate);
+    const chain = asyncChainOf({ b: 1, d: 2 }, { a: 30, b: 1, c: 1, d: 1 });
+    const report: string[] = [];
+
+    const code = await mainAsync({
+      gates,
+      exec: chain.exec,
+      concurrency: 4,
+      write: (text) => report.push(text),
+    });
+    const printed = report.join('');
+
+    expect(code).toBe(1);
+    expect(printed).toContain('2 of 4 gate(s) failed');
+    expect(printed).toContain('bun run b');
+    expect(printed).toContain('bun run d');
+    expect(printed).toContain('✓ a: ok');
+    expect(printed).toContain('✓ c: ok');
+  });
+
+  it('keeps going when an executor throws and reports that gate as failed', async () => {
+    const gates = [gate('a'), gate('b'), gate('c')];
+    const chain = asyncChainOf({}, { a: 10, b: 1, c: 1 }, 'b');
+    const report: string[] = [];
+
+    const failures = await runGatesPooled(gates, chain.exec, (text) => report.push(text), 3);
+
+    expect(failures.map((f) => f.name)).toEqual(['b']);
+    expect(chain.invoked).toEqual(['a', 'b', 'c']);
+    expect(report.join('')).toContain('executor threw: b exploded');
+  });
+
+  it('handles an empty chain and a width larger than the chain', async () => {
+    expect(
+      await runGatesPooled(
+        [],
+        async () => ({ status: 0, stdout: '', stderr: '' }),
+        () => {}
+      )
+    ).toEqual([]);
+
+    const chain = asyncChainOf({}, { a: 5 });
+    await runGatesPooled([gate('a')], chain.exec, () => {}, 99);
+    expect(chain.invoked).toEqual(['a']);
+  });
+});
+
+describe('audit runner - concurrency configuration', () => {
+  it('defaults to the measured width, capped by the machine cores', () => {
+    expect(DEFAULT_AUDIT_CONCURRENCY).toBe(4);
+    expect(resolveAuditConcurrency(undefined, 8)).toBe(4);
+    expect(resolveAuditConcurrency('', 2)).toBe(2);
+    expect(resolveAuditConcurrency(undefined, 1)).toBe(1);
+  });
+
+  it('honours an explicit value and refuses absurd or zero widths', () => {
+    expect(resolveAuditConcurrency('1', 8)).toBe(1);
+    expect(resolveAuditConcurrency('2', 8)).toBe(2);
+    expect(resolveAuditConcurrency('16', 8)).toBe(MAX_AUDIT_CONCURRENCY);
+    expect(resolveAuditConcurrency('0', 8)).toBe(4);
+    expect(resolveAuditConcurrency('-3', 8)).toBe(4);
+    expect(resolveAuditConcurrency('many', 8)).toBe(4);
+  });
+});
+
 describe('audit runner - the chain itself', () => {
+  it('declares only repo-relative roots that match real files', () => {
+    // A declaration that matches nothing silently degrade to the whole tree at
+    // runtime; this keeps the map honest instead.
+    const files = listRepoFiles();
+    for (const gate of AUDIT_GATES) {
+      for (const input of gate.inputs ?? []) {
+        expect(input.startsWith('/')).toBe(false);
+        expect(input.includes('..')).toBe(false);
+        expect(/[*?]/.test(input)).toBe(false);
+        const matches = files.some((file) =>
+          input.endsWith('/')
+            ? file.startsWith(input)
+            : file === input || file.startsWith(`${input}/`)
+        );
+        expect(matches).toBe(true);
+      }
+    }
+  });
+
   it('is a non-empty list of uniquely named gates', () => {
     const names = AUDIT_GATES.map((g) => g.name);
 

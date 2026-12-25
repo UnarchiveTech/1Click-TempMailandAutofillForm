@@ -1,5 +1,5 @@
 {
-  "extName": { "message": "1Click : Mail temporaire et remplissage" },
+  "extName": { "message": "E-mail jetable et saisie auto par 1Click" },
   "extDescription": {
     "message": "Générez des adresses e-mail temporaires et remplissez automatiquement les codes OTP et les formulaires de connexion en un clic."
   },

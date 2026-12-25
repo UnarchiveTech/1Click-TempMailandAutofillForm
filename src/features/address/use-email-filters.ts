@@ -27,6 +27,8 @@ export interface FilterCriteria {
   dateTo: string;
   sortBy: string;
   emailLabelsById?: Record<string, string[]>;
+  virtualLabelsByInbox?: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  defaultRecipient?: string;
 }
 
 export interface EmailFiltersState {

@@ -18,6 +18,8 @@ pre-commit:
       # token name its union - and is every vocabulary-keyed table typed? the
       # registry is scripts/shared-vocabularies.ts, the gate
       # scripts/check-vocabulary-fields.ts),
+      # change-notes (a src/ or scripts/ change must ship a
+      # docs/changes/<release>/<agent>.md note in the same commit),
       # z-layers (every overlay's stacking order against PORTAL_Z, and no entry
       # animation retaining a transform), translations, terminology-drift (one
       # concept = one term per locale, per curated group), unused-locales,

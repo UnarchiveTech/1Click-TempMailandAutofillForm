@@ -18,11 +18,19 @@ export interface OtpBroadcastPayload {
 }
 
 export async function broadcastOtpToTabs(payload: OtpBroadcastPayload): Promise<void> {
-  let tabs: Array<{ id?: number; url?: string }>;
+  let tabs: Array<{ id?: number }>;
   try {
-    // Only enumerate http(s) tabs - extension pages / new-tab pages never
-    // contain wait-OTP panels and silently reject fillOTP messages.
-    tabs = await browser.tabs.query({ url: ['http://*/*', 'https://*/*'] });
+    // Enumerate EVERY tab. A `{ url: [...] }` query looks narrower but silently
+    // returns nothing here: the url filter only matches tabs this extension
+    // holds host permission for, and it holds none for arbitrary sites (only
+    // provider hosts plus the one-site grants the autofill flows ask for). The
+    // measured result was 0 targets with a signup tab wide open, so the live
+    // OTP push never left the worker and every wait panel fell back to polling.
+    // Delivery stays safe without the filter: a content script ignores fillOTP
+    // unless a wait panel exists for a tab related to the sender or the site
+    // opted in (see content-runtime), and tab-less listeners reject - each send
+    // is settled independently below.
+    tabs = await browser.tabs.query({});
   } catch {
     // Tab enumeration is best-effort; storage/latestOtp remains authoritative.
     return;

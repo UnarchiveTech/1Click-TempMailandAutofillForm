@@ -45,6 +45,27 @@
   transition: background-color 150ms ease;
 }
 
+/* The keyboard's cursor on a row: which row the arrows and `X` will act on.
+ *
+ * It is an INSET `outline` (not a ring, not a box-shadow) for the same two
+ * reasons the rest of this file is written the way it is: a `ring-*` paints
+ * outside the border box, so the `overflow-y-auto` list clips it away - which is
+ * how 4 sides of the old `ring-2 ring-md-secondary` indicator vanished - while
+ * an outline with a negative offset paints inside and survives the clip. And
+ * `outline` rather than `box-shadow` on purpose: the row probe asserts a row
+ * paints NO box-shadow at all (a state is its fill), and the underline shape
+ * above already spends that channel on the tab bar.
+ *
+ * `:focus-visible` and not `:focus`: the cue belongs to the keyboard, so a
+ * pointer click that happens to focus a row does not paint a ring around it.
+ * The colour is the accent role, `--md-primary` (6.15:1 against the surface in
+ * `light-standard`, 10.91:1 in `dark-standard`), which is what every other focus
+ * affordance in the app uses. */
+.row-surface:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -2px;
+}
+
 /* The hover wash is the WEAKEST wash in the set on purpose: a state is a fill,
  * so a hover that out-paints `active` reads as opening the row. 30% is what
  * holds that in every palette - in `dark-high` a 50% wash measured 3.50:1
@@ -108,6 +129,18 @@
 .row-surface-active {
   --row-ink-core: var(--md-on-surface);
   background-color: color-mix(in srgb, var(--md-secondary-container) 60%, transparent);
+}
+
+/* On the two FILLED states the accent would sit on the container tint, so the
+ * cursor takes the row's own ink instead - the one colour the sheet already
+ * measures against that exact fill (4.4:1+ on the deepened `light-standard`
+ * selection). Those are the states that define `--row-ink-primary`, which is why
+ * this is a pair of selectors and not a blanket override: `highlighted` and
+ * `unread` paint no such variable, and an unresolved `var()` would silently drop
+ * the declaration back to `currentColor`. */
+.row-surface-selected:focus-visible,
+.row-surface-active:focus-visible {
+  outline-color: var(--row-ink-primary);
 }
 
 /*
@@ -305,35 +338,32 @@
   border-color: var(--md-primary);
 }
 
-/* The keyboard's cursor on a row: which row the arrows and `X` will act on.
- *
- * It is an INSET `outline` (not a ring, not a box-shadow) for the same two
- * reasons the rest of this file is written the way it is: a `ring-*` paints
- * outside the border box, so the `overflow-y-auto` list clips it away - which is
- * how 4 sides of the old `ring-2 ring-md-secondary` indicator vanished - while
- * an outline with a negative offset paints inside and survives the clip. And
- * `outline` rather than `box-shadow` on purpose: the row probe asserts a row
- * paints NO box-shadow at all (a state is its fill), and the underline shape
- * above already spends that channel on the tab bar.
- *
- * `:focus-visible` and not `:focus`: the cue belongs to the keyboard, so a
- * pointer click that happens to focus a row does not paint a ring around it.
- * The colour is the accent role, `--md-primary` (6.15:1 against the surface in
- * `light-standard`, 10.91:1 in `dark-standard`), which is what every other focus
- * affordance in the app uses. */
-.row-surface:focus-visible {
-  outline: 2px solid var(--md-primary);
-  outline-offset: -2px;
+@supports not selector(:has(*)) {
+  .row-surface [data-row-primary]:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: -2px;
+  }
+
+  .row-surface-selected [data-row-primary]:focus-visible,
+  .row-surface-active [data-row-primary]:focus-visible {
+    outline-color: var(--row-ink-primary);
+  }
 }
 
-/* On the two FILLED states the accent would sit on the container tint, so the
- * cursor takes the row's own ink instead - the one colour the sheet already
- * measures against that exact fill (4.4:1+ on the deepened `light-standard`
- * selection). Those are the states that define `--row-ink-primary`, which is why
- * this is a pair of selectors and not a blanket override: `highlighted` and
- * `unread` paint no such variable, and an unresolved `var()` would silently drop
- * the declaration back to `currentColor`. */
-.row-surface-selected:focus-visible,
-.row-surface-active:focus-visible {
-  outline-color: var(--row-ink-primary);
+@supports selector(:has(*)) {
+  .row-surface:has([data-row-primary]:focus-visible) {
+    outline: 2px solid var(--md-primary);
+    outline-offset: -2px;
+  }
+
+  .row-surface [data-row-primary]:focus-visible {
+    outline: none;
+  }
+}
+
+@supports selector(:has(*)) {
+  .row-surface-selected:has([data-row-primary]:focus-visible),
+  .row-surface-active:has([data-row-primary]:focus-visible) {
+    outline-color: var(--row-ink-primary);
+  }
 }

@@ -4,15 +4,17 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs-site/**'
-      - 'scripts/docs-*.ts'
-      - 'tests/e2e/docs-screenshots.e2e.ts'
-      - 'src/**'
-      - 'public/**'
-      - 'package.json'
-      - 'bun.lock'
-      - 'wxt.config.ts'
-      - '.github/workflows/docs-deploy.yml'
+      - "docs-site/**"
+      - "scripts/docs-*.ts"
+      - "scripts/site-path.ts"
+      - "scripts/package-docs.ts"
+      - "tests/e2e/docs-screenshots.e2e.ts"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "bun.lock"
+      - "wxt.config.ts"
+      - ".github/workflows/docs-deploy.yml"
   workflow_dispatch:
 
 permissions:
@@ -25,6 +27,9 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      SITE_SLUG: ${{ vars.SITE_SLUG || 'temp-mail' }}
+      SITE_PREVIOUS_SLUGS: ${{ vars.SITE_PREVIOUS_SLUGS }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -62,12 +67,14 @@ jobs:
       - name: Validate documentation links
         run: bun run docs:check-links
 
+      - name: Place documentation under its deployment path
+        run: bun scripts/package-docs.ts
+
       - name: Deploy documentation to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: docs-site/dist
+          folder: .output/docs-deploy
           clean: true
           clean-exclude: |
             pr-preview/
-          cname: docs.unarchive.tech

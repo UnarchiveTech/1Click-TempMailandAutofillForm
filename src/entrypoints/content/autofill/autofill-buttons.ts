@@ -69,6 +69,7 @@ import {
 import { readLoginInfo, readSelectedProvider } from '../shared/storage-reads.js';
 import {
   classifyFormIntent,
+  detectPageFormType,
   isSigninForm,
   isSignupForm,
   scoreSignupForm,
@@ -481,7 +482,7 @@ async function showAutofillPopup(
       text-overflow: ellipsis;
       white-space: nowrap;
     `;
-    labelSpan.innerText = label;
+    labelSpan.textContent = label;
     item.appendChild(labelSpan);
 
     item.addEventListener(
@@ -764,7 +765,8 @@ export async function injectAutoFillButtons(
   injectedButtons: HTMLElement[],
   updatePositionListeners: Array<() => void>,
   autoFillButtonsInjected: { value: boolean },
-  updateAndCopyCredentials: (creds: Record<string, string>) => Promise<void>
+  updateAndCopyCredentials: (creds: Record<string, string>) => Promise<void>,
+  isCurrent: () => boolean
 ): Promise<void> {
   if (autoFillButtonsInjected.value) return;
   removeInjectedButtons(injectedButtons, updatePositionListeners);
@@ -829,6 +831,7 @@ export async function injectAutoFillButtons(
   const fieldButtonTitle = await t('contentAutofill.fieldButtonTitle');
 
   for (const inputField of Array.from(inputFields)) {
+    if (!isCurrent()) return;
     const isSelect = inputField.tagName.toLowerCase() === 'select';
     const isCheckbox = !isSelect && (inputField as HTMLInputElement).type === 'checkbox';
     const isInput = !isSelect;
@@ -909,10 +912,22 @@ export async function injectAutoFillButtons(
     try {
       if (isInput && !isCheckbox) {
         const el = inputField as HTMLInputElement;
-        const prevPad = el.style.paddingInlineEnd || '';
-        el.dataset.ocPadEnd = prevPad;
+        const property = 'padding-inline-end';
+        const previous = el.style.getPropertyValue(property);
+        const priority = el.style.getPropertyPriority(property);
         const computed = Number.parseFloat(getComputedStyle(el).paddingInlineEnd || '0') || 0;
-        el.style.paddingInlineEnd = `${Math.max(computed, 28)}px`;
+        const reserved = `${Math.max(computed, 28)}px`;
+        el.dataset.ocPadEnd = previous;
+        el.style.setProperty(property, reserved, priority);
+        updatePositionListeners.push(() => {
+          delete el.dataset.ocPadEnd;
+          if (
+            el.style.getPropertyValue(property) === reserved &&
+            el.style.getPropertyPriority(property) === priority
+          ) {
+            el.style.setProperty(property, previous, priority);
+          }
+        });
       }
     } catch {
       /* ignore */
@@ -976,6 +991,7 @@ export async function injectAutoFillButtons(
       autoFillButton.style.transform = 'scale(1)';
     };
     appendSvgIcon(autoFillButton, await getExtLogoSvg());
+    if (!isCurrent()) return;
 
     autoFillButton.addEventListener('click', async (event: MouseEvent) => {
       if (!event.isTrusted) {
@@ -1101,9 +1117,10 @@ export async function injectAutoFillButtons(
     updateAndCopyCredentials,
     replayCredential,
     replayIdentityId,
-    replayAddressId
+    replayAddressId,
+    isCurrent
   );
-  autoFillButtonsInjected.value = true;
+  if (isCurrent()) autoFillButtonsInjected.value = true;
 }
 
 type IdentityFill = {
@@ -1132,7 +1149,8 @@ async function runFillAll(
   replayCredential: ReusableCredential | null,
   anchorEl: HTMLElement,
   onSuccessLabel: ((label: string) => void) | undefined,
-  updatePositionListeners: Array<() => void>
+  updatePositionListeners: Array<() => void>,
+  requiredReview?: { email?: string }
 ): Promise<'fill' | 'cancel' | 'change-identity' | undefined> {
   if (!(await ensureAutofillReady(form))) return;
 
@@ -1142,7 +1160,8 @@ async function runFillAll(
   let identity = identityForFill;
   let formScore: import('@/features/intelligence/types.js').FormScore | null = null;
   let fieldSelectors: Partial<Record<string, string>> | undefined;
-  let reviewedEmail: string | undefined;
+  let reviewedEmail: string | undefined = requiredReview?.email;
+  let preferNewAddress = false;
 
   // Smart settings + multi-level undo
   try {
@@ -1185,14 +1204,25 @@ async function runFillAll(
     }
   }
 
+  const intent = form instanceof HTMLFormElement ? classifyFormIntent(form) : 'unknown';
+  const formType =
+    intent === 'signin'
+      ? 'login'
+      : intent === 'signup'
+        ? 'signup'
+        : intent === 'mixed'
+          ? 'unknown'
+          : detectPageFormType();
   try {
     const plan = await buildAutofillPlan(form, {
       domain: planDomain,
+      formType,
       replayCredential,
       selectedIdentityId: identityForFill?.id || identity?.id,
     });
     formScore = plan.formScore;
     usedReplay = plan.useReplay && !!replayCredential;
+    preferNewAddress = plan.preferNewAddress === true && plan.formScore.hasEmail && !requiredReview;
     if (!identity && plan.identityId) {
       const { identities = [] } = (await getStorageViaBg(['identities'])) as {
         identities?: IdentityFill[];
@@ -1211,10 +1241,10 @@ async function runFillAll(
     logWarn('Could not inspect autofill submit destination', error);
   }
 
-  let previewEnabled = false;
+  let previewEnabled = !!requiredReview;
   try {
     const smart = (await loadSmartAutofillSettingsViaBg()) as { dryRunPreview?: boolean } | null;
-    previewEnabled = smart?.dryRunPreview === true;
+    previewEnabled = !!requiredReview || smart?.dryRunPreview === true;
   } catch {
     /* Routine preview preference is optional; destination warnings remain mandatory. */
   }
@@ -1248,13 +1278,15 @@ async function runFillAll(
         !!identity?.id?.startsWith('default_');
       const usesRandomMailbox = requestedEmail === '__random_active__' && !isBuiltInDefault;
       const previewCredential = usedReplay ? replayCredential : null;
-      const email =
-        previewCredential?.email ||
-        permittedPreferredEmail ||
-        (usesRandomMailbox ? '' : meta?.address) ||
-        (await t(
-          usesRandomMailbox ? 'contentAutofill.dryRunAutoMode' : 'contentAutofill.dryRunEmpty'
-        ));
+      const email = preferNewAddress
+        ? await t('contentAutofill.generateNewEmail')
+        : requiredReview?.email ||
+          previewCredential?.email ||
+          permittedPreferredEmail ||
+          (usesRandomMailbox ? '' : meta?.address) ||
+          (await t(
+            usesRandomMailbox ? 'contentAutofill.dryRunAutoMode' : 'contentAutofill.dryRunEmpty'
+          ));
       const candidates: DryRunRow[] = [
         {
           label: await t('savedLoginInfo.identity'),
@@ -1333,21 +1365,23 @@ async function runFillAll(
           ? await t('contentAutofill.destinationWarningContinue')
           : await t('contentAutofill.dryRunConfirm'),
         cancelLabel: await t('common.cancel'),
-        changeIdentityLabel: usedReplay ? undefined : await t('contentAutofill.chooseIdentity'),
+        changeIdentityLabel:
+          usedReplay || requiredReview ? undefined : await t('contentAutofill.chooseIdentity'),
         correctLabel:
           previewEnabled && !usedReplay ? await t('contentAutofill.correctField') : undefined,
         selectionPrompt:
           previewEnabled && !usedReplay ? await t('contentAutofill.selectCorrectField') : undefined,
         form: previewEnabled && !usedReplay ? form : undefined,
-        failIfUnavailable: !!submitDestination,
+        failIfUnavailable: !!requiredReview || !!submitDestination,
         rows,
       });
       if (action === 'change-identity') return action;
       if (action === 'cancel') return 'cancel';
       // An explicit reviewed mailbox must not be replaced by the unused-mailbox
       // preference after confirmation. Random/automatic review stays automatic.
-      if (!usedReplay && !usesRandomMailbox && targets.email?.length) {
-        reviewedEmail = permittedPreferredEmail || meta?.address || undefined;
+      if (!usedReplay && !preferNewAddress && !usesRandomMailbox && targets.email?.length) {
+        reviewedEmail =
+          requiredReview?.email || permittedPreferredEmail || meta?.address || undefined;
       }
       if (action !== 'fill') {
         fieldSelectors = action;
@@ -1367,7 +1401,7 @@ async function runFillAll(
         }
       }
     } catch (error) {
-      if (submitDestination) {
+      if (submitDestination || requiredReview) {
         logWarn(
           'Could not show autofill destination warning; saved credentials were not filled',
           error
@@ -1380,6 +1414,19 @@ async function runFillAll(
 
   let fillSucceeded = false;
   try {
+    if (preferNewAddress && !reviewedEmail) {
+      const created = await sendMessageViaBg<{
+        success?: boolean;
+        address?: string;
+        inbox?: { address?: string };
+      }>({ type: 'createAddressWithGesture', identityId: planIdentityId || identity?.id });
+      const fresh = created?.inbox?.address || created?.address;
+      if (!created?.success || !fresh) {
+        await showTooltip(anchorEl, await t('disposable.openExtensionToCreate'), true);
+        return 'cancel';
+      }
+      reviewedEmail = fresh;
+    }
     // Human-like pause before fill starts
     try {
       await maybeHumanDelay();
@@ -1397,25 +1444,13 @@ async function runFillAll(
 
     const success = fillResult.success;
     fillSucceeded = success;
-    if (success && !usedReplay && fillResult.credentialId) {
+    if (success && formType !== 'login' && !usedReplay && fillResult.credentialId) {
       try {
         const attempt = await beginSignupAttemptViaBg(fillResult.credentialId);
-        if (attempt) armSignupOutcomeAfterSubmit(attempt, form, { autoClick: true });
+        if (attempt) armSignupOutcomeAfterSubmit(attempt, form, { autoClick: !requiredReview });
       } catch (error) {
         logError('Could not begin signup tracking', error);
       }
-    }
-    if (success && usedReplay) {
-      // Saved-login replay keeps optional automatic submission, without
-      // creating a signup attempt or changing the saved account's status.
-      const replaySubmitTimer = setTimeout(() => {
-        void hasAutoSubmitConsent()
-          .then((consent) => {
-            if (consent) clickPrimaryAction(form);
-          })
-          .catch((error) => logError('Could not submit saved-login replay', error));
-      }, 280);
-      updatePositionListeners.push(() => clearTimeout(replaySubmitTimer));
     }
     await showAutofillResultFeedback(anchorEl, fillResult);
 
@@ -1433,7 +1468,35 @@ async function runFillAll(
         });
       }
       if (success) {
-        void recordAutofillSuccessViaBg(planDomain);
+        const manualSubmit = recordAutofillSuccessViaBg(planDomain, {
+          formType,
+          identityId: planIdentityId || identity?.id,
+          addressId:
+            fillResult.addressId ??
+            (fillResult.email && fillResult.email !== meta?.address
+              ? undefined
+              : (meta?.addressId ?? undefined)),
+          email: fillResult.email || meta?.address || undefined,
+        });
+        if (usedReplay && !requiredReview) {
+          let cancelled = false;
+          const replaySubmitTimer = setTimeout(async () => {
+            try {
+              if ((await manualSubmit) || !(await hasAutoSubmitConsent())) return;
+              if (!cancelled && form.isConnected) clickPrimaryAction(form);
+            } catch (error) {
+              logError('Could not submit saved-login replay', error);
+            }
+          }, 280);
+          updatePositionListeners.push(() => {
+            cancelled = true;
+            clearTimeout(replaySubmitTimer);
+          });
+        } else {
+          void manualSubmit.catch((error) =>
+            logError('Could not record successful autofill', error)
+          );
+        }
         // detectWizardStepFromPage is inlined in content-bg-bridge (DOM access needed)
         void upsertWizardSessionViaBg({
           domain: planDomain,
@@ -1461,7 +1524,9 @@ async function runFillAll(
     if (success && onSuccessLabel) {
       onSuccessLabel(await t('contentAutofill.reuseIdentity'));
     }
-    if (success) {
+    // A reviewed workflow grants one fill only, not background address
+    // replacement or later automatic OTP/continuation actions.
+    if (success && !requiredReview) {
       try {
         const meta = await getActiveAddressMetaViaBg(!usedReplay);
         const email =
@@ -1552,6 +1617,21 @@ async function runFillAll(
   return fillSucceeded ? 'fill' : undefined;
 }
 
+/** Explicit workflow review: cannot fall through a failed preview or auto-submit. */
+export async function reviewSignupForm(
+  form: HTMLElement,
+  updateCredentials: (credentials: Record<string, string>) => Promise<void>,
+  identity: IdentityFill | undefined,
+  cleanup: Array<() => void>,
+  email?: string
+): Promise<boolean> {
+  return (
+    (await runFillAll(form, updateCredentials, identity, null, form, undefined, cleanup, {
+      email,
+    })) === 'fill'
+  );
+}
+
 async function addFillAllButton(
   form: HTMLFormElement | HTMLElement,
   injectedButtons: HTMLElement[],
@@ -1559,7 +1639,8 @@ async function addFillAllButton(
   updateAndCopyCredentials: (creds: Record<string, string>) => Promise<void>,
   replayCredential: ReusableCredential | null,
   replayIdentityId: string,
-  replayAddressId: string
+  replayAddressId: string,
+  isCurrent: () => boolean
 ): Promise<void> {
   // Autofill All: high-confidence signup OR progressive multi-step OR sign-in
   let formIntent: ReturnType<typeof classifyFormIntent> = 'unknown';
@@ -1794,6 +1875,13 @@ async function addFillAllButton(
   };
 
   const runWithIdentity = async (id?: IdentityFill, forceGenerate = false) => {
+    if (id?.id) {
+      // The picker receives labels, not every profile's PII. Hydrate only the
+      // identity selected by this trusted action before planning/filling.
+      const selected = await getStorageViaBg(['identities'], false, id.id);
+      id = arrayOrEmpty<IdentityFill>(selected.identities).find((item) => item.id === id?.id);
+      if (!id) return;
+    }
     // Snapshot once before first fill so Reset can undo incomplete signups
     if (!preFillSnapshot) preFillSnapshot = snapshotFormFields(form);
     // Reuse only on sign-in; signup always generates (even if site has saved creds)
@@ -2325,6 +2413,8 @@ async function addFillAllButton(
       }
     }
   });
+
+  if (!isCurrent()) return;
 
   // Scan email inputs: show OTP when user manually types a known extension email
   const emailInputs = Array.from(

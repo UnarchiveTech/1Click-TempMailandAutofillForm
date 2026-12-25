@@ -1,0 +1,327 @@
+{
+  "qualification": "Retained repository documentation screenshots, not new captures and not proof they match every current source state. All original assets copied byte-for-byte. Exact published prose may contradict current implementation; use authored application specifications for app behavior.",
+  "sourceInventorySha256": "1a0801c9005cc4961b47095fe2c2ad194601a2b36a80aebfc6f051bcae492602",
+  "artifacts": [
+    {
+      "path": "04-engineering/documentation-site/Articles.json",
+      "bytes": 25802,
+      "sha256": "ffed0b8d86831c460f6bf269461ccb753c69c6e3b5b8a9034b543f65b839fd9f"
+    },
+    {
+      "path": "04-engineering/documentation-site/Styles.json",
+      "bytes": 88463,
+      "sha256": "9cf7cfe2c2de04944536cb6183914ea51a3ec23e1a4373617e5596f04104f228"
+    },
+    {
+      "path": "04-engineering/documentation-site/Glyphs.json",
+      "bytes": 5459,
+      "sha256": "0dd408fe1e84562840db3df719631dac8b751e9db7ee14364585ac353da55170"
+    }
+  ],
+  "screenshots": [
+    {
+      "source": "docs-site/public/screenshots/about-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/about-dark.png",
+      "bytes": 45171,
+      "sha256": "e882dda8d15a3697252f67bb746c23263d01e21a4b6f1dee1487dac176e9cf09",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/about-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/about-light.png",
+      "bytes": 45131,
+      "sha256": "722b319f84f196c9121e3c4f5407efc1da2ec77f9edd08d0fab8a295c9768b62",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/activity-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/activity-dark.png",
+      "bytes": 35301,
+      "sha256": "b5b3e68d721ca2b59c656a715a752ac5e1edc3340da478f1e2233106a600b097",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/activity-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/activity-light.png",
+      "bytes": 35814,
+      "sha256": "be9d08b2d56e18c53fc24ad8e3eb65a6c81afe5acba4af1b20c3a0e88223ecfe",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/activity-performance-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/activity-performance-dark.png",
+      "bytes": 38967,
+      "sha256": "62f711a9543cbba72f5380ea2e4f48b420f3e6c1ea58e7be6b47f6f087a09377",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/activity-performance-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/activity-performance-light.png",
+      "bytes": 39470,
+      "sha256": "232ceb4b979fe2d485e66154eb783ddcf2bad79a2ae71c5ed4e02ce8ed88ee70",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/activity-recent-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/activity-recent-dark.png",
+      "bytes": 42568,
+      "sha256": "e7584cf107d02350f610e4404ee6d7417ce0e76a79ae4064af314c74530d18cc",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/activity-recent-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/activity-recent-light.png",
+      "bytes": 43113,
+      "sha256": "18f9bf4fc2c63ee6c30e127d1adbbe8da6da4c7b528401eb7a7e612dfa176a2b",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/activity-storage-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/activity-storage-dark.png",
+      "bytes": 45908,
+      "sha256": "fb7a08f4453cb2b83eb80c43f978925198a9c40fc186aaaf083967961810fe95",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/activity-storage-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/activity-storage-light.png",
+      "bytes": 46363,
+      "sha256": "918e6475e244a4d230cdb509113c0ebe9f99eebf01ef9f1ab2142d804c0eb676",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/addresses-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/addresses-dark.png",
+      "bytes": 33012,
+      "sha256": "d3e93a170bd1d330711ef09ba35859dba60e6491e3bf3239a73fb440e40af94c",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/addresses-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/addresses-light.png",
+      "bytes": 33806,
+      "sha256": "23810e180d6170ade1d608522d37c78dcd001a26780ce089d0e1c98f466a9eb1",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/autofill-credentials-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/autofill-credentials-dark.png",
+      "bytes": 42345,
+      "sha256": "0f25c568c03150cee32b36c3b4e8622db3e6b99522a9182c0658136889213aee",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/autofill-credentials-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/autofill-credentials-light.png",
+      "bytes": 43613,
+      "sha256": "055222bc04a2786ba3244aa86f2c94df3f80dc42dc788ddec2df211efee9b8cc",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/autofill-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/autofill-dark.png",
+      "bytes": 30924,
+      "sha256": "f7311d096e012f1ac6a55786189f8bb43debd0b658136c2c4ed45769d06eaa62",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/autofill-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/autofill-light.png",
+      "bytes": 32205,
+      "sha256": "d70b3fef11a4c76bfeca41d8684074244b350c72d9b213c9cfd3ce2dc7c1d24d",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/automation-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/automation-dark.png",
+      "bytes": 22497,
+      "sha256": "5a7b1f6e08810faf4ee2910c122976f99a549a7716ca153cc0792956bce4a4b7",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/automation-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/automation-light.png",
+      "bytes": 24983,
+      "sha256": "0624f7dd1246814711892d20610a9b8217c0fcbbe282de6b8e584e3eab6398b7",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/automation-sites-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/automation-sites-dark.png",
+      "bytes": 22497,
+      "sha256": "5a7b1f6e08810faf4ee2910c122976f99a549a7716ca153cc0792956bce4a4b7",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/automation-sites-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/automation-sites-light.png",
+      "bytes": 23491,
+      "sha256": "bb1813a8d28942d512222c23eb67353c7102a761c2b2e88e92b2e42b2f792a8f",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/mailbox-detail-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/mailbox-detail-dark.png",
+      "bytes": 23712,
+      "sha256": "aabdc853e17278be01d54698036dc957b6644f90b0f566dac20940c0b4f929b3",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/mailbox-detail-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/mailbox-detail-light.png",
+      "bytes": 25158,
+      "sha256": "b94013563809e44cb4527ad640693dac55098574a3169d830c7f6784cb9967a6",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/mailbox-overview-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/mailbox-overview-dark.png",
+      "bytes": 61623,
+      "sha256": "5eb0aa990362e29438828104d169357f46ed453d837daaf2d77e4689cc3af33d",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/mailbox-overview-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/mailbox-overview-light.png",
+      "bytes": 62748,
+      "sha256": "f1defecbd477425ddee99bc37b6337ac215ecf9ac22876cc3ad2017efdff7916",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/organize-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/organize-dark.png",
+      "bytes": 22389,
+      "sha256": "dee27681c4c574236143771887af7dceb70031efb28e611afa641ef0a01c36b6",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/organize-filters-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/organize-filters-dark.png",
+      "bytes": 18644,
+      "sha256": "d1ffd7d403ab90220dd432af2c9fdb6f46ee8167c07afde3a9f6d19f1deb2be3",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/organize-filters-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/organize-filters-light.png",
+      "bytes": 19816,
+      "sha256": "3d5e030304cebacc852aacd6e6432b450f985f42273ab7b3abe97d372a0f7fef",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/organize-labels-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/organize-labels-dark.png",
+      "bytes": 23651,
+      "sha256": "159e3cdead4da309541f1b1e05cee765161458921feb25540636d46ed8a72b12",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/organize-labels-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/organize-labels-light.png",
+      "bytes": 24586,
+      "sha256": "568640888d523c9755e6e1b5161a33ca1c6d6d4b1fa8a5af5fc4060c08df136c",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/organize-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/organize-light.png",
+      "bytes": 23790,
+      "sha256": "baf14a71f34971ed42756726e76be011cf0be11d69170b46e3c62743e1305834",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/settings-appearance-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/settings-appearance-dark.png",
+      "bytes": 43247,
+      "sha256": "54a7c45ddcea04ebdc6a21fe03a96ed754f488d5665b882ebccd29b830e9b7d1",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/settings-appearance-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/settings-appearance-light.png",
+      "bytes": 43086,
+      "sha256": "3b27eb820b777c11932b64449917413541bf75fbee3ad98657a740d5a655dcbf",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/settings-autofill-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/settings-autofill-dark.png",
+      "bytes": 40889,
+      "sha256": "85d72b0d370a202f157dfbaec4b7c0e861af4f7b1175bae42ebb26bf24f8eaed",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/settings-autofill-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/settings-autofill-light.png",
+      "bytes": 41738,
+      "sha256": "182584e54a115c300fe44463434fc6edfff93380d2c70a88f97c48fb4e8f1d45",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/settings-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/settings-dark.png",
+      "bytes": 39707,
+      "sha256": "40e1aa4ff68a34897c0ee834c799580d28ef272432bd5c450c5f23d499d4b587",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/settings-data-dark.png",
+      "artifact": "04-engineering/documentation-site/screenshots/settings-data-dark.png",
+      "bytes": 44216,
+      "sha256": "e97427f089cf288fb457ce40a6151a312d72fc09673afefe44e0cfcad4a3cc5c",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/settings-data-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/settings-data-light.png",
+      "bytes": 46510,
+      "sha256": "c7b7529ae66fe60702daab9daea808c3ba7c991144ebd5f2c94a64f99b22f3a0",
+      "width": 360,
+      "height": 600
+    },
+    {
+      "source": "docs-site/public/screenshots/settings-light.png",
+      "artifact": "04-engineering/documentation-site/screenshots/settings-light.png",
+      "bytes": 39745,
+      "sha256": "22f4c5d8daa7560a7121d2b928dd9dbc2684ce566f4cd73fa3eb28e96b469dd7",
+      "width": 360,
+      "height": 600
+    }
+  ]
+}

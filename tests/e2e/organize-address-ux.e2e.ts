@@ -1,6 +1,148 @@
 import { expect, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
 
+test('address sections show renewal guidance and explain a missing token', async ({
+  extensionPage: page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 360, height: 600 });
+  const { live, encryptedToken } = await page.evaluate(async () => {
+    const keyName = '1click_master_encryption_key';
+    const stored = await chrome.storage.local.get(['addresses', keyName]);
+    let key: CryptoKey;
+    if (typeof stored[keyName] === 'string') {
+      key = await crypto.subtle.importKey('jwk', JSON.parse(stored[keyName]), 'AES-GCM', true, [
+        'encrypt',
+        'decrypt',
+      ]);
+    } else {
+      key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+        'encrypt',
+        'decrypt',
+      ]);
+      await chrome.storage.local.set({
+        [keyName]: JSON.stringify(await crypto.subtle.exportKey('jwk', key)),
+      });
+    }
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ciphertext = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      new TextEncoder().encode('renewal-test-token')
+    );
+    const combined = new Uint8Array(iv.length + ciphertext.byteLength);
+    combined.set(iv);
+    combined.set(new Uint8Array(ciphertext), iv.length);
+    return {
+      live: stored.addresses[0],
+      encryptedToken: `_enc_:${btoa(String.fromCharCode(...combined))}`,
+    };
+  });
+  const expired = {
+    ...live,
+    token: encryptedToken,
+    status: 'expired',
+    autoExtend: false,
+    expiresAt: Date.now() - 60_000,
+  };
+  await page.evaluate((address) => chrome.storage.local.set({ addresses: [address] }), expired);
+  await page.goto(extensionUrl(extensionId, 'popup.html?view=addresses'));
+  const providers = page.getByRole('tablist', { name: 'Provider', exact: true });
+  await expect(
+    page.getByText('1 inactive address can be renewed from the Inactive tab.')
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Generate new address', exact: true })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'View Inactive Addresses', exact: true }).click();
+  await expect(page.locator('[data-address][data-selectable-row]')).toHaveCount(1);
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Renew', exact: true })).toBeVisible();
+  await expect(providers).toHaveCount(0);
+
+  await page.evaluate((address) => chrome.storage.local.set({ addresses: [address] }), {
+    ...expired,
+    token: undefined,
+    sidToken: undefined,
+  });
+  await page.goto(extensionUrl(extensionId, 'popup.html?view=addresses'));
+  await expect(
+    page.getByRole('button', { name: 'View Inactive Addresses', exact: true })
+  ).toHaveCount(0);
+  await page.getByRole('tab', { name: /Inactive/ }).click();
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Renew', exact: true })).toHaveCount(0);
+  await expect(page.getByText('No token is available for renewal')).toBeVisible();
+});
+
+test('address provider tabs and no-match recovery reflect the available addresses', async ({
+  extensionPage: page,
+  extensionId,
+}) => {
+  await page.evaluate(async () => {
+    const { addresses } = await chrome.storage.local.get('addresses');
+    const live = addresses[0];
+    await chrome.storage.local.set({
+      addresses: [
+        live,
+        {
+          ...live,
+          id: 'other-provider',
+          address: 'other@example.test',
+          provider: 'burner',
+          status: 'expired',
+          expiresAt: Date.now() - 60_000,
+        },
+      ],
+    });
+  });
+  await page.goto(extensionUrl(extensionId, 'popup.html?view=addresses'));
+  const providers = page.getByRole('tablist', { name: 'Provider', exact: true });
+  await expect(providers).toBeVisible();
+  await expect(providers.getByRole('tab')).toHaveCount(2);
+  await page.getByRole('textbox', { name: 'Search addresses' }).fill('no-such-address');
+  await expect(page.getByText('No matching email addresses')).toBeVisible();
+  await page
+    .getByRole('heading', { name: 'No matching email addresses' })
+    .locator('..')
+    .getByRole('button', { name: 'Clear filters', exact: true })
+    .click();
+  await expect(page.locator('[data-address][data-selectable-row]')).toHaveCount(1);
+});
+
+test('addresses keep the search and list position after visiting the mailbox', async ({
+  extensionPage: page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 360, height: 600 });
+  await page.evaluate(async () => {
+    const { addresses } = await chrome.storage.local.get('addresses');
+    await chrome.storage.local.set({
+      addresses: Array.from({ length: 25 }, (_, index) => ({
+        ...addresses[0],
+        id: `restore-${index}`,
+        address: `restore-${index}@example.test`,
+      })),
+    });
+  });
+  await page.goto(extensionUrl(extensionId, 'popup.html?view=addresses'));
+  const search = page.getByRole('textbox', { name: 'Search addresses' });
+  await search.fill('restore-');
+  const list = page.locator('.address-list-scroll');
+  await expect(page.locator('[data-address][data-selectable-row]')).toHaveCount(25);
+  await list.evaluate((element) => {
+    element.scrollTop = 450;
+    element.dispatchEvent(new Event('scroll'));
+  });
+  const scrollTop = await list.evaluate((element) => element.scrollTop);
+  expect(scrollTop).toBeGreaterThan(100);
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.getByRole('button', { name: 'Mailbox', exact: true }).click({ force: true });
+  await nav.getByRole('button', { name: 'Addresses', exact: true }).click({ force: true });
+  await expect(search).toHaveValue('restore-');
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+});
+
 for (const shell of ['popup', 'sidepanel', 'app']) {
   test(`${shell}: Addresses filters, display sorting, stats and remembered-site navigation`, async ({
     extensionPage: page,
@@ -45,6 +187,7 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await page.goto(extensionUrl(extensionId, `${shell}.html?view=addresses`));
     const rows = page.locator('[data-address][data-selectable-row]');
     await expect(rows).toHaveCount(2);
+    await page.locator('#button-addresses-filter').click();
     await page.getByRole('combobox', { name: 'Sort addresses', exact: true }).click();
     await page.getByRole('option', { name: 'Expiring soon', exact: true }).click();
     await expect(rows.first()).toHaveAttribute('data-address', 'second@example.com');
@@ -52,7 +195,6 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await page.getByRole('combobox', { name: 'Sort addresses', exact: true }).click();
     await page.getByRole('option', { name: 'Custom order', exact: true }).click();
     await expect(rows.first()).toHaveAttribute('data-address', 'demo.user@example.com');
-    await page.locator('#button-addresses-filter').click();
     await page.getByRole('menuitemcheckbox', { name: 'Has tags', exact: true }).click();
     await page.locator('button.fixed.inset-0').click({ position: { x: 4, y: 4 } });
     await expect(rows).toHaveCount(1);
@@ -135,6 +277,7 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await page.getByRole('textbox', { name: 'Search labels…', exact: true }).fill('missing');
     await expect(page.getByText('No results match your search', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Clear search', exact: true }).last().click();
+    await page.screenshot({ path: info.outputPath('organize-labels.png'), animations: 'disabled' });
     await page.getByRole('button', { name: 'Show messages labeled Receipts', exact: true }).click();
     await expect(page.locator('[data-organize-usage="label"]')).toContainText(
       'Your verification code'
@@ -161,6 +304,7 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await page
       .getByRole('button', { name: 'Apply saved search Work messages', exact: true })
       .click();
+    await page.locator('[data-mailbox-open-search]').click();
     await expect(page.getByRole('textbox', { name: /Search emails/i }).first()).toHaveValue(
       'verification'
     );

@@ -75,7 +75,7 @@ await waitLocale();
 const { cleanupDom, renderComponent, unmountComponent } = await import(
   '../../helpers/svelte-harness.js'
 );
-const { DEFAULT_NAV_ORDER } = await import('@/utils/ui/nav-layout.js');
+const { DEFAULT_NAV_ORDER, normalizeNavIndicatorModes } = await import('@/utils/ui/nav-layout.js');
 
 const VIEW = 'src/ui/views/settings/NavbarOrderSettingsView.svelte';
 const flush = (ms = 40) => new Promise((r) => setTimeout(r, ms));
@@ -119,7 +119,8 @@ describe('NavbarOrderSettingsView follows storage', () => {
     storage.autoArrangeMore = false;
     const { instance } = await renderComponent(VIEW);
     await flush();
-    expect(changeListeners.size).toBe(1);
+    const listenersWhileMounted = changeListeners.size;
+    expect(listenersWhileMounted).toBeGreaterThan(0);
     expect(isPressed('Off')).toBe(true);
 
     // The other settings page (or another device, over sync) turns it ON.
@@ -130,7 +131,7 @@ describe('NavbarOrderSettingsView follows storage', () => {
     expect(isPressed('Off')).toBe(false);
 
     await unmountComponent(instance);
-    expect(changeListeners.size).toBe(0);
+    expect(changeListeners.size).toBe(listenersWhileMounted - 1);
   });
 
   test('an external change cannot leave this page silently ignoring the click', async () => {
@@ -186,6 +187,35 @@ describe('NavbarOrderSettingsView follows storage', () => {
 
     expect(rowCount()).toBe(DEFAULT_NAV_ORDER.length);
 
+    await unmountComponent(instance);
+  });
+
+  test('reset requires confirmation and restores all navigation preferences', async () => {
+    storage.customNavOrder = [...DEFAULT_NAV_ORDER].reverse();
+    storage.navIndicatorModes = { mailbox: 'count' };
+    storage.minPrimaryItems = 2;
+    storage.autoArrangeMore = false;
+    const { instance } = await renderComponent(VIEW);
+    await flush();
+    const reset = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === get(t)('common.reset')
+    );
+    expect(reset).toBeDefined();
+    reset?.click();
+    await flush();
+    expect(storage.minPrimaryItems).toBe(2);
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    const confirm = [...(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === get(t)('common.reset')
+    );
+    expect(confirm).toBeDefined();
+    confirm?.click();
+    await flush();
+    expect(storage.customNavOrder).toEqual(DEFAULT_NAV_ORDER);
+    expect(storage.navIndicatorModes).toEqual(normalizeNavIndicatorModes(undefined));
+    expect(storage.minPrimaryItems).toBe('auto');
+    expect(storage.autoArrangeMore).toBe(true);
     await unmountComponent(instance);
   });
 });

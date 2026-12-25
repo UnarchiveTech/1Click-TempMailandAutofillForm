@@ -1,0 +1,26 @@
+stages: [mirror]
+
+sync_github:
+  stage: mirror
+  image: node:24-bookworm
+  timeout: 15m
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_TAG)'
+  script:
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        ref="refs/tags/$CI_COMMIT_TAG"
+      else
+        ref="refs/heads/$CI_COMMIT_BRANCH"
+      fi
+      export MIRROR_SOURCE_HOST=gitlab.com
+      export MIRROR_SOURCE_REPO="gitlab.com/$CI_PROJECT_PATH.git"
+      export MIRROR_SOURCE_USER=gitlab-ci-token
+      export MIRROR_SOURCE_TOKEN="$CI_JOB_TOKEN"
+      export MIRROR_TARGET_HOST=github.com
+      export MIRROR_TARGET_REPO="$GITHUB_REPO"
+      export MIRROR_TARGET_USER=x-access-token
+      export MIRROR_TARGET_TOKEN="$GITHUB_TOKEN"
+      node scripts/mirror-repository.mjs "${MIRROR_RETURN_MODE:-off}" "$ref" "$CI_COMMIT_SHA"

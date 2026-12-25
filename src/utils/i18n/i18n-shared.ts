@@ -27,6 +27,7 @@
 
 import { browser } from 'wxt/browser';
 import { logError } from '../logger.js';
+import { readLocalStorage } from '../storage/storage-read-batch.js';
 import { writeWithRetry } from '../storage/storage-write.js';
 
 export type LocaleTree = Record<string, unknown>;
@@ -103,6 +104,12 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
 
   /** Last known locale for tSync when locale arg is omitted. */
   let cachedLocale = 'en';
+  // Preference ownership lasts until storage changes or the UI selects a locale.
+  // Translation calls reuse it; explicit preference reads remain fresh. Share a
+  // pending read and prevent an older response from undoing a language switch.
+  let localeReady = false;
+  let localeRevision = 0;
+  let localeRead: Promise<string> | undefined;
 
   const EN_TREE: LocaleTree = asTree(input.en);
 
@@ -130,9 +137,27 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
    * Get the current locale from storage (extension preference).
    * Priority: preferredLanguage → locale → page/navigator language → en
    */
-  async function getStoredLocaleAsync(): Promise<string> {
+  function getStoredLocaleAsync(): Promise<string> {
+    if (localeRead) return localeRead;
+    const revision = localeRevision;
+    const pending = readStoredLocale().then((code) => {
+      if (revision !== localeRevision) return cachedLocale;
+      if (code !== undefined) {
+        cachedLocale = code;
+        localeReady = true;
+      }
+      return code ?? cachedLocale;
+    });
+    localeRead = pending;
+    void pending.finally(() => {
+      if (localeRead === pending) localeRead = undefined;
+    });
+    return pending;
+  }
+
+  async function readStoredLocale(): Promise<string | undefined> {
     try {
-      const result = (await browser.storage.local.get(['locale', 'preferredLanguage'])) as {
+      const result = (await readLocalStorage(['locale', 'preferredLanguage'])) as {
         locale?: string;
         preferredLanguage?: string;
       };
@@ -153,7 +178,7 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
       return 'en';
     } catch {
       /* ignore */
-      return 'en';
+      return undefined;
     }
   }
 
@@ -162,7 +187,7 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
    */
   async function persistLocale(langCode: string): Promise<string> {
     const code = mapToSupportedLocale(langCode);
-    cachedLocale = code;
+    setCachedLocale(code);
     try {
       await writeWithRetry({ locale: code, preferredLanguage: code });
     } catch (e) {
@@ -220,7 +245,9 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
     vars?: Record<string, string | number>,
     locale?: string
   ): Promise<string> {
-    const targetLocale = mapToSupportedLocale(locale || (await getStoredLocaleAsync()));
+    const targetLocale = mapToSupportedLocale(
+      locale || (localeReady ? cachedLocale : await getStoredLocaleAsync())
+    );
     cachedLocale = targetLocale;
     const translations = await loadTranslations(targetLocale);
 
@@ -262,6 +289,9 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
   /** Remember the active locale for synchronous helpers. */
   function setCachedLocale(locale: string): void {
     cachedLocale = mapToSupportedLocale(locale);
+    localeReady = true;
+    localeRevision++;
+    localeRead = undefined;
   }
 
   /** Read the active locale for synchronous formatters that accompany tSync. */
@@ -272,7 +302,7 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
   /** Preload translations for a locale (call this on startup) */
   async function preloadTranslations(locale: string): Promise<void> {
     const code = mapToSupportedLocale(locale);
-    cachedLocale = code;
+    setCachedLocale(code);
     if (code !== 'en') {
       await loadTranslations('en');
     }
@@ -289,6 +319,25 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
     browser.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
       if (!changes.locale && !changes.preferredLanguage) return;
+      // Chrome can omit unchanged keys from a two-key write. A canonical-only
+      // event must not override a still-present preferredLanguage; removing the
+      // preferred key must resolve the canonical/page fallback from fresh data.
+      if (
+        !changes.preferredLanguage?.newValue &&
+        !(changes.preferredLanguage && changes.locale?.newValue)
+      ) {
+        const revision = ++localeRevision;
+        localeReady = false;
+        localeRead = undefined;
+        void getStoredLocaleAsync()
+          .then(async (next) => {
+            if (revision !== localeRevision || !localeReady) return;
+            clearTranslationCache();
+            await preloadTranslations(next);
+          })
+          .catch((e: unknown) => logError('Failed to resolve changed locale preference', e));
+        return;
+      }
       const nextRaw =
         (changes.preferredLanguage?.newValue as string | undefined) ||
         (changes.locale?.newValue as string | undefined) ||
@@ -314,7 +363,8 @@ export function createI18nModule<C extends readonly string[]>(input: I18nModuleI
   // when storage is unavailable (tests keep the en fallback).
   void (async () => {
     try {
-      await preloadTranslations((await getStoredLocaleAsync()) || 'en');
+      await getStoredLocaleAsync();
+      await loadTranslations(cachedLocale);
     } catch {
       /* storage unavailable - keep the en fallback */
     }

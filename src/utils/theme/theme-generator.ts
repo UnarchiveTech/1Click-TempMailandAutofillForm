@@ -4,6 +4,7 @@
 // The build-time script (scripts/generate-theme.ts) shares this module for
 // offline pre-generated themes; this module also handles runtime generation.
 
+import { DEFAULT_PRIMARY_COLOR } from '@/utils/theme/color-utils.js';
 import Material, {
   argbFromHex,
   Hct,
@@ -12,11 +13,7 @@ import Material, {
   SchemeTonalSpot,
 } from '@/utils/theme/material-color-utils.js';
 
-/**
- * Default theme seed - MUST stay in sync with scripts/generate-theme.ts (SEED_HEX).
- * Used by the content script to derive the injected-UI palette without hardcoding.
- */
-export const DEFAULT_THEME_SEED = '#63A002';
+export const DEFAULT_THEME_SEED = DEFAULT_PRIMARY_COLOR;
 
 /**
  * Resolve a dynamic color to hex by calling getArgb() against the scheme.
@@ -36,7 +33,13 @@ function _mapMaterialToColors(scheme: SchemeTonalSpot, sourceHct: Hct, isDark: b
   const { TonalPalette: TP } = Material;
   const colors: Record<string, string> = {};
 
-  colors['--md-primary'] = resolve(mdc.primary(), scheme);
+  const usesDefaultLightAccent =
+    !isDark &&
+    scheme.contrastLevel === 0 &&
+    hexFromArgb(sourceHct.toInt()).toLowerCase() === DEFAULT_THEME_SEED;
+  colors['--md-primary'] = usesDefaultLightAccent
+    ? DEFAULT_THEME_SEED
+    : resolve(mdc.primary(), scheme);
   colors['--md-on-primary'] = resolve(mdc.onPrimary(), scheme);
   colors['--md-primary-container'] = resolve(mdc.primaryContainer(), scheme);
   colors['--md-on-primary-container'] = resolve(mdc.onPrimaryContainer(), scheme);
@@ -60,7 +63,7 @@ function _mapMaterialToColors(scheme: SchemeTonalSpot, sourceHct: Hct, isDark: b
   colors['--md-on-background'] = resolve(mdc.onBackground(), scheme);
 
   colors['--md-surface'] = resolve(mdc.surface(), scheme);
-  colors['--md-surface-tint'] = resolve(mdc.primary(), scheme);
+  colors['--md-surface-tint'] = colors['--md-primary'];
   colors['--md-on-surface'] = resolve(mdc.onSurface(), scheme);
   colors['--md-surface-variant'] = resolve(mdc.surfaceVariant(), scheme);
   colors['--md-on-surface-variant'] = resolve(mdc.onSurfaceVariant(), scheme);

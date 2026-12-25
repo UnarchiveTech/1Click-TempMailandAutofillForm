@@ -3,6 +3,11 @@
  */
 
 import { browser } from 'wxt/browser';
+import {
+  FEATURE_MODE_KEY,
+  hasFeature,
+  parseFeatureMode,
+} from '@/features/settings/feature-mode.js';
 import { withLock } from '@/utils/mutex.js';
 import { randomToken } from '@/utils/security/secure-random.js';
 import type { StorageAreaLike } from '@/utils/storage/storage-repository.js';
@@ -44,36 +49,76 @@ export async function getActivitySnapshot() {
   });
 }
 
+export interface ActivityEventInput {
+  type: ActivityEventType;
+  data: ActivityEvent['data'];
+}
+
+/**
+ * Record several events in ONE read-modify-write.
+ *
+ * Ingest produces several events per delivered message (received, OTP detected,
+ * notification sent), and each individual `addActivityEvent` call rewrote the
+ * whole growing timeline - 21 storage writes for a 10-message batch, the
+ * slowest op in the delivery cycle. Batching keeps the exact same result:
+ * events are unshifted in the same order, trimmed to the same limit, and each
+ * one is appended to the daily history.
+ */
+export async function addActivityEvents(entries: readonly ActivityEventInput[]): Promise<void> {
+  if (entries.length === 0) return;
+  const run = (
+    reviewPatch?: (before: ActivityEvent[], current: ActivityEvent[]) => Record<string, unknown>
+  ) =>
+    withLock('activity_events_lock', async () => {
+      const area = getActivityArea();
+      const stored = await area.get(['activityEvents', 'activityDailyHistory', FEATURE_MODE_KEY]);
+      if (!hasFeature(parseFeatureMode(stored[FEATURE_MODE_KEY]), 'activity')) return;
+      const events = parseActivityEvents(stored.activityEvents);
+      let history =
+        parseActivityHistory(stored.activityDailyHistory) ?? seedActivityHistory(events);
+      const before = reviewPatch ? [...events] : [];
+      const added: ActivityEvent[] = [];
+      for (const entry of entries) {
+        const newEvent: ActivityEvent = {
+          id: `${entry.type}_${Date.now()}_${randomToken(9)}`,
+          type: entry.type,
+          timestamp: Date.now(),
+          data: entry.data,
+        };
+        // Add new event at the beginning, as the per-event path did.
+        events.unshift(newEvent);
+        if (reviewPatch) added.push(newEvent);
+        // Keep only the most recent events.
+        if (events.length > ACTIVITY_DETAIL_LIMIT) {
+          events.splice(ACTIVITY_DETAIL_LIMIT);
+        }
+        history = appendActivityHistory(history, newEvent);
+      }
+      await writeWithRetry(
+        { activityEvents: events, activityDailyHistory: history, ...reviewPatch?.(before, added) },
+        { area }
+      );
+    });
+  const types = entries.map(({ type }) => type);
+  if (
+    types.some(
+      (type) =>
+        type === 'email_received' ||
+        type === 'otp_detected' ||
+        type === 'address_created' ||
+        type === 'auto_extend'
+    )
+  ) {
+    const { withActivityThresholdReviews } = await import('@/features/automation/read-journal.js');
+    await withActivityThresholdReviews(types, run);
+  } else await run();
+}
+
 export async function addActivityEvent(
   type: ActivityEventType,
   data: ActivityEvent['data']
 ): Promise<void> {
-  await withLock('activity_events_lock', async () => {
-    const area = getActivityArea();
-    const stored = await area.get(['activityEvents', 'activityDailyHistory']);
-    const events = parseActivityEvents(stored.activityEvents);
-    const history =
-      parseActivityHistory(stored.activityDailyHistory) ?? seedActivityHistory(events);
-    const newEvent: ActivityEvent = {
-      id: `${type}_${Date.now()}_${randomToken(9)}`,
-      type,
-      timestamp: Date.now(),
-      data,
-    };
-
-    // Add new event at the beginning
-    events.unshift(newEvent);
-
-    // Keep only the most recent events
-    if (events.length > ACTIVITY_DETAIL_LIMIT) {
-      events.splice(ACTIVITY_DETAIL_LIMIT);
-    }
-
-    await writeWithRetry(
-      { activityEvents: events, activityDailyHistory: appendActivityHistory(history, newEvent) },
-      { area }
-    );
-  });
+  await addActivityEvents([{ type, data }]);
 }
 
 export async function clearActivityEvents(): Promise<void> {

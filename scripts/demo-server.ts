@@ -1,9 +1,12 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, relative, resolve, sep } from 'node:path';
+import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 const PORT = Number.parseInt(process.env.DEMO_PORT || '5173', 10);
-const DEMO_DIR = realpathSync(resolve(process.cwd(), 'demo'));
+const DEMO_DIR = realpathSync(resolve(process.cwd(), 'tests/fixtures/demo-pages'));
+const servePreview = process.env.E2E_SERVE_PREVIEW === '1';
+const buildRoot = resolve(process.env.E2E_BUILD_ROOT || '.output');
+const previewPath = /^\/__e2e__\/(chrome|firefox|safari)\/(.+)$/;
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -13,6 +16,9 @@ const MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
 };
 
 const server = createServer((req, res) => {
@@ -38,15 +44,28 @@ const server = createServer((req, res) => {
     return;
   }
 
-  let relativePath = requestPath.replace(/^\/demo\//, '/').replace(/^\//, '');
-
-  if (!relativePath || relativePath === 'index.html') {
-    relativePath = 'signup-social.html';
+  if (servePreview && requestPath === '/__e2e__/ready') {
+    res.writeHead(204);
+    res.end();
+    return;
   }
 
-  const filePath = resolve(DEMO_DIR, relativePath);
-  const pathFromDemoRoot = relative(DEMO_DIR, filePath);
-  if (isOutsideDemoDirectory(pathFromDemoRoot)) {
+  const preview = servePreview ? previewPath.exec(requestPath) : null;
+  const base = preview ? resolve(buildRoot, `${preview[1]}-mv3`) : DEMO_DIR;
+  let relativePath = preview?.[2] ?? requestPath.replace(/^\/demo\//, '/').replace(/^\//, '');
+  if (!preview && (!relativePath || relativePath === 'index.html')) {
+    relativePath = 'signup-social.html';
+  }
+  if (preview && relativePath === 'background.html') {
+    res.writeHead(200, { 'Content-Type': MIME_TYPES['.html'] });
+    res.end(
+      '<!doctype html><html><head><meta charset="utf-8"></head><body><script src="background.js"></script></body></html>'
+    );
+    return;
+  }
+
+  const filePath = resolve(base, relativePath);
+  if (isOutsideRoot(relative(base, filePath))) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('404 Not Found');
     return;
@@ -55,7 +74,7 @@ const server = createServer((req, res) => {
   if (existsSync(filePath)) {
     try {
       const resolvedFilePath = realpathSync(filePath);
-      if (isOutsideDemoDirectory(relative(DEMO_DIR, resolvedFilePath))) {
+      if (isOutsideRoot(relative(realpathSync(base), resolvedFilePath))) {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
         res.end('404 Not Found');
         return;
@@ -77,12 +96,15 @@ const server = createServer((req, res) => {
   res.end('404 Not Found');
 });
 
-function isOutsideDemoDirectory(pathFromDemoRoot: string): boolean {
+function isOutsideRoot(pathFromRoot: string): boolean {
   return (
-    pathFromDemoRoot === '' || pathFromDemoRoot === '..' || pathFromDemoRoot.startsWith(`..${sep}`)
+    isAbsolute(pathFromRoot) ||
+    pathFromRoot === '' ||
+    pathFromRoot === '..' ||
+    pathFromRoot.startsWith(`..${sep}`)
   );
 }
 
-server.listen(PORT, () => {
+server.listen(PORT, 'localhost', () => {
   console.log(`[DemoServer] Serving demo showcase pages on http://localhost:${PORT}/demo/`);
 });

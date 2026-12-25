@@ -1,22 +1,13 @@
 import { parseStringRecord, updateStoredObject } from '@/utils/storage/rmw.js';
-import { hexToHue, hslToHex } from '@/utils/theme/color-utils.js';
+import { DEFAULT_PRIMARY_COLOR, hexToHue, hslToHex } from '@/utils/theme/color-utils.js';
 
-/** The per-inbox accent-colour map. Written by the colour picker and by the
- * domain-rewrite migration, both from the UI. */
+/** The per-inbox accent-colour map, keyed by address ID. */
 const ADDRESS_COLORS_KEY = 'addressColors';
 
 /**
  * Serialized read-modify-write of the accent-colour map.
  *
- * `storage.local.set` replaces the whole map, so the two flows that write it -
- * assigning a colour to an inbox that has none, and moving a legacy
- * address-keyed colour onto the inbox id when the domain is rewritten - each
- * read the map, edit it and write it back; whichever landed second erased the
- * other's inbox. The updater therefore runs against the map storage last held.
- *
- * The updater may legitimately have nothing to change (the migration finds no
- * colour for that inbox); it returns the value it was given, which writes the
- * map back identically - one redundant write, never a lost one.
+ * The updater runs against the map storage last held.
  */
 export function updateAddressColors(
   updater: (current: Record<string, string>) => Record<string, string>
@@ -25,28 +16,16 @@ export function updateAddressColors(
 }
 
 export function getAddressColor(
-  address: string,
+  _address: string,
   addressId: string | undefined,
   addressColors: Record<string, string>,
   customColor: string,
   persistColors: (updater: (current: Record<string, string>) => Record<string, string>) => void
 ): string {
-  if (!address && !addressId) return customColor || '#4c662b';
+  if (!addressId) return customColor || DEFAULT_PRIMARY_COLOR;
   const idKey = addressId || '';
-  // Prefer id key; fall back to legacy address key once, then migrate to id
   if (idKey && addressColors[idKey]) {
     return addressColors[idKey];
-  }
-  if (address && addressColors[address]) {
-    const legacy = addressColors[address];
-    if (idKey) {
-      persistColors((current) => {
-        const next = { ...current, [idKey]: current[address] ?? legacy };
-        delete next[address];
-        return next;
-      });
-    }
-    return legacy;
   }
 
   // Generate a random hue that doesn't conflict with existing active colors
@@ -70,7 +49,6 @@ export function getAddressColor(
   }
 
   const generatedColor = hslToHex(chosenHue, 0.6, 0.45);
-  const key = idKey || address;
-  persistColors((current) => ({ ...current, [key]: generatedColor }));
+  persistColors((current) => ({ ...current, [idKey]: generatedColor }));
   return generatedColor;
 }

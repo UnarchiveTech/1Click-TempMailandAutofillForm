@@ -15,28 +15,19 @@
  *      &tab=credentials) lands on the Saved Logins tab; a shell-side tab
  *      click (Identities) is then overridden by an AppLayout-side storage
  *      deep-link that flips the visible tab back - the bound value/signal.
- *   3. organizeTabValue deep links - the sidebar's nested Tags/Labels/Saved
- *      Searches tabs switch the Organize page tab AND the contextual CTA
- *      (New tag / New label / New filter) via the shell-owned organize tab.
+ *   3. The Organize manager opened from the sidebar switches tabs and their
+ *      contextual create controls without leaving the mailbox.
  *   4. splitListWidthPx - dragging the split divider resizes the list pane,
  *      persists the width to storage, and a fresh boot restores it.
  *
  * Run: bun run test:e2e
  */
+import type { View } from '../../src/features/types/view-types';
 import { expect, test } from './fixtures';
 
 /** Sidebar primary nav button (first-level, ignores nested flyout buttons). */
-function sidebarNavButton(page: import('playwright').Page, label: string) {
-  return page.locator('.sidebar-nav [data-sidebar-destination]', {
-    has: page.locator('span.truncate', { hasText: label }),
-  });
-}
-
-/** Nested flyout button shown under the active primary item (mailbox folders, organize tabs). */
-function sidebarNestedButton(page: import('playwright').Page, label: string) {
-  return page.locator('.sidebar-nav [data-sidebar-submenu] > button', {
-    has: page.locator('span.truncate', { hasText: label }),
-  });
+function sidebarNavButton(page: import('playwright').Page, view: View) {
+  return page.locator(`.sidebar-nav [data-sidebar-destination="${view}"]`);
 }
 
 async function setWideSidepanel(page: import('playwright').Page) {
@@ -50,33 +41,25 @@ test.describe('wide sidepanel - split pane + tab deep links', () => {
   }) => {
     await setWideSidepanel(page);
 
-    // Settings hub alone (no secondary docked yet → no split shell).
-    await sidebarNavButton(page, 'Settings').click();
-    await expect(page.locator('.settings-scroll')).toBeAttached({ timeout: 10_000 });
-    await expect(page.locator('[data-splitview]:visible')).toHaveCount(0);
-
-    // Keyboard shortcuts card → docks into the split pane (hub stays left).
-    await page.locator('#setting-keybindings').click();
-    const detail = page
-      .locator('[data-splitview]')
-      .filter({ hasText: 'Keyboard Shortcuts' })
-      .first();
-    await expect(detail).toBeVisible({ timeout: 10_000 });
-    await expect(detail.getByText('Keyboard Shortcuts')).toBeVisible();
-    await expect(page.locator('[data-mainview] #setting-keybindings')).toBeAttached();
+    // Settings and its subpages share the workspace tab row at wide widths.
+    await page.goto(new URL('?view=settings', page.url()).href);
+    const main = page.locator('[data-mainview]');
+    const detail = page.locator('[data-splitview]');
+    const settings = detail.locator('[data-utility-page="settings"]');
+    await expect(settings).toBeVisible();
+    await settings.locator('#setting-keybindings').click();
+    await expect(detail.locator('[data-utility-page="keybindings"]')).toBeVisible();
+    await expect(main.locator('[data-mailbox-open-search]')).toBeVisible();
 
     // The panes are side by side (detail to the right of the list/hub pane).
     const fallback = { x: 0, y: 0, width: 0, height: 0 };
-    const mainBox = (await page.locator('[data-mainview]').boundingBox()) ?? fallback;
+    const mainBox = (await main.boundingBox()) ?? fallback;
     const detailBox = (await detail.boundingBox()) ?? fallback;
     expect(mainBox.x).toBeLessThan(detailBox.x);
 
-    // A different hub card swaps the docked secondary view.
-    await page.locator('[data-mainview] #setting-storage').click();
-    await expect(
-      page.locator('[data-splitview]').filter({ hasText: 'Storage & Performance' }).first()
-    ).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('[data-mainview] .settings-scroll')).toBeAttached();
+    await detail.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await settings.locator('#setting-storage').click();
+    await expect(detail.locator('[data-utility-page="storagePerformance"]')).toBeVisible();
 
     // Shrinking below the wide threshold folds the docked view into a full
     // page - this transition runs in AppLayout (layout measurement), so it is
@@ -121,41 +104,24 @@ test.describe('wide sidepanel - split pane + tab deep links', () => {
     await expect(credentialsTab).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   });
 
-  test('sidebar organize tab deep links switch the page tab and contextual CTA', async ({
+  test('the Organize manager switches tabs and contextual create actions from the sidebar', async ({
     sidepanelPage: page,
   }) => {
     await setWideSidepanel(page);
 
-    await sidebarNavButton(page, 'Organize').click();
-    await expect(page.getByRole('tab', { name: 'Tags' })).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('#sidebar-create-cta')).toHaveAttribute('aria-label', 'New tag');
-
-    // Sidebar nested tab → Saved Searches (filters).
-    await sidebarNestedButton(page, 'Saved Searches').click();
-    await expect(page.getByRole('tab', { name: 'Saved Searches' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-      { timeout: 10_000 }
-    );
-    await expect(page.locator('#sidebar-create-cta')).toHaveAttribute('aria-label', 'New filter');
-
-    // Sidebar nested tab → Labels.
-    await sidebarNestedButton(page, 'Labels').click();
-    await expect(page.getByRole('tab', { name: 'Labels' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-      {
-        timeout: 10_000,
-      }
-    );
-    await expect(page.locator('#sidebar-create-cta')).toHaveAttribute('aria-label', 'New label');
-
-    // And back to Tags.
-    await sidebarNestedButton(page, 'Tags').click();
-    await expect(page.getByRole('tab', { name: 'Tags' })).toHaveAttribute('aria-selected', 'true', {
-      timeout: 10_000,
-    });
-    await expect(page.locator('#sidebar-create-cta')).toHaveAttribute('aria-label', 'New tag');
+    await sidebarNavButton(page, 'organize').click();
+    const manager = page.getByRole('dialog', { name: 'Organize', exact: true });
+    await expect(manager.getByRole('button', { name: 'New tag', exact: true })).toBeVisible();
+    for (const [tabName, action] of [
+      [/^Saved Searches/, 'New filter'],
+      [/^Labels/, 'New label'],
+      [/^Tags/, 'New tag'],
+    ] as const) {
+      const tab = manager.getByRole('tab', { name: tabName });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(manager.getByRole('button', { name: action, exact: true })).toBeVisible();
+    }
   });
 
   test('dragging the split divider resizes the list pane and persists the width', async ({
@@ -163,8 +129,8 @@ test.describe('wide sidepanel - split pane + tab deep links', () => {
   }) => {
     await setWideSidepanel(page);
 
-    await sidebarNavButton(page, 'Autofill').click();
-    await expect(page.getByRole('tab', { name: 'Identities' })).toBeVisible({ timeout: 10_000 });
+    await page.locator('#email-button-demo-seed-1').click();
+    await expect(page.locator('[data-message-header]')).toBeVisible();
     const resizeHandle = page.locator('.split-resize-handle:visible').first();
     await expect(resizeHandle).toBeVisible();
     const mainPane = page.locator('[data-mainview]:visible').first();
@@ -208,7 +174,7 @@ test.describe('wide sidepanel - split pane + tab deep links', () => {
     const base = page.url().split('?')[0];
     await page.goto(base);
     await page.waitForSelector('.sidebar-nav', { timeout: 15_000 });
-    await sidebarNavButton(page, 'Autofill').click();
+    await page.locator('#email-button-demo-seed-1').click();
     await expect(page.locator('[data-mainview]:visible').first()).toBeVisible({ timeout: 15_000 });
     // A visible shell can precede its restored pane's first layout. Poll the
     // same width assertion instead of turning a transient missing box into zero.

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { Email } from '@/utils/types.js';
+import { readTestMailbox } from '../../harness/mailbox-store.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -225,7 +226,7 @@ describe('promotional-email-detector', () => {
       const purged = await purgePromotionalEmailsOlderThan24Hours(fakeBrowser as never, now);
       expect(purged).toBe(1);
 
-      const remaining = store[BAG_KEY] as Email[];
+      const remaining = await readTestMailbox(store, BAG_KEY);
       expect(remaining.length).toBe(2);
       expect(remaining.map((m) => m.id)).toEqual(['promo-new', 'otp-old']);
     });
@@ -249,4 +250,30 @@ describe('promotional-email-detector', () => {
       expect(purged).toBe(0);
     });
   });
+});
+
+test('gallery 56 learns and revokes protection for the exact retained sender', async () => {
+  const { setSenderNotSpam, NOT_SPAM_SENDERS_KEY } = await import(
+    '@/features/address/promotional-email-detector.js'
+  );
+  const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
+  const now = Date.now();
+  const bag = storedEmailsByAddressKey('protected');
+  store.addresses = [{ id: 'protected', address: 'test@temp.com' }];
+  store.emailStorageAddressIndex = { protected: 'test@temp.com' };
+  store.automationRules = { autoDeletePromo24h: true };
+  const promo = {
+    id: 'learn',
+    from: 'Offers <Offers@shop.com>',
+    subject: 'Huge discount',
+    received_at: now - 90_000_000,
+  };
+  store[bag] = [promo, { ...promo, id: 'lookalike', from: 'different@shop.com' }];
+  expect(await setSenderNotSpam('test@temp.com', 'missing', true)).toBe(false);
+  expect(await setSenderNotSpam('test@temp.com', promo.id, true)).toBe(true);
+  expect(store[NOT_SPAM_SENDERS_KEY]).toEqual(['offers@shop.com']);
+  expect(await purgePromotionalEmailsOlderThan24Hours(fakeBrowser as never, now)).toBe(1);
+  expect((await readTestMailbox(store, bag)).map(({ id }) => id)).toEqual([promo.id]);
+  expect(await setSenderNotSpam('test@temp.com', promo.id, false)).toBe(true);
+  expect(await purgePromotionalEmailsOlderThan24Hours(fakeBrowser as never, now)).toBe(1);
 });

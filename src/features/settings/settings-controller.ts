@@ -36,7 +36,11 @@ export function createSettingsController(ext: typeof browser, setters: SettingsS
     changeProvider: (provider: string) => changeProvider(ext, provider, setters),
     loadProviderInstances: () => loadProviderInstances(ext, setters),
     setProviderInstance: (instanceId: string) => setProviderInstance(instanceId, ext, setters),
-    addCustomInstance: (name: string, url: string) => addCustomInstance(ext, name, url, setters),
+    addCustomInstance: (
+      name: string,
+      url: string,
+      edit?: { provider: string; instanceId: string }
+    ) => addCustomInstance(ext, name, url, setters, edit),
     hardReset: () => hardReset(ext, setters),
   };
 }

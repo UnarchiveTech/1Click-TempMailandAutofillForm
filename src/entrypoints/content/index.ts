@@ -6,9 +6,11 @@ import type {
   SignupPageEvidence,
   SignupProgress,
 } from '@/features/intelligence/signup-state.js';
+import { websiteAutofillEnabled } from '@/features/settings/feature-mode.js';
 import { isTrustedContentScriptMessage } from '@/utils/content/content-message-guard.js';
 import { detectHumanVerification } from './autofill/challenge-detector.js';
 import { hasAuthOrFormSurfaceDeep, nodeHasFormSurface } from './content-frame-gate.js';
+import { watchWebsiteAutofillShutdown } from './shared/website-autofill-lifecycle.js';
 
 export { getDomainName, getRootDomain } from '@/utils/security/root-domain.js';
 export {
@@ -21,14 +23,17 @@ export {
 } from './content-frame-gate.js';
 
 const SHADOW_SURFACE_PROBE_MS = 8_000;
+/** While the light DOM is static, one shadow walk per this many probe ticks. */
+const SHADOW_PROBE_STATIC_EVERY = 8;
 
 export default defineContentScript({
-  matches: ['<all_urls>'],
+  registration: 'runtime',
   // Keep iframe support: controls must be positioned in the document that owns
   // each form. Empty frames start only this small gate until a form appears.
   allFrames: true,
   runAt: 'document_end',
-  main() {
+  async main() {
+    if (!(await websiteAutofillEnabled())) return;
     const isTopFrame = window.self === window.top;
     let runtimeStarted = false;
     let runtimeLoading = false;
@@ -38,6 +43,10 @@ export default defineContentScript({
     let surfaceCheckTimer: ReturnType<typeof setTimeout> | null = null;
     let observer: MutationObserver | null = null;
     let shadowProbeTimer: ReturnType<typeof setInterval> | null = null;
+    /** Light-DOM mutation batches seen by the gate observer (any change at all). */
+    let domMutationCount = 0;
+    let probedMutationCount = -1;
+    let staticProbeTicks = 0;
     let gateMessageListenerInstalled = false;
     let gateStopped = false;
     let reportingOutcome = false;
@@ -132,7 +141,10 @@ export default defineContentScript({
     gateMessageListenerInstalled = true;
 
     const stopGate = () => {
+      if (gateStopped) return;
       gateStopped = true;
+      unwatchWebsiteAutofill();
+      window.removeEventListener('pagehide', stopGate);
       outcomeAttempt = null;
       reportedOutcomes.clear();
       observer?.disconnect();
@@ -155,10 +167,12 @@ export default defineContentScript({
       }
       document.removeEventListener('focusin', handleFormFocus);
     };
+    const unwatchWebsiteAutofill = watchWebsiteAutofillShutdown(stopGate);
     window.addEventListener('pagehide', stopGate, { once: true });
 
     const scheduleRetry = () => {
-      if (runtimeStarted || runtimeFailed || retryTimer !== null || retryCount >= 4) return;
+      if (gateStopped || runtimeStarted || runtimeFailed || retryTimer !== null || retryCount >= 4)
+        return;
       const delayMs = Math.min(1_000 * 2 ** retryCount, 8_000);
       retryCount += 1;
       retryTimer = setTimeout(() => {
@@ -168,7 +182,7 @@ export default defineContentScript({
     };
 
     const startRuntime = () => {
-      if (runtimeStarted || runtimeFailed || runtimeLoading) return;
+      if (gateStopped || runtimeStarted || runtimeFailed || runtimeLoading) return;
       runtimeLoading = true;
       void (async () => {
         try {
@@ -229,6 +243,7 @@ export default defineContentScript({
     }
 
     observer = new MutationObserver((mutations) => {
+      domMutationCount += 1;
       if (!mutations.some((mutation) => Array.from(mutation.addedNodes).some(nodeHasFormSurface)))
         return;
       if (surfaceCheckTimer !== null) return;
@@ -255,6 +270,18 @@ export default defineContentScript({
       shadowProbeTimer = setInterval(() => {
         const page = detectSignupPage();
         void reportVisibleOutcome(page);
+        // A static light DOM cannot gain a new shadow host without a mutation, so
+        // the walk could only still find a form rendered INSIDE an existing open
+        // shadow root. Worth re-checking, but not every 8 s on a page that never
+        // changes (each walk is ~5 ms on a 15 k-node document): back off to one
+        // walk per SHADOW_PROBE_STATIC_EVERY ticks until the DOM moves again.
+        if (domMutationCount === probedMutationCount) {
+          staticProbeTicks += 1;
+          if (staticProbeTicks % SHADOW_PROBE_STATIC_EVERY !== 0) return;
+        } else {
+          staticProbeTicks = 0;
+        }
+        probedMutationCount = domMutationCount;
         if (hasAuthOrFormSurfaceDeep()) startRuntime();
       }, SHADOW_SURFACE_PROBE_MS);
     }

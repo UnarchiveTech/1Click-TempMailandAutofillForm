@@ -48,6 +48,7 @@ let {
   splitSecondaryView,
   // Settings callbacks
   onSubpageBack,
+  onOpenSubpage,
   onBack,
   onSaveSettings,
   onHardReset,
@@ -155,6 +156,7 @@ const settingsPage = loadLazyComponent(() => import('@/ui/views/SettingsView.sve
     {splitPaneCollapsed}
     {splitListWidthPx}
     {onSubpageBack}
+    {onOpenSubpage}
     {onBack}
     {onSaveSettings}
     {onHardReset}
@@ -220,6 +222,7 @@ const settingsPage = loadLazyComponent(() => import('@/ui/views/SettingsView.sve
         {context}
         initialSubpage={initialSubpage}
         onSubpageBack={onSubpageBack}
+        {onOpenSubpage}
         onBack={onBack}
         {autoCopy}
         {autoRenew}

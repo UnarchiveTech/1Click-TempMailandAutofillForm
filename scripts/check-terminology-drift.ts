@@ -85,6 +85,16 @@ export interface TerminologyGroup {
  */
 export const TERMINOLOGY_GROUPS: TerminologyGroup[] = [
   {
+    name: 'mailbox destination',
+    rationale:
+      'Navigation and the inbox heading identify the same destination; Arabic previously used two different terms.',
+    canonical: 'inbox.title',
+    members: [
+      { key: 'nav.mailbox', mode: 'exact' },
+      { key: 'inbox.title', mode: 'exact' },
+    ],
+  },
+  {
     name: 'command palette',
     rationale:
       'docs/dedupe-proposal.md: ar "محفز الأوامر" (catalyst of commands) and th "ปาลเมตรคำสั่ง" ' +

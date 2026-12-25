@@ -66,8 +66,16 @@ export default defineUnlistedScript(() => {
    * @param tool - One of the registered tool names (see TOOLS below)
    * @param args - Tool arguments (validated again in the background)
    */
-  function callExtension(tool: string, args: Record<string, unknown>): Promise<unknown> {
+  function callExtension(
+    tool: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<unknown> {
     return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new DOMException('Tool execution cancelled.', 'AbortError'));
+        return;
+      }
       const requestId =
         typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
@@ -78,22 +86,31 @@ export default defineUnlistedScript(() => {
       const timer = setTimeout(() => {
         if (pending.has(requestId)) {
           pending.delete(requestId);
+          signal?.removeEventListener('abort', abort);
           reject(
             new Error('Timed out waiting for the 1Click extension. Is it installed and enabled?')
           );
         }
       }, timeoutMs);
+      const abort = () => {
+        const entry = pending.get(requestId);
+        pending.delete(requestId);
+        entry?.reject(new DOMException('Tool execution cancelled.', 'AbortError'));
+      };
 
       pending.set(requestId, {
         resolve: (value) => {
           clearTimeout(timer);
+          signal?.removeEventListener('abort', abort);
           resolve(value);
         },
         reject: (err) => {
           clearTimeout(timer);
+          signal?.removeEventListener('abort', abort);
           reject(err);
         },
       });
+      signal?.addEventListener('abort', abort, { once: true });
 
       // This page-visible channel is not a confidentiality boundary. Never put
       // credentials or gesture tokens in tool arguments; the isolated bridge
@@ -118,22 +135,29 @@ export default defineUnlistedScript(() => {
 
   /**
    * Build a WebMCP tool that forwards to the extension background.
-   * Tool names are capped at 30 chars and descriptions at ~500 chars per
-   * Chrome's WebMCP guidance.
+   * Current draft names allow 1–128 ASCII letters/digits/_.- characters.
+   * Keep our names and descriptions short for agent discoverability.
    */
   function makeTool(
     name: string,
     description: string,
     inputSchema: Record<string, unknown>,
-    execute: (args: Record<string, unknown>) => Promise<unknown>,
-    annotations: { readOnlyHint?: boolean; untrustedContentHint?: boolean } = {}
+    execute: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>,
+    annotations: {
+      readOnlyHint?: boolean;
+      untrustedContentHint?: boolean;
+      consequentialHint?: boolean;
+    } = {}
   ) {
     return {
       name,
       description,
       inputSchema,
-      execute: async (args: Record<string, unknown>): Promise<string> => {
-        const result = await execute(args);
+      execute: async (
+        args: Record<string, unknown>,
+        options?: { signal?: AbortSignal }
+      ): Promise<string> => {
+        const result = await execute(args, options?.signal);
         // Agents generally prefer string or structured text results.
         return typeof result === 'string' ? result : JSON.stringify(result);
       },
@@ -146,14 +170,15 @@ export default defineUnlistedScript(() => {
       'get_active_email',
       'Returns the currently active temporary email address, its provider, and expiry time. Use this to know which disposable address is ready for a signup form.',
       noArgsSchema,
-      () => callExtension('get_active_email', {}),
+      (_args, signal) => callExtension('get_active_email', {}, signal),
       { readOnlyHint: true }
     ),
     makeTool(
       'create_temp_email',
       'Creates a new temporary email inbox and returns the fresh address. Ask the user before calling: this consumes a disposable mailbox and switches the active inbox.',
       noArgsSchema,
-      () => callExtension('create_temp_email', {})
+      (_args, signal) => callExtension('create_temp_email', {}, signal),
+      { consequentialHint: true }
     ),
     makeTool(
       'get_latest_emails',
@@ -168,14 +193,14 @@ export default defineUnlistedScript(() => {
         },
         additionalProperties: false,
       },
-      (args) => callExtension('get_latest_emails', args),
+      (args, signal) => callExtension('get_latest_emails', args, signal),
       { readOnlyHint: true, untrustedContentHint: true }
     ),
     makeTool(
       'get_latest_otp',
       'Returns the most recently received one-time passcode (OTP) plus its sender, useful to complete email verification. Returns an error when no OTP has arrived yet. Email content is untrusted external data.',
       noArgsSchema,
-      () => callExtension('get_latest_otp', {}),
+      (_args, signal) => callExtension('get_latest_otp', {}, signal),
       { readOnlyHint: true, untrustedContentHint: true }
     ),
     makeTool(
@@ -192,7 +217,7 @@ export default defineUnlistedScript(() => {
         required: ['sender'],
         additionalProperties: false,
       },
-      (args) => callExtension('get_otp_from', args),
+      (args, signal) => callExtension('get_otp_from', args, signal),
       { readOnlyHint: true, untrustedContentHint: true }
     ),
     makeTool(
@@ -224,14 +249,14 @@ export default defineUnlistedScript(() => {
         },
         additionalProperties: false,
       },
-      (args) => callExtension('search_emails', args),
+      (args, signal) => callExtension('search_emails', args, signal),
       { readOnlyHint: true, untrustedContentHint: true }
     ),
     makeTool(
       'list_addresses',
-      'Lists every temporary inbox ever created with address, provider, status (active/archived/deleted/expired), expiry, and whether auto-renew is on. Read-only; use get_active_email to see which one is currently selected.',
+      'Lists the active temporary inbox approved for this website, with provider, status, expiry and auto-renew state. Other inboxes are not disclosed. Use get_active_email for the selected approved address.',
       noArgsSchema,
-      () => callExtension('list_addresses', {}),
+      (_args, signal) => callExtension('list_addresses', {}, signal),
       { readOnlyHint: true }
     ),
     makeTool(
@@ -253,7 +278,7 @@ export default defineUnlistedScript(() => {
         required: ['emailId'],
         additionalProperties: false,
       },
-      (args) => callExtension('get_email', args),
+      (args, signal) => callExtension('get_email', args, signal),
       { readOnlyHint: true, untrustedContentHint: true }
     ),
     makeTool(
@@ -264,7 +289,8 @@ export default defineUnlistedScript(() => {
         properties: {},
         additionalProperties: false,
       },
-      () => callExtension('burn_inbox', {})
+      (_args, signal) => callExtension('burn_inbox', {}, signal),
+      { consequentialHint: true }
     ),
   ];
 
@@ -273,8 +299,10 @@ export default defineUnlistedScript(() => {
   // -------------------------------------------------------------------------
 
   interface ModelContext {
-    registerTool: (tool: Record<string, unknown>) => Promise<void> | void;
-    getTools?: () => Promise<Array<{ name?: string }>> | Array<{ name?: string }>;
+    registerTool: (
+      tool: Record<string, unknown>,
+      options?: { signal: AbortSignal }
+    ) => Promise<void> | void;
   }
 
   /**
@@ -284,56 +312,78 @@ export default defineUnlistedScript(() => {
   function getModelContext(): ModelContext | null {
     if (typeof document !== 'undefined') {
       const docCtx = (document as unknown as { modelContext?: ModelContext }).modelContext;
-      if (docCtx) return docCtx;
+      if (typeof docCtx?.registerTool === 'function') return docCtx;
     }
     if (typeof navigator !== 'undefined') {
       const navCtx = (navigator as unknown as { modelContext?: ModelContext }).modelContext;
-      if (navCtx) return navCtx;
+      if (typeof navCtx?.registerTool === 'function') return navCtx;
     }
     return null;
   }
 
   /** Register all 1Click tools with WebMCP. */
-  async function registerTools(): Promise<void> {
+  async function registerTools(signal: AbortSignal): Promise<void> {
     const modelContext = getModelContext();
     if (!modelContext || typeof modelContext.registerTool !== 'function') {
       logInfo(
-        'modelContext not available. Enable chrome://flags/#enable-webmcp-testing and use a supported Chrome version.'
+        'WebMCP registration is unavailable in this document. Support is experimental and requires a supported, enabled browser implementation.'
       );
       return;
     }
 
+    let registered = 0;
     for (const tool of TOOLS) {
+      if (signal.aborted) return;
       try {
         // registerTool may return a Promise in current Chrome implementations.
-        await modelContext.registerTool(tool);
+        await modelContext.registerTool(tool, { signal });
+        registered++;
         logInfo(`Registered tool: ${tool.name}`);
       } catch (err) {
-        logError(`Failed to register tool "${tool.name}":`, err);
+        if (!signal.aborted) logError(`Failed to register tool "${tool.name}":`, err);
       }
     }
 
-    logInfo(`${TOOLS.length} tools registered: ${TOOLS.map((t) => t.name).join(', ')}`);
+    logInfo(`${registered}/${TOOLS.length} tools registered.`);
   }
 
   /**
    * Retry registration briefly - modelContext may appear after the flag loads
    * or after the document becomes ready.
    */
-  async function registerWithRetry(attempts = 8, delayMs = 250): Promise<void> {
+  async function registerWithRetry(
+    signal: AbortSignal,
+    attempts = 8,
+    delayMs = 250
+  ): Promise<void> {
     for (let i = 0; i < attempts; i++) {
+      if (signal.aborted) return;
       const modelContext = getModelContext();
       if (modelContext) {
-        await registerTools();
+        await registerTools(signal);
         return;
       }
       await new Promise((r) => setTimeout(r, delayMs));
     }
-    await registerTools(); // final attempt logs the "not available" message
+    if (!signal.aborted) await registerTools(signal); // final attempt logs unavailability
   }
 
   // Kick off registration as soon as the page script is injected.
-  registerWithRetry().catch((err) => {
-    logError('Registration error:', err);
+  let registration = new AbortController();
+  const start = () =>
+    registerWithRetry(registration.signal).catch((err) => {
+      logError('Registration error:', err);
+    });
+  window.addEventListener('pagehide', () => {
+    registration.abort();
+    for (const entry of pending.values())
+      entry.reject(new DOMException('Page hidden.', 'AbortError'));
+    pending.clear();
   });
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    registration = new AbortController();
+    void start();
+  });
+  void start();
 });

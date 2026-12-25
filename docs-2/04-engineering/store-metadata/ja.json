@@ -1,0 +1,30 @@
+{
+  "detail": "メールアドレス・OTPコード・パスワードの入力はもう不要。使い捨てできる一時的なメールアドレスを生成し、認証コードを即座に受信、1Clickがブラウザ上でサインアップやログインのフォームに自動入力します。本物の受信箱は非公開のまま。アドレスは不要になったら自動失効。GitHub、Linear、ネットショップ、トライアル登録など、本アドレスを渡したくないあらゆる場面で動作します。",
+  "screenshots": [
+    {
+      "name": "mailbox-overview",
+      "file": "mailbox-overview-light.png",
+      "caption": "一時受信箱を即座に開設 - 認証コードがリアルタイムで届く"
+    },
+    {
+      "name": "autofill",
+      "file": "autofill-light.png",
+      "caption": "ワンクリックでメール・OTP・パスワード欄を任意のサイトに入力"
+    },
+    {
+      "name": "organize",
+      "file": "organize-light.png",
+      "caption": "タグとフィルターで使い捨てアドレスをサービスごとに整理"
+    },
+    {
+      "name": "settings-data",
+      "file": "settings-data-light.png",
+      "caption": "アドレスと設定をワンステップでバックアップ・復元"
+    },
+    {
+      "name": "mailbox-detail",
+      "file": "mailbox-detail-light.png",
+      "caption": "スレッドを読み、OTPコードをワンタップでコピー"
+    }
+  ]
+}

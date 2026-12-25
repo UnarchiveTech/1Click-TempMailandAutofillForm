@@ -1,12 +1,19 @@
+import { type AddressEventFacts, recentProviderFailures } from '@/features/automation/fields.js';
 /**
  * Inbox creation, deletion, and email checking
  */
 
 import { browser } from 'wxt/browser';
+import { labelExpiryPatch } from '@/features/automation/label-expiry.js';
+import { withMailPurgeReviews } from '@/features/automation/read-journal.js';
 
 export { checkAddressExpiry, setupAddressExpiryCheck } from './expiry-manager.js';
 export { setupPeriodicEmailCheck } from './periodic-checks.js';
 
+import {
+  commitAddressRuleChanges,
+  loadAddressTagRules,
+} from '@/features/address/address-automation.js';
 import { addActivityEvent } from '@/utils/activity/activity-tracker.js';
 import { isLive } from '@/utils/address/address-status.js';
 import { runWithConcurrency } from '@/utils/concurrency.js';
@@ -15,6 +22,7 @@ import { fetchEmails } from '@/utils/dsl/email-fetcher.js';
 import { emailLabelKey } from '@/utils/email/email-label-key.js';
 import { EmailService, loadProviderConfig } from '@/utils/email/email-service.js';
 import { starKeyForEmail } from '@/utils/email/email-star-key.js';
+import { mergeProviderMessage } from '@/utils/email/mail-cleanup.js';
 import {
   AddressCreationError,
   AddressNotFoundError,
@@ -28,17 +36,19 @@ import {
 } from '@/utils/errors.js';
 import { log, logDebug, logError, logWarn } from '@/utils/logger.js';
 import { withAddressLock, withLock } from '@/utils/mutex.js';
+import { canRenewFromNotification } from '@/utils/notifications/address-notification-actions.js';
 import {
   getEnabledInstances,
   getProviderInstancesWithCustom,
 } from '@/utils/provider/instance-manager.js';
-import { deriveAddressTiming } from '@/utils/provider/provider-expiry.js';
+import { deriveAddressTiming, smoothProviderLatencyMs } from '@/utils/provider/provider-expiry.js';
 import { canonicalHost, chooseAllowedEmailAlias } from '@/utils/provider/site-email-domains.js';
 import {
   getAddresses,
   getArchivedEmailsForAddress,
   getEmailMaps,
   getRawAddresses,
+  getSeenEmailIds,
   getSelectedProvider,
   getStoredEmailsForAddress,
   removeEmailStorageForAddress,
@@ -46,10 +56,14 @@ import {
   setAddresses,
   setLogicalEmailMapsUnlockedForLockedCaller,
   setStoredEmailsForAddress,
-  updateAddresses,
 } from '@/utils/storage/storage-keys.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import {
+  captureStorageSnapshotForLockedCaller,
+  type StorageSnapshot,
+} from '@/utils/storage/storage-snapshot.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 import { safeStorageSet } from '@/utils/storage/storageMonitor.js';
+import { markAddressMutation } from '@/utils/storage/undo-generation.js';
 import { toMs } from '@/utils/time/time.js';
 import { timeAgo } from '@/utils/time/time-format.js';
 import type {
@@ -97,25 +111,70 @@ function mailboxRefreshFailureKind(error: unknown): 'network' | 'provider' | 'un
   return 'unknown';
 }
 
-async function storeMailboxRefreshFailure(addressId: string, error: unknown): Promise<void> {
+type QuotaObservation = { remaining: number | undefined; observedAt: number };
+
+async function storeMailboxRefreshFailure(
+  addressId: string,
+  error: unknown,
+  quota?: QuotaObservation
+): Promise<void> {
   const kind = mailboxRefreshFailureKind(error);
   const errorKey = toResultErrorKey(error);
+  const status =
+    error instanceof BaseExtensionError && error.code === ErrorCode.PROVIDER_HTTP_ERROR
+      ? error.context?.status
+      : undefined;
+  const httpStatus =
+    typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599
+      ? status
+      : undefined;
   try {
     const previous = (await getRawAddresses()).find(
       (address) => address.id === addressId
     )?.mailboxRefreshFailure;
-    if (previous?.kind === kind && previous.errorKey === errorKey) return;
-    await updateAddresses((addresses) => {
-      let changed = false;
-      const updated = addresses.map((address) => {
-        if (address.id !== addressId) return address;
-        const previous = address.mailboxRefreshFailure;
-        if (previous?.kind === kind && previous.errorKey === errorKey) return address;
-        changed = true;
-        return { ...address, mailboxRefreshFailure: { kind, failedAt: Date.now(), errorKey } };
-      });
-      return changed ? updated : addresses;
+    if (kind !== 'provider' && previous?.kind === kind && previous.errorKey === errorKey) return;
+    await withAddressLock(async () => {
+      const rules = kind === 'provider' ? await loadAddressTagRules() : [];
+      const addresses = await getRawAddresses();
+      await commitAddressRuleChanges(
+        (apply) => {
+          const updated = addresses.map((address) => {
+            if (address.id !== addressId || address.accountStatus === 'deleted') return address;
+            const previous = address.mailboxRefreshFailure;
+            if (kind !== 'provider' && previous?.kind === kind && previous.errorKey === errorKey)
+              return address;
+            const now = Date.now();
+            const failed = {
+              ...address,
+              ...(quota
+                ? {
+                    providerQuota:
+                      quota.remaining === undefined
+                        ? undefined
+                        : { remaining: quota.remaining, observedAt: quota.observedAt },
+                  }
+                : {}),
+              ...(kind === 'provider'
+                ? {
+                    providerPollFailures: [...recentProviderFailures(address, now).slice(-99), now],
+                  }
+                : {}),
+              mailboxRefreshFailure: { kind, failedAt: now, errorKey, httpStatus },
+            };
+            return apply(failed, 'provider.pollFailed');
+          });
+          return {
+            value: undefined,
+            write: async (patch) => {
+              if (updated.some((address, index) => address !== addresses[index]))
+                await setAddresses(updated, patch);
+            },
+          };
+        },
+        rules.filter((rule) => rule.trigger === 'provider.pollFailed')
+      );
     });
+    if (quota?.remaining !== undefined) await notifyProviderQuota(addressId);
   } catch (storageError) {
     logWarn('Could not persist mailbox refresh failure state', {
       addressId,
@@ -124,22 +183,48 @@ async function storeMailboxRefreshFailure(addressId: string, error: unknown): Pr
   }
 }
 
-async function clearMailboxRefreshFailure(addressId: string): Promise<void> {
+async function clearMailboxRefreshFailure(
+  addressId: string,
+  quota: QuotaObservation | undefined,
+  facts: AddressEventFacts
+): Promise<void> {
   try {
-    const previous = (await getRawAddresses()).find(
-      (address) => address.id === addressId
-    )?.mailboxRefreshFailure;
-    if (!previous) return;
-    await updateAddresses((addresses) => {
-      let changed = false;
-      const updated = addresses.map((address) => {
-        if (address.id !== addressId || !address.mailboxRefreshFailure) return address;
-        const { mailboxRefreshFailure: _failure, ...rest } = address;
-        changed = true;
-        return rest;
-      });
-      return changed ? updated : addresses;
+    const previous = (await getRawAddresses()).find((address) => address.id === addressId);
+    const hasRules = (await loadAddressTagRules()).some(
+      (rule) => rule.trigger === 'poll.completed'
+    );
+    if (
+      !previous?.mailboxRefreshFailure &&
+      !previous?.providerPollBackoffUntil &&
+      !previous?.providerQuota &&
+      quota?.remaining === undefined &&
+      !hasRules
+    )
+      return;
+    await withAddressLock(async () => {
+      const rules = hasRules ? await loadAddressTagRules() : [];
+      const addresses = await getAddresses();
+      const index = addresses.findIndex((address) => address.id === addressId);
+      const address = addresses[index];
+      if (!address || address.accountStatus === 'deleted') return;
+      const refreshed: Address = {
+        ...address,
+        providerQuota:
+          quota?.remaining === undefined
+            ? undefined
+            : { remaining: quota.remaining, observedAt: quota.observedAt },
+        providerPollBackoffUntil: undefined,
+        mailboxRefreshFailure: undefined,
+      };
+      await commitAddressRuleChanges(
+        (apply) => {
+          addresses[index] = apply(refreshed, 'poll.completed', undefined, facts);
+          return { value: undefined, write: (patch) => setAddresses(addresses, patch) };
+        },
+        rules.filter((rule) => rule.trigger === 'poll.completed')
+      );
     });
+    if (quota?.remaining !== undefined) await notifyProviderQuota(addressId);
   } catch (storageError) {
     logWarn('Could not clear mailbox refresh failure state', {
       addressId,
@@ -148,16 +233,29 @@ async function clearMailboxRefreshFailure(addressId: string): Promise<void> {
   }
 }
 
+async function notifyProviderQuota(addressId: string) {
+  try {
+    const { notifyLowProviderQuota } = await import('@/features/automation/quota-protection.js');
+    await notifyLowProviderQuota(addressId);
+  } catch (error) {
+    logWarn('Could not publish the provider quota alert', error);
+  }
+}
+
 export interface DeleteAddressResult {
   success: boolean;
   /** Id of the inbox this outcome refers to (batch deletes). */
   addressId?: string;
   error?: string;
+  undoRevision?: string;
+  undoSnapshot?: StorageSnapshot;
 }
 
 export interface DeleteAddressesResult {
   /** Per-address outcomes, one per requested id, in request order. */
   results: DeleteAddressResult[];
+  undoRevision?: string;
+  undoSnapshot?: StorageSnapshot;
 }
 
 export interface AddressLifecycleResult {
@@ -207,20 +305,52 @@ function isRetentionExpired(
  * @throws ApiError for other API-related errors
  */
 let createAddressQueue: Promise<unknown> = Promise.resolve();
+type AddressCreationContext = { website?: string; identityId?: string };
 
 export function createAddress(
   provider?: MailProvider,
   instanceId?: string,
   emailUser?: string,
   rejectedDomains: readonly string[] = [],
-  preparation?: { cancelled: () => boolean }
+  preparation?: { cancelled: () => boolean },
+  operationKey?: string,
+  context?: AddressCreationContext
 ): Promise<Address> {
+  // Drafts use isolated provider sessions and do not write to the address catalog.
+  if (preparation) {
+    if (preparation.cancelled())
+      return Promise.reject(new Error('Onboarding preparation cancelled'));
+    return _createAddress(provider, instanceId, emailUser, rejectedDomains, true);
+  }
   return new Promise((resolve, reject) => {
     createAddressQueue = createAddressQueue
       .catch(() => {}) // Recover queue state if previous task rejected
-      .then(() => {
-        if (preparation?.cancelled()) throw new Error('Onboarding preparation cancelled');
-        return _createAddress(provider, instanceId, emailUser, rejectedDomains, !!preparation);
+      .then(async () => {
+        if (operationKey) {
+          const {
+            claimAutomatedAddressCreation,
+            getAddressCreationReceipt,
+            matchesAddressCreation,
+          } = await import('@/features/automation/address-creation-receipts.js');
+          if (!(await claimAutomatedAddressCreation(operationKey))) {
+            const receipt = await getAddressCreationReceipt(operationKey);
+            const target = receipt?.target;
+            const existing =
+              target &&
+              (await getAddresses()).find((entry) => matchesAddressCreation(entry, target));
+            if (existing) return existing;
+            throw new Error('automation-address-creation-interrupted');
+          }
+        }
+        return _createAddress(
+          provider,
+          instanceId,
+          emailUser,
+          rejectedDomains,
+          false,
+          operationKey,
+          context
+        );
       })
       .then(resolve, reject);
   });
@@ -228,6 +358,32 @@ export function createAddress(
 
 function addressLocalPart(address: string): string {
   return (address.split('@')[0] || '').toLowerCase();
+}
+
+/** Keep calibration from successful prepared inboxes even if they are discarded. */
+async function recordCreationLatency(
+  provider: string,
+  instanceUrl: string | undefined,
+  elapsed: number
+): Promise<number> {
+  try {
+    return await withLock('provider_creation_latency_lock', async () => {
+      const stored = await browser.storage.local.get('providerCreationLatency');
+      const samples = (stored.providerCreationLatency ?? {}) as Record<string, number>;
+      const key = JSON.stringify([provider, instanceUrl?.replace(/\/+$/, '') ?? '']);
+      const average = smoothProviderLatencyMs(samples[key], elapsed);
+      const others = Object.entries(samples)
+        .filter(([entry]) => entry !== key)
+        .slice(-127);
+      await writeWithRetry({
+        providerCreationLatency: Object.fromEntries([...others, [key, average]]),
+      });
+      return average;
+    });
+  } catch (error) {
+    logWarn('Could not record provider creation latency', error);
+    return elapsed;
+  }
 }
 
 /** Remove timestamp entries without racing concurrent polling side effects. */
@@ -308,7 +464,9 @@ async function _createAddress(
   instanceId?: string,
   emailUser?: string,
   rejectedDomains: readonly string[] = [],
-  prepareOnly = false
+  prepareOnly = false,
+  operationKey?: string,
+  context?: AddressCreationContext
 ): Promise<Address> {
   const selectedProvider = await getSelectedProvider();
   if (!selectedProvider) throw new ProviderUnsupportedError('No provider selected');
@@ -391,6 +549,7 @@ async function _createAddress(
           createdResult = await service.executeOperation('createInbox', {
             instanceUrl: instance.apiUrl,
             forceNewSession: true,
+            ...(operationKey ? { singleAttempt: true } : {}),
           });
           instanceUrl = instance.apiUrl;
           created = true;
@@ -422,6 +581,7 @@ async function _createAddress(
           }
           break;
         } catch (err: unknown) {
+          if (operationKey) throw err;
           failures += 1;
           lastError = err;
           const msg = err instanceof Error ? err.message : String(err);
@@ -444,6 +604,7 @@ async function _createAddress(
       result = await service.executeOperation('createInbox', {
         instanceUrl,
         forceNewSession: true,
+        ...(operationKey ? { singleAttempt: true } : {}),
       });
     }
 
@@ -513,6 +674,11 @@ async function _createAddress(
       sidToken: token as string,
       provider: activeProvider,
       createdAt: timing.createdAt,
+      creationLatencyMs: await recordCreationLatency(
+        activeProvider,
+        instanceUrl,
+        Math.max(1, Date.now() - createStarted)
+      ),
       expiresAt: timing.expiresAt,
       expiryNotified: false,
       expiringSoonNotified: false,
@@ -532,7 +698,7 @@ async function _createAddress(
       });
       return record;
     }
-    await adoptPreparedAddress(record, createStarted);
+    await adoptPreparedAddress(record, createStarted, operationKey, context);
     return record;
   } catch (error: unknown) {
     if (error instanceof AddressSessionConflictError || error instanceof BaseExtensionError)
@@ -559,7 +725,9 @@ async function _createAddress(
 /** Commit a freshly created or prepared inbox through the same locked path. */
 export async function adoptPreparedAddress(
   record: Address,
-  createStarted = Date.now()
+  createStarted = Date.now(),
+  operationKey?: string,
+  context?: AddressCreationContext
 ): Promise<void> {
   const activeProvider = record.provider;
   await withAddressLock(async () => {
@@ -575,6 +743,8 @@ export async function adoptPreparedAddress(
       // Final guard: block any same local-part or exact address already stored
       // (covers random API reuse and post-setEmailUser collisions)
       throwIfDuplicateUsername(addresses, addressLocalPart(record.address), record.address);
+      if (operationKey && addresses.some(({ id }) => id === record.id))
+        throw new Error('automation-address-creation-conflict');
 
       // Provider reliability graph - successful create
       try {
@@ -584,13 +754,34 @@ export async function adoptPreparedAddress(
         /* ignore */
       }
 
-      addresses.push(record);
       // Resolve case-insensitively so a recreated (re-cased) address reuses the
       // old seen-IDs key instead of orphaning it under a second casing.
       seenEmailIds[resolveBagKey(seenEmailIds, record.address)] = [];
 
       await incrementAnalytic('accountsCreated');
-      await setAddresses(addresses);
+      const rules = (await loadAddressTagRules()).filter(
+        (rule) => !rule.trigger || rule.trigger === 'address.created'
+      );
+      record = await commitAddressRuleChanges((apply) => {
+        const created = apply(record, 'address.created', context?.website, {
+          identityId: context?.identityId,
+          addressCount:
+            addresses.filter((address) => address.accountStatus !== 'deleted').length + 1,
+        });
+        return {
+          value: created,
+          write: async (patch) => {
+            const commit = (receipt: Record<string, unknown>) =>
+              setAddresses([...addresses, created], { ...patch, ...receipt });
+            if (operationKey) {
+              const { commitAutomatedAddressCreation } = await import(
+                '@/features/automation/address-creation-receipts.js'
+              );
+              await commitAutomatedAddressCreation(operationKey, created, commit);
+            } else await commit({});
+          },
+        };
+      }, rules);
       // Always select the newly created mailbox (context menu + UI share this path)
       await safeStorageSet(browser, {
         seenEmailIds,
@@ -643,13 +834,16 @@ export async function adoptPreparedAddress(
  */
 export async function deleteAddresses(
   addressIds: string[],
-  preserveEmails: boolean = false
+  preserveEmails: boolean = false,
+  captureUndo = false
 ): Promise<DeleteAddressesResult> {
   const ids = [...new Set(addressIds.filter((id) => typeof id === 'string'))];
   if (ids.length === 0) return { results: [] };
 
   const results: DeleteAddressResult[] = [];
   const found: Array<{ id: string; record: Address }> = [];
+  let undoRevision: string | undefined;
+  let undoSnapshot: StorageSnapshot | undefined;
 
   await withAddressLock(async () => {
     try {
@@ -671,43 +865,28 @@ export async function deleteAddresses(
         return;
       }
 
-      // Call forget_me where the provider supports it - per inbox and isolated
-      // so one failing or HANGING call can't abort or block the remaining
-      // deletes. Bounded fan-out matters here because this section runs inside
-      // the address lock: parallelizing keeps lock time near one request for N
-      // inboxes instead of N wall-clock sequential requests.
       const forgetMeCalls = found
-        .map((entry) => ({
-          record: entry.record,
-          config: loadProviderConfig(entry.record.provider),
-        }))
+        .map(({ record }) => ({ record, config: loadProviderConfig(record.provider) }))
         .filter(({ config }) => config.operations?.forgetMe);
-      await runWithConcurrency(forgetMeCalls, FORGET_ME_CONCURRENCY, async ({ record, config }) => {
-        try {
-          const service = new EmailService(config, browser);
-          await service.executeOperation('forgetMe', {
-            auth: { token: record.sidToken as string },
-            variables: { email_addr: record.address },
-          });
-        } catch (error: unknown) {
-          const errorMessage = error instanceof Error ? error.message : String(error);
-          logError(
-            'Error during forget_me:',
-            { addressId: record.id, address: record.address, error: errorMessage },
-            error instanceof Error ? error : new Error(errorMessage)
-          );
-          // Continue with deletion even if forget_me fails
-        }
-      });
-
       const deletedIds = new Set(found.map((f) => f.id));
       const updatedAddresses = addresses.filter((i: Address) => !deletedIds.has(i.id));
+      // Publish before the first destructive write and while the address lock
+      // is held, so a waiting undo cannot validate the preceding generation.
+      undoRevision = await markAddressMutation(browser.storage.local);
 
       if (preserveEmails) {
         // Side tables and mailbox maps are one read-modify-write transaction:
         // acquire the email lock before taking any snapshots so a concurrent
         // poll cannot add seen IDs after this delete's stale read.
         await withLock('emails_storage_lock', async () => {
+          // Preserve-mode archiving leaves read-state keys in place, so the
+          // snapshot carries none and does not read the account-wide map.
+          if (captureUndo)
+            undoSnapshot = await captureStorageSnapshotForLockedCaller(
+              browser,
+              found.map(({ record }) => record),
+              { readEmails: null }
+            );
           const { seenEmailIds = {} } = (await browser.storage.local.get(['seenEmailIds'])) as {
             seenEmailIds?: Record<string, string[]>;
           };
@@ -732,76 +911,132 @@ export async function deleteAddresses(
         // Acquire the email storage lock BEFORE reading maps or side tables so
         // a concurrent storeNewMessages cannot land a new message between the
         // read and the delete's full-map writes.
-        await withLock('emails_storage_lock', async () => {
-          const {
-            seenEmailIds = {},
-            readEmails = {},
-            starredEmails = [],
-            emailLabels = {},
-          } = (await browser.storage.local.get([
-            'seenEmailIds',
-            'readEmails',
-            'starredEmails',
-            'emailLabels',
-          ])) as {
-            seenEmailIds?: Record<string, string[]>;
-            readEmails?: Record<string, boolean>;
-            starredEmails?: string[];
-            emailLabels?: Record<string, string[]>;
-          };
-          for (const { record } of found) {
-            delete seenEmailIds[resolveBagKey(seenEmailIds, record.address)];
-          }
+        await withMailPurgeReviews((reviewPatch) =>
+          withLock('email_labels_lock', () =>
+            withLock('emails_storage_lock', async () => {
+              const {
+                seenEmailIds = {},
+                readEmails = {},
+                starredEmails = [],
+                emailLabels = {},
+              } = (await browser.storage.local.get([
+                'seenEmailIds',
+                'readEmails',
+                'starredEmails',
+                'emailLabels',
+              ])) as {
+                seenEmailIds?: Record<string, string[]>;
+                readEmails?: Record<string, boolean>;
+                starredEmails?: string[];
+                emailLabels?: Record<string, string[]>;
+              };
+              // Reuse the map the delete just read: the snapshot needs only the
+              // deleted inboxes' read-state entries, not a second whole-account
+              // read.
+              if (captureUndo)
+                undoSnapshot = await captureStorageSnapshotForLockedCaller(
+                  browser,
+                  found.map(({ record }) => record),
+                  { readEmails }
+                );
+              for (const { record } of found) {
+                delete seenEmailIds[resolveBagKey(seenEmailIds, record.address)];
+              }
 
-          const { storedEmails = {}, archivedEmails = {} } = await getEmailMaps();
-          for (const { record } of found) {
-            const storedKey = resolveBagKey(storedEmails, record.address);
-            const archivedKey = resolveBagKey(archivedEmails, record.address);
-            const addressEmails = [
-              ...(storedEmails[storedKey] || []),
-              ...(archivedEmails[archivedKey] || []),
-            ];
-            for (const email of addressEmails) {
-              // Legacy stars use bare IDs, while current stars are scoped to
-              // the originating mailbox. Prune both forms on permanent delete.
-              deletedEmailIds.add(email.id);
-              const scopedStarKey = starKeyForEmail(email, record.address);
-              if (scopedStarKey) deletedEmailIds.add(scopedStarKey);
-              delete emailLabels[emailLabelKey(email.id, email.original_inbox || record.address)];
-            }
+              const { storedEmails = {}, archivedEmails = {} } = await getEmailMaps();
+              const purged: { address: string; emails: Email[]; deletedAddress: boolean }[] = [];
+              for (const { record } of found) {
+                const storedKey = resolveBagKey(storedEmails, record.address);
+                const archivedKey = resolveBagKey(archivedEmails, record.address);
+                const addressEmails = [
+                  ...(storedEmails[storedKey] || []),
+                  ...(archivedEmails[archivedKey] || []),
+                ];
+                purged.push({
+                  address: record.address,
+                  emails: addressEmails,
+                  deletedAddress: true,
+                });
+                for (const email of addressEmails) {
+                  // Legacy stars use bare IDs, while current stars are scoped to
+                  // the originating mailbox. Prune both forms on permanent delete.
+                  deletedEmailIds.add(email.id);
+                  const scopedStarKey = starKeyForEmail(email, record.address);
+                  if (scopedStarKey) deletedEmailIds.add(scopedStarKey);
+                  delete emailLabels[
+                    emailLabelKey(email.id, email.original_inbox || record.address)
+                  ];
+                }
 
-            // Update latestOtp if it was from this deleted inbox address.
-            // Called against the pre-deletion maps - the same semantics as N
-            // sequential single deletes, minus the redundant re-reads.
-            await updateLatestOtpAfterDeletion(record.address, storedEmails);
+                // Update latestOtp if it was from this deleted inbox address.
+                // Called against the pre-deletion maps - the same semantics as N
+                // sequential single deletes, minus the redundant re-reads.
+                await updateLatestOtpAfterDeletion(record.address, storedEmails);
 
-            delete storedEmails[storedKey];
-            delete archivedEmails[archivedKey];
+                delete storedEmails[storedKey];
+                delete archivedEmails[archivedKey];
 
-            for (const email of addressEmails) {
-              const origAddr = email.original_inbox || record.address;
-              delete readEmails[`${origAddr}_${email.id}`];
-              delete readEmails[`${record.address}_${email.id}`];
-              delete readEmails[email.id];
-            }
-          }
+                for (const email of addressEmails) {
+                  const origAddr = email.original_inbox || record.address;
+                  delete readEmails[`${origAddr}_${email.id}`];
+                  delete readEmails[`${record.address}_${email.id}`];
+                  delete readEmails[email.id];
+                }
+              }
 
-          await setAddresses(updatedAddresses);
-          await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
-          await removeLastMessageTimestamps(found.map(({ id }) => id));
-          // A permanent delete must remove each address ID explicitly so its
-          // current per-address bag cannot remain reachable from the index.
-          for (const { id } of found) {
-            await removeEmailStorageForAddress(id);
-          }
-          await safeStorageSet(browser, {
-            seenEmailIds,
-            readEmails,
-            emailLabels,
-            starredEmails: starredEmails.filter((emailId) => !deletedEmailIds.has(emailId)),
-          });
-        });
+              const automationPatch = reviewPatch(purged);
+              const sideTables = {
+                seenEmailIds,
+                readEmails,
+                emailLabels,
+                emailLabelsRevision: crypto.randomUUID(),
+                ...(await labelExpiryPatch(emailLabels)),
+                starredEmails: starredEmails.filter((emailId) => !deletedEmailIds.has(emailId)),
+              };
+              const automated = Object.keys(automationPatch).length > 0;
+              if (automated) {
+                const retained = (await getRawAddresses()).filter(
+                  (item) => !deletedIds.has(item.id)
+                );
+                await setLogicalEmailMapsUnlockedForLockedCaller(
+                  storedEmails,
+                  archivedEmails,
+                  { addresses: retained },
+                  { ...sideTables, ...automationPatch }
+                );
+              } else {
+                await setAddresses(updatedAddresses);
+                await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
+              }
+              await removeLastMessageTimestamps(found.map(({ id }) => id));
+              // A permanent delete must remove each address ID explicitly so its
+              // current per-address bag cannot remain reachable from the index.
+              for (const { id } of found) {
+                await removeEmailStorageForAddress(id);
+              }
+              if (!automated) await safeStorageSet(browser, sideTables);
+            })
+          )
+        );
       }
+      // Local persistence and revision publication must succeed before the
+      // provider is asked to forget an inbox.
+      await runWithConcurrency(forgetMeCalls, FORGET_ME_CONCURRENCY, async ({ record, config }) => {
+        try {
+          const service = new EmailService(config, browser);
+          await service.executeOperation('forgetMe', {
+            auth: { token: record.sidToken as string },
+            variables: { email_addr: record.address },
+            singleAttempt: true,
+          });
+        } catch (error: unknown) {
+          logError(
+            'Error during forget_me:',
+            { addressId: record.id, address: record.address },
+            error instanceof Error ? error : new Error(String(error))
+          );
+        }
+      });
       // Burn the deleted inboxes out of the intelligence stores: a deleted
       // address must not keep steering site replay (`lastAddressId` switches
       // the ACTIVE inbox on the next fill) or carrying a lifecycle value
@@ -829,6 +1064,7 @@ export async function deleteAddresses(
         );
       }
     } catch (error: unknown) {
+      undoRevision = undefined;
       const errorMessage = error instanceof Error ? error.message : String(error);
       logError(
         'Error deleting inboxes:',
@@ -844,7 +1080,9 @@ export async function deleteAddresses(
     }
   });
 
-  return { results };
+  return undoRevision
+    ? { results, undoRevision, ...(undoSnapshot ? { undoSnapshot } : {}) }
+    : { results };
 }
 
 /**
@@ -855,10 +1093,18 @@ export async function deleteAddresses(
  */
 export async function deleteAddress(
   addressId: string,
-  preserveEmails: boolean = false
+  preserveEmails: boolean = false,
+  captureUndo = false
 ): Promise<DeleteAddressResult> {
-  const batch = await deleteAddresses([addressId], preserveEmails);
-  return batch.results[0] ?? { success: false, error: 'errors.addressNotFound' };
+  const batch = await deleteAddresses([addressId], preserveEmails, captureUndo);
+  const result = batch.results[0] ?? { success: false, error: 'errors.addressNotFound' };
+  return result.success && batch.undoRevision
+    ? {
+        ...result,
+        undoRevision: batch.undoRevision,
+        ...(batch.undoSnapshot ? { undoSnapshot: batch.undoSnapshot } : {}),
+      }
+    : result;
 }
 
 /**
@@ -919,23 +1165,37 @@ export async function archiveAddresses(addressIds: string[]): Promise<AddressLif
         if (addresses.some((i) => i.id === id)) foundIds.add(id);
       }
       if (foundIds.size > 0) {
-        const archivedAddresses = addresses.map((i) => {
-          const next = foundIds.has(i.id)
-            ? {
-                ...i,
-                accountStatus: 'archived' as const,
-                archiveReason: 'manual' as const,
-                archivedAt: Math.max(Date.now(), (i.archivedAt ?? 0) + 1),
-                autoExtend: false,
-                unarchiveAfterRenewal: undefined,
-              }
-            : { ...i };
-          // Keep the same persistence invariant as setAddresses(): status is a
-          // computed UI field, never part of the stored lifecycle record.
-          delete (next as Address & { status?: string }).status;
-          return next;
-        });
-        await archiveStoredEmailsAndCommitAddresses(archivedAddresses);
+        await markAddressMutation(browser.storage.local);
+        const rules = await loadAddressTagRules();
+        await commitAddressRuleChanges(
+          (apply) => {
+            const archived = addresses.map((i) => {
+              const next = foundIds.has(i.id)
+                ? {
+                    ...i,
+                    accountStatus: 'archived' as const,
+                    archiveReason: 'manual' as const,
+                    archivedAt: Math.max(Date.now(), (i.archivedAt ?? 0) + 1),
+                    autoExtend: false,
+                    unarchiveAfterRenewal: undefined,
+                  }
+                : { ...i };
+              // Keep the same persistence invariant as setAddresses(): status is a
+              // computed UI field, never part of the stored lifecycle record.
+              delete (next as Address & { status?: string }).status;
+              return foundIds.has(i.id) &&
+                i.accountStatus !== 'archived' &&
+                i.accountStatus !== 'deleted'
+                ? apply(next, 'address.archived')
+                : next;
+            });
+            return {
+              value: undefined,
+              write: (patch) => archiveStoredEmailsAndCommitAddresses(archived, patch),
+            };
+          },
+          rules.filter((rule) => rule.trigger === 'address.archived')
+        );
       }
       results.push(...assembleLifecycleResults(ids, foundIds, notFound));
     } catch (error: unknown) {
@@ -981,19 +1241,26 @@ export async function unarchiveAddresses(
         if (addresses.some((i) => i.id === id)) foundIds.add(id);
       }
       if (foundIds.size > 0) {
+        await markAddressMutation(browser.storage.local);
         for (const id of foundIds) {
           const record = addresses.find((i) => i.id === id);
           if (record) await restoreArchivedEmailsToStored(record.address);
         }
-        await setAddresses(
-          addresses.map((i) => {
-            if (!foundIds.has(i.id)) return i;
-            const address = { ...i };
-            delete address.archiveReason;
-            delete address.archivedAt;
-            delete address.unarchiveAfterRenewal;
-            return { ...address, accountStatus: 'active' as const };
-          })
+        const rules = await loadAddressTagRules();
+        await commitAddressRuleChanges(
+          (apply) => {
+            const restored = addresses.map((i) => {
+              if (!foundIds.has(i.id)) return i;
+              const address = { ...i };
+              delete address.archiveReason;
+              delete address.archivedAt;
+              delete address.unarchiveAfterRenewal;
+              const active = { ...address, accountStatus: 'active' as const };
+              return i.accountStatus === 'archived' ? apply(active, 'address.restored') : active;
+            });
+            return { value: undefined, write: (patch) => setAddresses(restored, patch) };
+          },
+          rules.filter((rule) => rule.trigger === 'address.restored')
         );
       }
       results.push(...assembleLifecycleResults(ids, foundIds, notFound));
@@ -1025,7 +1292,10 @@ export async function unarchiveAddresses(
  * and re-entering the lock around its network call. Non-renewable or tokenless
  * inboxes are per-id rejections, mirroring the single handler's messages.
  */
-export async function renewAddresses(addressIds: string[]): Promise<AddressLifecycleBatchResult> {
+export async function renewAddresses(
+  addressIds: string[],
+  options?: { preserveManualArchive?: boolean; onlyWhenAutoOff?: boolean }
+): Promise<AddressLifecycleBatchResult> {
   const ids = [...new Set(addressIds.filter((id): id is string => typeof id === 'string'))];
   if (ids.length === 0) return { results: [] };
 
@@ -1051,8 +1321,15 @@ export async function renewAddresses(addressIds: string[]): Promise<AddressLifec
         return;
       }
 
+      const rules = (await loadAddressTagRules()).filter(
+        (rule) => rule.trigger === 'address.renewed'
+      );
       const outcomeById = new Map<string, AddressLifecycleResult>();
       await runWithConcurrency(found, FORGET_ME_CONCURRENCY, async ({ id, record, config }) => {
+        if (options?.onlyWhenAutoOff && !canRenewFromNotification(record, config)) {
+          outcomeById.set(id, { addressId: id, success: false, error: 'errors.renewUnsupported' });
+          return;
+        }
         const renewalMethod = config.expiry?.renewalMethod;
         const supportsRenewal =
           config.expiry?.renewable === true || config.capabilities?.supportsRenew === true;
@@ -1084,6 +1361,7 @@ export async function renewAddresses(addressIds: string[]): Promise<AddressLifec
           const renewalResponse = await service.executeOperation(renewalMethod, {
             auth: { token },
             variables: { emailUser: currentUser },
+            ...(record.renewalOutcomeUnknown ? { singleAttempt: true } : {}),
             // Keep renewal on the instance that owns this mailbox.
             ...(record.instanceUrl ? { instanceUrl: record.instanceUrl } : {}),
           });
@@ -1100,7 +1378,11 @@ export async function renewAddresses(addressIds: string[]): Promise<AddressLifec
             });
             return;
           }
-          await restoreArchivedEmailsToStored(record.address);
+          const keepArchived =
+            options?.preserveManualArchive &&
+            record.accountStatus === 'archived' &&
+            record.archiveReason === 'manual';
+          if (!keepArchived) await restoreArchivedEmailsToStored(record.address);
 
           // No eager local_only marking - checkNewEmails' merge marks a
           // message local_only only when its ID is absent from the API response.
@@ -1129,15 +1411,22 @@ export async function renewAddresses(addressIds: string[]): Promise<AddressLifec
             expiringSoonNotified: false,
             expiredNotified: false,
             renewalCount: prevCount + 1,
-            renewalLatencyMs: measuredLatencyMs,
+            renewalLatencyMs: smoothProviderLatencyMs(
+              currentAddresses[addressIndex].renewalLatencyMs,
+              measuredLatencyMs
+            ),
             lastRenewalAt: Date.now(),
             renewalFailCount: 0,
             lastFailureAt: undefined,
             nextRetryAt: undefined,
-            accountStatus: 'active',
+            renewalInProgressAt: undefined,
+            renewalOutcomeUnknown: undefined,
+            accountStatus: keepArchived ? 'archived' : 'active',
           };
-          delete renewedAddress.archiveReason;
-          delete renewedAddress.archivedAt;
+          if (!keepArchived) {
+            delete renewedAddress.archiveReason;
+            delete renewedAddress.archivedAt;
+          }
           currentAddresses[addressIndex] = renewedAddress;
           outcomeById.set(id, { addressId: id, success: true, renewalCount: prevCount + 1 });
         } catch (error: unknown) {
@@ -1151,7 +1440,12 @@ export async function renewAddresses(addressIds: string[]): Promise<AddressLifec
         }
       });
 
-      await setAddresses(currentAddresses);
+      await commitAddressRuleChanges((apply) => {
+        const updated = currentAddresses.map((address) =>
+          outcomeById.get(address.id)?.success ? apply(address, 'address.renewed') : address
+        );
+        return { value: undefined, write: (patch) => setAddresses(updated, patch) };
+      }, rules);
       const foundIds = new Set(found.map((f) => f.id));
       results.push(...assembleLifecycleResults(ids, foundIds, notFound, outcomeById));
     } catch (error: unknown) {
@@ -1183,6 +1477,7 @@ export async function checkNewEmails(
   addressId: string,
   filters: EmailFilters = {}
 ): Promise<Email[]> {
+  let quota: QuotaObservation | undefined;
   try {
     const addresses: Address[] = await getAddresses();
     const record = addresses.find((i) => i.id === addressId);
@@ -1232,7 +1527,7 @@ export async function checkNewEmails(
       Date.now() - lastHardReset > CONSTANTS.FORCE_NEW_SESSIONS_AUTO_CLEAR_MS
     ) {
       isForceActive = false;
-      await browser.storage.local.remove('forceNewSessions').catch((error) =>
+      await removeWithRetry('forceNewSessions').catch((error) =>
         logWarn('Failed to clear expired force-new-session flag', {
           addressId,
           error: error instanceof Error ? error.message : String(error),
@@ -1248,10 +1543,20 @@ export async function checkNewEmails(
           service.executeOperation(operationName, {
             ...context,
             forceNewSession: isForceActive || context?.forceNewSession,
+            onQuotaRemaining:
+              operationName ===
+              (config.emailFetching?.listOperation ?? config.emailFetching?.operation)
+                ? (remaining) => {
+                    quota = { remaining, observedAt: Date.now() };
+                  }
+                : undefined,
           }),
         {} // Fetch all emails from the API, bypassing UI filters during fetch
       );
-      await clearMailboxRefreshFailure(addressId);
+      await clearMailboxRefreshFailure(addressId, quota, {
+        pollMessageCount: apiMessages.length,
+        pollDurationMs: Math.max(0, Date.now() - fetchStarted),
+      });
       try {
         const { recordProviderFetch } = await import('@/features/intelligence/provider-health.js');
         await recordProviderFetch(record.provider, true, Date.now() - fetchStarted);
@@ -1272,7 +1577,7 @@ export async function checkNewEmails(
         msg.toLowerCase().includes('network') ||
         !navigator.onLine;
       if (isNetworkError) {
-        await storeMailboxRefreshFailure(addressId, fetchError);
+        await storeMailboxRefreshFailure(addressId, fetchError, quota);
         const storedEmails = await getStoredEmails(record.address);
         return filterMessages(storedEmails, filters);
       }
@@ -1291,6 +1596,14 @@ export async function checkNewEmails(
     } catch {
       /* non-critical */
     }
+    // Read mail and its durable processed IDs together: concurrent ingestion
+    // must not make a newly arrived message look like a retired/evicted one.
+    const [localSnapshot, seenSnapshot] = await withLock('emails_storage_lock', () =>
+      Promise.all([getStoredEmailsForAddress(record.id, record.address), getSeenEmailIds()])
+    );
+    storedEmails = localSnapshot;
+    const processedIds = new Set(seenSnapshot[resolveBagKey(seenSnapshot, record.address)] || []);
+    const storedById = new Map(storedEmails.map((email) => [String(email.id), email]));
     const mergedMessages = new Map<string, Email>();
 
     // Collect API email IDs for comparison
@@ -1329,7 +1642,13 @@ export async function checkNewEmails(
     // independent retention has NOT expired (Model 2 - Guerrilla's
     // messageRetentionDuration). If the retention window has passed, keep it
     // marked local_only (Saved Offline) even though the server still returns it.
-    for (const email of apiMessages) {
+    for (const incoming of apiMessages) {
+      const email = mergeProviderMessage(
+        incoming,
+        storedById.get(String(incoming.id)),
+        processedIds.has(String(incoming.id))
+      );
+      if (!email) continue;
       const retentionExpired = isRetentionExpired(email, config);
       mergedMessages.set(`${record.address}_${email.id}`, {
         ...email,
@@ -1382,7 +1701,7 @@ export async function checkNewEmails(
 
     return filterMessages(allMessages, filters);
   } catch (error: unknown) {
-    await storeMailboxRefreshFailure(addressId, error);
+    await storeMailboxRefreshFailure(addressId, error, quota);
     // Anything the fetch/parse layer already classified keeps its code: a 503, a
     // provider rejection, a blocked redirect and an unreachable network each map
     // to their own stable key, and re-wrapping them into one generic API error
@@ -1466,7 +1785,7 @@ async function updateLatestOtpAfterDeletion(
           }
           return null;
         } else {
-          await browser.storage.local.remove('latestOtp');
+          await removeWithRetry('latestOtp');
           return null;
         }
       }

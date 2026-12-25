@@ -42,19 +42,28 @@ export async function updateAddressTag(
 
 /** Replace full multi-tag list on an address */
 export async function updateAddressTags(
-  accountId: string,
+  accountId: string | readonly string[],
   tags: Array<{ name: string; color: string }>,
   ext: typeof browser,
   setters: TagSetters
 ): Promise<boolean> {
   try {
-    const response = await ext.runtime.sendMessage({
-      type: 'updateAddressTag',
-      addressId: accountId,
-      tags,
-      tag: tags[0]?.name || '',
-      color: tags[0]?.color,
-    });
+    const response =
+      typeof accountId === 'string'
+        ? await ext.runtime.sendMessage({
+            type: 'updateAddressTag',
+            addressId: accountId,
+            tags,
+            tag: tags[0]?.name || '',
+            color: tags[0]?.color,
+          })
+        : await ext.runtime.sendMessage({
+            type: 'updateAddressesTag',
+            addressIds: [...accountId],
+            tags,
+            tag: tags[0]?.name || '',
+            color: tags[0]?.color,
+          });
     if (response && (response as { success: boolean }).success) {
       await setters.onReloadAddresses();
       return true;

@@ -1,0 +1,30 @@
+{
+  "detail": "不必再手动输入邮箱、验证码和密码。生成一次性临时邮箱地址，即时接收验证码，让 1Click 在浏览器中自动填写注册和登录表单。真实邮箱始终保持私密；地址在用完即弃。适用于 GitHub、Linear、购物结账、试用注册，以及任何你不想透露主邮箱的场合。",
+  "screenshots": [
+    {
+      "name": "mailbox-overview",
+      "file": "mailbox-overview-light.png",
+      "caption": "临时收件箱即时开启 - 验证码实时送达"
+    },
+    {
+      "name": "autofill",
+      "file": "autofill-light.png",
+      "caption": "一键自动填写任意网站上的邮箱、验证码和密码栏"
+    },
+    {
+      "name": "organize",
+      "file": "organize-light.png",
+      "caption": "标签与过滤器按服务整理一次性地址"
+    },
+    {
+      "name": "settings-data",
+      "file": "settings-data-light.png",
+      "caption": "地址与设置一站式备份与恢复"
+    },
+    {
+      "name": "mailbox-detail",
+      "file": "mailbox-detail-light.png",
+      "caption": "阅读会话，轻点一下即可复制验证码"
+    }
+  ]
+}

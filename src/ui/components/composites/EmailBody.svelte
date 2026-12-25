@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount, tick } from 'svelte';
+import { t } from 'svelte-i18n';
 import { applyPersistedBodyZoom } from '@/utils/email/email-body-zoom.js';
 import { PORTAL_Z } from '@/utils/ui/portal-layers.js';
 
@@ -48,21 +49,30 @@ import { PORTAL_Z } from '@/utils/ui/portal-layers.js';
 interface Props {
   /** Sanitized HTML to render (must NOT be passed raw/unsanitized input). */
   html?: string;
+  pending?: boolean;
+  onRendered?: () => void;
 }
 
-let { html = '' }: Props = $props();
+let { html = '', pending = false, onRendered }: Props = $props();
 
 let host: HTMLDivElement | null = $state(null);
 let shadow: ShadowRoot | null = null;
 let styleEl: HTMLStyleElement | null = null;
 let lastHtml: string | null = null;
+let lastEmptyLabel: string | null = null;
 let shadowListenersAttached = false;
+let tableObserver: ResizeObserver | null = null;
+let currentTableLabel = '';
+let currentLeftLabel = '';
+let currentRightLabel = '';
 
 /** Email-body typography - lives INSIDE the shadow root so it can never
  * affect (or be affected by) the rest of the app. */
 const EMAIL_BODY_CSS = `
 :host {
   display: block;
+  min-width: 0;
+  max-width: 100%;
   line-height: 1.55;
   word-break: break-word;
   overflow-wrap: anywhere;
@@ -90,6 +100,16 @@ img {
   box-shadow: 0 1px 3px color-mix(in srgb, var(--md-shadow) 8%, transparent);
 }
 table { max-width: 100%; border-collapse: collapse; }
+/* Centre a sender's fixed-width layout without changing its text alignment.
+   Auto margins become zero when the table overflows, keeping its start reachable. */
+.email-table-scroll > table { margin-inline: auto; }
+.email-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.email-table-scroll:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+.email-table-container { max-width: 100%; min-width: 0; }
+.email-table-controls { display: flex; align-items: center; justify-content: flex-end; gap: 0.375rem; margin-block: 0.25rem 0.5rem; }
+.email-table-controls[hidden] { display: none; }
+.email-table-controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; min-height: 2.25rem; border: 1px solid var(--md-outline-variant); border-radius: 0.5rem; background: var(--md-surface-container); color: var(--md-on-surface); cursor: pointer; font-size: 1rem; }
+.email-table-controls button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 td, th { word-break: normal; }
 a {
   color: var(--md-primary);
@@ -319,18 +339,68 @@ function attachShadowTooltipListeners(): void {
   shadow.addEventListener('click', () => hideTooltip());
 }
 
-async function syncShadow(next: string): Promise<void> {
+/** Build one table's scroll controls the first time it overflows. */
+function ensureTableControls(scroller: HTMLElement): HTMLElement | null {
+  const container = scroller.parentElement;
+  if (!container) return null;
+  const existing = container.querySelector<HTMLElement>('.email-table-controls');
+  if (existing) return existing;
+  const controls = document.createElement('div');
+  controls.className = 'email-table-controls';
+  controls.dir = 'ltr';
+  for (const direction of ['left', 'right'] as const) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.emailTableDirection = direction;
+    const label = direction === 'left' ? currentLeftLabel : currentRightLabel;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.textContent = direction === 'left' ? '←' : '→';
+    button.addEventListener('click', () => {
+      const amount = Math.max(120, scroller.clientWidth * 0.75);
+      scroller.scrollBy({ left: direction === 'left' ? -amount : amount, behavior: 'auto' });
+    });
+    controls.appendChild(button);
+  }
+  container.append(controls);
+  return controls;
+}
+
+async function syncShadow(
+  next: string,
+  tableLabel: string,
+  leftLabel: string,
+  rightLabel: string,
+  emptyLabel: string
+): Promise<void> {
   if (!host || typeof document === 'undefined') return;
   await tick();
   if (!host) return;
+  currentTableLabel = tableLabel;
+  currentLeftLabel = leftLabel;
+  currentRightLabel = rightLabel;
   if (!shadow) {
     shadow = host.attachShadow({ mode: 'open' });
     styleEl = document.createElement('style');
     styleEl.textContent = EMAIL_BODY_CSS;
     shadow.appendChild(styleEl);
   }
-  if (next === lastHtml) return;
+  if (next === lastHtml && emptyLabel === lastEmptyLabel) {
+    for (const scroller of shadow.querySelectorAll('[data-email-table-scroll][role="region"]')) {
+      scroller.setAttribute('aria-label', tableLabel);
+    }
+    for (const button of shadow.querySelectorAll<HTMLButtonElement>(
+      '[data-email-table-direction]'
+    )) {
+      const label = button.dataset.emailTableDirection === 'left' ? leftLabel : rightLabel;
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    }
+    return;
+  }
   lastHtml = next;
+  lastEmptyLabel = emptyLabel;
+  tableObserver?.disconnect();
   // Keep the injected <style> as the first node; replace everything after it.
   let child = shadow.firstChild;
   while (child) {
@@ -338,14 +408,67 @@ async function syncShadow(next: string): Promise<void> {
     if (child !== styleEl) shadow.removeChild(child);
     child = sibling;
   }
-  if (next) {
-    const frag = document.createRange().createContextualFragment(next);
+  const frag = document.createRange().createContextualFragment(next);
+  const text = frag.cloneNode(true) as DocumentFragment;
+  text.querySelectorAll('style, template, [hidden]').forEach((node) => {
+    node.remove();
+  });
+  const hasContent =
+    !!text.textContent?.replace(/[\u200B-\u200D\uFEFF]/g, '').trim() ||
+    !!text.querySelector('img, svg, audio, video, iframe, object, embed, input, select, textarea');
+  if (hasContent) {
     // Native browser title tooltips would double up with our custom hover
     // preview - drop them so only the app-styled tooltip shows.
     frag.querySelectorAll('a[title]').forEach((a) => {
       a.removeAttribute('title');
     });
+    // Keep table semantics and sender layout while containing wide receipts.
+    // Nested tables share the outer scroller rather than adding focus stops.
+    for (const table of frag.querySelectorAll('table')) {
+      if (table.parentElement?.closest('table')) continue;
+      const container = document.createElement('div');
+      container.className = 'email-table-container';
+      const scroller = document.createElement('div');
+      scroller.className = 'email-table-scroll';
+      scroller.dataset.emailTableScroll = '';
+      table.replaceWith(container);
+      container.append(scroller);
+      scroller.appendChild(table);
+    }
     shadow.appendChild(frag);
+  } else if (emptyLabel) {
+    const notice = document.createElement('p');
+    notice.style.color = 'var(--md-on-surface-variant)';
+    notice.textContent = emptyLabel;
+    shadow.appendChild(notice);
+  }
+  const updateTables = () => {
+    for (const scroller of shadow?.querySelectorAll<HTMLElement>('[data-email-table-scroll]') ||
+      []) {
+      const overflowing = scroller.scrollWidth > scroller.clientWidth + 1;
+      // Controls are built only when a table actually overflows. Most messages
+      // carry tables that fit, and creating two buttons + listeners per table
+      // up front made every HTML body pay for controls it would never show.
+      const controls = overflowing
+        ? ensureTableControls(scroller)
+        : scroller.parentElement?.querySelector<HTMLElement>('.email-table-controls');
+      if (controls) controls.hidden = !overflowing;
+      if (overflowing) {
+        scroller.tabIndex = 0;
+        scroller.setAttribute('role', 'region');
+        scroller.setAttribute('aria-label', currentTableLabel);
+      } else {
+        scroller.removeAttribute('tabindex');
+        scroller.removeAttribute('role');
+        scroller.removeAttribute('aria-label');
+      }
+    }
+  };
+  updateTables();
+  if (typeof ResizeObserver !== 'undefined') {
+    tableObserver ??= new ResizeObserver(updateTables);
+    for (const node of shadow.querySelectorAll('[data-email-table-scroll], table'))
+      tableObserver.observe(node);
   }
   // The body was just replaced - if the visible tooltip was anchored to a link
   // that no longer exists, drop it (a detached element measures as 0×0).
@@ -355,12 +478,19 @@ async function syncShadow(next: string): Promise<void> {
   // blocked by AppLayout; host-level zoom/attrs survive content swaps, and this
   // call skips hosts the user already scaled by hand).
   await applyPersistedBodyZoom(host);
+  if (next || emptyLabel) onRendered?.();
 }
 
 // Reading `html` here registers the reactive dependency; the DOM sync is async.
 $effect(() => {
   const next = html || '';
-  void syncShadow(next);
+  void syncShadow(
+    next,
+    $t('emailRendering.scrollTable'),
+    $t('emailRendering.scrollTableLeft'),
+    $t('emailRendering.scrollTableRight'),
+    pending ? '' : $t('emailRendering.emptyMessageBody')
+  );
 });
 
 // Hiding on scroll/resize/blur: any scroll (nested containers included) moves
@@ -373,6 +503,7 @@ onMount(() => {
   window.addEventListener('resize', hide, { passive: true });
   window.addEventListener('blur', hide);
   return () => {
+    tableObserver?.disconnect();
     tooltipInstanceCount -= 1;
     // This body's anchors are gone - drop any preview (or pending preview
     // timer) anchored to one of them. currentAnchor is set synchronously in

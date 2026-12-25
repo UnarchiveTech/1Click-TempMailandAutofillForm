@@ -23,6 +23,7 @@ const sessionStore: Record<string, unknown> = {};
 const fakeBrowser = {
   runtime: { id: 'test-ext', sendMessage: async () => ({ success: false }) },
   storage: {
+    onChanged: { addListener() {}, removeListener() {} },
     local: {
       get: async (keys?: string | string[] | null) => {
         if (keys === null || keys === undefined) return { ...storage };

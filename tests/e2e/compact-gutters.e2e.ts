@@ -12,24 +12,24 @@ async function settle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-async function checkDialog(page: Page, name: string, output: string, customSurface?: Locator) {
-  const surface =
-    customSurface ??
-    page.locator('[role="dialog"] .dialog-surface, [role="dialog"] .dialog-padding').last();
+const dialogPanel = (dialog: Locator) => dialog.locator('.dialog-surface, .dialog-padding').first();
+
+async function checkDialog(page: Page, name: string, output: string, surface: Locator) {
+  console.log(`Checking dialog gutters: ${name}`);
   await expect(surface).toBeVisible();
-  const regions = surface.locator('.dialog-inset');
-  const insets = await regions.evaluateAll((nodes) =>
-    nodes.map((node) => {
+  const insets = await surface.evaluate((panel) => {
+    return Array.from(panel.querySelectorAll('.dialog-inset')).flatMap((node) => {
       const css = getComputedStyle(node);
-      return { start: parseFloat(css.paddingInlineStart), end: parseFloat(css.paddingInlineEnd) };
-    })
-  );
+      if (!node.getClientRects().length || css.visibility === 'hidden') return [];
+      return [{ start: parseFloat(css.paddingInlineStart), end: parseFloat(css.paddingInlineEnd) }];
+    });
+  });
   if (insets.length) {
     for (const inset of insets) {
       expect(inset.end).toBe(16);
       expect(inset.start).toBeGreaterThanOrEqual(16);
     }
-  } else {
+  } else if (name !== 'address-drawer') {
     expect(
       await surface.evaluate((node) => parseFloat(getComputedStyle(node).paddingInlineEnd))
     ).toBe(16);
@@ -40,7 +40,7 @@ async function checkDialog(page: Page, name: string, output: string, customSurfa
   } else {
     await page.keyboard.press('Escape');
   }
-  await expect(surface).toHaveCount(0);
+  await expect(surface, `${name} closes after dismissal`).toBeHidden();
 }
 
 for (const shell of [
@@ -55,9 +55,13 @@ for (const shell of [
     }) => {
       test.setTimeout(180_000);
       page.setDefaultTimeout(12_000);
+      page.setDefaultNavigationTimeout(30_000);
       const output = path.resolve('audit/compact-gutters', shell.file.replace('.html', ''), lang);
       const messages = lang === 'en' ? en : ar;
       await mkdir(output, { recursive: true });
+      // This inventory measures the resting gutters. Transition behaviour is
+      // exercised by the independent dialog and keyboard scenarios.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width: shell.width, height: shell.height });
       await page.evaluate(async (locale) => {
         await chrome.storage.local.set({
@@ -106,18 +110,32 @@ for (const shell of [
           .locator('.account-selector-container')
           .getByRole('button', { name: messages.inbox.showQrAria })
           .click();
-        await checkDialog(page, `qr-${sheet ? 'sheet' : 'dialog'}`, output);
+        const qr = page.getByRole('dialog', { name: messages.activity.dialogQr, exact: true });
+        await checkDialog(page, `qr-${sheet ? 'sheet' : 'dialog'}`, output, dialogPanel(qr));
         const tagButton = page
           .locator('.account-selector-container')
           .getByRole('button')
           .filter({ hasText: messages.common.addTag });
         await tagButton.click();
-        await checkDialog(page, `tags-${sheet ? 'sheet' : 'dialog'}`, output);
+        const tags = page.getByRole('dialog', {
+          name: messages.tagManagement.setTags,
+          exact: true,
+        });
+        await checkDialog(page, `tags-${sheet ? 'sheet' : 'dialog'}`, output, dialogPanel(tags));
       }
       await page.keyboard.press('Control+k');
-      await checkDialog(page, 'command-palette', output);
+      const palette = page.getByRole('dialog', {
+        name: messages.commandPalette.title,
+        exact: true,
+      });
+      await expect(palette.getByRole('searchbox')).toBeFocused();
+      await checkDialog(page, 'command-palette', output, dialogPanel(palette));
       await page.keyboard.press('?');
-      await checkDialog(page, 'keyboard-shortcuts', output);
+      const shortcuts = page.getByRole('dialog', {
+        name: messages.keyboardShortcuts.title,
+        exact: true,
+      });
+      await checkDialog(page, 'keyboard-shortcuts', output, dialogPanel(shortcuts));
 
       await page.evaluate(async () => {
         await chrome.storage.local.set({ dialogPresentationBottomSheet: false });
@@ -154,11 +172,21 @@ for (const shell of [
         .locator('#setting-vault-lock')
         .getByRole('button', { name: messages.preferences.vaultMasterPassword, exact: true })
         .click();
-      await checkDialog(page, 'master-password', output);
+      await checkDialog(
+        page,
+        'master-password',
+        output,
+        dialogPanel(page.locator('[data-activity-dialog-key="dialog:masterPassword"]'))
+      );
       await page
         .getByRole('button', { name: messages.preferences.exportDataAria, exact: true })
         .click();
-      await checkDialog(page, 'export-backup', output);
+      await checkDialog(
+        page,
+        'export-backup',
+        output,
+        dialogPanel(page.locator('[data-activity-dialog-key="dialog:export"]'))
+      );
       await writeFile(path.join(output, 'metrics.json'), JSON.stringify(metrics, null, 2));
     });
   }

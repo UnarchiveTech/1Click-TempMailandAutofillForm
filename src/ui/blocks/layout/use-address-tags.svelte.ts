@@ -106,10 +106,7 @@ export function createAddressTagsController(deps: AddressTagsDeps) {
       const current = get.currentEmailDetail();
       if (current) {
         const refreshed = get.allAddresses().find((account) => account.id === current.id);
-        const first = tags[0];
-        set.currentEmailDetail(
-          refreshed ?? { ...current, tags, tag: first?.name, tagColor: first?.color }
-        );
+        set.currentEmailDetail(refreshed ?? { ...current, tags });
       }
       return true;
     } catch (e) {

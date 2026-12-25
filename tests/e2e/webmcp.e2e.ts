@@ -25,8 +25,7 @@ import { type BrowserContext, expect, type Page } from '@playwright/test';
 import { test as base } from './fixtures';
 import { extensionUrl } from './preview-harness';
 import { demoSeedStorage } from './seed';
-
-const DEMO_SIGNUP_URL = 'http://localhost:5173/demo/signup-checkout.html';
+import { openWebmcpFixture, registerWebmcpFixture, webmcpFixtureHost } from './webmcp-fixture';
 
 /** The feature flags behind chrome://flags/#enable-webmcp-testing. */
 const WEBMCP_ARGS = [
@@ -99,25 +98,27 @@ export const test = base.extend<{
     // so seed demo state from a throwaway popup page first.
     const seeder = await webmcpContext.newPage();
     await seeder.goto(extensionUrl(extensionId, 'popup.html'));
+    const host = webmcpFixtureHost(extensionId);
     await seeder.evaluate(
       (seed) => {
         return new Promise<void>((resolve) => {
           chrome.storage.local.set(seed, () => resolve());
         });
       },
-      { ...demoSeedStorage(), webmcpAccessList: ['localhost'] }
+      {
+        ...demoSeedStorage(),
+        webmcpSiteDecisions: { [host]: 'always' },
+        webmcpInboxScopes: { [host]: 'demo-inbox-1' },
+      }
     );
+    await registerWebmcpFixture(seeder, extensionId);
     await seeder.close();
 
     const page = await webmcpContext.newPage();
     page.on('console', (msg) => {
       if (msg.text().includes('[1Click WebMCP]')) console.log(`[webmcp page] ${msg.text()}`);
     });
-    await page.goto(DEMO_SIGNUP_URL);
-    if (extensionId.startsWith('http:'))
-      await page.addScriptTag({
-        url: extensionUrl(extensionId, 'content-scripts/webmcp-bridge.js'),
-      });
+    await openWebmcpFixture(page, extensionId);
     await use(page);
     await page.close();
   },

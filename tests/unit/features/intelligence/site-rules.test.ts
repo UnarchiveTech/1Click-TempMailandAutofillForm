@@ -35,7 +35,158 @@ beforeEach(() => {
   alarms.clear();
 });
 
+function storageBudget(id: string) {
+  store.automationActionBudget = {
+    rules: [[`site:${id}`, [[Math.floor(Date.now() / 60_000), 1000]]]],
+    addresses: [],
+  };
+}
+
 describe('site rule lifecycle', () => {
+  test('root-domain rules compare the registrable domain without joining public-suffix neighbors', async () => {
+    const rule = await rules.upsertSiteRule({
+      domainPattern: 'shop.co.uk',
+      includeSubdomains: false,
+      matchRootDomain: true,
+      autofill: 'off',
+    });
+    expect(rules.matchStoredSiteRules('accounts.shop.co.uk', [rule])).toHaveLength(1);
+    expect(rules.matchStoredSiteRules('other.co.uk', [rule])).toEqual([]);
+    await expect(
+      rules.upsertSiteRule({ ...rule, domainPattern: 'accounts.shop.co.uk' })
+    ).rejects.toThrow('rule-invalid-domain');
+  });
+  test('site visits can change the exact blocklist entry without removing a parent opt-out', async () => {
+    const add = await rules.upsertSiteRule({ domainPattern: 'shop.example.com', blocklist: 'add' });
+    await expect(rules.applySiteVisitBlocklist('other.example.com')).resolves.toBe(false);
+    await expect(rules.applySiteVisitBlocklist('shop.example.com')).resolves.toBe(true);
+    expect(store.autofillBlocklist).toEqual(['shop.example.com']);
+    await expect(rules.applySiteVisitBlocklist('shop.example.com')).resolves.toBe(false);
+    store.autofillBlocklist = ['example.com', 'shop.example.com'];
+    await rules.upsertSiteRule({
+      id: add.id,
+      domainPattern: add.domainPattern,
+      blocklist: 'remove',
+    });
+    await expect(rules.applySiteVisitBlocklist('shop.example.com')).resolves.toBe(true);
+    expect(store.autofillBlocklist).toEqual(['example.com']);
+    expect(store.automationRuns).toMatchObject([
+      { triggers: ['site.visited'], completedActions: 1 },
+      { triggers: ['site.visited'], completedActions: 1 },
+    ]);
+  });
+  test('a capped site preference falls through while its privacy opt-out remains active', async () => {
+    const general = await rules.upsertSiteRule({
+      domainPattern: 'example.com',
+      identityId: 'general',
+    });
+    const capped = await rules.upsertSiteRule({
+      domainPattern: 'account.example.com',
+      identityId: 'limited',
+      autofill: 'off',
+    });
+    storageBudget(capped.id);
+    expect(await rules.resolveRuleIdentityId('account.example.com')).toBe('general');
+    expect(store.automationRuleControls).toEqual([
+      [
+        `site:${capped.id}`,
+        {
+          revision: capped.updatedAt,
+          until: null,
+          reason: 'budget',
+        },
+      ],
+    ]);
+    expect((await rules.matchingSiteRules('account.example.com'))[0]?.rule.autofill).toBe('off');
+    expect(store.automationActionBudget).toMatchObject({
+      rules: [
+        [`site:${capped.id}`, expect.any(Array)],
+        [`site:${general.id}`, expect.any(Array)],
+      ],
+    });
+  });
+
+  test('pausing Automation preserves matching rules and pending archive deadlines', async () => {
+    const rule = await rules.upsertSiteRule({
+      domainPattern: 'example.com',
+      autoArchiveDays: 2,
+    });
+    await rules.scheduleArchiveFromRule('example.com', 'inbox');
+    const before = await rules.loadArchiveSchedule();
+    const archive = mock(async (_ids: string[]) => {});
+    const due = before.inbox.archiveAt;
+
+    store.featureMode = { mode: 'extended', features: { automation: false } };
+    expect(await rules.matchingSiteRules('example.com')).toEqual([]);
+    expect(await rules.scheduleNextArchiveAlarm()).toBeNull();
+    await rules.processDueArchiveSchedules(archive, due);
+    expect(archive).not.toHaveBeenCalled();
+    expect(await rules.loadArchiveSchedule()).toEqual(before);
+    expect((await rules.loadSiteRules()).map(({ id }) => id)).toEqual([rule.id]);
+
+    store.featureMode = { mode: 'extended' };
+    await rules.processDueArchiveSchedules(archive, due);
+    expect(archive).toHaveBeenCalledWith(['inbox']);
+    expect(await rules.loadArchiveSchedule()).toEqual({});
+  });
+
+  test('site identity fields are scope-checked, guardable, and reject password values', async () => {
+    await expect(
+      rules.upsertSiteRule({
+        domainPattern: 'invalid.example',
+        identityOverrides: { customPassword: 'plain' } as unknown as Parameters<
+          typeof rules.upsertSiteRule
+        >[0]['identityOverrides'],
+      })
+    ).rejects.toThrow('rule-invalid-match');
+    await rules.upsertSiteRule({
+      domainPattern: 'example.com',
+      identityOverrides: { username: 'rule-name' },
+      actionGuards: { identityOverrides: { unless: 'account.example.com' } },
+    });
+    expect(
+      (await rules.executeSiteRule('shop.example.com', 'identityOverrides'))?.rule.identityOverrides
+    ).toEqual({ username: 'rule-name' });
+    expect(await rules.executeSiteRule('account.example.com', 'identityOverrides')).toBeUndefined();
+    expect(store.automationRuns).toMatchObject([
+      {
+        triggers: ['site.lookup'],
+        completedActions: 1,
+        plannedActions: 1,
+        outcome: 'applied',
+        eventIds: [],
+      },
+    ]);
+    expect(JSON.stringify(store.automationRuns)).not.toContain('rule-name');
+  });
+
+  test('continued rules fill unset site preferences in priority order', async () => {
+    const broad = await rules.upsertSiteRule({
+      domainPattern: 'example.com',
+      providerId: 'provider',
+      identityId: 'general',
+      addressReuse: 'replay',
+    });
+    const specific = await rules.upsertSiteRule({
+      domainPattern: 'accounts.example.com',
+      identityId: 'specific',
+      otpAutofill: 'off',
+      notifications: 'silence',
+      addressReuse: 'generate',
+      continueMatching: true,
+    });
+    expect(
+      (await rules.matchingSiteRules('accounts.example.com')).map(({ rule }) => rule.id)
+    ).toEqual([specific.id, broad.id]);
+    expect(await rules.resolveRuleIdentityId('accounts.example.com')).toBe('specific');
+    expect(await rules.resolveRuleProviderId('accounts.example.com')).toBe('provider');
+    const { shouldPreferReplay } = await import('@/features/intelligence/site-memory.js');
+    expect(await shouldPreferReplay('accounts.example.com')).toBe(false);
+    expect(await shouldPreferReplay('example.com')).toBe(true);
+    await rules.upsertSiteRule({ ...specific, continueMatching: false });
+    expect(await rules.resolveRuleProviderId('accounts.example.com')).toBeNull();
+  });
+
   test('first match is controllable by reorder and supports exact-host scope', async () => {
     const specific = await rules.upsertSiteRule({
       domainPattern: 'accounts.example.com',
@@ -189,7 +340,7 @@ describe('site rule lifecycle', () => {
   test('scope changes are verified at execution after a failed reconciliation', async () => {
     const site = await rules.upsertSiteRule({ domainPattern: 'example.com', autoArchiveDays: 1 });
     await rules.scheduleArchiveFromRule('example.com', 'inbox');
-    store.siteRules = [{ ...site, domainPattern: 'other.example' }];
+    store.automationRules_v1 = { siteRules: [{ ...site, domainPattern: 'other.example' }] };
     let ran = false;
     await rules.processDueArchiveSchedules(
       async () => {
@@ -199,6 +350,62 @@ describe('site rule lifecycle', () => {
     );
     expect(ran).toBe(false);
     expect(await rules.loadArchiveSchedule()).toEqual({});
+  });
+
+  test('site guards preserve unrelated actions and invalidate a previously scheduled archive', async () => {
+    const rule = await rules.upsertSiteRule({
+      domainPattern: 'example.com',
+      identityId: 'identity',
+      otpAutofill: 'off',
+      autoArchiveDays: 1,
+      actionGuards: {
+        otpAutofill: { unless: 'payments.example.com' },
+        autoArchiveDays: { if: 'accounts.example.com' },
+      },
+    });
+    expect((await rules.matchSiteRule('payments.example.com'))?.rule).toMatchObject({
+      identityId: 'identity',
+    });
+    expect((await rules.matchSiteRule('payments.example.com'))?.rule.otpAutofill).toBeUndefined();
+    expect(await rules.scheduleArchiveFromRule('payments.example.com', 'inbox')).toBeNull();
+    expect(await rules.scheduleArchiveFromRule('accounts.example.com', 'inbox')).toBeNumber();
+    await rules.upsertSiteRule({
+      id: rule.id,
+      domainPattern: rule.domainPattern,
+      actionGuards: { autoArchiveDays: { if: 'other.example.com' } },
+    });
+    expect(await rules.loadArchiveSchedule()).toEqual({});
+  });
+
+  test('nested site guards use all, any, and none without affecting other actions', async () => {
+    await rules.upsertSiteRule({
+      domainPattern: 'example.com',
+      formScanning: 'off',
+      otpAutofill: 'off',
+      actionGuards: {
+        formScanning: {
+          if: {
+            join: 'all',
+            children: [
+              { join: 'any', children: ['accounts.example.com', 'pay.example.com'] },
+              { join: 'none', children: ['test.accounts.example.com'] },
+            ],
+          },
+          unless: { join: 'any', children: ['preview.pay.example.com'] },
+        },
+      },
+    });
+    for (const host of ['accounts.example.com', 'pay.example.com'])
+      expect((await rules.matchSiteRule(host))?.rule.formScanning).toBe('off');
+    for (const host of [
+      'www.example.com',
+      'test.accounts.example.com',
+      'preview.pay.example.com',
+    ]) {
+      const match = await rules.matchSiteRule(host);
+      expect(match?.rule.formScanning).toBeUndefined();
+      expect(match?.rule.otpAutofill).toBe('off');
+    }
   });
 });
 

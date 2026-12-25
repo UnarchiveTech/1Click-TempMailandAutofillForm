@@ -1,6 +1,12 @@
 <script lang="ts">
+import type { Snippet } from 'svelte';
 import { t } from 'svelte-i18n';
 import { messageTabDomId, type OpenedMessageTab } from '@/features/address/message-tabs.js';
+import {
+  type OpenedUtilityTab,
+  type UtilityView,
+  utilityTabKey,
+} from '@/features/address/workspace-tabs.js';
 import { loadLazyComponent } from '@/ui/blocks/layout/lazy-view.svelte.js';
 import MessageDetailPane from '@/ui/blocks/layout/MessageDetailPane.svelte';
 import SplitPaneEmptyState from '@/ui/blocks/layout/SplitPaneEmptyState.svelte';
@@ -16,6 +22,7 @@ import type {
   ProviderInstance,
   SavedSearchFilter,
 } from '@/utils/types.js';
+import WorkspacePage from './WorkspacePage.svelte';
 
 type Context = 'popup' | 'sidepanel' | 'app';
 type EmailListTab = 'inbox' | 'archived' | 'deleted' | 'storedLocally' | 'all';
@@ -28,6 +35,9 @@ type ProviderFailoverHint = {
 };
 type MailboxForwardedProps = {
   context: Context;
+  featurePrompt?: Snippet;
+  otpArchivePrompt?: Snippet;
+  retentionPrompt?: Snippet;
   selectedEmail: string;
   dropdownOpen: boolean;
   accounts: Address[];
@@ -67,8 +77,10 @@ type MailboxForwardedProps = {
   onSaveFilterQuick: () => void;
   onDropdownOpenChange: (open: boolean) => void;
   onSelectAddress: (email: string) => void | Promise<void>;
-  onCopyEmail: () => void | Promise<void>;
+  onCopyEmail: () => boolean | undefined | Promise<boolean | undefined>;
   onOpenQrDialog: () => void;
+  onCreateAddressWithProvider: (provider: string, instanceId?: string) => void | Promise<void>;
+  onOpenProviderSettings: () => void;
   onCreateAddress: (provider?: string, instanceId?: string) => void | Promise<void>;
   emailPreviewMode: EmailPreviewMode;
   showToast: ToastFn;
@@ -78,11 +90,11 @@ type MailboxForwardedProps = {
     options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
   ) => void;
   onRefreshMailbox: (id?: string) => Promise<void>;
-  onToggleNotifications: () => void;
   onArchiveAddress: (account: Address) => void | Promise<void>;
   onUnarchiveAddress: (account: Address) => void | Promise<void>;
   onRemoveAddress: (address: string) => void | Promise<void>;
   onRestoreAddress: (address: string) => void | Promise<void>;
+  onAddressDrop?: import('@/utils/ui/selection-api.js').AddressDropHandler;
   onReloadAddresses: (skipEmailSelection?: boolean) => Promise<void>;
   onToggleAutoExtend: (account: Address) => void | Promise<void>;
   onExtendAddress: (account: Address) => void | Promise<void>;
@@ -92,6 +104,10 @@ type MailboxForwardedProps = {
   onScrollDirection: (direction: 'up' | 'down', atTop?: boolean) => void;
   onOpenMessageDetail: (thread: Email[]) => void;
   onSearchChange: (value: string) => void;
+  onSearchModeChange: (open: boolean) => void;
+  workspaceSearch?: boolean;
+  workspaceSearchActive?: boolean;
+  workspaceSearchFocused?: boolean;
   onSortChange: (value: string) => void;
   onOtpOnlyChange: (value: boolean) => void;
   onUnreadOnlyChange: (value: boolean) => void;
@@ -124,10 +140,11 @@ type MailboxForwardedProps = {
   onNavigateToManage: () => void | Promise<void>;
   autoRenew: boolean;
   onToggleAutoRenew: () => void | Promise<void>;
-  onCopyOtpFromMessage: (otp: string) => void;
-  onCreateRuleFromEmail: (from?: string) => void;
+  onCopyOtpFromMessage: (otp: string, email?: Email) => void;
+  onCreateRuleFromEmail?: (from?: string, recipient?: string) => void;
   onManageTags: () => void;
   onManageLabels: () => void;
+  onEditMailboxLabel: (label: string) => void;
 };
 
 type MailboxSplitViewProps = MailboxForwardedProps & {
@@ -138,12 +155,16 @@ type MailboxSplitViewProps = MailboxForwardedProps & {
   showSplitPane: boolean;
   splitPaneCollapsed: boolean;
   hideDetailWhileSelecting: boolean;
+  hideDetailForSearch: boolean;
   splitListWidthPx: number;
   displayedEmail?: string;
   emailListTab?: EmailListTab;
   activeLabelFilter?: string | null;
   selectedThread: Email[];
   openMessageTabs: OpenedMessageTab[];
+  utilityTabs: OpenedUtilityTab[];
+  activeUtilityView: UtilityView | null;
+  utilityContent: Snippet<[UtilityView]>;
   activeMessageTabKey: string;
   onSelectMessageTab: (key: string) => void;
   onCloseMessageTab: (key: string) => void;
@@ -160,6 +181,8 @@ type MailboxSplitViewProps = MailboxForwardedProps & {
   mailProviderSplitOpen: boolean;
   hasPrevMessage: boolean;
   hasNextMessage: boolean;
+  prevMessage?: Email;
+  nextMessage?: Email;
   onProviderChange: (provider: string) => void | Promise<void>;
   onSetAutoRenew: (value: boolean) => void;
   onSetNotificationsEnabled: (value: boolean) => void;
@@ -168,7 +191,11 @@ type MailboxSplitViewProps = MailboxForwardedProps & {
   onSetAutoRefreshInterval: (value: number) => void;
   onSetEmailPreviewMode: (value: EmailPreviewMode) => void;
   onSetProviderInstance: (value: string) => void;
-  onAddCustomInstance: (name: string, url: string) => void;
+  onAddCustomInstance: (
+    name: string,
+    url: string,
+    edit?: { provider: string; instanceId: string }
+  ) => undefined | Promise<boolean | undefined>;
   onLoadProviderInstances: () => void | Promise<void>;
   onSetDefaultDomain: (value: string) => void;
   onSaveSettings: () => void | Promise<void>;
@@ -193,12 +220,16 @@ let {
   showSplitPane,
   splitPaneCollapsed,
   hideDetailWhileSelecting,
+  hideDetailForSearch,
   splitListWidthPx,
   displayedEmail = $bindable(''),
   emailListTab = $bindable<EmailListTab>('inbox'),
   activeLabelFilter = $bindable<string | null>(null),
   selectedThread,
   openMessageTabs,
+  utilityTabs,
+  activeUtilityView,
+  utilityContent,
   activeMessageTabKey,
   onSelectMessageTab,
   onCloseMessageTab,
@@ -219,6 +250,8 @@ let {
   mailProviderSplitOpen,
   hasPrevMessage,
   hasNextMessage,
+  prevMessage,
+  nextMessage,
   onProviderChange,
   onSetAutoRenew,
   onSetNotificationsEnabled,
@@ -246,14 +279,18 @@ let {
 }: MailboxSplitViewProps = $props();
 
 // MailboxView is the popup's default view and by far the largest component - it
-// loads as its own chunk (prefetched from AppShell at startup) instead of being
-// baked into the shell. MailProviderView only renders in the split provider pane.
+// loads when its pane is first consumed instead of being baked into the shell.
+// The closed provider pane does not load MailProviderView until it is requested.
 const mailboxView = loadLazyComponent(() => import('@/ui/views/mailbox/MailboxView.svelte'));
 const mailProviderView = loadLazyComponent(
   () => import('@/ui/views/settings/MailProviderView.svelte')
 );
 const messageTabsId = $props.id();
 const activeTab = $derived(openMessageTabs.find((tab) => tab.key === activeMessageTabKey));
+const workspaceTabs = $derived([...openMessageTabs, ...utilityTabs]);
+const activePaneKey = $derived(
+  activeUtilityView ? utilityTabKey(activeUtilityView) : activeMessageTabKey
+);
 </script>
 
 {#snippet mainPane()}
@@ -269,8 +306,8 @@ const activeTab = $derived(openMessageTabs.find((tab) => tab.key === activeMessa
       {openSection}
       {emailPreviewMode}
       {providerFailoverHint}
+      {providerInstances}
       {autoRenew}
-      {notificationsEnabled}
     />
   {:else}
     <ViewFallback failed={mailboxView.failed} />
@@ -311,19 +348,24 @@ const activeTab = $derived(openMessageTabs.find((tab) => tab.key === activeMessa
       <ViewFallback failed={mailProviderView.failed} />
     {/if}
   {:else}
-    {#if openMessageTabs.length > 0}
-      <MessageTabs tabs={openMessageTabs} activeKey={activeMessageTabKey} idPrefix={messageTabsId} onSelect={onSelectMessageTab} onClose={onCloseMessageTab} />
+    {#if workspaceTabs.length > 0}
+      <MessageTabs tabs={workspaceTabs} activeKey={activePaneKey} idPrefix={messageTabsId} onSelect={onSelectMessageTab} onClose={onCloseMessageTab} />
     {/if}
     <div
       id={`${messageTabsId}-panel`}
-      role={activeTab ? 'tabpanel' : 'region'}
-      aria-labelledby={activeTab ? messageTabDomId(messageTabsId, activeMessageTabKey) : undefined}
-      aria-label={!activeTab ? $t('inbox.messageTabsLabel') : undefined}
+      role={activeTab || activeUtilityView ? 'tabpanel' : 'region'}
+      aria-labelledby={activeTab || activeUtilityView ? messageTabDomId(messageTabsId, activePaneKey) : undefined}
+      aria-label={!activeTab && !activeUtilityView ? $t('inbox.messageTabsLabel') : undefined}
       tabindex="-1"
       class="flex min-h-0 flex-1 flex-col"
       data-message-tab-panel
     >
-    {#if selectedThread.length > 0}
+    {#each utilityTabs as tab (tab.key)}
+      <WorkspacePage active={activeUtilityView === tab.view} view={tab.view}>
+        {@render utilityContent(tab.view)}
+      </WorkspacePage>
+    {/each}
+    {#if !activeUtilityView && selectedThread.length > 0}
     {#key activeMessageTabKey}
     <MessageDetailPane
       mode="split"
@@ -331,15 +373,18 @@ const activeTab = $derived(openMessageTabs.find((tab) => tab.key === activeMessa
       selectedThread={selectedThread}
       hasPrev={hasPrevMessage}
       hasNext={hasNextMessage}
+      {prevMessage}
+      {nextMessage}
       mailboxAddress={selectedThread[0]?.original_inbox || mailboxProps.selectedEmail}
+      {allAddresses}
       messageScrollKey={activeMessageTabKey}
       scrollTop={activeTab?.scrollTop || 0}
       onScrollTopChange={onMessageScroll}
       onBack={onCloseMessageDetail}
       onPrev={onPrevMessage}
       onNext={onNextMessage}
-      onCreateRule={mailboxProps.onCreateRuleFromEmail}
       onManageLabels={mailboxProps.onManageLabels}
+      onCreateRule={mailboxProps.onCreateRuleFromEmail}
       onMarkUnread={() => onMarkUnread('split')}
       onArchive={() => onArchiveThread('split')}
       onDelete={() => onDeleteThread('split')}
@@ -347,7 +392,7 @@ const activeTab = $derived(openMessageTabs.find((tab) => tab.key === activeMessa
       showToast={(message) => mailboxProps.showToast(message)}
     />
     {/key}
-    {:else}
+    {:else if !activeUtilityView}
       <SplitPaneEmptyState kind="mailbox" />
     {/if}
     </div>
@@ -361,6 +406,7 @@ const activeTab = $derived(openMessageTabs.find((tab) => tab.key === activeMessa
   {showSplitPane}
   {splitPaneCollapsed}
   {hideDetailWhileSelecting}
+  {hideDetailForSearch}
   {splitListWidthPx}
   detailClass="flex-1 overflow-hidden flex flex-col rounded-xl bg-md-surface"
   main={mainPane}

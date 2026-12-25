@@ -47,7 +47,7 @@
  * contracts (empty default, prompt to re-grant, …) and nothing here changes them.
  */
 import { browser as wxtBrowser } from 'wxt/browser';
-import { StorageWriteError } from '@/utils/errors.js';
+import { StorageWriteError, toError } from '@/utils/errors.js';
 import { logWarn } from '@/utils/logger.js';
 
 /** The slice of a storage area this module writes through. */
@@ -108,6 +108,104 @@ export const STORAGE_WRITE_RETRY = {
   maxTotalDelayMs: 400,
   jitterRatio: 0.25,
 } as const;
+
+/**
+ * Retry telemetry - what the backoff policy actually costs in the field.
+ *
+ * `onRetry` is per call and per call site, so nothing observed the policy as a
+ * whole: the 350 ms budget was reasoned, never measured. Every retry is also
+ * counted here, by label and storage key, so the constants can be tuned from
+ * observations - a key that never appears costs no budget, and one that retries
+ * on every sweep is saying its payload or its contention is wrong for the
+ * policy wrapping it. `storageRetrySnapshot()` is the read side (tests and the
+ * perf bench consume it); nothing logs per retry, so the signal is free until
+ * something asks for it.
+ *
+ * LIFETIME, because this map outlives any one call: an entry expires
+ * `STORAGE_RETRY_TELEMETRY_TTL_MS` after its last retry, the map holds at most
+ * `STORAGE_RETRY_TELEMETRY_MAX_KEYS` keys (least recently retried evicted), and
+ * `resetStorageRetryTelemetry()` clears it. A service worker that runs for hours
+ * therefore cannot accumulate stale signals.
+ */
+export const STORAGE_RETRY_TELEMETRY_TTL_MS = 10 * 60 * 1000;
+export const STORAGE_RETRY_TELEMETRY_MAX_KEYS = 50;
+
+/** One `(label, key)` pair's retry history, as `storageRetrySnapshot()` reports it. */
+export interface StorageRetryObservation {
+  label: 'storageWrite' | 'storageRemove';
+  key: string;
+  /** Retries observed in the TTL window (one per backoff that was scheduled). */
+  retries: number;
+  /** Scheduled backoff spent on this key - the number the budget is compared to. */
+  totalDelayMs: number;
+  /** The step most recently scheduled. */
+  lastDelayMs: number;
+  lastKind: StorageWriteFailureKind;
+  /** `Date.now()` of the last retry. */
+  lastAt: number;
+}
+
+const retryObservations = new Map<string, StorageRetryObservation>();
+
+function recordRetryObservation(
+  label: StorageRetryObservation['label'],
+  info: Pick<StorageWriteRetryInfo, 'keys' | 'delayMs' | 'kind'>
+): void {
+  const now = Date.now();
+  for (const [id, entry] of retryObservations) {
+    if (now - entry.lastAt > STORAGE_RETRY_TELEMETRY_TTL_MS) retryObservations.delete(id);
+  }
+  for (const key of info.keys) {
+    const id = `${label}\u0000${key}`;
+    const entry = retryObservations.get(id);
+    if (entry) {
+      entry.retries += 1;
+      entry.totalDelayMs += info.delayMs;
+      entry.lastDelayMs = info.delayMs;
+      entry.lastKind = info.kind;
+      entry.lastAt = now;
+      continue;
+    }
+    retryObservations.set(id, {
+      label,
+      key,
+      retries: 1,
+      totalDelayMs: info.delayMs,
+      lastDelayMs: info.delayMs,
+      lastKind: info.kind,
+      lastAt: now,
+    });
+  }
+  // Bound AFTER the insert loop: one 51-key write must not grow the map past the
+  // cap it advertises. Ties on `lastAt` (a single event) evict in insertion order.
+  while (retryObservations.size > STORAGE_RETRY_TELEMETRY_MAX_KEYS) {
+    let oldestId = '';
+    let oldestAt = Number.POSITIVE_INFINITY;
+    for (const [id, entry] of retryObservations) {
+      if (entry.lastAt < oldestAt) {
+        oldestAt = entry.lastAt;
+        oldestId = id;
+      }
+    }
+    retryObservations.delete(oldestId);
+  }
+}
+
+/** Retries observed in the current TTL window, most-retried first. */
+export function storageRetrySnapshot(): StorageRetryObservation[] {
+  const now = Date.now();
+  for (const [id, entry] of retryObservations) {
+    if (now - entry.lastAt > STORAGE_RETRY_TELEMETRY_TTL_MS) retryObservations.delete(id);
+  }
+  return [...retryObservations.values()]
+    .map((entry) => ({ ...entry }))
+    .sort((a, b) => b.retries - a.retries || a.key.localeCompare(b.key));
+}
+
+/** Drop every observation (tests; a diagnostics reset). */
+export function resetStorageRetryTelemetry(): void {
+  retryObservations.clear();
+}
 
 /** DOMException.QUOTA_EXCEEDED_ERR - Safari/Firefox name their quota failure by code. */
 const DOM_QUOTA_EXCEEDED_CODE = 22;
@@ -220,11 +318,6 @@ export function isQuotaStorageError(error: unknown): boolean {
   return false;
 }
 
-function toError(value: unknown): Error {
-  if (value instanceof Error) return value;
-  return new Error(typeof value === 'string' ? value : String(value));
-}
-
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -314,7 +407,16 @@ async function retryStorageOp(
     if (remaining <= 0) break;
     const delay = Math.min(nextDelayMs(attempt, resolved, random), remaining);
     scheduledDelay += delay;
-    options.onRetry?.({ attempt, attempts, delayMs: delay, kind, keys, error: lastError });
+    const info: StorageWriteRetryInfo = {
+      attempt,
+      attempts,
+      delayMs: delay,
+      kind,
+      keys,
+      error: lastError,
+    };
+    recordRetryObservation(label, info);
+    options.onRetry?.(info);
     await sleep(delay);
   }
 

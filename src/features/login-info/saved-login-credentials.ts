@@ -19,11 +19,8 @@ import { isPublicSuffix, normalizeDomain } from '@/utils/validation.js';
 /**
  * Decrypt the password field of each login entry for display / replay.
  *
- * Falls back to the raw stored value when decryption fails (e.g. the entry was
- * stored as plaintext before encryption was added, or the session encryption
- * key was regenerated after a browser restart). Entries whose password
- * decrypts to garbage (post-restart) are still returned so callers can decide
- * whether to offer them.
+ * Unreadable encrypted passwords are removed from the returned entry and
+ * marked for re-entry; the stored value is never used as a password.
  */
 export async function decryptCredentials(
   logins: CredentialsHistoryItem[]
@@ -37,17 +34,8 @@ export async function decryptCredentials(
       try {
         password = await decrypt(password);
       } catch {
-        // Decryption failed. Two cases:
-        //  1. Legacy plaintext (saved before encryption existed) - keep as-is.
-        //  2. Encrypted value whose key is gone (key rotation / vault reset) -
-        //     the raw base64 blob is NOT a usable password. Never leak it as a
-        //     password: strip it so autofill replay skips this entry instead of
-        //     filling ciphertext into a real site's password field.
-        if (looksLikeCiphertext(password)) {
-          password = undefined;
-          passwordNeedsReentry = true;
-        }
-        // else: plaintext password that happens to be short - keep as-is.
+        password = undefined;
+        passwordNeedsReentry = true;
       }
     }
     // passwordNeedsReentry is display-only (never persisted / exported) so the
@@ -228,7 +216,7 @@ export async function findSiteReplayForDomain(
     // The original list order is retained for the user's list-order preference.
     const decrypted = await decryptCredentials(rawDomainMatches.filter(isAddressLive));
     const domainMatches = decrypted.filter((item) => {
-      if (!item.password || looksLikeCiphertext(item.password)) return false;
+      if (!item.password) return false;
       if (!domainMatchesHost(item.domain || '', want)) return false;
       return isAddressLive(item);
     });

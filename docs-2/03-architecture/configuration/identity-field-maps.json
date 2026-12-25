@@ -1,0 +1,37 @@
+{
+  "linkedin.com": {
+    "firstNames": "__use_identity_firstNames__",
+    "lastNames": "__use_identity_lastNames__"
+  },
+  "github.com": {
+    "username": "__use_identity_username__",
+    "firstNames": "__use_identity_firstNames__",
+    "lastNames": "__use_identity_lastNames__"
+  },
+  "stackoverflow.com": {
+    "username": "__use_identity_username__",
+    "firstNames": "__use_identity_firstNames__",
+    "lastNames": "__use_identity_lastNames__"
+  },
+  "stackoverflow.co.uk": {
+    "username": "__use_identity_username__",
+    "firstNames": "__use_identity_firstNames__",
+    "lastNames": "__use_identity_lastNames__"
+  },
+  "medium.com": {
+    "firstNames": "__use_identity_firstNames__",
+    "lastNames": "__use_identity_lastNames__"
+  },
+  "twitter.com": {
+    "username": "__use_identity_username__"
+  },
+  "x.com": {
+    "username": "__use_identity_username__"
+  },
+  "reddit.com": {
+    "username": "__use_identity_username__"
+  },
+  "notion.so": {
+    "email": "__use_identity_preferredEmail__"
+  }
+}

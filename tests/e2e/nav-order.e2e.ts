@@ -1,19 +1,4 @@
-/**
- * e2e/nav-order.e2e.ts
- *
- * The navbar is flag-driven: each top-level view declares a navBarItem with an
- * explicit `order` field (registry in src/utils/ui/nav-layout.ts), and both the
- * floating Footer (popup/sidepanel) and the Sidebar (wide layouts) must render
- * items strictly in that sequence.
- *
- * These tests assert the rendered order end-to-end:
- *   1. Default: primary pill + More menu = the order-field sequence 1..8.
- *   2. Custom: a persisted customNavOrder permutation is mirrored identically
- *      by the footer (primary + More) and the sidebar - both read the same
- *      registry, so they can never disagree.
- *
- * Run: bun run test:e2e
- */
+/** Verify footer order and row-major ordering within the wide sidebar. */
 import { expect, test } from './fixtures';
 
 /** English labels of the 8 canonical nav items in order-field sequence. */
@@ -55,21 +40,26 @@ async function readFooterSequence(page: import('playwright').Page): Promise<stri
   const withoutMore = primary.filter((label) => label !== 'More');
   const moreButton = page.getByRole('button', { name: 'More' });
   await moreButton.press('Enter');
-  await expect(page.getByRole('menu')).toBeVisible();
-  const more = await page.$$eval('[role="menu"] [role="menuitem"] .nav-label', (els) =>
+  await expect(page.locator('.more-menu-nav')).toBeVisible();
+  const more = await page.$$eval('[role="group"].more-menu-nav button .nav-label', (els) =>
     els.map((e) => e.textContent?.trim() ?? '')
   );
   return [...withoutMore, ...more];
 }
 
 /** Reads the sidebar's nav buttons (all items, wide layout ≥800px). */
+
 async function readSidebarSequence(page: import('playwright').Page): Promise<string[]> {
+  await page.evaluate(() =>
+    chrome.storage.local.set({ uiDensity: 'expanded', sidebarCollapsed: false })
+  );
+  await expect(page.locator('.sidebar-nav')).toHaveAttribute('data-icon-rail', 'false');
   return page.$$eval('.sidebar-nav [data-sidebar-destination] span.truncate', (els) =>
     els.map((e) => e.textContent?.trim() ?? '')
   );
 }
 
-test('footer and sidebar render items in order-field sequence (1..8)', async ({
+test('the footer follows registry order and the sidebar puts utilities last', async ({
   extensionPage,
   sidepanelPage,
 }) => {
@@ -81,7 +71,7 @@ test('footer and sidebar render items in order-field sequence (1..8)', async ({
   console.log('FOOTER_DEFAULT:', JSON.stringify(footer));
   expect(footer).toEqual(DEFAULT_ORDER);
 
-  // Sidepanel at ≥800px: sidebar shows all 8 in the same order.
+  // The sidebar groups utility controls below the primary destinations.
   await sidepanelPage.setViewportSize({ width: 1000, height: 700 });
   await sidepanelPage.waitForSelector('.sidebar-nav', { timeout: 10_000 });
   const sidebar = await readSidebarSequence(sidepanelPage);
@@ -89,7 +79,7 @@ test('footer and sidebar render items in order-field sequence (1..8)', async ({
   expect(sidebar).toEqual(DEFAULT_ORDER);
 });
 
-test('footer and sidebar mirror a custom order permutation', async ({
+test('custom ordering applies within both sidebar groups and the footer', async ({
   extensionPage,
   sidepanelPage,
 }) => {
@@ -128,7 +118,27 @@ test('footer and sidebar mirror a custom order permutation', async ({
   await sidepanelPage.waitForSelector('.sidebar-nav', { timeout: 10_000 });
   const sidebar = await readSidebarSequence(sidepanelPage);
   console.log('SIDEBAR_CUSTOM:', JSON.stringify(sidebar));
-  expect(sidebar).toEqual(customLabels);
+  expect(sidebar).toEqual([...customLabels.slice(5), ...customLabels.slice(0, 5)]);
+
+  await sidepanelPage.evaluate(() =>
+    chrome.storage.local.set({ preferredLanguage: 'ar', locale: 'ar' })
+  );
+  await sidepanelPage.reload();
+  await expect(sidepanelPage.locator('html')).toHaveAttribute('dir', 'rtl');
+  const utilities = sidepanelPage.locator('[data-sidebar-utility]');
+  await expect(utilities).toHaveCount(5);
+  const positions = await utilities.evaluateAll((items) =>
+    items.map((item) => {
+      const { x, y } = item.getBoundingClientRect();
+      return { x, y };
+    })
+  );
+  expect(positions[0].y).toBe(positions[1].y);
+  expect(positions[0].x).toBeLessThan(positions[1].x);
+  expect(positions[2].y).toBeGreaterThan(positions[1].y);
+  expect(positions[2].x).toBe(positions[0].x);
+  expect(positions[3].x).toBe(positions[1].x);
+  expect(positions[4].x).toBe(positions[0].x);
 });
 
 test('a forced minPrimaryItems pref yields a compact footer with a bigger More menu', async ({
@@ -149,8 +159,8 @@ test('a forced minPrimaryItems pref yields a compact footer with a bigger More m
 
   const moreButton = extensionPage.getByRole('button', { name: 'More' });
   await moreButton.press('Enter');
-  await expect(extensionPage.getByRole('menu')).toBeVisible();
-  const more = await extensionPage.$$eval('[role="menu"] [role="menuitem"] .nav-label', (els) =>
+  await expect(extensionPage.locator('.more-menu-nav')).toBeVisible();
+  const more = await extensionPage.$$eval('[role="group"].more-menu-nav button .nav-label', (els) =>
     els.map((e) => e.textContent?.trim() ?? '')
   );
   console.log('MORE_PREF_2:', JSON.stringify(more));

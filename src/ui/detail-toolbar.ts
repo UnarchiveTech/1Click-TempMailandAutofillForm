@@ -33,4 +33,4 @@ export const DETAIL_TOOLBAR_TONE_ACCENT =
 
 /** Floating pill strip container (surface, blur, shadow, border). */
 export const DETAIL_TOOLBAR_STRIP =
-  'pointer-events-auto flex flex-nowrap items-center gap-2 max-w-full bg-md-surface/95 backdrop-blur-sm rounded-full p-1 shadow-md border border-md-outline-variant/25';
+  'pointer-events-auto flex flex-nowrap items-center gap-2 max-w-full h-[var(--floating-nav-height,40px)] box-border bg-md-surface/95 backdrop-blur-sm rounded-full px-1 py-0 shadow-md border border-md-outline-variant/25';

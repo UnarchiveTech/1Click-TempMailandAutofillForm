@@ -62,4 +62,19 @@ describe('tabs-sidebar-store', () => {
       setSidebarActiveTabs(null);
     }
   });
+
+  test('updates the sidebar when only a tab description changes', () => {
+    const state = {
+      tabs: [{ id: 'one', label: 'One', description: 'First description' }],
+      activeTab: 'one',
+      onchange: () => {},
+    };
+    setSidebarActiveTabs(state);
+    setSidebarActiveTabs({
+      ...state,
+      tabs: [{ id: 'one', label: 'One', description: 'Updated description' }],
+    });
+    expect(get(sidebarActiveTabsStore)?.tabs[0]?.description).toBe('Updated description');
+    setSidebarActiveTabs(null);
+  });
 });

@@ -1,6 +1,7 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import type { AppStateRestoreDeps } from '@/features/navigation/app-state-restore.js';
 import type { AutofillTab, View } from '@/features/types/view-types.js';
+import type { Email } from '@/utils/types.js';
 
 afterAll(() => mock.restore());
 mock.module('@/utils/storage/vault-lock.js', () => ({ isVaultLocked: async () => false }));
@@ -8,9 +9,10 @@ const { createAppStateRestoreController } = await import(
   '@/features/navigation/app-state-restore.js'
 );
 
-function harness(state: Record<string, unknown>) {
+function harness(state: Record<string, unknown>, selectedEmail = '') {
   const local: Record<string, unknown> = { expandedAppState: state };
   let view: View = 'mailbox';
+  let thread: Email[] = [];
   let tab: AutofillTab = 'profiles';
   let organize = 'tags';
   const noop = () => {};
@@ -28,9 +30,22 @@ function harness(state: Record<string, unknown>) {
     context: 'app',
     getLayoutSplit: () => true,
     getLayoutVerticalSplit: () => false,
-    getAllAddresses: () => [],
+    getAllAddresses: () =>
+      typeof state.selectedEmail === 'string'
+        ? [
+            {
+              id: 'fixture',
+              address: state.selectedEmail,
+              provider: 'guerrilla',
+              createdAt: 0,
+              expiresAt: 0,
+            },
+          ]
+        : [],
     getEmails: () => [],
     getCurrentView: () => view,
+    getSelectedEmail: () => selectedEmail,
+    getSelectedThread: () => thread,
     setCurrentView: (value) => {
       view = value;
     },
@@ -45,13 +60,17 @@ function harness(state: Record<string, unknown>) {
     setMgmtTab: noop,
     setMgmtSearch: noop,
     setArchivedSearch: noop,
-    setSelectedThread: noop,
+    setSelectedThread: (value) => {
+      thread = value;
+    },
     setCurrentEmailDetail: noop,
     setSplitSecondaryView: noop,
     setMailProviderSplitOpen: noop,
     setSplitPaneCollapsed: noop,
     setLoading: noop,
-    selectAddress: async () => {},
+    selectAddress: async (address) => {
+      selectedEmail = address;
+    },
     checkMessages: async () => {},
     openMessageDetail: noop,
     evaluateProviderFailoverAfterRefresh: async () => {},
@@ -60,6 +79,7 @@ function harness(state: Record<string, unknown>) {
   return {
     controller: createAppStateRestoreController(deps),
     current: () => ({ view, tab, organize }),
+    deps,
     local,
   };
 }
@@ -77,6 +97,24 @@ test('expanded app restores each valid Autofill tab and consumes the handoff onc
     controller.stop();
   }
 });
+
+test('expanded app restores the selected tab without rechecking an already active inbox', async () => {
+  const address = 'demo.user@example.com';
+  const { controller, current, deps } = harness(
+    {
+      currentView: 'autofill',
+      autofillTab: 'credentials',
+      selectedEmail: address,
+    },
+    address
+  );
+  const reselect = mock(async () => {});
+  deps.selectAddress = reselect;
+  await controller.restore(Promise.resolve());
+  expect(reselect).not.toHaveBeenCalled();
+  expect(current()).toMatchObject({ view: 'autofill', tab: 'credentials' });
+  controller.stop();
+});
 test('unrecognized stored subtabs do not become navigation state', async () => {
   const { controller, current } = harness({
     currentView: 'autofill',
@@ -86,4 +124,33 @@ test('unrecognized stored subtabs do not become navigation state', async () => {
   await controller.restore(Promise.resolve());
   expect(current()).toEqual({ view: 'autofill', tab: 'profiles', organize: 'tags' });
   controller.stop();
+});
+
+test('late restoration cannot reopen an old message after the user changes selection', async () => {
+  const restored = { id: 'original', subject: 'Restored message' } as Email;
+  const chosen = { id: 'chosen', subject: 'New selection' } as Email;
+  const { controller, deps, local } = harness({
+    currentView: 'mailView',
+    selectedThread: [restored],
+  });
+  const hydrationTick = Promise.withResolvers<void>();
+  const refresh = Promise.withResolvers<void>();
+  local.activeAddressId = 'fixture';
+  deps.tick = () => hydrationTick.promise;
+  deps.checkMessages = () => refresh.promise;
+  deps.getEmails = () => [{ ...restored, subject: 'Refreshed original' }];
+  try {
+    await controller.restore(Promise.resolve());
+    expect(deps.getSelectedThread()).toEqual([restored]);
+    deps.setSelectedThread([chosen]);
+    hydrationTick.resolve();
+    refresh.resolve();
+    await refresh.promise;
+    expect(deps.getSelectedThread()).toEqual([chosen]);
+    deps.setSelectedThread([]);
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    expect(deps.getSelectedThread()).toEqual([]);
+  } finally {
+    controller.stop();
+  }
 });

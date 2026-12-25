@@ -22,11 +22,12 @@ import { t } from 'svelte-i18n';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import { ELEVATION } from '@/utils/ui/elevation.js';
 import { onStripDragOver } from '@/utils/ui/gesture-selection.js';
+import { draggedItems } from '@/utils/ui/item-drag.js';
 import { NAV_FLOAT_CONTENT_WIDTH_CSS } from '@/utils/ui/nav-layout.js';
 import { PORTAL_Z_CLASS } from '@/utils/ui/portal-layers.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import type { SelectionActionId } from '@/utils/ui/selection-api.js';
-import { SELECTION_ACTION_CLASS, SELECTION_ACTION_META } from '@/utils/ui/selection-api.js';
+import { SELECTION_ACTION_CLASS, selectionActionMeta } from '@/utils/ui/selection-api.js';
 import { activeSelectionStore } from '@/utils/ui/selection-registry.js';
 
 let {
@@ -42,6 +43,14 @@ let {
 const BAR_GAP_PX = 4;
 
 const current = $derived($activeSelectionStore);
+// Keep each action reachable at popup widths, including both read-state actions.
+const actionRows = $derived.by(() => {
+  const actions = current?.state.actions || [];
+  const columns = current?.surface === 'mailbox' ? 3 : Math.max(1, actions.length);
+  return Array.from({ length: Math.ceil(actions.length / columns) }, (_, i) =>
+    actions.slice(i * columns, i * columns + columns)
+  );
+});
 
 let barEl = $state<HTMLElement | null>(null);
 
@@ -76,7 +85,12 @@ const selectAllLabel = $derived.by(() => {
 function runAction(action: SelectionActionId, e: DragEvent | MouseEvent) {
   e.preventDefault();
   e.stopPropagation();
-  void current?.api.run(action);
+  const items = e.type === 'drop' && current ? draggedItems(current.surface) : null;
+  if (e.type === 'drop' && !items) return;
+  void current?.api.run(
+    action,
+    items?.map((item) => item.id)
+  );
 }
 </script>
 
@@ -117,14 +131,20 @@ function runAction(action: SelectionActionId, e: DragEvent | MouseEvent) {
       </div>
 
       {#if current.state.actions.length > 0}
+        {#each actionRows as actions, row (row)}
         <div class="w-full flex flex-nowrap items-center gap-2 border-t border-md-outline-variant/25 pt-1.5" use:responsiveButtonLayout data-action-tier="XS">
-          {#each current.state.actions as action (action)}
-            {@const meta = SELECTION_ACTION_META[action]}
+          {#each actions as action (action)}
+            {@const meta = selectionActionMeta(current.surface, action)}
             <button
               type="button"
               class="{SELECTION_ACTION_CLASS[meta.variant]} flex-1 min-w-0 h-8 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1 whitespace-nowrap"
               title={meta.titleKey ? $t(meta.titleKey) : $t(meta.labelKey)}
+              aria-label={$t(meta.labelKey)}
+              data-keytip-shortcut={action === 'delete' ? 'Del' : undefined}
               data-drop-action={meta.dropAction}
+              data-drag-target={$t(meta.labelKey)}
+              data-drag-mode="action"
+              data-drag-surface={current.surface}
               ondragover={(e) => {
                 onStripDragOver(e);
                 if (e.dataTransfer) e.dataTransfer.dropEffect = meta.dropEffect;
@@ -140,6 +160,7 @@ function runAction(action: SelectionActionId, e: DragEvent | MouseEvent) {
             </button>
           {/each}
         </div>
+        {/each}
       {/if}
     </div>
   </div>

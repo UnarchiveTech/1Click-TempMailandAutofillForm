@@ -4,12 +4,12 @@
 runs **the same scenario files and assertions** in three browser engines using each
 target's production build:
 
-| Project | WXT build | Engine | Extension installed? |
-|---|---|---|---|
-| `extension-chrome` | Chrome | Chromium | Yes |
-| `mirror-chrome` | Chrome | Chromium | No - preview control |
-| `mirror-firefox` | Firefox | Firefox | No - engine preview |
-| `mirror-safari-webkit` | Safari | WebKit | No - engine preview |
+| Project                | WXT build | Engine   | Extension installed? |
+| ---------------------- | --------- | -------- | -------------------- |
+| `extension-chrome`     | Chrome    | Chromium | Yes                  |
+| `mirror-chrome`        | Chrome    | Chromium | No - preview control |
+| `mirror-firefox`       | Firefox   | Firefox  | No - engine preview  |
+| `mirror-safari-webkit` | Safari    | WebKit   | No - engine preview  |
 
 ```sh
 bun run build:all

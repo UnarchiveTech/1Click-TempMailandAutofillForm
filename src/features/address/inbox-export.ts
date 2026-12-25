@@ -1,3 +1,5 @@
+import { emailExportFilename } from '@/utils/email/export-filename.js';
+import { emailSubjectText } from '@/utils/email/mail-subject.js';
 import { logError } from '@/utils/logger.js';
 import { toMs } from '@/utils/time/time.js';
 import type { Address, Email } from '@/utils/types.js';
@@ -23,12 +25,7 @@ export interface ExportSetters {
 export async function exportEmailsWithFormat(account: Address, msgs: Email[], format: string) {
   try {
     let content = '';
-    // Sanitize the local part for a filesystem-safe download name (same rule as
-    // the ZIP path): strip everything except alphanumerics and spaces.
-    const localPart = (account.address.split('@')[0] || 'emails')
-      .replace(/[^a-zA-Z0-9\s]/g, '_')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const localPart = emailExportFilename(account.address.split('@')[0] || 'emails', 'emails', 90);
     let filename = `${localPart}-emails`;
     let mimeType = 'text/plain';
 
@@ -44,7 +41,7 @@ export async function exportEmailsWithFormat(account: Address, msgs: Email[], fo
           filename += '.eml';
         } else if (msgs.length === 1) {
           content = generateSingleEMLContent(account, msgs[0]);
-          filename += '.eml';
+          filename = `${emailExportFilename(emailSubjectText(msgs[0]) || localPart)}.eml`;
         } else {
           // Multiple emails - export as ZIP
           await exportMultipleEMLAsZip(account, msgs, filename);
@@ -250,10 +247,8 @@ export async function exportMultipleEMLAsZip(
 
     messages.forEach((message) => {
       const emlContent = generateSingleEMLContent(account, message);
-      const subject = (message.subject || 'No Subject')
-        .replace(/[^a-zA-Z0-9\s]/g, '_')
-        .substring(0, 50);
-      const sanitizedAddress = account.address.replace(/[^a-zA-Z0-9]/g, '_');
+      const subject = emailExportFilename(emailSubjectText(message) || 'No Subject', 'email', 150);
+      const sanitizedAddress = emailExportFilename(account.address, 'emails', 70);
       const filename = `${fileIndex.toString().padStart(3, '0')}_${sanitizedAddress}_${subject}.eml`;
       files[filename] = strToU8(emlContent);
       fileIndex++;
@@ -277,10 +272,9 @@ export async function exportMultipleEMLAsZip(
     let fileIndex = 1;
     messages.forEach((message) => {
       const emlContent = generateSingleEMLContent(account, message);
-      const subject = (message.subject || 'No Subject')
-        .replace(/[^a-zA-Z0-9\s]/g, '_')
-        .substring(0, 50);
-      const filename = `${fileIndex.toString().padStart(3, '0')}_${account.address}_${subject}.eml`;
+      const subject = emailExportFilename(emailSubjectText(message) || 'No Subject', 'email', 150);
+      const addressName = emailExportFilename(account.address, 'emails', 70);
+      const filename = `${fileIndex.toString().padStart(3, '0')}_${addressName}_${subject}.eml`;
       archiveContent += `=== FILE: ${filename} ===\n`;
       archiveContent += emlContent;
       archiveContent += '\n=== END OF FILE ===\n\n';

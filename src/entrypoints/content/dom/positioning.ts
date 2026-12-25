@@ -15,6 +15,10 @@
  *  - IntersectionObserver to hide the element when the target scrolls out of
  *    view (e.g., clipped by a parent's `overflow: hidden`).
  *  - `display: none` check on the target.
+ *
+ * Every tracker on the page shares ONE animation frame (see `runFrame`): the
+ * reads happen together, then the writes, so a scroll with several injected
+ * buttons resolves layout once instead of once per button.
  */
 
 export interface PositionTracker {
@@ -46,12 +50,71 @@ function findScrollableAncestors(target: HTMLElement): HTMLElement[] {
 }
 
 function isVisible(target: HTMLElement): boolean {
-  if (!target.isConnected) return false;
-  const style = getComputedStyle(target);
-  if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0')
-    return false;
+  return measureTarget(target, true) !== null;
+}
+
+/**
+ * Read a tracked target once: is it visible, and what is its rect?
+ *
+ * The tracker used to call `getComputedStyle` and then read a rect for the
+ * visibility test and a SECOND one for the positioner, per tracker, interleaved
+ * with that tracker's style writes - so every injected button forced its own
+ * layout and a scroll frame with N buttons cost 2N rect reads in N separate
+ * resolve-then-invalidate cycles. The single rect is reused by the positioner:
+ * the button is `position: fixed` and appended to `body`, so its own display
+ * change cannot move the field it points at.
+ */
+function measureTarget(target: HTMLElement, intersecting: boolean): DOMRect | null {
+  if (!intersecting || !target.isConnected) return null;
   const rect = target.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
+  // A zero box is `display: none` (or an unrendered element) - the style
+  // resolution cannot change that answer, so it is only paid for a laid-out
+  // element.
+  if (rect.width === 0 || rect.height === 0) return null;
+  const style = getComputedStyle(target);
+  if (style.visibility === 'hidden' || style.opacity === '0') return null;
+  return rect;
+}
+
+/** One tracker's slot in the shared frame queue. */
+interface FrameJob {
+  /** Read phase: visibility and the target rect. Must not write. */
+  measure: () => void;
+  /** Write phase: put the button back on screen so it can be measured. */
+  reveal: () => void;
+  /** Read phase: the positioner, which reads the form and its obstacles. */
+  place: () => void;
+  /** Write phase: position and final visibility. */
+  commit: () => void;
+}
+
+const frameJobs = new Set<FrameJob>();
+let frameId: number | null = null;
+
+/**
+ * Run every tracker once, all reads before all writes.
+ *
+ * Each tracker used to own its own `requestAnimationFrame`, so N buttons did N
+ * read/write/read cycles per scroll frame and every write invalidated the
+ * layout the next button's read then had to resolve. One queue makes that one
+ * cycle for the whole page: measure everyone, reveal everyone, position
+ * everyone, commit everyone. `reveal` only writes when a button's display state
+ * actually changes, so a steady-state scroll frame does no write before a read
+ * at all.
+ */
+function runFrame(): void {
+  frameId = null;
+  const jobs = [...frameJobs];
+  for (const job of jobs) job.measure();
+  for (const job of jobs) job.reveal();
+  for (const job of jobs) job.place();
+  for (const job of jobs) job.commit();
+}
+
+function scheduleFrame(job: FrameJob): void {
+  frameJobs.add(job);
+  if (frameId !== null) return;
+  frameId = requestAnimationFrame(runFrame);
 }
 
 export function trackElementPosition(
@@ -62,7 +125,14 @@ export function trackElementPosition(
   layoutRoot?: HTMLElement
 ): PositionTracker {
   let isIntersecting = true;
-  let frameId: number | null = null;
+  let rect: DOMRect | null = null;
+  let placement: { top: number; left: number; visible: boolean } | null = null;
+  /**
+   * What the button's inline `display` currently says (`null` before the first
+   * frame). Tracking it is what lets a steady-state frame skip the display
+   * write - the only write that would invalidate the layout `measure` used.
+   */
+  let displayState: 'shown' | 'hidden' | null = null;
   // Snapshot the element's intended display (the pill sets
   // `display: inline-flex !important` via cssText). Restoring the RAW inline
   // style is critical: `style.display = ''` would DELETE the inline display
@@ -73,33 +143,45 @@ export function trackElementPosition(
   const originalDisplay = button.style.display || '';
   const displayPriority = button.style.getPropertyPriority('display');
 
-  const update = () => {
-    if (frameId !== null) return;
-    frameId = requestAnimationFrame(() => {
-      frameId = null;
-      if (!isVisible(target) || !isIntersecting) {
-        button.style.display = 'none';
-        return;
-      }
-      const rect = target.getBoundingClientRect();
-      // Measure the intended size even after an intersection/space hide.
-      button.style.setProperty('display', originalDisplay || 'block', displayPriority);
-      const { top, left, visible } = positioner(rect);
-      button.style.position = 'fixed';
-      button.style.top = `${top}px`;
-      button.style.left = `${left}px`;
-      if (visible) {
-        // Restore the intended display (with its priority) - never clobber it.
-        if (originalDisplay) {
-          button.style.setProperty('display', originalDisplay, displayPriority);
-        } else {
-          button.style.removeProperty('display');
-        }
-      } else {
-        button.style.setProperty('display', 'none', displayPriority);
-      }
-    });
+  const writeDisplay = (shown: boolean): void => {
+    const next = shown ? 'shown' : 'hidden';
+    if (displayState === next) return;
+    displayState = next;
+    if (!shown) {
+      button.style.setProperty('display', 'none', displayPriority);
+      return;
+    }
+    // Restore the intended display (with its priority) - never clobber it.
+    if (originalDisplay) {
+      button.style.setProperty('display', originalDisplay, displayPriority);
+    } else {
+      button.style.removeProperty('display');
+    }
   };
+
+  const job: FrameJob = {
+    measure: () => {
+      rect = measureTarget(target, isIntersecting);
+      placement = null;
+    },
+    // Measure the intended size even after an intersection/space hide.
+    reveal: () => writeDisplay(rect !== null),
+    place: () => {
+      if (!rect) return;
+      placement = positioner(rect);
+      rect = null;
+      button.style.position = 'fixed';
+      button.style.top = `${placement.top}px`;
+      button.style.left = `${placement.left}px`;
+    },
+    commit: () => {
+      // A hidden target, or a positioner with no free slot, keeps it off screen.
+      writeDisplay(placement?.visible ?? false);
+      placement = null;
+    },
+  };
+
+  const update = () => scheduleFrame(job);
 
   update();
 
@@ -160,7 +242,10 @@ export function trackElementPosition(
     });
 
   const cleanup = () => {
-    if (frameId !== null) {
+    frameJobs.delete(job);
+    // Nothing left to position: drop the pending frame instead of running an
+    // empty one after teardown.
+    if (frameJobs.size === 0 && frameId !== null) {
       cancelAnimationFrame(frameId);
       frameId = null;
     }

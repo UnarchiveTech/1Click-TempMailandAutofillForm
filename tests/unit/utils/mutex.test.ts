@@ -231,6 +231,14 @@ describe('withLock cross-context locking behavior', () => {
     expect(taskRuns).toBe(1);
   });
 
+  test('backup workspace and facts locks can be nested without Web Locks', async () => {
+    setWebLocksTimeout('message_facts_lock', 100);
+    const result = await withLock('vault_rekey_lock', () =>
+      withLock('account_workspace_lock', () => withLock('message_facts_lock', async () => 'done'))
+    );
+    expect(result).toBe('done');
+  });
+
   test('without Web Locks or IndexedDB it fails closed without running the task', async () => {
     delete (globalThis as { indexedDB?: unknown }).indexedDB;
     await __resetIndexedDbFallbackForTests();

@@ -8,6 +8,8 @@ import { loadProviderConfig } from '@/utils/email/email-service.js';
 import { instanceLabelFor } from '@/utils/provider/provider-instance.js';
 import { useCurrentTime } from '@/utils/time/time-store.js';
 import type { Address } from '@/utils/types.js';
+import { anchoredFlyout } from '@/utils/ui/anchored-flyout.js';
+import { ELEVATION } from '@/utils/ui/elevation.js';
 import { rowSurface } from '@/utils/ui/row-surface.js';
 
 interface Props {
@@ -16,8 +18,18 @@ interface Props {
   unreadByAddress: Record<string, number>;
   onPick: (address: string) => void;
   onClose: () => void;
+  anchor?: HTMLElement;
+  placement?: 'inline-start' | 'inline-end';
 }
-let { allAddresses, selectedEmail, unreadByAddress, onPick, onClose }: Props = $props();
+let {
+  allAddresses,
+  selectedEmail,
+  unreadByAddress,
+  onPick,
+  onClose,
+  anchor,
+  placement = 'inline-end',
+}: Props = $props();
 
 let query = $state<string | number>('');
 let container = $state<HTMLDivElement>();
@@ -80,8 +92,9 @@ function handleKeydown(event: KeyboardEvent) {
 
 <div
   bind:this={container}
+  use:anchoredFlyout={{ anchor, placement, onClose, inlineBoundary: anchor?.closest<HTMLElement>('.sidebar-nav') || undefined }}
   id="sidebar-address-picker"
-  class="ms-4 mt-1 mb-2 min-w-0 rounded-xl border border-md-outline-variant/40 bg-md-surface overflow-hidden"
+  class="w-80 max-h-[80vh] min-w-0 rounded-xl border border-md-outline-variant/40 bg-md-surface overflow-hidden {ELEVATION.level2}"
   role="group"
   aria-label={$t('address.searchAddresses')}
 >

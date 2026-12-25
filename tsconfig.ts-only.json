@@ -4,12 +4,19 @@
   // snippet-as-children prop forwarding - see the NOTE in tsconfig.json), and
   // Biome cannot analyze Svelte templates - so .ts dead code is enforced HERE,
   // while .svelte files stay exempt. `bun run typecheck` runs both passes:
-  // svelte-check --tsconfig ./tsconfig.json && tsc --noEmit -p ./tsconfig.ts-only.json
+  // svelte-check --tsgo-experimental-api --tsconfig ./tsconfig.json &&
+  // bun check --no-script --project ./tsconfig.ts-only.json
+  //
+  // The second pass is Bun's own multi-core checker, NOT tsc. Bare `tsc` in this
+  // repo resolves to TypeScript 7.0.2 through the @typescript/native alias, while
+  // the `typescript` package (the TS 6 API svelte-check still needs) stays 6.0.3 -
+  // so a tsc invocation here is TypeScript 7, and this comment must not imply
+  // otherwise.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "*.config.ts"],
+  "include": ["src/**/*.ts", "demo/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "*.config.ts"],
   "exclude": ["node_modules", ".output"]
 }

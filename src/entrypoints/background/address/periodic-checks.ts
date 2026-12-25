@@ -1,10 +1,17 @@
 import { browser } from 'wxt/browser';
+import {
+  applyAddressTagRules,
+  loadAddressTagRules,
+} from '@/features/address/address-automation.js';
 import { purgePromotionalEmailsOlderThan24Hours } from '@/features/address/promotional-email-detector.js';
+import { withAutomationTransaction } from '@/features/automation/action-budget.js';
+import { automationRunPatch, readAutomationRuns } from '@/features/automation/run-history.js';
 import {
   processDueArchiveSchedules,
   SITE_RULE_ARCHIVE_ALARM,
   scheduleNextArchiveAlarm,
 } from '@/features/intelligence/site-rules.js';
+import { FEATURE_MODE_KEY, isFeatureEnabled } from '@/features/settings/feature-mode.js';
 import { isLive } from '@/utils/address/address-status.js';
 import { CONSTANTS } from '@/utils/constants.js';
 import { providerConfigsReady } from '@/utils/email/email-service.js';
@@ -15,9 +22,11 @@ import {
   getAddresses,
   getAutoRefreshInterval,
   getEmailRetentionDays,
+  getRawAddresses,
   setAddresses,
 } from '@/utils/storage/storage-keys.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
+import { UNDO_GENERATION_KEY } from '@/utils/storage/undo-generation.js';
 import type { Address, AddressStatus, Alarm, Email, EmailFilters } from '@/utils/types.js';
 import { cleanupOldStoredEmails, storeNewMessages } from './email-storage.js';
 
@@ -27,6 +36,38 @@ const EMAIL_POLLING_BACKOFF_KEY = 'emailPollingBackoff';
 const EMAIL_POLLING_MIN_DELAY_MS = 1000;
 
 type PollingRetry = { count: number; nextRetryAt: number };
+
+export function pollingRetryDeadline(rule: number | undefined, retry?: PollingRetry): number {
+  return Math.max(Number.isFinite(rule) ? (rule as number) : 0, retry?.nextRetryAt ?? 0);
+}
+export function pollingWakeDeadline(
+  address: Pick<Address, 'providerPollSoonAt' | 'providerPollBackoffUntil'>,
+  retry?: PollingRetry,
+  allowSoonerPoll = true
+): number {
+  const retryAt = pollingRetryDeadline(address.providerPollBackoffUntil, retry);
+  return (
+    retryAt ||
+    (allowSoonerPoll && Number.isFinite(address.providerPollSoonAt)
+      ? (address.providerPollSoonAt ?? 0)
+      : 0)
+  );
+}
+
+async function acknowledgeSoonerPolls(attempted: ReadonlyMap<string, number>) {
+  if (!attempted.size) return;
+  await withAddressLock(async () => {
+    const addresses = await getRawAddresses();
+    const next = addresses.map((address) => {
+      if (!address.providerPollSoonAt || attempted.get(address.id) !== address.providerPollSoonAt)
+        return address;
+      const { providerPollSoonAt: _completed, ...rest } = address;
+      return rest;
+    });
+    if (next.some((address, index) => address !== addresses[index])) await setAddresses(next);
+  });
+}
+
 type PollingBackoffState = Record<string, PollingRetry>;
 
 async function readPollingBackoff(): Promise<PollingBackoffState> {
@@ -78,32 +119,39 @@ export async function scheduleNextEmailPollingAlarm(): Promise<number | null> {
       ? stored.emailPollingBaseDeadline
       : now + intervalMs;
   const { addresses = [] } = (await browser.storage.local.get(['addresses'])) as {
-    addresses?: Array<{ id?: string; accountStatus?: AddressStatus; expiresAt?: number }>;
+    addresses?: Array<{
+      id?: string;
+      accountStatus?: AddressStatus;
+      expiresAt?: number;
+      providerPollBackoffUntil?: number;
+      providerPollSoonAt?: number;
+    }>;
   };
   const liveIds = new Set(
     addresses
-      .filter(
-        (address) => address.accountStatus !== 'archived' && address.accountStatus !== 'deleted'
-      )
-      .filter((address) => typeof address.expiresAt !== 'number' || address.expiresAt > now)
+      .filter((address) => isLive(address, now))
       .map((address) => address.id)
       .filter((id): id is string => Boolean(id))
   );
-  const backoff = await readPollingBackoff();
-  const retryDeadlines = Object.entries(backoff)
-    .filter(([id]) => liveIds.has(id))
-    .map(([, retry]) => retry.nextRetryAt)
-    .filter((deadline) => Number.isFinite(deadline));
-  const retryDeadline = retryDeadlines.reduce<number | null>(
+  const [backoff, allowSoonerPoll] = await Promise.all([
+    readPollingBackoff(),
+    isFeatureEnabled('automation'),
+  ]);
+  const wakeDeadlines = addresses.flatMap((address) => {
+    if (!address.id || !liveIds.has(address.id)) return [];
+    const deadline = pollingWakeDeadline(address, backoff[address.id], allowSoonerPoll);
+    return deadline > 0 ? [deadline] : [];
+  });
+  const wakeDeadline = wakeDeadlines.reduce<number | null>(
     (earliest, deadline) => (earliest === null ? deadline : Math.min(earliest, deadline)),
     null
   );
   const deadline =
-    retryDeadline !== null && retryDeadline <= now
+    wakeDeadline !== null && wakeDeadline <= now
       ? now + EMAIL_POLLING_MIN_DELAY_MS
-      : retryDeadline === null
+      : wakeDeadline === null
         ? baseDeadline
-        : Math.min(baseDeadline, retryDeadline);
+        : Math.min(baseDeadline, wakeDeadline);
   if (baseDeadline !== stored.emailPollingBaseDeadline) {
     await writeWithRetry({ [EMAIL_POLLING_BASE_DEADLINE_KEY]: baseDeadline });
   }
@@ -129,7 +177,7 @@ export async function updateRefreshAlarm(intervalMs: number): Promise<void> {
   }
   await browser.alarms.clear(EMAIL_POLLING_ALARM);
   if (intervalMs === 0) {
-    await browser.storage.local.remove(EMAIL_POLLING_BASE_DEADLINE_KEY);
+    await removeWithRetry(EMAIL_POLLING_BASE_DEADLINE_KEY);
     return;
   }
   const normalized = Math.max(10_000, intervalMs);
@@ -151,7 +199,10 @@ let pollingStorageListenerRegistered = false;
 const onPollingStorageChange = (changes: Record<string, { newValue?: unknown }>, area: string) => {
   if (
     area === 'local' &&
-    (changes.addresses || changes.autoRefreshInterval || changes.emailPollingBackoff)
+    (changes.addresses ||
+      changes.autoRefreshInterval ||
+      changes.emailPollingBackoff ||
+      changes[FEATURE_MODE_KEY])
   ) {
     void scheduleNextEmailPollingAlarm().catch((error) =>
       logError(
@@ -227,6 +278,66 @@ export function prioritizeAddresses(addresses: Address[], activeAddressId?: stri
   return ordered;
 }
 
+/** A retained schedule can be replayed safely after its address commit. */
+export async function archiveDueAddresses(now = Date.now()): Promise<void> {
+  await withAddressLock(async () => {
+    const rules = (await loadAddressTagRules()).filter(
+      ({ trigger }) => trigger === 'address.archived'
+    );
+    await withAutomationTransaction(async (permit, commit) => {
+      await processDueArchiveSchedules(async (due) => {
+        const dueIds = new Set(due);
+        const addresses = await getAddresses();
+        let plannedActions = 0;
+        const next = addresses.map((address) => {
+          if (
+            !dueIds.has(address.id) ||
+            address.accountStatus === 'deleted' ||
+            address.accountStatus === 'archived'
+          )
+            return address;
+          plannedActions++;
+          return applyAddressTagRules(
+            {
+              ...address,
+              accountStatus: 'archived',
+              archiveReason: 'scheduled',
+              archivedAt: Math.max(now, (address.archivedAt ?? 0) + 1),
+              autoExtend: false,
+            },
+            rules,
+            'address.archived',
+            undefined,
+            now,
+            (...args) => {
+              if (!permit(...args)) return false;
+              plannedActions += args[2];
+              return true;
+            }
+          );
+        });
+        if (next.some((address, index) => address !== addresses[index])) {
+          const report = automationRunPatch(await readAutomationRuns(now), {
+            id: crypto.randomUUID(),
+            time: now,
+            eventIds: [],
+            triggers: ['address.archived'],
+            outcome: 'applied',
+            plannedActions,
+          });
+          await commit((patch) =>
+            setAddresses(next, {
+              ...patch,
+              ...report,
+              [UNDO_GENERATION_KEY]: crypto.randomUUID(),
+            })
+          );
+        }
+      }, now);
+    }, now);
+  });
+}
+
 let isCheckRunning = false;
 const pollingFailures = new Map<string, PollingRetry>();
 const POLLING_BACKOFF_BASE_MS = 30_000;
@@ -238,30 +349,7 @@ try {
 
     if (alarm.name === SITE_RULE_ARCHIVE_ALARM) {
       try {
-        await processDueArchiveSchedules(async (due) => {
-          // Serialize the address update with creation, renewal, and other
-          // archive operations so a read-modify-write cannot lose changes.
-          await withAddressLock(async () => {
-            const dueIds = new Set(due);
-            const addresses = await getAddresses();
-            let changed = false;
-            const next = addresses.map((address) => {
-              if (!dueIds.has(address.id) || address.accountStatus === 'deleted') {
-                return address;
-              }
-              if (address.accountStatus === 'archived') return address;
-              changed = true;
-              return {
-                ...address,
-                accountStatus: 'archived' as const,
-                archiveReason: 'scheduled' as const,
-                archivedAt: Math.max(Date.now(), (address.archivedAt ?? 0) + 1),
-                autoExtend: false,
-              };
-            });
-            if (changed) await setAddresses(next);
-          });
-        });
+        await archiveDueAddresses();
       } catch (error) {
         logError(
           'Failed to process scheduled address archives:',
@@ -324,13 +412,17 @@ try {
         };
         const prioritizedAddresses = prioritizeAddresses(activeAddresses, activeAddressId);
 
+        const allowSoonerPoll = await isFeatureEnabled('automation');
+        const attempted = new Map<string, number>();
         const checkAddress = async (record: Address) => {
           const retry = pollingFailures.get(record.id);
-          if (retry && retry.nextRetryAt > Date.now()) return;
+          if (pollingRetryDeadline(record.providerPollBackoffUntil, retry) > Date.now()) return;
           try {
             if (CONSTANTS.DEBUG) log(`Checking emails for address: ${record.address}`);
 
             if (!registeredCheckFn) return;
+            if (allowSoonerPoll && record.providerPollSoonAt)
+              attempted.set(record.id, record.providerPollSoonAt);
             const messages = await registeredCheckFn(record.id, {});
             pollingFailures.delete(record.id);
             if (CONSTANTS.DEBUG) log(`Fetched ${messages.length} messages for ${record.address}`);
@@ -359,17 +451,18 @@ try {
         // Refresh the active address alone first. The remaining addresses use a
         // concurrency limit of three, so the active mailbox is never queued
         // behind unrelated mailboxes and the provider load remains bounded.
-        const dueRetries = new Set(
+        const dueAddresses = new Set(
           prioritizedAddresses
             .filter((record) => {
               const retry = pollingFailures.get(record.id);
-              return retry && retry.nextRetryAt <= now;
+              const deadline = pollingWakeDeadline(record, retry, allowSoonerPoll);
+              return deadline > 0 && deadline <= now;
             })
             .map((record) => record.id)
         );
         const candidates = baseDue
           ? prioritizedAddresses
-          : prioritizedAddresses.filter((record) => dueRetries.has(record.id));
+          : prioritizedAddresses.filter((record) => dueAddresses.has(record.id));
         const [priorityAddress, ...backgroundAddresses] = candidates;
         if (priorityAddress) await checkAddress(priorityAddress);
 
@@ -382,6 +475,7 @@ try {
         }
 
         await writePollingBackoff(Object.fromEntries(pollingFailures));
+        await acknowledgeSoonerPolls(attempted);
         if (CONSTANTS.DEBUG) log('=== PERIODIC EMAIL CHECK COMPLETED ===');
       } catch (error: unknown) {
         await writePollingBackoff(Object.fromEntries(pollingFailures)).catch((writeError) =>

@@ -1,0 +1,34 @@
+{
+  "store": "edge",
+  "locale": "de",
+  "name": "Wegwerfmail & Formular-Autofill von 1Click",
+  "shortDescription": "Temporäre E-Mail-Adressen erzeugen und OTPs sowie Anmeldeformulare mit einem Klick automatisch ausfüllen.",
+  "description": "E-Mails, OTP-Codes und Passwörter nicht mehr neu eintippen. Erstellen Sie Wegwerf-E-Mail-Adressen, empfangen Sie Bestätigungscodes in Echtzeit und lassen Sie 1Click sie direkt in Ihrem Browser in Registrierungs- und Anmeldeformulare eintragen. Ihr echtes Postfach bleibt privat; Adressen verfallen, wenn Sie sie nicht mehr brauchen. Funktioniert mit Shop-Kassen, Testversionen und überall dort, wo Sie Ihre echte Adresse nicht preisgeben wollen.",
+  "screenshots": [
+    {
+      "name": "mailbox-overview",
+      "file": "mailbox-overview-light.png",
+      "caption": "Sofortiger Temp-Posteingang - Bestätigungscodes kommen in Echtzeit an"
+    },
+    {
+      "name": "autofill",
+      "file": "autofill-light.png",
+      "caption": "Ein Klick füllt E-Mail-, OTP- und Passwortfelder auf jeder Website"
+    },
+    {
+      "name": "organize",
+      "file": "organize-light.png",
+      "caption": "Tags und Filter halten Wegwerf-Adressen pro Dienst geordnet"
+    },
+    {
+      "name": "settings-data",
+      "file": "settings-data-light.png",
+      "caption": "Adressen und Einstellungen an einem Ort sichern und wiederherstellen"
+    },
+    {
+      "name": "mailbox-detail",
+      "file": "mailbox-detail-light.png",
+      "caption": "Unterhaltungen lesen und OTP-Codes mit einem Tipp kopieren"
+    }
+  ]
+}

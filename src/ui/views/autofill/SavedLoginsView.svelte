@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onDestroy, onMount } from 'svelte';
+import { onDestroy, onMount, tick, untrack } from 'svelte';
 import { locale, t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import { registerEscapeTier } from '@/features/keyboard-shortcuts/escape-stack.js';
@@ -24,8 +24,10 @@ import { Checkbox } from '@/ui/components/primitives';
 import Badge from '@/ui/components/primitives/Badge.svelte';
 import FaviconImage from '@/ui/components/primitives/FaviconImage.svelte';
 import { downloadCSV, exportLoginsToBitwardenCSV } from '@/utils/email/csv-export.js';
+import { emailWebsiteName } from '@/utils/email/website-name.js';
 import { logError } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';
+import { restoreScopedRefinements } from '@/utils/search/scoped-search-filters.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import {
   getVaultConfig,
@@ -38,6 +40,8 @@ import type { Address, CredentialsHistoryItem, Identity } from '@/utils/types.js
 import { anchoredFlyout } from '@/utils/ui/anchored-flyout.js';
 import { AVATAR_BOX, AVATAR_INK } from '@/utils/ui/avatar-size.js';
 import { ELEVATION } from '@/utils/ui/elevation.js';
+import { horizontalRowScroll } from '@/utils/ui/horizontal-row-scroll.js';
+import { beginItemDrag, endItemDrag } from '@/utils/ui/item-drag.js';
 import { keyboardReorder } from '@/utils/ui/keyboard-reorder.js';
 import { PORTAL_Z_CLASS } from '@/utils/ui/portal-layers.js';
 import {
@@ -47,6 +51,7 @@ import {
   rowSurface,
   rowSurfaceState,
 } from '@/utils/ui/row-surface.js';
+import { selectScrolledTab } from '@/utils/ui/select-scrolled-tab.js';
 import type {
   ListSelectionState,
   SelectionActionId,
@@ -133,7 +138,10 @@ async function savePolicyReview(key: string, reviewed: boolean) {
 let selectionMode = $state(false);
 let selectedLoginIds = $state<Set<string>>(new Set());
 let detailsLoginId = $state<string | null>(null);
-let relatedLogin = $state<Pick<CredentialsHistoryItem, 'id' | 'domain' | 'email'> | null>(null);
+let relatedLogin = $state<Pick<
+  CredentialsHistoryItem,
+  'id' | 'domain' | 'email' | 'previousEmails'
+> | null>(null);
 $effect(() => {
   if (
     isLocked ||
@@ -152,6 +160,17 @@ function toggleLoginDetails(id: string) {
   detailsLoginId = id;
 }
 
+async function closeRelatedMessages() {
+  const id = relatedLogin?.id;
+  relatedLogin = null;
+  if (!id) return;
+  // Related messages replaces the login dialog, so its invoker no longer exists.
+  await tick();
+  credentialsScrollEl
+    ?.querySelector<HTMLElement>(`[data-login-row="${CSS.escape(id)}"] [data-row-primary]`)
+    ?.focus({ preventScroll: true });
+}
+
 $effect(() => {
   if (isLocked || (detailsLoginId && !savedLogins.some((login) => login.id === detailsLoginId)))
     detailsLoginId = null;
@@ -168,6 +187,8 @@ $effect(() => {
   if (!selectionMode || selectedLoginIds.size === 0) return;
   return registerEscapeTier('logins.selection', exitSelectionMode);
 });
+
+let wheelDeleteTarget = $state<{ id: string; label: string }>();
 
 /** Remove every ticked login, under the same storage lock the list already uses. */
 async function deleteSelectedLogins(): Promise<void> {
@@ -190,13 +211,23 @@ const selectionState = $derived.by<ListSelectionState>(() => ({
   active: selectionMode && selectedLoginIds.size > 0,
   count: selectedLoginIds.size,
   actions: loginsSelectionActions,
-  allMatched: filteredLogins.length > 0 && selectedLoginIds.size >= filteredLogins.length,
+  allMatched:
+    filteredLogins.length > 0 && filteredLogins.every((l) => !!l.id && selectedLoginIds.has(l.id)),
   matchingTotal: filteredLogins.length,
   universeCounted: true,
 }));
 
 /** Deleting is the only bulk action a saved login has. */
 const loginsSelectionActions: SelectionActionId[] = ['delete'];
+
+$effect(() => {
+  const visible = new Set(filteredLogins.map((login) => login.id));
+  untrack(() => {
+    const next = new Set([...selectedLoginIds].filter((id) => visible.has(id)));
+    if (next.size !== selectedLoginIds.size) selectedLoginIds = next;
+    if (!next.size) selectionMode = false;
+  });
+});
 
 /**
  * Tick or untick ONE login. The row's disc button and the keyboard's `X` both
@@ -224,7 +255,10 @@ const selectionApi: SelectionApi = {
     );
   },
   deselectAll: () => exitSelectionMode(),
-  run: (action) => (action === 'delete' ? deleteSelectedLogins() : undefined),
+  run: (action, draggedIds) => {
+    if (draggedIds) selectedLoginIds = new Set(draggedIds);
+    return action === 'delete' ? deleteSelectedLogins() : undefined;
+  },
   // Keyboard: the cursor is DOM focus on the row (`data-selectable-row`).
   moveFocus: (delta) => void moveRowCursor(credentialsScrollEl, delta),
   hasFocusedRow: () => focusedRowId(credentialsScrollEl) !== null,
@@ -405,11 +439,23 @@ let draggedLoginId = $state<string | null>(null);
 let dropTargetLoginId = $state<string | null>(null);
 
 function handleLoginDragStart(e: DragEvent, loginId: string) {
-  if (searchQuery.trim() || filterIdentityId || filterEmail || healthIssueKind) {
+  if (
+    !selectionMode &&
+    (searchQuery.trim() || filterIdentityId || filterEmail || healthIssueKind)
+  ) {
     e.preventDefault();
     return;
   }
   draggedLoginId = loginId;
+  const ids = selectionMode ? new Set([...selectedLoginIds, loginId]) : new Set([loginId]);
+  if (selectionMode) selectedLoginIds = ids;
+  beginItemDrag(
+    e,
+    'logins',
+    savedLogins
+      .filter((l) => l.id && ids.has(l.id))
+      .map((l) => ({ id: l.id || '', label: l.email || l.username || getDomain(l) }))
+  );
   if (e.dataTransfer) {
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', loginId);
@@ -439,6 +485,8 @@ function handleLoginDragLeave(loginId: string) {
 
 function handleLoginDrop(e: DragEvent, targetId: string, groupLogins?: CredentialsHistoryItem[]) {
   e.preventDefault();
+  if (selectionMode || searchQuery.trim() || filterIdentityId || filterEmail || healthIssueKind)
+    return;
   const sourceId = draggedLoginId;
   draggedLoginId = null;
   dropTargetLoginId = null;
@@ -448,6 +496,7 @@ function handleLoginDrop(e: DragEvent, targetId: string, groupLogins?: Credentia
 }
 
 function handleLoginDragEnd() {
+  endItemDrag();
   draggedLoginId = null;
   dropTargetLoginId = null;
 }
@@ -670,39 +719,17 @@ function onCredentialsScroll() {
     {/if}
   </div>
 {:else}
-<!-- Domain scrollspy chips -->
-{#if loginsByDomain.length > 1}
-  <div class="scroll-edge shrink-0 pt-2 pb-1 flex gap-1.5 overflow-x-auto border-b border-md-outline-variant/15" role="tablist" aria-label={$t('savedLoginInfo.domainSections')}>
-    {#each loginsByDomain as group (group.domain)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeDomainSpy === group.domain}
-        class="shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold {rowSurface({ active: activeDomainSpy === group.domain })}
-          {activeDomainSpy === group.domain
-            ? ''
-            : 'bg-md-surface-container-high text-md-on-surface/60'}"
-        onclick={() => scrollToDomain(group.domain)}
-      >
-        <span class="inline-flex items-center gap-1.5">
-          <FaviconImage
-            domain={group.domain}
-            size="xs"
-            class="shrink-0"
-            fallbackLetter={group.domain.charAt(0).toUpperCase()}
-          />
-          {group.domain === 'unknown' ? $t('common.unknown') : group.domain}
-        </span>
-      </button>
-    {/each}
-  </div>
-{/if}
 <!-- Search + Filter bar (SearchFilterHeader). Chrome layer, so its dropdowns
      (PORTAL_Z.menu) sit above the list and the nav island sits below them. -->
-<div class="scroll-edge relative {PORTAL_Z_CLASS.chrome}" bind:this={searchRootEl}>
+<div class="relative {PORTAL_Z_CLASS.chrome}" bind:this={searchRootEl}>
   <div class="relative">
     <SearchFilterHeader
       scope="saved-logins"
+      refinements={(filterIdentityId || filterEmail || healthIssueKind) ? JSON.stringify({ filterIdentityId, filterEmail, healthIssueKind }) : undefined}
+      onApplyRefinements={(preset) => {
+        const defaults: {filterIdentityId:string|null; filterEmail:string; healthIssueKind:LoginHealthIssueKind|null} = {filterIdentityId:null, filterEmail:'', healthIssueKind:null};
+        ({ filterIdentityId, filterEmail, healthIssueKind } = restoreScopedRefinements(preset, defaults));
+      }}
       bind:value={searchQuery}
       placeholder={$t('savedLoginInfo.searchPlaceholder')}
       animatedPlaceholders={[
@@ -714,6 +741,7 @@ function onCredentialsScroll() {
       ariaLabel={$t('savedLoginInfo.searchAria')}
       settingsStyle={true}
       showSlashButton={false}
+      paddingClass="px-0 pt-1 pb-2"
     >
       {#snippet filterControl()}
         <button
@@ -901,6 +929,23 @@ function onCredentialsScroll() {
   {/if}
 </div>
 
+<!-- Site navigation follows the search and reflects the filtered groups. -->
+{#if loginsByDomain.length > 1}
+  <div class="scroll-edge shrink-0 pt-2 pb-1 flex gap-1.5 overflow-x-auto border-b border-md-outline-variant/15" role="tablist" aria-label={$t('savedLoginInfo.domainSections')} use:selectScrolledTab>
+    {#each loginsByDomain as group (group.domain)}
+      {@const siteName = group.domain === 'unknown' ? $t('common.unknown') : emailWebsiteName(group.domain)}
+      <button type="button" role="tab" aria-selected={activeDomainSpy === group.domain} title={group.domain}
+        class="shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold {rowSurface({ active: activeDomainSpy === group.domain })} {activeDomainSpy === group.domain ? '' : 'bg-md-surface-container-high text-md-on-surface/60'}"
+        onclick={() => scrollToDomain(group.domain)}>
+        <span class="inline-flex items-center gap-1.5">
+          <FaviconImage domain={group.domain} size="xs" class="shrink-0" fallbackLetter={String(siteName).charAt(0).toUpperCase()} />
+          {siteName} ({group.logins.length})
+        </span>
+      </button>
+    {/each}
+  </div>
+{/if}
+
 <div
   class="scroll-body scroll-body-framed relative z-0 flex-1 {savedLogins.length > 0 ? 'overflow-y-auto' : 'overflow-hidden'} border-t border-md-outline-variant/30"
   bind:this={credentialsScrollEl}
@@ -973,8 +1018,12 @@ function onCredentialsScroll() {
       {@const detailsOpen = detailsLoginId === loginKey && !isLocked}
       <div
         class="relative border-b border-md-outline-variant/50 transition-colors duration-150 {isLoginSelected ? 'rounded-lg' : 'rounded-none'} {rowSurface({ selected: isLoginSelected })} {searchQuery.trim() || filterIdentityId || healthIssueKind ? '' : 'cursor-move'} {isDragging ? 'opacity-50' : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''}"
-        draggable={!searchQuery.trim() && !filterIdentityId && !healthIssueKind}
+        draggable={selectionMode || (!searchQuery.trim() && !filterIdentityId && !filterEmail && !healthIssueKind)}
+        data-drag-target={!selectionMode && !searchQuery.trim() && !filterIdentityId && !filterEmail && !healthIssueKind ? (login.email || domain) : undefined}
+        data-drag-mode="before"
+        data-drag-surface="logins"
         role="listitem"
+        use:horizontalRowScroll={selectionMode || isLocked || !login.id ? null : { delete: () => { if (login.id) wheelDeleteTarget = { id: login.id, label: login.email ? `${login.email} · ${domain}` : domain }; } }}
         data-login-row={login.id}
         use:keyboardReorder={{ id: login.id || '', ids: () => group.logins.map(l => l.id || ''), disabled: !!searchQuery.trim() || !!filterIdentityId || !!filterEmail || !!healthIssueKind || selectionMode, hint: $t('keyboardShortcuts.fixedReorderRow'), moveBefore: (sourceId, targetId) => onReorder(sourceId, targetId, group.logins) }}
         data-selectable-row={login.id}
@@ -1123,7 +1172,7 @@ function onCredentialsScroll() {
         <ModalDialog open title={domain} subtitle={login.email || login.username || undefined} onClose={() => { detailsLoginId = null; }}>
         <div class="space-y-2">
           {#if login.email}
-            <button type="button" class="md-action inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-md-primary" onclick={(e) => { e.stopPropagation(); detailsLoginId = null; relatedLogin = { id: login.id, domain: login.domain, email: login.email }; }}>
+            <button type="button" class="md-action inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-md-primary" onclick={(e) => { e.stopPropagation(); detailsLoginId = null; relatedLogin = { id: login.id, domain: login.domain, email: login.email, previousEmails: login.previousEmails }; }}>
               <Icon name="mail" class="w-4 h-4" />{$t('relatedMessages.title')}
             </button>
           {/if}
@@ -1299,11 +1348,21 @@ function onCredentialsScroll() {
         message: $t('savedLoginInfo.exportCsvConfirmBody'),
         confirmLabel: $t('savedLoginInfo.exportCsv'),
         onConfirm: confirmExportCSV,
-        destructive: true,
       }
-    : null}
-  onClose={() => { csvExportConfirmOpen = false; }}
+    : wheelDeleteTarget && !isLocked
+      ? {
+          title: $t('savedLoginInfo.deleteLogin'),
+          message: wheelDeleteTarget.label,
+          destructive: true,
+          confirmLabel: $t('common.delete'),
+          onConfirm: () => {
+            if (wheelDeleteTarget) onDelete(wheelDeleteTarget.id);
+            wheelDeleteTarget = undefined;
+          },
+        }
+      : null}
+  onClose={() => { csvExportConfirmOpen = false; wheelDeleteTarget = undefined; }}
 />
 {#if relatedLogin && !isLocked}
-  <RelatedMessagesDialog login={relatedLogin} onClose={() => { relatedLogin = null; }} />
+  <RelatedMessagesDialog login={relatedLogin} onClose={closeRelatedMessages} />
 {/if}

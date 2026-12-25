@@ -1,11 +1,8 @@
 <script lang="ts">
 import { type Snippet, untrack } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
-import {
-  ACTION_BTN_TIERS,
-  type ActionBtnTier,
-  responsiveButtonLayout,
-} from '@/utils/ui/responsive-button-layout.js';
+import { ACTION_BTN_TIERS, type ActionBtnTier } from '@/utils/ui/responsive-button-layout.js';
+import { visibleButtonLayout } from '@/utils/ui/visible-button-layout.js';
 
 interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   children: Snippet;
@@ -13,11 +10,22 @@ interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   tier?: ActionBtnTier;
   /** Icon-over-label drop targets share a taller hit area. */
   stacked?: boolean;
+  /** Fit long-list action rows on first intersection/focus; controls stay mounted. */
+  deferUntilVisible?: boolean;
 }
 
-let { children, tier, stacked, class: extraClass, style, ...attributes }: Props = $props();
+let {
+  children,
+  tier,
+  stacked,
+  deferUntilVisible,
+  class: extraClass,
+  style,
+  ...attributes
+}: Props = $props();
 const lockedTier = untrack(() => tier ?? 'S');
 const lockedStacked = untrack(() => stacked === true);
+const deferred = untrack(() => deferUntilVisible === true);
 const spec = ACTION_BTN_TIERS[lockedTier];
 const sizing = `--group-font:${spec.labelFont}px;--group-height:${lockedStacked ? 56 : spec.height}px;--group-pad:${spec.sidePadding}px;--group-icon:${spec.icon}px;--group-inner-gap:${spec.iconGap}px;--group-gap:${spec.interButtonGap}px;`;
 </script>
@@ -29,7 +37,7 @@ const sizing = `--group-font:${spec.labelFont}px;--group-height:${lockedStacked 
   data-action-tier={lockedTier}
   data-stacked={lockedStacked || undefined}
   data-responsive-button-layout-interior="fit"
-  use:responsiveButtonLayout
+  use:visibleButtonLayout={deferred}
 >
   {@render children()}
 </div>

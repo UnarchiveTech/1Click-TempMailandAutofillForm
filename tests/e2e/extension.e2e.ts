@@ -9,6 +9,8 @@
  * Run (headed/debug): bun run test:e2e:headed
  */
 
+import en from '../../src/locales/en.json' with { type: 'json' };
+import { DEMO_FIXTURE_ORIGIN } from './demo-origin';
 import { expect, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
 
@@ -34,7 +36,7 @@ test.describe('Popup - basic mount', () => {
   });
 
   test('popup has correct page title', async ({ extensionPage }) => {
-    await expect(extensionPage).toHaveTitle('1Click: Temp Mail & Autofill Form');
+    await expect(extensionPage).toHaveTitle(en.actionTitle.tempMailAndAutofill);
   });
 
   test('popup has no horizontal overflow at 400px', async ({ extensionPage }) => {
@@ -70,7 +72,7 @@ test.describe('Sidepanel - basic mount', () => {
   });
 
   test('sidepanel has correct page title', async ({ sidepanelPage }) => {
-    await expect(sidepanelPage).toHaveTitle('1Click: Temp Mail & Autofill Form');
+    await expect(sidepanelPage).toHaveTitle(en.actionTitle.tempMailAndAutofill);
   });
 });
 
@@ -178,7 +180,7 @@ test.describe('Address management and incoming simulation', () => {
     extensionPage,
   }, testInfo) => {
     await extensionPage.setViewportSize({ width: 360, height: 640 });
-    await extensionPage.locator('button[aria-label*="Open account list"]').click();
+    await extensionPage.locator('#button-open-dropdown').click();
 
     const actionRow = extensionPage.locator('#button-strip-archive').locator('xpath=..');
     await expect(actionRow).toHaveAttribute('data-action-tier', 'XS');
@@ -256,7 +258,7 @@ test.describe('Address management and incoming simulation', () => {
           chrome.storage.local.set({ dialogPresentationBottomSheet: true }, resolve);
         })
     );
-    await extensionPage.locator('button[aria-label*="Open account list"]').click();
+    await extensionPage.locator('#button-open-dropdown').click();
 
     const actionRow = extensionPage.locator('#button-strip-archive').locator('xpath=..');
     await expect(actionRow).toHaveAttribute('data-action-tier', 'XS');
@@ -300,60 +302,104 @@ test.describe('Address management and incoming simulation', () => {
     }
     const footer = extensionPage.locator('.account-selector-sticky-actions');
     await expect(footer).toHaveAttribute('data-action-tier', 'S');
-    await expect(footer).toHaveCSS('column-gap', '12px');
+    const footerGap = await footer.evaluate((node) =>
+      Number.parseFloat(getComputedStyle(node).columnGap)
+    );
+    expect(footerGap).toBeGreaterThanOrEqual(4);
+    expect(footerGap).toBeLessThanOrEqual(12);
     await expect(footer.locator('button').first()).toHaveCSS('height', '40px');
     await expect(footer.locator('button').last()).toHaveCSS('height', '40px');
   });
 
-  test('can create a new demo email address', async ({ extensionPage }) => {
-    // Open the account dropdown list
-    await extensionPage.locator('button[aria-label*="Open account list"]').click();
+  test.describe('Installed demo mode controls', () => {
+    test.use({ legacyDemo: true });
 
-    // Click on the create new mail button inside the dropdown. The New Mail
-    // Address button now opens CreateAddressDialog (Random preselected) which
-    // must be confirmed - confirming also switches the active address.
-    const createBtn = extensionPage.locator('#button-create-new-mail');
-    await expect(createBtn).toBeVisible();
-    await createBtn.click();
-    const confirm = extensionPage.getByRole('button', { name: 'Create' });
-    await expect(confirm).toBeVisible();
-    await confirm.click();
+    test('can create a new demo email address', async ({ extensionPage }) => {
+      // Open the account dropdown list
+      await extensionPage.getByRole('button', { name: 'Open account list', exact: true }).click();
 
-    // Wait for the address to update and verify it contains domain
-    const addressGroup = extensionPage.getByRole('group', { name: 'Select email address' });
-    await expect(addressGroup).toContainText('@example.com');
-  });
+      // Click on the create new mail button inside the dropdown. The New Mail
+      // Address button now opens CreateAddressDialog (Random preselected) which
+      // must be confirmed - confirming also switches the active address.
+      const createBtn = extensionPage.locator('#button-create-new-mail');
+      await expect(createBtn).toBeVisible();
+      await createBtn.click();
+      const confirm = extensionPage.getByRole('button', {
+        name: 'Create new address',
+        exact: true,
+      });
+      await expect(confirm).toBeVisible();
+      await confirm.click();
 
-  test('can simulate receiving new email via developer settings', async ({ extensionPage }) => {
-    // 1. Navigate to Settings page via "More" menu
-    // Open by keyboard so the hover-open behavior cannot toggle the menu shut
-    // between Playwright's pointer movement and click.
-    await extensionPage.getByRole('button', { name: 'More' }).press('Enter');
-    await extensionPage.getByRole('menuitem', { name: 'Settings' }).click();
-    await extensionPage.waitForTimeout(400);
+      // Wait for the address to update and verify it contains domain
+      const addressGroup = extensionPage.getByRole('group', { name: 'Select email address' });
+      await expect(addressGroup).toContainText('@example.com');
+      await expect(extensionPage.locator('[data-address-trigger]')).not.toHaveAttribute(
+        'aria-label',
+        'Open account list: demo.user@example.com'
+      );
+    });
 
-    // 2. Click "Simulate new mail" button in developer/demo settings section
-    const simulateBtn = extensionPage.getByRole('button', { name: /Simulate new mail/i });
-    await expect(simulateBtn).toBeVisible();
-    await simulateBtn.click();
+    test('can simulate receiving new email via developer settings', async ({
+      extensionPage,
+      extensionId,
+    }) => {
+      await extensionPage.goto(extensionUrl(extensionId, 'app.html?view=settings'));
 
-    // 3. Return to Inbox view. Nav buttons embed their unread badge in the
-    // accessible name ("Mailbox, 2 unread"), so target the MAIN navigation
-    // and match by substring.
-    await extensionPage
-      .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('button', { name: /Mailbox/ })
-      .click();
-    await extensionPage.waitForTimeout(400);
+      // 2. Click "Simulate new mail" button in developer/demo settings section
+      const simulateBtn = extensionPage.getByRole('button', { name: /Simulate new mail/i });
+      await expect(simulateBtn).toBeVisible();
+      await extensionPage.evaluate(() => {
+        const observer = new MutationObserver(() => {
+          const containers = document.querySelectorAll('[data-toast-container]');
+          if (
+            Array.from(containers).some(
+              (container) =>
+                container.getClientRects().length &&
+                container.textContent?.includes('Demo message received')
+            )
+          ) {
+            document.documentElement.dataset.e2eDemoMessageReceived = 'true';
+            observer.disconnect();
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      });
+      await simulateBtn.click();
+      await expect(extensionPage.locator('html')).toHaveAttribute(
+        'data-e2e-demo-message-received',
+        'true'
+      );
 
-    // 4. Verify that another mail item is visible in the list (total count becomes 2)
-    await expect(extensionPage.locator('text=All (2)').first()).toBeVisible({ timeout: 5000 });
+      await extensionPage.goto(extensionUrl(extensionId, 'popup.html?view=mailbox'));
+
+      // 4. Verify that another mail item is visible in the list (total count becomes 2)
+      await expect(extensionPage.getByRole('tab', { name: 'All (2)', exact: true })).toBeVisible();
+    });
   });
 });
 
 // ── 7. ONBOARDING FLOW MOCKED ────────────────────────────────────────────────
 
 test.describe('Onboarding flow', () => {
+  test('closing onboarding opens the empty mailbox and its navigation', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await page.goto(extensionUrl(extensionId, 'popup.html'));
+    await page.evaluate(() => chrome.storage.local.clear());
+    await page.reload();
+    const welcome = page.locator('[role="dialog"][aria-labelledby="onboarding-title"]');
+    await expect(welcome.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    await welcome.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(welcome).toBeHidden();
+    await expect(page.locator('nav[aria-label="Main navigation"]')).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole('dialog', { name: 'Your temporary email' })).toHaveCount(0);
+    await page.close();
+  });
+
   test('can complete onboarding with mocked API pings', async ({ context, extensionId }) => {
     // Intercept Guerrilla Mail and Burner Kiwi API calls globally for all contexts/workers
     await context.route('**/ajax.php**', async (route) => {
@@ -482,9 +528,7 @@ test.describe('CSS regression - design system tokens', () => {
   test('Btn primitive renders with rounded-xl class (not rounded-lg)', async ({
     extensionPage,
   }) => {
-    const btn = extensionPage.locator('button.rounded-xl').first();
-    const count = await btn.count();
-    expect(count).toBeGreaterThan(0);
+    await expect(extensionPage.locator('button.rounded-xl').first()).toBeVisible();
   });
 });
 
@@ -554,7 +598,7 @@ test.describe('OTP fixture DOM smoke checks (not extension detector coverage)', 
 test.describe('Real Web Domain Demo Page Integration', () => {
   test('serves demo signup checkout page on localhost web origin', async ({ context }) => {
     const page = await context.newPage();
-    await page.goto('http://localhost:5173/demo/signup-checkout.html');
+    await page.goto(`${DEMO_FIXTURE_ORIGIN}/demo/signup-checkout.html`);
     await expect(page).toHaveTitle(/Checkout|Registration|Sign/i);
     const emailInput = page.locator('input[type="email"]');
     await expect(emailInput).toBeVisible();

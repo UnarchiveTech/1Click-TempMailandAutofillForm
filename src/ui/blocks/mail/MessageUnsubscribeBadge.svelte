@@ -1,6 +1,10 @@
 <script lang="ts">
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
+import {
+  beginUnsubscribeReview,
+  cancelUnopenedUnsubscribeReview,
+} from '@/features/address/post-unsubscribe.js';
 import Badge from '@/ui/components/primitives/Badge.svelte';
 import { findUnsubscribeLink } from '@/utils/email/unsubscribe-link.js';
 import { logError } from '@/utils/logger.js';
@@ -12,9 +16,18 @@ const destination = $derived(findUnsubscribeLink(email));
 async function open(event: MouseEvent) {
   event.stopPropagation();
   if (!destination) return;
+  let review: { id: string; created: boolean } | null = null;
   try {
+    review = await beginUnsubscribeReview(email);
     await browser.tabs.create({ url: destination });
   } catch (error) {
+    if (review) {
+      try {
+        await cancelUnopenedUnsubscribeReview(review);
+      } catch (cleanupError) {
+        logError('Failed to remove unopened unsubscribe review', cleanupError);
+      }
+    }
     logError('Failed to open sender unsubscribe action', error);
     toastStore.error($t('toasts.operationFailed'));
   }

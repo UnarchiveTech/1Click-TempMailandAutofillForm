@@ -45,7 +45,7 @@ import type { CredentialsHistoryItem } from '@/utils/types.js';
 export interface CustomPasswordSettings {
   /** The user asked for a custom password (only a real boolean counts). */
   useCustom: boolean;
-  /** A stored custom password exists - plaintext legacy or encrypted. */
+  /** A stored custom password exists. */
   hasCustomPassword: boolean;
 }
 

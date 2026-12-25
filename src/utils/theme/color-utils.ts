@@ -2,6 +2,9 @@
  * Color utility functions
  */
 
+/** Default Material 3 primary color and palette seed. */
+export const DEFAULT_PRIMARY_COLOR = '#ba1a1a';
+
 /**
  * Convert RGB color string to hex format
  * Supports formats: rgb(r, g, b), rgba(r, g, b, a)
