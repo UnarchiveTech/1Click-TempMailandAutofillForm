@@ -82,8 +82,7 @@ export interface BulkReauthResult {
 
 /** Auth-less provider call + fresh-session token/timing (no storage effects). */
 type FreshSessionProbe =
-  | { ok: true; token: string; emailUser: string; expiresAt: number }
-  | { ok: false; error: string }; // `error` is an `errors.*` locale key - never prose
+  { ok: true; token: string; emailUser: string; expiresAt: number } | { ok: false; error: string }; // `error` is an `errors.*` locale key - never prose
 
 async function probeFreshSession(
   config: ProviderConfig,

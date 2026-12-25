@@ -1,11 +1,5 @@
 export type ToolbarButton =
-  | 'star'
-  | 'archive'
-  | 'delete'
-  | 'download'
-  | 'forward'
-  | 'markUnread'
-  | 'print';
+  'star' | 'archive' | 'delete' | 'download' | 'forward' | 'markUnread' | 'print';
 export type ToolbarButtonVisibility = Record<ToolbarButton, boolean>;
 
 export const DEFAULT_TOOLBAR_BUTTON_VISIBILITY: ToolbarButtonVisibility = {

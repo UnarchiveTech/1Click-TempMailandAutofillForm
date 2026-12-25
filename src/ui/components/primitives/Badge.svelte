@@ -6,14 +6,7 @@ import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import { getContrastColor } from '@/utils/theme/color-utils.js';
 
 export type BadgeVariant =
-  | 'primary'
-  | 'success'
-  | 'warning'
-  | 'error'
-  | 'neutral'
-  | 'outline'
-  | 'tag'
-  | 'label';
+  'primary' | 'success' | 'warning' | 'error' | 'neutral' | 'outline' | 'tag' | 'label';
 
 let {
   variant = 'neutral',

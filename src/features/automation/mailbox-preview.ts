@@ -106,14 +106,7 @@ export type PreviewStatus =
   | 'priority'
   | 'unchanged';
 export type PreviewLimit =
-  | 'delay'
-  | 'quota'
-  | 'cooldown'
-  | 'snooze'
-  | 'window'
-  | 'quiet'
-  | 'schedule'
-  | 'verification';
+  'delay' | 'quota' | 'cooldown' | 'snooze' | 'window' | 'quiet' | 'schedule' | 'verification';
 export type PreviewReceipt =
   | 'workspaceNote'
   | 'activityText'

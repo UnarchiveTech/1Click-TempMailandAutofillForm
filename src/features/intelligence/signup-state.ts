@@ -15,8 +15,4 @@ export interface SignupPageEvidence {
 }
 
 export type SignupProgress =
-  | 'submitted'
-  | 'created'
-  | 'verification_pending'
-  | 'email_confirmed'
-  | 'failed';
+  'submitted' | 'created' | 'verification_pending' | 'email_confirmed' | 'failed';

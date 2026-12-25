@@ -14,11 +14,7 @@ import { hostMatchesDomainScope, normalizeDomain } from '@/utils/validation.js';
 export const ACCOUNT_WORKSPACE_KEY = 'accountWorkspace_v1';
 export const ACCOUNT_WORKSPACE_LIMITS = { changes: 100, workflows: 25, notes: 100 } as const;
 export type WorkflowStep =
-  | 'open_site'
-  | 'select_identity'
-  | 'prepare_inbox'
-  | 'review_autofill'
-  | 'confirm_change';
+  'open_site' | 'select_identity' | 'prepare_inbox' | 'review_autofill' | 'confirm_change';
 export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
   'open_site',
   'select_identity',

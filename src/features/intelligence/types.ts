@@ -94,10 +94,7 @@ export interface AddressLifecycleStats {
 }
 
 export type LifecycleSuggestionKind =
-  | 'renew_high_value'
-  | 'archive_idle'
-  | 'create_fresh_for_risk'
-  | 'ok';
+  'renew_high_value' | 'archive_idle' | 'create_fresh_for_risk' | 'ok';
 
 export interface LifecycleSuggestion {
   kind: LifecycleSuggestionKind;

@@ -279,14 +279,7 @@ export interface MailboxRuleMatchStats {
 }
 
 export type MailboxRuleAction =
-  | 'label'
-  | 'inboxProfile'
-  | 'archive'
-  | 'silence'
-  | 'copy'
-  | 'forward'
-  | 'notify'
-  | 'site';
+  'label' | 'inboxProfile' | 'archive' | 'silence' | 'copy' | 'forward' | 'notify' | 'site';
 
 export const MAILBOX_RULES_STATS_KEY = 'mailboxRuleMatchStats';
 

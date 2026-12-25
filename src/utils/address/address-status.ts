@@ -100,12 +100,7 @@ export function archiveToolbarMode(a: AddressLike | null | undefined): 'archive'
  * - live → Inactive: archive
  */
 export type DragLifecycleAction =
-  | 'unarchive'
-  | 'renew'
-  | 'unarchive_and_renew'
-  | 'archive'
-  | 'error_no_renew'
-  | 'noop';
+  'unarchive' | 'renew' | 'unarchive_and_renew' | 'archive' | 'error_no_renew' | 'noop';
 
 export function resolveDragLifecycleAction(
   account: AddressLike,

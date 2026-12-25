@@ -2469,8 +2469,7 @@ async function loadConnectivityLog() {
 }
 
 type RenderedRow =
-  | { kind: 'email'; email: Email }
-  | { kind: 'offlineGap'; fromTs: number; toTs: number };
+  { kind: 'email'; email: Email } | { kind: 'offlineGap'; fromTs: number; toTs: number };
 
 /** Format a UTC timestamp for the offline-gap label: e.g. "14:30 UTC". */
 function formatGapTime(ts: number): string {

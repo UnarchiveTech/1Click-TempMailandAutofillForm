@@ -80,9 +80,7 @@ export type DeferredMailboxTrigger =
   | 'rule.chained';
 export type ReviewOnlyMailboxTrigger = 'mail.purged' | 'address.deleted' | 'activity.threshold';
 export type MailboxRuleTrigger =
-  | 'mail.received'
-  | ReviewOnlyMailboxTrigger
-  | DeferredMailboxTrigger;
+  'mail.received' | ReviewOnlyMailboxTrigger | DeferredMailboxTrigger;
 export const AUTOMATION_ACTIVITY_TYPES = [
   'email_received',
   'otp_detected',

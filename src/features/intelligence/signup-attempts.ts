@@ -17,11 +17,7 @@ import {
 import type { SignupAttemptRef, SignupProgress } from './signup-state.js';
 
 export type SignupOutcomeStatus =
-  | 'pending_submit'
-  | 'submitted'
-  | 'verified'
-  | 'undetected'
-  | 'failed';
+  'pending_submit' | 'submitted' | 'verified' | 'undetected' | 'failed';
 export interface SignupCaller {
   tabId: number;
   frameId: number;

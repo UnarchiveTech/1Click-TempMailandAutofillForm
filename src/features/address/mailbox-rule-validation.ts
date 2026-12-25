@@ -11,11 +11,7 @@
  */
 
 export type AllowlistEntryError =
-  | 'spaceAroundAt'
-  | 'multipleAt'
-  | 'missingDomain'
-  | 'missingTld'
-  | 'invalidPrefix';
+  'spaceAroundAt' | 'multipleAt' | 'missingDomain' | 'missingTld' | 'invalidPrefix';
 
 /** Split raw comma/whitespace-separated input exactly like the form's parser. */
 export function splitAllowlistInput(raw: string): string[] {

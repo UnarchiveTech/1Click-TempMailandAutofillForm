@@ -3,21 +3,17 @@ import type { PaletteCommand } from '@/ui/blocks/overlays/palette-command-types.
 import type { ProviderConfig } from '@/utils/email/email-service.js';
 
 export type QrDialogComponentType =
-  | typeof import('@/ui/blocks/dialogs/QrDialog.svelte')['default']
-  | null;
+  typeof import('@/ui/blocks/dialogs/QrDialog.svelte')['default'] | null;
 
 // Backup/export dialogs are lazy-loaded (same pattern as QrDialog): their
 // feature code (backup-actions, webdav-sync, inbox-export) is heavy and only
 // needed once the user opens a dialog. Types stay static for prop checking.
 export type ExportBackupDialogComponentType =
-  | typeof import('@/ui/blocks/dialogs/ExportBackupDialog.svelte')['default']
-  | null;
+  typeof import('@/ui/blocks/dialogs/ExportBackupDialog.svelte')['default'] | null;
 export type ImportBackupDialogComponentType =
-  | typeof import('@/ui/blocks/dialogs/ImportBackupDialog.svelte')['default']
-  | null;
+  typeof import('@/ui/blocks/dialogs/ImportBackupDialog.svelte')['default'] | null;
 export type ExportWizardDialogComponentType =
-  | typeof import('@/ui/blocks/dialogs/ExportWizardDialog.svelte')['default']
-  | null;
+  typeof import('@/ui/blocks/dialogs/ExportWizardDialog.svelte')['default'] | null;
 
 export interface OverlayState {
   showExportBackupDialog: boolean;
