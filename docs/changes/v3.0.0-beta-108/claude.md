@@ -1,0 +1,103 @@
+# Codebase audit fixes
+
+## Behaviour that changed
+
+**Autofill**
+
+- Passwords go only into new-password fields; none is generated on sign-in forms.
+- Only age-only checkboxes are ticked, avatars go only into avatar inputs, and unrelated selects are left alone.
+- Cross-site iframes ignore the keyboard-shortcut and popup fill. In Firefox this includes same-site subdomain frames.
+- The multi-step OTP watcher needs Smart OTP attach and a sender related to the site.
+
+**Mail and codes**
+
+- Remote CSS images wrapped in `var()` are blocked; layout attributes such as `width` and `colspan` survive sanitizing.
+- Body parsing for codes and links is linear and bounded.
+- Magic links open with one click only on the sender's own domain.
+
+**Data**
+
+- The 24h promo purge moves mail to the Bin and keeps starred, archived, offline-saved and magic-link mail. Subject keywords match whole words.
+- "Revert last actions" restores view state only, not mail, addresses, identities or logins.
+- Backup import defaults to merge. WebDAV refuses backups over 50 MB.
+- A one-time migration decodes HTML entities stored in identity, tag and filter names.
+
+**Security**
+
+- Disabling or replacing vault protection asks for the password or biometric.
+- WebMCP can no longer burn an inbox from a web page.
+
+**Project**
+
+- Recreated `patches/deepmerge@4.3.1.patch`, which was referenced but never committed.
+- Store submit needs a successful build, a `main` or `v*` ref and the `store-submit` environment. The required check includes E2E jobs.
+
+Per-finding detail, including what was skipped or left partial, is in the local
+(gitignored) `audit/findings-2026-12-25/fixed-*.md`.
+
+## Verification
+
+Typecheck, Biome, the isolated Bun suite and the Chrome and Firefox builds.
+Not verified: any real browser session, the Playwright suites, the Safari build,
+live provider APIs and the changed GitHub workflows.
+
+## Before release
+
+- Add required reviewers to the `store-submit` environment.
+- `main` has no branch protection; `check-branch-protection` fails until it does.
+- Try autofill, OTP fill and vault protection by hand in a browser.
+
+## Second pass
+
+- An AI agent's request to create a temporary inbox needs approval inside the extension.
+- One-time codes are sent to a page only when its frame asks and its URL checks out.
+- Static page text no longer triggers a new address after a fill.
+- Editing an automation rule keeps delayed events for unchanged rules.
+- Undo after a "replace" import also restores identities, logins, rules and settings.
+
+Verified with typecheck, the Bun suite and both builds; not in a real browser.
+The new non-English strings need a native-speaker review.
+
+## UI consistency pass
+
+- Checkboxes and radios use the theme colour; Delete is outlined so it differs from Copy.
+- One name, "Identity", replaces "Profile" in all eight locales. Non-English wording needs review.
+- Tabs and section chips are all 12px; field labels, card headings and FAQ questions follow one scale.
+- Cut-off tab strips fade at the edge; identity dialog footers use the 8px button gap.
+- Full-page view drops the duplicate search button from the mailbox dock.
+- The identity picker's Download and Import buttons are icon-only.
+
+Checked in the web demo, not in an installed extension.
+
+## Bug fixes from the multi-agent review
+
+- Identity Import reads the exported CSV; it adds identities and never overwrites one.
+- Autofill survives Back/Forward; short-field guessing no longer claims name or address fields; a filled code is not typed twice.
+- Arabic disclosure arrows turn when opened.
+- A website's agent can prompt once a minute, and cannot replace a pending request.
+- Backup import re-merges logins and identities under their locks; Undo keeps rows added afterwards.
+- Manual renewal calls the provider outside the address lock.
+
+## Performance
+
+- The autofill runtime no longer loads for a page whose only fields are search boxes or toggles.
+- Disposable-email rescans run only when an added node can hold an email field.
+- The 4 s form watch and the 8 s gate probe skip hidden tabs; blocked pages are rechecked once a minute.
+- The verification-code chip asks the worker only when a typed email changes.
+- A navigation probes the tab once, on completion.
+
+Not profiled in a browser. Polling interval and popup bundle size are unchanged.
+
+## Dynamic polling
+
+- Inboxes are checked at the configured interval for 10 minutes after a signal, otherwise once a minute. A longer or disabled setting is left alone.
+- Signals: an inbox created or selected, an extension page on screen, a context-menu or keyboard command, one of the addresses appearing in a page field, a code-wait panel, and new mail.
+- Page fields are only seen where website access is granted.
+
+Supersedes "Polling interval unchanged" above.
+
+## More dynamic timing
+
+- A failing provider is retried within 2 minutes while mail is expected. A rate limit (HTTP 429) is always honoured.
+- The 4 s form watch runs every 16 s while the page is unchanged and no field has focus changes.
+- Right-click menus are rebuilt only when the language or addresses differ, or after a browser start, reload or update.

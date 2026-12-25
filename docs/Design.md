@@ -304,8 +304,9 @@ buttons may leave unused trailing space; do not stretch gaps to fill it.
 
 ### Typography by role
 
-Use `ui-label` (14/20, medium) for external field labels, setting choices and
-section navigation; `ui-row-primary` (14/20, medium) for a row's main label;
+Use `ui-label` (14/20, medium) for external field labels and setting choices.
+Page tabs, section chips and filter chips all use the 12px label-medium size.
+Use `ui-row-primary` (14/20, medium) for a row's main label;
 and `ui-support` (12/16) for supporting copy and metadata. Paragraphs and
 actionable warnings use `text-sm` (14/20). Keep accompanying line height with
 the font size instead of inheriting 20px leading for a 10px override.
