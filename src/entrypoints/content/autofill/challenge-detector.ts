@@ -79,6 +79,17 @@ function isRendered(element: Element): boolean {
   return rect.width > 0 && rect.height > 0;
 }
 
+/**
+ * Invisible / badge reCAPTCHA (and v3) injects an empty response field that is
+ * only filled at submit time. There is nothing for the user to solve first.
+ */
+function isInvisibleMode(element: Element): boolean {
+  return (
+    !!element.closest('.grecaptcha-badge, [data-size="invisible"]') ||
+    /[?&]size=invisible\b/.test(element.getAttribute('src') || '')
+  );
+}
+
 function queryMatches(
   root: ParentNode,
   selector: string,
@@ -87,7 +98,7 @@ function queryMatches(
   try {
     return (
       Array.from(root.querySelectorAll(selector)).find(
-        (match) => allowHiddenExplicitMarker || isRendered(match)
+        (match) => !isInvisibleMode(match) && (allowHiddenExplicitMarker || isRendered(match))
       ) || null
     );
   } catch {

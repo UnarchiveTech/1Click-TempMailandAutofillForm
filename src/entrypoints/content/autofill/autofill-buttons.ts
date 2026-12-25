@@ -3,7 +3,11 @@
  */
 
 import { buildAutofillPlan } from '@/features/intelligence/autofill-plan.js';
-import { createFreshAddress, watchEmailConflict } from '@/features/intelligence/conflict-watch.js';
+import {
+  createFreshAddress,
+  snapshotConflictText,
+  watchEmailConflict,
+} from '@/features/intelligence/conflict-watch.js';
 import { type DryRunRow, showDryRunPreview } from '@/features/intelligence/dry-run.js';
 import { maybeHumanDelay } from '@/features/intelligence/fill-timing.js';
 import {
@@ -89,6 +93,7 @@ import {
   resolveAutofillPreviewTargets,
   showAutofillResultFeedback,
 } from './form-filler.js';
+import { findNewPasswordTargets, isNewPasswordTarget } from './password-fields.js';
 import { getExternalSubmitDestination } from './submit-destination.js';
 
 type FieldSnapshot = {
@@ -371,7 +376,8 @@ async function showAutofillPopup(
   isWebsite: boolean,
   isCheckbox: boolean,
   isSelect: boolean,
-  updateAndCopyCredentials: (creds: Record<string, string>) => Promise<void>
+  updateAndCopyCredentials: (creds: Record<string, string>) => Promise<void>,
+  updatePositionListeners: Array<() => void>
 ): Promise<void> {
   closeActivePopup();
 
@@ -606,7 +612,7 @@ async function showAutofillPopup(
         await generateAndFillNewEmail(form, inputField, updateAndCopyCredentials);
       }
     );
-  } else if (isPassword) {
+  } else if (isPassword && isNewPasswordTarget(inputField)) {
     addItem(
       await t('contentAutofill.generatePassword'),
       await getIconSvgViaBg('lock', { size: 16 }),
@@ -620,16 +626,7 @@ async function showAutofillPopup(
           showConflictChip(inputField as HTMLInputElement, await t('contentAutofill.vaultLocked'));
           return;
         }
-        fillInputValue(inputField as HTMLInputElement, password);
-        // Confirm password twin fields
-        try {
-          const twins = form.querySelectorAll<HTMLInputElement>(
-            'input[type="password"], input[name*="password" i], input[id*="password" i]'
-          );
-          for (const el of Array.from(twins)) fillInputValue(el, password);
-        } catch {
-          /* ignore */
-        }
+        fillPasswordAndTwins(form, inputField as HTMLInputElement, password);
         await updateAndCopyCredentials({ password });
       },
       true
@@ -678,9 +675,10 @@ async function showAutofillPopup(
       await t('contentAutofill.generateWebsite'),
       await getIconSvgViaBg('globe', { size: 16 }),
       async () => {
+        // Not sent to updateSessionCredentials: its `website` is this page's
+        // domain, and the background rejects any other value.
         const website = await generateIdentityViaBg('websiteUrl');
         fillInputValue(inputField as HTMLInputElement, website);
-        await updateAndCopyCredentials({ website });
       },
       true
     );
@@ -689,20 +687,13 @@ async function showAutofillPopup(
     addItem(
       await t('contentAutofill.autofillEntireForm'),
       await getExtLogoSvg(),
-      async () => {
-        if (!(await ensureAutofillReady(inputField))) return;
-        // Corrupt storage must not throw inside a click handler: a non-array
-        // `identities` would kill the fill with an unhandled TypeError. The
-        // guard lives in address-liveness.ts so tests can pin it.
-        const { identities: selectIdentities, selectedIdentityId } = (await getStorageViaBg([
-          'identities',
-          'selectedIdentityId',
-        ])) as { identities?: IdentityFill[]; selectedIdentityId?: string };
-        const identities = arrayOrEmpty<IdentityFill>(selectIdentities);
-        const selectedIdentity = identities.find((i) => i.id === selectedIdentityId);
-        const result = await fillSignupForm(form, updateAndCopyCredentials, selectedIdentity);
-        await showAutofillResultFeedback(inputField as HTMLElement, result);
-      },
+      () =>
+        fillEntireForm(
+          form,
+          inputField as HTMLElement,
+          updateAndCopyCredentials,
+          updatePositionListeners
+        ),
       true
     );
   }
@@ -711,18 +702,13 @@ async function showAutofillPopup(
     addItem(
       await t('contentAutofill.autofillEntireForm'),
       await getIconSvgViaBg('autofillForm', { size: 16 }),
-      async () => {
-        if (!(await ensureAutofillReady(inputField))) return;
-        // Same corrupt-storage guard (address-liveness.ts).
-        const { identities: formIdentities, selectedIdentityId } = (await getStorageViaBg([
-          'identities',
-          'selectedIdentityId',
-        ])) as { identities?: IdentityFill[]; selectedIdentityId?: string };
-        const identities = arrayOrEmpty<IdentityFill>(formIdentities);
-        const selectedIdentity = identities.find((i) => i.id === selectedIdentityId);
-        const result = await fillSignupForm(form, updateAndCopyCredentials, selectedIdentity);
-        await showAutofillResultFeedback(inputField as HTMLElement, result);
-      }
+      () =>
+        fillEntireForm(
+          form,
+          inputField as HTMLElement,
+          updateAndCopyCredentials,
+          updatePositionListeners
+        )
     );
   }
 
@@ -757,6 +743,43 @@ async function showAutofillPopup(
   } else {
     popupDiv.style.opacity = '1';
     popupDiv.style.transform = 'none';
+  }
+}
+
+/**
+ * "Autofill entire form" from a field popup. Goes through runFillAll so the
+ * external-destination warning and dry-run preview cannot be skipped.
+ */
+async function fillEntireForm(
+  form: HTMLElement,
+  anchor: HTMLElement,
+  updateAndCopyCredentials: (creds: Record<string, string>) => Promise<void>,
+  updatePositionListeners: Array<() => void>
+): Promise<void> {
+  // Same corrupt-storage guard (address-liveness.ts): a non-array `identities`
+  // must not throw inside a click handler.
+  const { identities, selectedIdentityId } = (await getStorageViaBg([
+    'identities',
+    'selectedIdentityId',
+  ])) as { identities?: IdentityFill[]; selectedIdentityId?: string };
+  const selected = arrayOrEmpty<IdentityFill>(identities).find((i) => i.id === selectedIdentityId);
+  await runFillAll(
+    form,
+    updateAndCopyCredentials,
+    selected,
+    null,
+    anchor,
+    undefined,
+    updatePositionListeners,
+    undefined,
+    false
+  );
+}
+
+/** Put a generated password in the clicked field and its confirm twins. */
+function fillPasswordAndTwins(form: ParentNode, field: HTMLInputElement, password: string): void {
+  for (const target of new Set([field, ...findNewPasswordTargets(form)])) {
+    fillInputValue(target, password);
   }
 }
 
@@ -808,24 +831,16 @@ export async function injectAutoFillButtons(
         /* non-critical: sync t()/tooltip failure */
       }
     }
-    // If we have a known last inbox for this site, prefer it as active for OTP wait
-    if (response?.lastAddressId && response.lastAddressId !== activeAddressId) {
-      try {
-        await setStorageViaBg({ activeAddressId: response.lastAddressId });
-      } catch {
-        /* ignore */
-      }
-    }
+    // The active inbox is switched only when the user chooses the replay
+    // (runWithIdentity): loading a page must not change it.
   } catch {
     // Background may not be ready, or message failed - silently fall back
   }
 
+  // Controls only: attribute selectors such as `[name*="name"]` also matched
+  // wrapper divs, which then got buttons and padding.
   const inputFields = form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-    'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="file"]), select, textarea, ' +
-      '[name*="email" i], [id*="email" i], [name*="username" i], [id*="username" i], ' +
-      '[name*="name" i], [id*="name" i], [name*="phone" i], [id*="phone" i], [name*="mobile" i], [id*="mobile" i], ' +
-      '[autocomplete="email"], [autocomplete="username"], [autocomplete="tel"], [autocomplete="name"], ' +
-      '[autocomplete="given-name"], [autocomplete="family-name"], [autocomplete="new-password"], [autocomplete="current-password"]'
+    'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="file"]), select, textarea'
   );
 
   const fieldButtonTitle = await t('contentAutofill.fieldButtonTitle');
@@ -1009,17 +1024,10 @@ export async function injectAutoFillButtons(
 
       // Known single-value fields: fill immediately (more reliable than menu-only)
       try {
-        if (isPassword) {
-          const password = await getPasswordToFill(inputField as HTMLInputElement, form);
-          fillInputValue(inputField as HTMLInputElement, password);
-          try {
-            const twins = form.querySelectorAll<HTMLInputElement>(
-              'input[type="password"], input[name*="password" i], input[id*="password" i]'
-            );
-            for (const el of Array.from(twins)) fillInputValue(el, password);
-          } catch {
-            /* ignore */
-          }
+        // Current-password and non-password fields fall through to the menu.
+        if (isPassword && isNewPasswordTarget(inputField)) {
+          const password = await getPasswordToFill(inputField, form);
+          fillPasswordAndTwins(form, inputField, password);
           await updateAndCopyCredentials({ password });
           await showTooltip(
             inputField as HTMLElement,
@@ -1069,7 +1077,6 @@ export async function injectAutoFillButtons(
         if (isWebsite) {
           const website = await generateIdentityViaBg('websiteUrl');
           fillInputValue(inputField as HTMLInputElement, website);
-          await updateAndCopyCredentials({ website });
           await showTooltip(
             inputField as HTMLElement,
             await t('contentAutofill.fillSuccess'),
@@ -1095,7 +1102,8 @@ export async function injectAutoFillButtons(
         isWebsite,
         isCheckbox,
         isSelect,
-        updateAndCopyCredentials
+        updateAndCopyCredentials,
+        updatePositionListeners
       );
     });
 
@@ -1150,7 +1158,9 @@ async function runFillAll(
   anchorEl: HTMLElement,
   onSuccessLabel: ((label: string) => void) | undefined,
   updatePositionListeners: Array<() => void>,
-  requiredReview?: { email?: string }
+  requiredReview?: { email?: string },
+  /** False where no identity picker exists to return to. */
+  allowIdentityChange = true
 ): Promise<'fill' | 'cancel' | 'change-identity' | undefined> {
   if (!(await ensureAutofillReady(form))) return;
 
@@ -1236,7 +1246,7 @@ async function runFillAll(
 
   let submitDestination: ReturnType<typeof getExternalSubmitDestination> = null;
   try {
-    if (form instanceof HTMLFormElement) submitDestination = getExternalSubmitDestination(form);
+    submitDestination = getExternalSubmitDestination(form);
   } catch (error) {
     logWarn('Could not inspect autofill submit destination', error);
   }
@@ -1366,7 +1376,9 @@ async function runFillAll(
           : await t('contentAutofill.dryRunConfirm'),
         cancelLabel: await t('common.cancel'),
         changeIdentityLabel:
-          usedReplay || requiredReview ? undefined : await t('contentAutofill.chooseIdentity'),
+          usedReplay || requiredReview || !allowIdentityChange
+            ? undefined
+            : await t('contentAutofill.chooseIdentity'),
         correctLabel:
           previewEnabled && !usedReplay ? await t('contentAutofill.correctField') : undefined,
         selectionPrompt:
@@ -1434,6 +1446,8 @@ async function runFillAll(
       /* ignore */
     }
 
+    // Taken before the fill, so only text the page adds in response counts.
+    const conflictBaseline = snapshotConflictText(form);
     const fillResult = await fillSignupForm(
       form,
       updateAndCopyCredentials,
@@ -1564,20 +1578,35 @@ async function runFillAll(
 
         // Conflict watch → auto new inbox
         try {
-          const stopConflictWatch = watchEmailConflict(form, () => {
-            void (async () => {
-              const fresh = await createFreshAddress();
-              if (fresh && (await isSiteEmailAllowedViaBg(fresh))) {
-                fillAllEmailFields(form, fresh);
-                await updateAndCopyCredentials({ email: fresh });
-                await showTooltip(
-                  anchorEl,
-                  await t('contentAutofill.conflictNewEmail', { email: fresh }),
-                  false
-                );
-              }
-            })();
-          });
+          const stopConflictWatch = watchEmailConflict(
+            form,
+            () => {
+              void (async () => {
+                const fresh = await createFreshAddress();
+                if (fresh && (await isSiteEmailAllowedViaBg(fresh))) {
+                  fillAllEmailFields(form, fresh);
+                  await updateAndCopyCredentials({ email: fresh });
+                  if (fillResult.credentialId && fillResult.email) {
+                    await sendMessageViaBg({
+                      type: 'updatePendingSignupUsername',
+                      credentialId: fillResult.credentialId,
+                      domain: location.hostname,
+                      expectedEmail: fillResult.email,
+                      email: fresh,
+                    }).catch((error: unknown) =>
+                      logWarn('Could not update the saved login with the new address', error)
+                    );
+                  }
+                  await showTooltip(
+                    anchorEl,
+                    await t('contentAutofill.conflictNewEmail', { email: fresh }),
+                    false
+                  );
+                }
+              })();
+            },
+            { baseline: conflictBaseline }
+          );
           updatePositionListeners.push(stopConflictWatch);
         } catch {
           /* optional */
@@ -1874,7 +1903,20 @@ async function addFillAllButton(
     refreshActionLayout();
   };
 
+  // One fill at a time: a double click would create two credentials (and maybe
+  // two inboxes) and interleave their typing.
+  let filling = false;
   const runWithIdentity = async (id?: IdentityFill, forceGenerate = false) => {
+    if (filling) return;
+    filling = true;
+    try {
+      await fillWithIdentity(id, forceGenerate);
+    } finally {
+      filling = false;
+    }
+  };
+
+  const fillWithIdentity = async (id: IdentityFill | undefined, forceGenerate: boolean) => {
     if (id?.id) {
       // The picker receives labels, not every profile's PII. Hydrate only the
       // identity selected by this trusted action before planning/filling.
@@ -1887,6 +1929,14 @@ async function addFillAllButton(
     // Reuse only on sign-in; signup always generates (even if site has saved creds)
     const replay =
       isReplay && !forceGenerate && !hasExistingCredsOnSignup ? replayCredential : null;
+    // The user chose this site's saved login: wait for its codes in its inbox.
+    if (replay && replayAddressId) {
+      try {
+        await setStorageViaBg({ activeAddressId: replayAddressId });
+      } catch {
+        /* ignore */
+      }
+    }
     const result = await runFillAll(
       form,
       updateAndCopyCredentials,
@@ -2089,13 +2139,14 @@ async function addFillAllButton(
         /* ignore */
       }
     }
-    // Identity routing (sticky / domain hints / selected / default)
+    // Identity routing (sticky / domain hints / selected / default). Only the
+    // routing is retried: rerunning a half-finished fill would fill twice.
+    let selected: IdentityFill | undefined;
     try {
       const { identities = [], selectedIdentityId } = (await getStorageViaBg([
         'identities',
         'selectedIdentityId',
       ])) as { identities?: IdentityFill[]; selectedIdentityId?: string };
-      let selected: IdentityFill | undefined;
       if (hasExistingCredsOnSignup && identities.length > 1) {
         // Prefer a different identity than the one last used for this domain
         const lastId = (replayCredential as { identityId?: string } | null)?.identityId;
@@ -2113,17 +2164,16 @@ async function addFillAllButton(
         selected =
           routed?.identity || identities.find((i) => i.id === selectedIdentityId) || identities[0];
       }
-      // Reuse only on sign-in; signup always generate
-      await runWithIdentity(isReplay ? undefined : selected, hasExistingCredsOnSignup);
     } catch {
       /* ignore */
       const { identities = [], selectedIdentityId } = (await getStorageViaBg([
         'identities',
         'selectedIdentityId',
       ])) as { identities?: IdentityFill[]; selectedIdentityId?: string };
-      const selected = identities.find((i) => i.id === selectedIdentityId) || identities[0];
-      await runWithIdentity(isReplay ? undefined : selected, hasExistingCredsOnSignup);
+      selected = identities.find((i) => i.id === selectedIdentityId) || identities[0];
     }
+    // Reuse only on sign-in; signup always generate
+    await runWithIdentity(isReplay ? undefined : selected, hasExistingCredsOnSignup);
   });
 
   const openIdentityPicker = async () => {
@@ -2435,7 +2485,15 @@ async function addFillAllButton(
   onEmailInputScan();
   // Sites sometimes set the email programmatically (no input/change/blur) -
   // poll briefly so the Wait-for-OTP chip still appears after such fills.
-  const otpScanTimer = setInterval(onEmailInputScan, 300);
+  // Compare locally and ask the worker only when a value actually changed.
+  const typedEmails = () => emailInputs.map((input) => input.value).join('\n');
+  let seenEmails = typedEmails();
+  const otpScanTimer = setInterval(() => {
+    const current = typedEmails();
+    if (current === seenEmails) return;
+    seenEmails = current;
+    onEmailInputScan();
+  }, 300);
   setTimeout(() => clearInterval(otpScanTimer), 8_000);
 
   buttonContainer.appendChild(fillAllButton);

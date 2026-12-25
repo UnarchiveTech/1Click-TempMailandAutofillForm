@@ -19,6 +19,7 @@ import { logDebug } from '@/utils/logger.js';
 import { CONTENT_Z } from '@/utils/ui/portal-layers.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import { detectPageFormType } from '../autofill/form-detector.js';
+import { isTabRelatedToOtp } from '../content-frame-gate.js';
 import { BUTTON_CLASS, getOrCreateShadowRoot } from '../dom/shadow-dom.js';
 import { clipOtpMetaText, normalizeOtpCode, otpFreshEnough } from './otp-code.js';
 import { fillOtp, findOtpInputs } from './otp-handler.js';
@@ -33,7 +34,7 @@ export interface WaitOtpPanelHandle {
   cleanup: () => void;
   notifyOtp: (
     otp: string,
-    meta?: { sender?: string; subject?: string; recipient?: string }
+    meta?: { sender?: string; subject?: string; recipient?: string; alreadyFilled?: boolean }
   ) => Promise<boolean>;
 }
 
@@ -128,7 +129,10 @@ export async function showWaitOtpPanel(opts?: {
 
   const panel = document.createElement('div');
   panel.id = PANEL_ID;
-  panel.setAttribute('role', 'status');
+  // A region, not a live region: the countdown would be re-announced every
+  // second. Only the status line below is live.
+  panel.setAttribute('role', 'region');
+  panel.tabIndex = -1;
   panel.style.cssText = `
     position: fixed;
     bottom: 24px;
@@ -160,7 +164,10 @@ export async function showWaitOtpPanel(opts?: {
     emailLine.style.display = 'none';
   }
 
+  panel.setAttribute('aria-label', title.textContent || '');
+
   const status = document.createElement('div');
+  status.setAttribute('role', 'status');
   status.style.cssText =
     'font-size: var(--md-type-body-medium-size, 14px); line-height: var(--md-type-body-medium-line, 20px); margin-bottom: 8px;';
   status.textContent = await t('contentAutofill.waitForOtpWaiting');
@@ -266,14 +273,11 @@ export async function showWaitOtpPanel(opts?: {
   }
 
   panel.addEventListener('keydown', (e: KeyboardEvent) => {
-    // Accept events on the panel itself, on any of its buttons (focus moves to
-    // a button once a code arrives, so a panel-only guard would silently kill
-    // Escape / arrow navigation exactly when the user needs them), and on
-    // document.body (focus not yet moved into the panel).
+    // Accept events on the panel itself and on any of its buttons (focus moves
+    // to a button once a code arrives, so a panel-only guard would silently
+    // kill Escape / arrow navigation exactly when the user needs them).
     const targetInPanel =
-      e.target === panel ||
-      e.target === document.body ||
-      (e.target instanceof Node && panel.contains(e.target));
+      e.target === panel || (e.target instanceof Node && panel.contains(e.target));
     if (!targetInPanel) return;
     switch (e.key) {
       case 'Escape':
@@ -336,7 +340,7 @@ export async function showWaitOtpPanel(opts?: {
 
   const applyOtp = async (
     otp: string,
-    meta?: { sender?: string; subject?: string; recipient?: string }
+    meta?: { sender?: string; subject?: string; recipient?: string; alreadyFilled?: boolean }
   ): Promise<boolean> => {
     if (!isCurrentRequest() || !panel.isConnected || waitExpired || Date.now() >= deadline)
       return false;
@@ -387,13 +391,19 @@ export async function showWaitOtpPanel(opts?: {
     // the bridge logs failures (a leftover stale code is the worst outcome).
     await consumeLatestOtpViaBg(otp, meta?.recipient || expectedRecipient);
     if (!isCurrentRequest() || !panel.isConnected) return false;
-    if (autoFill) {
+    // A known sender from another service is shown but never auto-filled.
+    const unrelatedSender =
+      !!meta?.sender && !isTabRelatedToOtp(window.location.hostname, meta.sender);
+    if (autoFill && !unrelatedSender) {
       try {
         if (waitExpired || Date.now() >= deadline) return false;
         const formType = detectPageFormType();
-        const filled = await fillOtp(normalizedOtp);
-        if (!filled) return true;
-        void completeOtpUseViaBg(normalizedOtp, expectedRecipient, 'otp.filled', formType);
+        // Typing it again would clear the boxes and can auto-submit twice.
+        if (!meta?.alreadyFilled) {
+          const filled = await fillOtp(normalizedOtp);
+          if (!filled) return true;
+          void completeOtpUseViaBg(normalizedOtp, expectedRecipient, 'otp.filled', formType);
+        }
         if (!isCurrentRequest() || !panel.isConnected) return false;
         status.textContent = await t('contentAutofill.otpFilled');
         // If site rejects the code, prompt user to enter manually
@@ -474,6 +484,15 @@ export async function showWaitOtpPanel(opts?: {
     }
   }, TICK_MS);
 
+  // Registered before any network round trip, so dismiss and fillOTP reach the
+  // panel while the initial check is still pending.
+  const handle: WaitOtpPanelHandle = {
+    cleanup,
+    notifyOtp: applyOtp,
+  };
+  activeHandle = handle;
+  void sendMessageViaBg({ type: 'mailExpected' });
+
   // Check current latestOtp once (may already be waiting in storage). Live
   // updates arrive via the background's `fillOTP` runtime broadcast instead.
   try {
@@ -498,29 +517,30 @@ export async function showWaitOtpPanel(opts?: {
   // requestInboxCheck runs the checkEmails fetch + store path but returns
   // counts only; `checkEmails` itself is extension-page-only (its response
   // carries full message bodies) and would be rejected for this sender.
-  const { activeAddressId } = (await getStorageViaBg(['activeAddressId'])) as {
-    activeAddressId?: string;
-  };
-  if (activeAddressId) {
-    const res = (await sendMessageViaBg({
-      type: 'requestInboxCheck',
-      addressId: activeAddressId,
-    })) as { success?: boolean; newMessages?: number } | undefined;
+  void (async () => {
+    const { activeAddressId, addresses } = (await getStorageViaBg([
+      'activeAddressId',
+      'addresses',
+    ])) as { activeAddressId?: string; addresses?: Array<{ id?: string; address?: string }> };
+    // The inbox this panel waits on, which may not be the active one.
+    const awaited = Array.isArray(addresses)
+      ? addresses.find((a) => a?.address?.toLowerCase() === expectedRecipient)?.id
+      : undefined;
+    const addressId = awaited || activeAddressId;
+    if (!addressId || !isCurrentRequest()) return;
+    const res = (await sendMessageViaBg({ type: 'requestInboxCheck', addressId })) as
+      | { success?: boolean; newMessages?: number }
+      | undefined;
     logDebug('Wait-OTP panel inbox refresh:', {
       ok: res?.success === true,
       newMessages: res?.newMessages ?? 0,
     });
-  }
+  })().catch((error: unknown) => logDebug(`Wait-OTP inbox refresh failed: ${String(error)}`));
 
-  const handle: WaitOtpPanelHandle = {
-    cleanup,
-    notifyOtp: applyOtp,
-  };
   if (!isCurrentRequest()) {
     cleanup();
     return emptyWaitOtpHandle();
   }
-  activeHandle = handle;
   return handle;
 }
 

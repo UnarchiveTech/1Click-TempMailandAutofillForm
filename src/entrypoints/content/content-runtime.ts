@@ -41,6 +41,7 @@ import {
   findUsernameField,
   showAutofillResultFeedback,
 } from './autofill/form-filler.js';
+import { getExternalSubmitDestination } from './autofill/submit-destination.js';
 import { clearUsernameRecoveries, resumeUsernameRecovery } from './autofill/username-recovery.js';
 import {
   AUTH_PROBE_DEEP_SCAN_INTERVAL,
@@ -48,7 +49,9 @@ import {
   hasAuthOrFormSurfaceDeep,
   hasAuthSurface,
   isFormSurfaceAttributeChange,
+  isSameSiteAsTop,
   isTabRelatedToOtp,
+  NO_SURFACE_REPLY_DELAY_MS,
   nodeHasFormSurface,
   nodeHasFormSurfaceShallow,
   restoreHistoryMethods,
@@ -61,6 +64,7 @@ import {
   removeAutofillShadowHost,
 } from './dom/shadow-dom.js';
 import { clearInjectedFeedback } from './dom/tooltip.js';
+import { watchTypedAddresses } from './mail-signal.js';
 import { stopMultiStepOtpWatch } from './otp/multi-step-otp.js';
 import { fillOtp } from './otp/otp-handler.js';
 import {
@@ -74,6 +78,14 @@ import {
 } from './privacy/site-privacy-controls.js';
 import { readAutofillFeatureEnabled, readOtpOptInList } from './shared/storage-reads.js';
 import { watchWebsiteAutofillShutdown } from './shared/website-autofill-lifecycle.js';
+
+const REFILL_MISMATCH_DELAY_MS = 1500;
+const EMAIL_FIELD_SELECTOR =
+  'input[type="email"], input[name*="email" i], input[id*="email" i], input[autocomplete="email"]';
+/** How long the form watch leaves a blocked or switched-off page alone. */
+const SUPPRESSED_RECHECK_MS = 60_000;
+/** An unchanged page is rechecked every Nth watch tick (16 s), not every 4 s. */
+const QUIET_TICK_EVERY = 4;
 
 export function startContentRuntime(): void {
   // Frame triage: ad/analytics sub-frames (no form, no fillable field) must
@@ -89,6 +101,7 @@ export function startContentRuntime(): void {
   }
 
   const autoFillButtonsInjected = { value: false };
+  let signupInFlight = false;
   const formScanMutex = new Mutex();
   let autofillRoot: HTMLElement | null = null;
   const injectedButtons: HTMLElement[] = [];
@@ -109,11 +122,23 @@ export function startContentRuntime(): void {
   let idleGateBypass = surfaceAtStart && !hasAuthOrFormSurface();
   let removeSitePrivacyControls: (() => void) | null = null;
   let reportedFormPresence: boolean | null = null;
+  // Set when a scan ends at "blocked or off": nothing will be injected, so the
+  // 4 s watch must not keep scheduling scans (each one wakes the worker).
+  let suppressedUntil = 0;
+  // The form watch backs off while neither of these moves.
+  let domChanges = 0;
+  let watchedChanges = -1;
+  let quietTicks = 0;
   let observedForm = '';
   let privacyContext = '';
 
   function reportFormPresence(detected: boolean): void {
     if (reportedFormPresence === detected) return;
+    sendFormPresence(detected);
+  }
+
+  /** Every presence ping goes through here so the dedupe cache stays true. */
+  function sendFormPresence(detected: boolean): void {
     reportedFormPresence = detected;
     void sendMessageViaBg({ type: 'formPresence', formDetected: detected });
   }
@@ -187,10 +212,13 @@ export function startContentRuntime(): void {
     credentialsToUpdate: Record<string, string>
   ): Promise<void> {
     try {
-      await sendMessageViaBg({
+      const response = (await sendMessageViaBg({
         type: 'updateSessionCredentials',
         credentials: credentialsToUpdate,
-      });
+      })) as { success?: boolean; error?: string } | undefined;
+      if (response?.success === false) {
+        logError('Background rejected the session credential update', response.error);
+      }
     } catch (error: unknown) {
       logError('Error sending update credentials message', error);
     }
@@ -224,7 +252,8 @@ export function startContentRuntime(): void {
     if (!hasAuthOrFormSurface() && !autoFillButtonsInjected.value && !idleGateBypass) {
       return;
     }
-    if (isTopFrame && hasAuthOrFormSurface() && !sitePrivacyControlsMounted()) {
+    // Only beside a sign-in/signup surface, not on every page with a search box.
+    if (isTopFrame && hasAuthSurface() && !sitePrivacyControlsMounted()) {
       removeSitePrivacyControls?.();
       removeSitePrivacyControls = mountSitePrivacyControls();
     }
@@ -238,6 +267,10 @@ export function startContentRuntime(): void {
         isDomainBlocked(currentDomain),
       ]);
       if (generation !== scanGeneration) return;
+      suppressedUntil =
+        !sitePrivacy.formScanning || !autofillEnabled || domainBlocked
+          ? Date.now() + SUPPRESSED_RECHECK_MS
+          : 0;
       if (!sitePrivacy.formScanning) {
         clearInjectedUi();
         reportFormPresence(false);
@@ -321,7 +354,7 @@ export function startContentRuntime(): void {
         }
       } else if (autoFillButtonsInjected.value) {
         clearInjectedUi();
-        void sendMessageViaBg({ type: 'formPresence', formDetected: false });
+        sendFormPresence(false);
       }
     } catch (error: unknown) {
       logError('Error scanning for forms', error);
@@ -419,7 +452,6 @@ export function startContentRuntime(): void {
 
   function scheduleDisposableScan(): void {
     const generation = scanGeneration;
-    if (disposableTimerId) clearTimeout(disposableTimerId);
     if (disposableIdleId !== null) {
       if ('cancelIdleCallback' in window) {
         window.cancelIdleCallback(disposableIdleId);
@@ -427,6 +459,9 @@ export function startContentRuntime(): void {
       disposableIdleId = null;
     }
 
+    // Not restarted per batch: a page mutating more often than the delay would
+    // never be scanned.
+    if (disposableTimerId) return;
     disposableTimerId = setTimeout(() => {
       disposableTimerId = null;
       if (generation !== scanGeneration) return;
@@ -458,10 +493,14 @@ export function startContentRuntime(): void {
         disposableTrackers.clear();
         return;
       }
-      const emailFields = queryAllDeep<HTMLInputElement>(
-        document,
-        'input[type="email"], input[name*="email" i], input[id*="email" i], input[autocomplete="email"]'
-      );
+      const emailFields = queryAllDeep<HTMLInputElement>(document, EMAIL_FIELD_SELECTOR);
+      // Drop trackers of removed fields so they do not use up the cap.
+      disposableTrackers.forEach((tracker) => {
+        if ((tracker as { field?: HTMLElement }).field?.isConnected === false) {
+          tracker.cleanup();
+          disposableTrackers.delete(tracker);
+        }
+      });
       emailFields.forEach((field: HTMLInputElement) => {
         if (disposableTrackers.size >= 50) return;
         void (async () => {
@@ -496,11 +535,13 @@ export function startContentRuntime(): void {
     }
     scanGeneration += 1;
     cancelSpaScheduledWork();
-    stopPageScopedFlows();
+    // The multi-step OTP watcher and wait panel exist to survive a same-site
+    // step such as pushState('/verify').
+    if (hostChanged) stopPageScopedFlows();
     clearInjectedUi();
     removeSitePrivacyControls?.();
     removeSitePrivacyControls = null;
-    if (hostChanged && isTopFrame && hasAuthOrFormSurface()) {
+    if (hostChanged && isTopFrame && hasAuthSurface()) {
       removeSitePrivacyControls = mountSitePrivacyControls();
     }
     missingFormTicks = 0;
@@ -511,9 +552,7 @@ export function startContentRuntime(): void {
     // sendMessageViaBg logs failures internally and never rejects, so no
     // local guard is needed. Surface-less frames (ads) never advertised
     // presence, so pinging them would only wake the worker.
-    if (autoFillButtonsInjected.value || hasAuthOrFormSurface()) {
-      void sendMessageViaBg({ type: 'formPresence', formDetected: false });
-    }
+    if (reportedFormPresence !== null || hasAuthOrFormSurface()) sendFormPresence(false);
   }
 
   let isExtensionActive = true;
@@ -553,6 +592,8 @@ export function startContentRuntime(): void {
   document.addEventListener('visibilitychange', handleVisibilityChange);
 
   function handleFieldFocus(event: FocusEvent): void {
+    // Someone is using the page: let the next watch tick run.
+    watchedChanges = -1;
     if (autoFillButtonsInjected.value) return;
     if (
       !event
@@ -591,6 +632,11 @@ export function startContentRuntime(): void {
       unobserveAddedNodes();
       return;
     }
+    // Content scripts run in an isolated world, so the history patch above
+    // never sees page calls; without the Navigation API this is the fallback.
+    handleSpaNavigation();
+    // Nobody sees a hidden tab; becoming visible rescans at once.
+    if (document.visibilityState === 'hidden' || Date.now() < suppressedUntil) return;
     const generation = scanGeneration;
     // Idle bail: with no form and no fillable field in the light DOM,
     // findSignupForm(30)'s input-based fallbacks cannot match, and any
@@ -606,6 +652,19 @@ export function startContentRuntime(): void {
     ) {
       return;
     }
+    // Nothing changed since the last full tick. A CSS-only reveal or a change
+    // inside a shadow root is still caught by the slower pass. A pending
+    // removal and a live code panel keep the full pace.
+    if (
+      domChanges === watchedChanges &&
+      missingFormTicks === 0 &&
+      !getActiveWaitOtpPanel() &&
+      ++quietTicks < QUIET_TICK_EVERY
+    ) {
+      return;
+    }
+    watchedChanges = domChanges;
+    quietTicks = 0;
     void (async () => {
       const tickStart = perfStart('content.formWatchTick');
       try {
@@ -626,7 +685,7 @@ export function startContentRuntime(): void {
             clearInjectedUi();
             missingFormTicks = 0;
             // Best-effort presence ping - the bridge logs and swallows failures.
-            void sendMessageViaBg({ type: 'formPresence', formDetected: false });
+            sendFormPresence(false);
           }
           return;
         }
@@ -651,6 +710,7 @@ export function startContentRuntime(): void {
   }, 4000);
 
   const handleDocumentMutations = (mutations: MutationRecord[]): void => {
+    domChanges += 1;
     pendingMutations.push(...mutations);
     if (mutationTimer) return;
     const generation = scanGeneration;
@@ -664,6 +724,11 @@ export function startContentRuntime(): void {
       pendingMutations = [];
       let mightHaveAddedForm = false;
       let mightHaveRemovedForm = false;
+      // With controls injected, only changes to their own form force a rebuild
+      // (which discards the Reset snapshot and open prompts).
+      let changedInjectedForm = false;
+      const touchesInjectedForm = (target: Node): boolean =>
+        !!autofillRoot && (!autofillRoot.isConnected || autofillRoot.contains(target));
       for (const mutation of muts) {
         // Once controls exist their position trackers handle visibility.
         // Framework validation classes during a fill must not rebuild the
@@ -688,6 +753,7 @@ export function startContentRuntime(): void {
             // to the scheduled scan.
             if (nodeHasFormSurfaceShallow(el)) {
               mightHaveAddedForm = true;
+              if (touchesInjectedForm(mutation.target)) changedInjectedForm = true;
             }
           }
         }
@@ -695,7 +761,7 @@ export function startContentRuntime(): void {
           for (const node of Array.from(mutation.removedNodes)) {
             if (node.nodeType !== 1) continue;
             const el = node as Element;
-            if (nodeHasFormSurface(el)) {
+            if (touchesInjectedForm(mutation.target) && nodeHasFormSurface(el)) {
               mightHaveRemovedForm = true;
             }
           }
@@ -707,13 +773,16 @@ export function startContentRuntime(): void {
         if (autoFillButtonsInjected.value && mightHaveRemovedForm) {
           clearInjectedUi();
         }
-        // Force scan so multi-step containers get Autofill All again
+        // Force scan so multi-step containers get Autofill All again. Changes
+        // elsewhere rescan without forcing: a different form still replaces
+        // the current one.
         if (rescanTimer) clearTimeout(rescanTimer);
         const generation = scanGeneration;
+        const force = changedInjectedForm || mightHaveRemovedForm;
         rescanTimer = setTimeout(() => {
           rescanTimer = null;
           if (generation !== scanGeneration) return;
-          void scanForFormsAndInjectButtons(true, generation);
+          void scanForFormsAndInjectButtons(force, generation);
         }, 0);
       } else if (mightHaveRemovedForm) {
         void (async () => {
@@ -768,7 +837,15 @@ export function startContentRuntime(): void {
         Array.from(mutation.addedNodes).some((node: Node) => {
           if (node.nodeType !== 1) return false;
           const el = node as Element;
-          return !el.classList?.contains('oneclick-autofill-btn');
+          if (el.classList?.contains('oneclick-autofill-btn')) return false;
+          // Only a node that can hold an email field is worth a page-wide walk.
+          // Custom elements may attach their shadow root after insertion.
+          return (
+            el.matches(EMAIL_FIELD_SELECTOR) ||
+            el.querySelector(EMAIL_FIELD_SELECTOR) !== null ||
+            el.shadowRoot !== null ||
+            el.tagName.includes('-')
+          );
         })
     );
     if (shouldRescan) {
@@ -790,6 +867,7 @@ export function startContentRuntime(): void {
     scanGeneration += 1;
     unwatchWebsiteAutofill();
     stopRuntimeMessages();
+    stopWatchingAddresses();
     cancelSpaScheduledWork();
     if (disposableTimerId) {
       clearTimeout(disposableTimerId);
@@ -828,13 +906,18 @@ export function startContentRuntime(): void {
 
     restoreHistoryMethods(history, originalPushState, originalReplaceState);
 
-    window.removeEventListener('pagehide', teardown);
+    window.removeEventListener('pagehide', handlePageHide);
 
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     document.removeEventListener('focusin', handleFieldFocus);
   }
 
-  window.addEventListener('pagehide', teardown);
+  // A page kept for Back/Forward is restored without re-injecting scripts, so
+  // only a real unload may tear the runtime down.
+  function handlePageHide(event: PageTransitionEvent) {
+    if (!event.persisted) teardown();
+  }
+  window.addEventListener('pagehide', handlePageHide);
 
   function subscribeRuntimeMessages() {
     function handleRuntimeMessage(
@@ -855,7 +938,17 @@ export function startContentRuntime(): void {
       }
       const runtimeMessage = message as Record<string, unknown>;
       if (runtimeMessage.type === 'startSignup' || runtimeMessage.type === 'reviewSignup') {
-        if (!hasAuthSurface()) return false;
+        // Light-DOM type probe, or controls already injected (shadow-hosted or
+        // text-type email forms).
+        if (!hasAuthSurface() && !autoFillButtonsInjected.value) return false;
+        // startSignup is broadcast to every frame of the tab.
+        if (runtimeMessage.type === 'startSignup' && !isSameSiteAsTop()) return false;
+        // A repeated shortcut must not start a second, interleaved fill.
+        if (signupInFlight) {
+          sendResponse({ success: false, error: 'fill_failed' });
+          return false;
+        }
+        signupInFlight = true;
         (async () => {
           try {
             // Check if current domain is blocked from autofill
@@ -970,6 +1063,22 @@ export function startContentRuntime(): void {
               sendResponse({ success });
               return;
             }
+            // The external-destination warning and dry-run preview apply to
+            // the shortcut too: both need the reviewed fill path.
+            const smart = (await loadSmartAutofillSettingsViaBg()) as {
+              dryRunPreview?: boolean;
+            } | null;
+            if (smart?.dryRunPreview === true || getExternalSubmitDestination(form)) {
+              const success = await reviewSignupForm(
+                form,
+                updateAndCopyCredentials,
+                selectedIdentity,
+                updatePositionListeners,
+                requestedEmail || undefined
+              );
+              sendResponse({ success, error: success ? undefined : 'fill_failed' });
+              return;
+            }
             const result = await fillSignupForm(
               form,
               updateAndCopyCredentials,
@@ -985,6 +1094,8 @@ export function startContentRuntime(): void {
           } catch (error: unknown) {
             logError('Error during signup process', error);
             sendResponse({ success: false, error: 'fill_error' });
+          } finally {
+            signupInFlight = false;
           }
         })();
         // The fill operation is asynchronous; keep the message channel open
@@ -1006,16 +1117,31 @@ export function startContentRuntime(): void {
               return;
             }
 
-            const otp = typeof runtimeMessage.otp === 'string' ? runtimeMessage.otp : '';
-            if (!otp) {
+            let otp = typeof runtimeMessage.otp === 'string' ? runtimeMessage.otp : '';
+            const offerId =
+              typeof runtimeMessage.offerId === 'string' ? runtimeMessage.offerId : '';
+            if (!otp && !offerId) {
               sendResponse({ success: false, handled: false, reason: 'invalid_otp' });
               return;
             }
             const sender = typeof runtimeMessage.sender === 'string' ? runtimeMessage.sender : '';
-            const subject =
-              typeof runtimeMessage.subject === 'string' ? runtimeMessage.subject : '';
-            const recipient =
+            let subject = typeof runtimeMessage.subject === 'string' ? runtimeMessage.subject : '';
+            let recipient =
               typeof runtimeMessage.recipient === 'string' ? runtimeMessage.recipient : '';
+            // Called only once this frame has passed every gate.
+            const claimOffer = async (): Promise<boolean> => {
+              if (otp) return true;
+              const offer = await sendMessageViaBg<{
+                otp?: string;
+                subject?: string;
+                recipient?: string;
+              }>({ type: 'claimOtp', offerId });
+              otp = offer?.otp ?? '';
+              subject = offer?.subject ?? subject;
+              recipient = offer?.recipient ?? recipient;
+              if (!otp) sendResponse({ success: true, handled: false, reason: 'not_claimed' });
+              return !!otp;
+            };
 
             // An open wait panel is a one-shot request, but its recipient check
             // alone cannot prove that the code belongs to this page's service.
@@ -1026,6 +1152,7 @@ export function startContentRuntime(): void {
                 sendResponse({ success: true, handled: false, reason: 'unrelated_tab' });
                 return;
               }
+              if (!(await claimOffer())) return;
               const handled = await waitPanel.notifyOtp(otp, { sender, subject, recipient });
               sendResponse({
                 success: true,
@@ -1059,6 +1186,7 @@ export function startContentRuntime(): void {
               return;
             }
 
+            if (!(await claimOffer())) return;
             const formType = detectPageFormType();
             const filled = await fillOtp(otp);
             if (filled) void completeOtpUseViaBg(otp, recipient, 'otp.filled', formType);
@@ -1093,19 +1221,24 @@ export function startContentRuntime(): void {
       }
 
       if (runtimeMessage.type === 'checkFormDetected') {
-        if (!hasAuthSurface()) {
-          sendResponse({
-            formDetected: false,
-            verificationRequired: detectHumanVerification().detected,
-          });
-          return false;
+        if (!hasAuthSurface() && !autoFillButtonsInjected.value) {
+          // The first reply wins for the whole tab: child frames without a
+          // surface stay silent and the top frame answers late.
+          if (!isTopFrame) return false;
+          setTimeout(() => {
+            sendResponse({
+              formDetected: false,
+              verificationRequired: detectHumanVerification().detected,
+            });
+          }, NO_SURFACE_REPLY_DELAY_MS);
+          return true;
         }
         (async () => {
           try {
             const privacy = await refreshSitePrivacySettings();
             if (!privacy.formScanning) {
               sendResponse({ formDetected: false, disabled: true });
-              void sendMessageViaBg({ type: 'formPresence', formDetected: false });
+              sendFormPresence(false);
               return;
             }
             // A blocked site must not advertise autofill availability through
@@ -1122,7 +1255,7 @@ export function startContentRuntime(): void {
               verificationRequired: detectHumanVerification().detected,
             });
             // Best-effort presence ping - the bridge logs and swallows failures.
-            void sendMessageViaBg({ type: 'formPresence', formDetected: detected });
+            sendFormPresence(detected);
           } catch (error: unknown) {
             logError('Error checking whether a signup form is present', error);
             sendResponse({ formDetected: false });
@@ -1132,14 +1265,14 @@ export function startContentRuntime(): void {
       }
 
       if (runtimeMessage.type === 'rescanForms') {
-        if (!hasAuthSurface()) return false;
+        if (!hasAuthSurface() && !autoFillButtonsInjected.value) return false;
         (async () => {
           try {
             clearInjectedUi();
             const privacy = await refreshSitePrivacySettings();
             if (!privacy.formScanning) {
               sendResponse({ ok: true, formDetected: false, disabled: true });
-              void sendMessageViaBg({ type: 'formPresence', formDetected: false });
+              sendFormPresence(false);
               return;
             }
             if (await isDomainBlocked(window.location.hostname)) {
@@ -1150,7 +1283,7 @@ export function startContentRuntime(): void {
             const form = await findSignupForm(30);
             sendResponse({ ok: true, formDetected: !!form });
             // Best-effort presence ping - the bridge logs and swallows failures.
-            void sendMessageViaBg({ type: 'formPresence', formDetected: !!form });
+            sendFormPresence(!!form);
           } catch (error: unknown) {
             logError('rescanForms failed', error);
             sendResponse({ ok: false, formDetected: false });
@@ -1160,6 +1293,17 @@ export function startContentRuntime(): void {
       }
 
       if (runtimeMessage.type === 'refillSavedLogin') {
+        // Child frames of another site, or without a form, stay silent so they
+        // cannot report failure for the frame that fills.
+        const target = (runtimeMessage as { credential?: { domain?: unknown } }).credential?.domain;
+        if (
+          !isTopFrame &&
+          (!hasAuthOrFormSurface() ||
+            typeof target !== 'string' ||
+            !hostMatchesDomainScope(window.location.hostname, target))
+        ) {
+          return false;
+        }
         (async () => {
           try {
             const cred = (
@@ -1173,6 +1317,10 @@ export function startContentRuntime(): void {
               typeof cred.domain !== 'string' ||
               !hostMatchesDomainScope(window.location.hostname, cred.domain)
             ) {
+              // Broadcast message: do not beat a matching child frame's answer.
+              if (window.frames.length > 0) {
+                await new Promise((resolve) => setTimeout(resolve, REFILL_MISMATCH_DELAY_MS));
+              }
               sendResponse({ success: false, error: 'credential_domain_mismatch' });
               return;
             }
@@ -1244,7 +1392,7 @@ export function startContentRuntime(): void {
           if (!privacy.formScanning) {
             clearInjectedUi();
             scanForDisposableHints();
-            void sendMessageViaBg({ type: 'formPresence', formDetected: false });
+            sendFormPresence(false);
           } else {
             scheduleScan(0);
             scheduleDisposableScan();
@@ -1258,6 +1406,7 @@ export function startContentRuntime(): void {
   }
 
   const stopRuntimeMessages = subscribeRuntimeMessages();
+  const stopWatchingAddresses = watchTypedAddresses();
   const unwatchWebsiteAutofill = watchWebsiteAutofillShutdown(() => {
     reportFormPresence(false);
     teardown();

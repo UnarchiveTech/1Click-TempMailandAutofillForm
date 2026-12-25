@@ -1,5 +1,5 @@
 import { forEachElement } from '@/utils/dom/element-walk.js';
-import { domainsShareSiteBoundary } from '@/utils/validation.js';
+import { domainsShareRegistrableSite, domainsShareSiteBoundary } from '@/utils/validation.js';
 
 /** Restore SPA history methods after the content script is torn down. */
 export function restoreHistoryMethods(
@@ -30,6 +30,33 @@ export function hasAuthSurface(): boolean {
   } catch {
     return true;
   }
+}
+
+/** How long a top frame without a surface waits before answering "no form". */
+export const NO_SURFACE_REPLY_DELAY_MS = 600;
+
+/**
+ * True for the top frame and frames of the same site as the tab. A broadcast
+ * fill request must not write identity, email or password into a third-party
+ * frame (ad, newsletter widget). Fails closed when the tab's host is unknown.
+ */
+export function isSameSiteAsTop(win: Window = window): boolean {
+  if (win.self === win.top) return true;
+  let topHost = '';
+  try {
+    topHost = win.top?.location.hostname || '';
+  } catch {
+    // Cross-origin. ancestorOrigins (Chromium, Safari) still names the tab.
+    const ancestors = win.location.ancestorOrigins;
+    const origin = ancestors?.[ancestors.length - 1];
+    try {
+      topHost = origin ? new URL(origin).hostname : '';
+    } catch {
+      return false;
+    }
+  }
+  const host = win.location.hostname;
+  return !!topHost && !!host && (host === topHost || domainsShareRegistrableSite(host, topHost));
 }
 
 /** Every Nth consecutive form-surface miss deep-scans once, so shadow-hosted
@@ -67,7 +94,8 @@ const SURFACE_SELECTOR = 'form, input, select, textarea';
  * main-thread time in idle frames.
  */
 export function hasAuthOrFormSurfaceDeep(
-  initialRoot: Document | ShadowRoot | Element = document
+  initialRoot: Document | ShadowRoot | Element = document,
+  selector: string = SURFACE_SELECTOR
 ): boolean {
   try {
     const roots: Array<Document | ShadowRoot | Element> = [initialRoot];
@@ -75,7 +103,7 @@ export function hasAuthOrFormSurfaceDeep(
       const root = roots.pop();
       if (!root) continue;
       if ('shadowRoot' in root && root.shadowRoot) roots.push(root.shadowRoot);
-      if (root.querySelector(SURFACE_SELECTOR)) return true;
+      if (root.querySelector(selector)) return true;
       forEachElement(root, (element) => {
         if (element.shadowRoot) roots.push(element.shadowRoot);
       });
@@ -85,6 +113,31 @@ export function hasAuthOrFormSurfaceDeep(
     // A hostile document should keep the autofill runtime available.
     return true;
   }
+}
+
+/** A field autofill or code filling could use: not a search box or a toggle. */
+const FILLABLE_SELECTOR = `input${[
+  'hidden',
+  'search',
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'range',
+  'color',
+  'file',
+  'image',
+]
+  .map((type) => `:not([type="${type}" i])`)
+  .join('')}:not([role="searchbox"]):not([name="q"]):not([name*="search" i])`;
+
+/**
+ * Whether a page is worth loading the autofill runtime for on its own. An
+ * explicit fill request still uses the broader surface check.
+ */
+export function needsAutofillRuntime(): boolean {
+  return hasAuthOrFormSurfaceDeep(document, FILLABLE_SELECTOR);
 }
 
 /** The extension's own injected UI never counts as a page surface. */
@@ -182,8 +235,12 @@ export function isTabRelatedToOtp(currentDomain: string, senderEmail: string): b
   // Prefer the actual address in a mailto link or angle-bracketed From field.
   // A display name can contain an arbitrary @domain and must not establish
   // the sender's site.
-  const mailtoAddress = senderEmail.match(/\[[^\]]*\]\(mailto:([^?\s)]+)(?:\?[^)]*)?\)/i)?.[1];
-  const angleAddress = senderEmail.match(/<([^<>]+)>/)?.[1];
+  // Both are anchored at the end: a quoted display name may embed its own
+  // `<...>` or mailto link before the real address.
+  const mailtoAddress = senderEmail.match(
+    /\[[^\]]*\]\(mailto:([^?\s)]+)(?:\?[^)]*)?\)\s*>?\s*$/i
+  )?.[1];
+  const angleAddress = senderEmail.match(/<([^<>]+)>\s*$/)?.[1];
   const address = (mailtoAddress ?? angleAddress ?? senderEmail).trim().toLowerCase();
   const emailDomainMatch = address.match(/^[^@\s<>]+@([^>\s,;:()[\]]+)/);
   if (!currentHost || !emailDomainMatch) return false;

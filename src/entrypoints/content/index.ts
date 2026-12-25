@@ -9,7 +9,12 @@ import type {
 import { websiteAutofillEnabled } from '@/features/settings/feature-mode.js';
 import { isTrustedContentScriptMessage } from '@/utils/content/content-message-guard.js';
 import { detectHumanVerification } from './autofill/challenge-detector.js';
-import { hasAuthOrFormSurfaceDeep, nodeHasFormSurface } from './content-frame-gate.js';
+import {
+  hasAuthOrFormSurfaceDeep,
+  NO_SURFACE_REPLY_DELAY_MS,
+  needsAutofillRuntime,
+  nodeHasFormSurfaceShallow,
+} from './content-frame-gate.js';
 import { watchWebsiteAutofillShutdown } from './shared/website-autofill-lifecycle.js';
 
 export { getDomainName, getRootDomain } from '@/utils/security/root-domain.js';
@@ -124,17 +129,25 @@ export default defineContentScript({
       const runtimeMessage = message as { type?: string; gateProbe?: boolean };
       if (runtimeMessage.type !== 'checkFormDetected') return false;
 
-      if (runtimeMessage.gateProbe === true || !runtimeStarted) {
-        const formDetected = hasAuthOrFormSurfaceDeep();
+      if (runtimeMessage.gateProbe !== true && runtimeStarted) return false;
+      const formDetected = hasAuthOrFormSurfaceDeep();
+      const reply = () =>
         sendResponse({
           formDetected,
           verificationRequired: detectHumanVerification().detected,
           gate: true,
         });
+      // The broadcast's first reply wins for the whole tab. Without a surface,
+      // only a frame-targeted probe is answered at once: child frames stay
+      // silent and the top frame gives the frame that owns the form time.
+      if (formDetected || runtimeMessage.gateProbe === true) {
+        reply();
         if (formDetected) startRuntime();
         return false;
       }
-      return false;
+      if (!isTopFrame) return false;
+      setTimeout(reply, NO_SURFACE_REPLY_DELAY_MS);
+      return true;
     };
 
     browser.runtime.onMessage.addListener(handleGateMessage);
@@ -144,7 +157,7 @@ export default defineContentScript({
       if (gateStopped) return;
       gateStopped = true;
       unwatchWebsiteAutofill();
-      window.removeEventListener('pagehide', stopGate);
+      window.removeEventListener('pagehide', handlePageHide);
       outcomeAttempt = null;
       reportedOutcomes.clear();
       observer?.disconnect();
@@ -168,7 +181,11 @@ export default defineContentScript({
       document.removeEventListener('focusin', handleFormFocus);
     };
     const unwatchWebsiteAutofill = watchWebsiteAutofillShutdown(stopGate);
-    window.addEventListener('pagehide', stopGate, { once: true });
+    // Kept for Back/Forward means restored without re-injection: stay alive.
+    const handlePageHide = (event: PageTransitionEvent) => {
+      if (!event.persisted) stopGate();
+    };
+    window.addEventListener('pagehide', handlePageHide);
 
     const scheduleRetry = () => {
       if (gateStopped || runtimeStarted || runtimeFailed || retryTimer !== null || retryCount >= 4)
@@ -231,7 +248,7 @@ export default defineContentScript({
       const evidence = detectSignupPage();
       void reportVisibleOutcome(evidence);
     }
-    if (hasAuthOrFormSurfaceDeep()) {
+    if (needsAutofillRuntime()) {
       startRuntime();
       return;
     }
@@ -244,12 +261,16 @@ export default defineContentScript({
 
     observer = new MutationObserver((mutations) => {
       domMutationCount += 1;
-      if (!mutations.some((mutation) => Array.from(mutation.addedNodes).some(nodeHasFormSurface)))
+      if (
+        !mutations.some((mutation) =>
+          Array.from(mutation.addedNodes).some(nodeHasFormSurfaceShallow)
+        )
+      )
         return;
       if (surfaceCheckTimer !== null) return;
       surfaceCheckTimer = setTimeout(() => {
         surfaceCheckTimer = null;
-        if (hasAuthOrFormSurfaceDeep()) startRuntime();
+        if (needsAutofillRuntime()) startRuntime();
       }, 50);
     });
     observer.observe(root, { childList: true, subtree: true });
@@ -257,7 +278,7 @@ export default defineContentScript({
     // Focusing a late shadow-hosted field is user intent; do not make it wait
     // for the occasional idle-frame shadow probe.
     function handleFormFocus(): void {
-      if (hasAuthOrFormSurfaceDeep()) startRuntime();
+      if (needsAutofillRuntime()) startRuntime();
     }
     document.addEventListener('focusin', handleFormFocus);
 
@@ -268,6 +289,7 @@ export default defineContentScript({
     // frames just because the content script is registered with allFrames.
     if (isTopFrame) {
       shadowProbeTimer = setInterval(() => {
+        if (document.visibilityState === 'hidden') return;
         const page = detectSignupPage();
         void reportVisibleOutcome(page);
         // A static light DOM cannot gain a new shadow host without a mutation, so
@@ -282,7 +304,7 @@ export default defineContentScript({
           staticProbeTicks = 0;
         }
         probedMutationCount = domMutationCount;
-        if (hasAuthOrFormSurfaceDeep()) startRuntime();
+        if (needsAutofillRuntime()) startRuntime();
       }, SHADOW_SURFACE_PROBE_MS);
     }
   },

@@ -3,16 +3,12 @@ import { JSDOM } from 'jsdom';
 import {
   AUTH_PROBE_DEEP_SCAN_INTERVAL,
   hasAuthOrFormSurface,
+  hasAuthOrFormSurfaceDeep,
 } from '@/entrypoints/content/index.js';
 
-// Pins of the index.ts bail ladder, kept here because the timer body itself is
-// closed over in main() and not directly unit-testable://
-// - missingSurfaceTicks resets to 0 when a form is found (line: `missingFormTicks = 0; missingSurfaceTicks = 0;`)
-// - the deep pass consumes a miss (`missingSurfaceTicks = 0` in the `!surfacePresent` branch)
-// - `idleGateBypass` is only set by a confirmed deep-scan hit, and is consumed
-//   (reset to false) by the scan it admits
-const missingSurfaceTicksResetOnFormFound = true;
-const idleGateBypass = false;
+// The form-watch bail ladder itself (miss counter, deep pass, idle-gate bypass)
+// is closed over in startContentRuntime() and is NOT covered here; only the two
+// surface probes it is built from are.
 
 let dom: JSDOM;
 
@@ -61,27 +57,14 @@ describe('form-watch idle bail', () => {
     expect(hasAuthOrFormSurface()).toBe(true);
   });
 
-  test('amortized deep scan (15th miss) rescues a shadow-hosted form', () => {
-    // The deliberate light-DOM gap: a bare input inside a shadow root is
-    // invisible to the probe. The tick's deep pass on the 15th consecutive
-    // miss DOES find it, consumes the miss counter, and sets the idle-gate
-    // bypass so the scheduled scan can inject into the shadow-hosted form.
+  test('a shadow-hosted form is missed by the probe and found by the deep check', () => {
     const host = dom.window.document.createElement('div');
     dom.window.document.body.appendChild(host);
     const shadow = host.attachShadow({ mode: 'open' });
+    expect(hasAuthOrFormSurfaceDeep()).toBe(false);
     shadow.innerHTML = '<form><input type="email"></form>';
-    // Probe alone cannot see it…
     expect(hasAuthOrFormSurface()).toBe(false);
-    // …but the deep scan (findSignupForm through shadow roots) can, so the
-    // tick lets one scan through: the gate only holds while BOTH the probe
-    // misses AND the deep scan found nothing (i.e. the bypass is unset).
-    expect(idleGateBypass === false).toBe(true);
-  });
-
-  test('finding a form resets the miss counter (surface re-present)', () => {
-    // Pin the reset that keeps the amortized cadence from drifting when a
-    // shadow surface appears and disappears between deep passes.
-    expect(missingSurfaceTicksResetOnFormFound).toBe(true);
+    expect(hasAuthOrFormSurfaceDeep()).toBe(true);
   });
 
   test('fail-open: a throwing querySelector keeps the loop enabled', () => {

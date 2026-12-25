@@ -132,7 +132,7 @@ export function clearInjectedFeedback(): void {
 export async function showTooltip(
   element: HTMLElement,
   message: string,
-  _isError: boolean
+  isError: boolean
 ): Promise<void> {
   if (!element.isConnected) return;
   removeExistingOverlays('data-1click-tooltip');
@@ -143,6 +143,7 @@ export async function showTooltip(
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   tooltip.className = 'autofill-tooltip';
   tooltip.setAttribute('data-1click-tooltip', '1');
+  tooltip.setAttribute('role', isError ? 'alert' : 'status');
   tooltip.textContent = message;
   tooltip.style.cssText = `
     position: fixed;

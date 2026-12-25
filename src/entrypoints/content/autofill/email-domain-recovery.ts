@@ -12,10 +12,15 @@ export function watchSiteEmailDomainRejection(root: ParentNode): () => void {
   let checking = false;
   let dirty = false;
   const seen = new Set<string>();
+  const failures = new Map<string, number>();
   let debounce: ReturnType<typeof setTimeout> | undefined;
   const observer = new MutationObserver(() => {
-    if (debounce) clearTimeout(debounce);
-    debounce = setTimeout(() => void check(), 200);
+    // Not restarted per batch: a constantly mutating page would starve it.
+    if (debounce) return;
+    debounce = setTimeout(() => {
+      debounce = undefined;
+      void check();
+    }, 200);
   });
   const stop = () => {
     stopped = true;
@@ -53,7 +58,12 @@ export function watchSiteEmailDomainRejection(root: ParentNode): () => void {
             text,
           });
           if (stopped || !field.isConnected || field.value.trim() !== email) return;
-          if (result?.success) {
+          if (!result?.success) {
+            // Give up after a few refusals instead of resending on every mutation.
+            const count = (failures.get(domain) || 0) + 1;
+            failures.set(domain, count);
+            if (count >= 3) seen.add(domain);
+          } else {
             seen.add(domain);
             const message = await t('contentAutofill.emailDomainRejected', {
               domain,

@@ -155,6 +155,9 @@ export interface PasswordRules {
 
 const DEFAULT_SPECIAL = '!@#$%^&*()_+-=[]{}|;:,.<>?';
 
+const PASSWORD_TEXT_RE =
+  /password|passcode|passwort|contraseña|mot de passe|senha|密码|パスワード|文字|character|\bchars?\b|letter|digit|number|symbol|upper|lower|capital/i;
+
 /** Infer password rules from the input + nearby labels / minlength / pattern / text. */
 export function detectPasswordRules(
   field?: HTMLInputElement | null,
@@ -204,7 +207,9 @@ export function detectPasswordRules(
     );
     for (const el of Array.from(near).slice(0, 40)) {
       const t = (el.textContent || '').trim();
-      if (t.length > 0 && t.length < 200) chunks.push(t);
+      // Page-wide list items and small print are not password rules unless they
+      // talk about passwords ("Join at least 18 other teams").
+      if (t.length > 0 && t.length < 200 && PASSWORD_TEXT_RE.test(t)) chunks.push(t);
     }
   } catch {
     /* ignore */
@@ -212,7 +217,10 @@ export function detectPasswordRules(
 
   const blob = chunks.join(' \n ').toLowerCase();
 
-  const minMatch = blob.match(/(?:at least|minimum|min(?:imum)?\.?\s*(?:of)?|≥|>=)\s*(\d{1,2})/);
+  // "at least 18 years old" is an age requirement, not a length.
+  const minMatch = blob.match(
+    /(?:at least|minimum|min(?:imum)?\.?\s*(?:of)?|≥|>=)\s*(\d{1,2})(?!\d|\s*(?:years?|yrs?)\b)/
+  );
   if (minMatch) rules.minLength = Math.max(rules.minLength, Number(minMatch[1]));
   const between = blob.match(/(\d{1,2})\s*(?:to|-|-)\s*(\d{1,2})\s*(?:char|character)/);
   if (between) {
@@ -325,6 +333,13 @@ export function detectPasswordRules(
   if (rules.minLength > rules.maxLength) rules.maxLength = rules.minLength + 4;
   rules.minLength = Math.min(Math.max(rules.minLength, 6), 64);
   rules.maxLength = Math.min(Math.max(rules.maxLength, rules.minLength), 128);
+  // The field's own maxlength always wins: a programmatic value is not
+  // truncated by the browser, so a longer one would be rejected on submit.
+  const fieldMax = Number(field?.getAttribute('maxlength') || 0);
+  if (fieldMax > 0) {
+    rules.maxLength = Math.min(rules.maxLength, fieldMax);
+    rules.minLength = Math.min(rules.minLength, fieldMax);
+  }
   return rules;
 }
 
@@ -391,8 +406,3 @@ export function generateSmartPassword(
 ): string {
   return generatePassword(detectPasswordRules(field, form));
 }
-
-/**
- * Human-readable username (not password-like).
- * Pattern: word + word + 2-4 digits, no special chars.
- */

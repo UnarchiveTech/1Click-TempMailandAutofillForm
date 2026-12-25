@@ -49,8 +49,24 @@ import {
   readSelectedProvider,
 } from '../shared/storage-reads.js';
 import { detectHumanVerification } from './challenge-detector.js';
+import {
+  anyWord,
+  CITY_WORD,
+  COUNTRY_WORD,
+  containsWord,
+  DOB_WORD,
+  fieldWords,
+  GENDER_WORD,
+  isStreetAddressWords,
+  REGION_WORD,
+  STATE_WORD,
+  splitWords,
+  ZIP_WORD,
+} from './field-tokens.js';
 import { isFillableField } from './fillable.js';
+import { classifyFormIntent } from './form-detector.js';
 import { generateSmartPassword } from './generators.js';
+import { findNewPasswordTargets } from './password-fields.js';
 import { startUsernameRecovery } from './username-recovery.js';
 
 /** Detect the page locale from DOM (inline to avoid pulling locale-profile.ts into content bundle). */
@@ -245,10 +261,12 @@ function looksLikeEmailField(el: HTMLInputElement): boolean {
   if (el.type === 'email') return true;
   const ac = (el.autocomplete || '').toLowerCase();
   if (ac === 'email' || ac.includes('email')) return true;
-  // Explicit email / confirm-email (multi-language) including type=text
+  // Explicit email / confirm-email (multi-language) including type=text.
+  // A bare "mail" counts only as a whole word (not `mailing_state`), and
+  // "voicemail" is not an email field despite containing "email".
   if (
-    /e-?mail|mail|correo|courriel|メール|邮箱|بريد|e-mail|confirm\s*e-?mail|re-?enter\s*e-?mail|repeat\s*e-?mail|verify\s*e-?mail|email2|email_confirm|confirm_email|emailconfirmation|email-confirm|user_email/.test(
-      meta
+    /e-?mail|(?<![a-z])mail(?![a-z])|correo|courriel|メール|邮箱|بريد/.test(
+      meta.replace(/voice[\s_-]?mail/g, ' ')
     )
   ) {
     return true;
@@ -381,11 +399,7 @@ export async function resolveAutofillPreviewTargets(
   else if (names.fullName) targets.fullName = [names.fullName];
   const phone = queryPhoneInputs(root)[0];
   if (phone) targets.phone = [phone];
-  const passwords = Array.from(
-    root.querySelectorAll<HTMLInputElement>(
-      'input[type="password"], input[autocomplete="new-password"]'
-    )
-  ).filter(isFillableField);
+  const passwords = findNewPasswordTargets(root);
   if (passwords.length) targets.password = passwords;
   return targets;
 }
@@ -630,10 +644,15 @@ export function fillAllEmailFields(
 ): { filled: number; skippedReadonly: number } {
   const root: ParentNode = form ?? document;
   const fields = queryEmailInputs(root);
-  // Also include fields outside the form but on the page when form is provided
-  // (some sites put confirm-email in a sibling block).
-  const pageFields = form ? queryEmailInputs(document) : [];
-  const all = new Set<HTMLInputElement>([...fields, ...pageFields]);
+  // Some sites put confirm-email in a sibling block of the form. Look only at
+  // the immediate container, and never into another form (a footer newsletter
+  // may post to a third party).
+  const container = form?.parentElement;
+  const siblingFields =
+    container && container !== document.body && container !== document.documentElement
+      ? queryEmailInputs(container).filter((el) => !el.form || form?.contains(el.form))
+      : [];
+  const all = new Set<HTMLInputElement>([...fields, ...siblingFields]);
   let filled = 0;
   let skippedReadonly = 0;
 
@@ -744,6 +763,33 @@ export function extractPolicyUrls(form: HTMLElement | null): string[] {
 }
 
 /**
+ * Only an upload that positively says it wants the user's picture. Sites often
+ * upload on change, so a generic or document input must never receive a file.
+ */
+function isAvatarFileInput(input: HTMLInputElement): boolean {
+  if (input.disabled) return false;
+  const accept = (input.getAttribute('accept') || '').toLowerCase();
+  if (accept && !/image|\*\/\*|\.(?:png|jpe?g|gif|webp)/.test(accept)) return false;
+  const words = fieldWords(
+    input,
+    `${input.getAttribute('data-file-type') || ''} ${safeAccessibleName(input)}`
+  );
+  if (
+    anyWord(
+      words,
+      /^(?:resume|cv|document|pdf|attachment|proof|passport|licen[cs]e|identity|government|kyc|verification|receipt|invoice|import|csv)$/
+    ) ||
+    /\b(?:photo|picture)\s+id\b/.test(words.join(' '))
+  ) {
+    return false;
+  }
+  return (
+    anyWord(words, /^(?:user|profile)?(?:avatar|photo|picture|pic|headshot|userpic|pfp)$/) ||
+    (words.includes('profile') && anyWord(words, /^(?:image|img)$/))
+  );
+}
+
+/**
  * Assign a data-URL image to file inputs that look like avatar/profile upload fields.
  * Uses DataTransfer so React/Vue controlled file inputs receive a real FileList.
  */
@@ -762,41 +808,10 @@ export async function fillProfilePictureInputs(
     const ext = mime.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
     const file = new File([bytes], `profile.${ext}`, { type: mime });
 
-    const inputs = form.querySelectorAll<HTMLInputElement>(
-      [
-        'input[type="file"][accept*="image" i]',
-        'input[type="file"][name*="avatar" i]',
-        'input[type="file"][id*="avatar" i]',
-        'input[type="file"][name*="photo" i]',
-        'input[type="file"][id*="photo" i]',
-        'input[type="file"][name*="profile" i]',
-        'input[type="file"][id*="profile" i]',
-        'input[type="file"][name*="picture" i]',
-        'input[type="file"][id*="picture" i]',
-        'input[type="file"][name*="image" i]',
-        'input[type="file"][id*="image" i]',
-        'input[type="file"][id*="Img" i]',
-        'input[type="file"][id*="img" i]',
-        'input[type="file"][data-file-type*="image" i]',
-        'input[type="file"]',
-      ].join(', ')
-    );
+    const inputs = form.querySelectorAll<HTMLInputElement>('input[type="file"]');
     let filled = false;
     for (const input of Array.from(inputs)) {
-      // Skip clearly non-image multi-file document uploads
-      const accept = (input.getAttribute('accept') || '').toLowerCase();
-      const hint =
-        `${safeName(input)} ${safeId(input)} ${input.getAttribute('data-file-type') || ''}`.toLowerCase();
-      if (accept && !accept.includes('image') && !accept.includes('*/*') && accept !== '') {
-        if (!/avatar|photo|profile|picture|image|logo|icon|img/.test(hint)) continue;
-      }
-      // Skip pure document upload fields
-      if (
-        /resume|cv|document|pdf|attachment/.test(hint) &&
-        !/image|photo|avatar|profile/.test(hint)
-      ) {
-        continue;
-      }
+      if (!isAvatarFileInput(input)) continue;
       try {
         try {
           const dt = new DataTransfer();
@@ -971,13 +986,13 @@ function matchSelectOption(
     if (codePrefix) return codePrefix;
   }
 
+  // Whole words only, and no short codes: "us" is inside "Australia" and
+  // "male" inside "Female".
   for (const pref of prefs) {
-    if (pref.length < 2) continue;
-    const partial = validOptions.find((o) => {
-      const val = o.value.toLowerCase();
-      const text = (o.textContent || '').toLowerCase();
-      return val.includes(pref) || text.includes(pref) || pref.includes(val);
-    });
+    if (pref.length < 3) continue;
+    const partial = validOptions.find(
+      (o) => containsWord(o.value, pref) || containsWord(o.textContent || '', pref)
+    );
     if (partial) return partial;
   }
   return null;
@@ -1065,108 +1080,46 @@ function isUsableTextField(el: Element | null): el is HTMLInputElement | HTMLTex
   return true;
 }
 
-function queryFirstInput(
-  root: ParentNode,
-  selectors: string[]
-): HTMLInputElement | HTMLTextAreaElement | null {
-  for (const sel of selectors) {
-    try {
-      // Prefer selectors without case-insensitive flag first (broader engine support)
-      const el = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(sel);
-      if (isUsableTextField(el)) return el;
-    } catch {
-      /* ignore bad selector */
-    }
-  }
-  return null;
+/** Visible, editable text controls of the form being filled - never the whole page. */
+function fillableTextControls(root: ParentNode): Array<HTMLInputElement | HTMLTextAreaElement> {
+  return Array.from(root.querySelectorAll('input, textarea')).filter(
+    (el): el is HTMLInputElement | HTMLTextAreaElement =>
+      isUsableTextField(el) && isFillableField(el)
+  );
 }
 
 /**
  * Find street-address field robustly (RunSignup uses address1; labels may be localized).
- * Searches form first, then document. Never returns email/password inputs.
+ * Searches the form only. Never returns email/password inputs.
  */
 export function findStreetAddressInput(
   form: HTMLElement | null
 ): HTMLInputElement | HTMLTextAreaElement | null {
-  const roots: ParentNode[] = [];
-  if (form) roots.push(form);
-  if (typeof document !== 'undefined') roots.push(document);
+  const root: ParentNode = form ?? document;
+  const controls = fillableTextControls(root);
 
-  // 1) Exact common names/ids
-  const exactIds = ['address1', 'address_1', 'street1', 'street_address', 'streetAddress', 'addr1'];
-  for (const root of roots) {
-    for (const id of exactIds) {
-      try {
-        const byId =
-          (root as Document).getElementById?.(id) || root.querySelector(`#${CSS.escape(id)}`);
-        if (isUsableTextField(byId)) return byId;
-      } catch {
-        /* ignore */
-      }
-      try {
-        const byName = root.querySelector<HTMLInputElement>(`[name="${id}"]`);
-        if (isUsableTextField(byName)) return byName;
-      } catch {
-        /* ignore */
-      }
-    }
-  }
+  const byToken = controls.find((el) =>
+    /\b(?:street-address|address-line1)\b/.test(el.getAttribute('autocomplete') || '')
+  );
+  if (byToken) return byToken;
 
-  // 2) Attribute contains (no `i` flag - more reliable in all engines)
-  const attrSels = [
-    'input[name*="address1"]',
-    'input[id*="address1"]',
-    'input[name*="Address1"]',
-    'input[autocomplete="street-address"]',
-    'input[autocomplete="address-line1"]',
-    'textarea[autocomplete="street-address"]',
-    'input[name*="street"]',
-    'input[id*="street"]',
-    'input[name*="address"]',
-    'input[id*="address"]',
-    'textarea[name*="address"]',
-    'textarea[id*="address"]',
-  ];
-  for (const root of roots) {
-    for (const sel of attrSels) {
-      try {
-        const nodes = root.querySelectorAll(sel);
-        for (const n of Array.from(nodes)) {
-          if (!isUsableTextField(n)) continue;
-          // Skip email-ish fields (e.g. label "Email Address")
-          const meta =
-            `${safeName(n)} ${safeId(n)} ${safePlaceholder(n)} ${(n as HTMLInputElement).autocomplete || ''}`.toLowerCase();
-          if (/e-?mail|username|password|phone|mobile|zip|postal|city|country|state/.test(meta))
-            continue;
-          if ((n as HTMLInputElement).type === 'email') continue;
-          return n;
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-  }
+  const byName = controls.find((el) => isStreetAddressWords(fieldWords(el)));
+  if (byName) return byName;
 
-  // 3) Label text (multi-language street address)
+  // Label text (multi-language street address)
   const labelRe =
     /^(address|street|street\s*address|mailing\s*address|home\s*address|adresse|dirección|direccion|indirizzo|endereço|endereco|住所|地址|ที่อยู่|العنوان|adresse\s*postale|rua|straße|strasse)\b/i;
-  try {
-    const labels = document.querySelectorAll('label[for]');
-    for (const lab of Array.from(labels)) {
-      const text = (lab.textContent || '').replace(/\*/g, '').trim();
-      if (!labelRe.test(text)) continue;
-      // Avoid "Email Address" / "E-Mail-Adresse"
-      if (/e-?mail|correo|courriel|メール|邮箱|بريد/i.test(text)) continue;
-      const id = lab.getAttribute('for');
-      if (!id) continue;
-      const el = document.getElementById(id);
-      if (isUsableTextField(el)) return el;
-    }
-  } catch {
-    /* ignore */
-  }
-
-  return null;
+  return (
+    controls.find((el) => {
+      const text = Array.from(el.labels || [])
+        .map((l) => l.textContent || '')
+        .join(' ')
+        .replace(/\*/g, '')
+        .trim();
+      // Avoid "Email Address" / "IP address"
+      return labelRe.test(text) && !/e-?mail|correo|courriel|メール|邮箱|بريد/i.test(text);
+    }) || null
+  );
 }
 
 /** Stronger fill for stubborn controlled inputs (Vue/React) */
@@ -1195,16 +1148,12 @@ export function fillInputValueForce(
   return true;
 }
 
-function queryFirstSelect(root: ParentNode, selectors: string[]): HTMLSelectElement | null {
-  for (const sel of selectors) {
-    try {
-      const el = root.querySelector<HTMLSelectElement>(sel);
-      if (el && !el.disabled) return el;
-    } catch {
-      /* ignore */
-    }
-  }
-  return null;
+function findSelect(root: ParentNode, re: RegExp): HTMLSelectElement | null {
+  return (
+    Array.from(root.querySelectorAll('select')).find(
+      (el) => anyWord(fieldWords(el), re) && isFillableField(el)
+    ) || null
+  );
 }
 
 const US_STATE_CODES = [
@@ -1225,6 +1174,29 @@ const US_STATE_CODES = [
   'AZ',
   'CO',
 ];
+
+/**
+ * A box that only attests the user's age. Anything that also mentions terms,
+ * consent or marketing is left for the user to decide.
+ */
+function isAgeConfirmation(cb: HTMLInputElement): boolean {
+  const label = safeAccessibleName(cb).toLowerCase();
+  const words = fieldWords(cb, label);
+  if (
+    anyWord(
+      words,
+      /^(?:terms|tos|conditions|privacy|policy|consent|marketing|newsletter|subscribe|offers|promotions|emails|share|sharing|data|agree|accept)$/
+    )
+  ) {
+    return false;
+  }
+  return (
+    /\b(?:years? (?:of age|old|or older)|over (?:the age of )?\d{2}|at least \d{2}|of legal age)\b|\b\d{2}\s*\+/.test(
+      label
+    ) ||
+    (words.includes('age') && anyWord(words, /^(?:confirm|confirmation|verify|verification)$/))
+  );
+}
 
 /**
  * Fill address / city / zip / state / country / DOB / gender / profile image.
@@ -1277,13 +1249,7 @@ export async function fillExtendedProfileFields(
   if (!gender) gender = 'prefer_not';
 
   // ── Country first (cascades state lists on many sites) ──────────────
-  const countrySelect = queryFirstSelect(form, [
-    'select[name*="country" i]',
-    'select[id*="country" i]',
-    'select[autocomplete="country"]',
-    'select[autocomplete="country-name"]',
-    'select[name*="nation" i]',
-  ]);
+  const countrySelect = findSelect(form, COUNTRY_WORD);
   if (countrySelect) {
     const prefs = countryPreferredValues(country);
     const opt = matchSelectOption(countrySelect, prefs);
@@ -1300,14 +1266,13 @@ export async function fillExtendedProfileFields(
   }
 
   // ── State / province ────────────────────────────────────────────────
-  const stateSelect = queryFirstSelect(form, [
-    'select[name*="state" i]',
-    'select[id*="state" i]',
-    'select[name*="province" i]',
-    'select[id*="province" i]',
-    'select[name*="region" i]',
-    'select[autocomplete="address-level1"]',
-  ]);
+  const namedStateSelect =
+    Array.from(form.querySelectorAll('select')).find(
+      (el) => el.getAttribute('autocomplete') === 'address-level1' && isFillableField(el)
+    ) || findSelect(form, STATE_WORD);
+  // A "region" select may be a tenant or data-center picker: match it, but
+  // never pick one of its options at random.
+  const stateSelect = namedStateSelect || findSelect(form, REGION_WORD);
   if (stateSelect) {
     const statePrefs = state ? [state, state.toUpperCase(), state.toLowerCase()] : [];
     let opt = statePrefs.length ? matchSelectOption(stateSelect, statePrefs) : null;
@@ -1319,18 +1284,16 @@ export async function fillExtendedProfileFields(
     if (opt) {
       commitSelect(stateSelect, opt.value);
       filled.push('state');
-    } else {
+    } else if (namedStateSelect) {
       fillSelectElement(stateSelect);
       stateSelect.dispatchEvent(new Event('change', { bubbles: true }));
       filled.push('state');
     }
   } else {
-    const stateInput = queryFirstInput(form, [
-      'input[name*="state" i]',
-      'input[id*="state" i]',
-      'input[name*="province" i]',
-      'input[autocomplete="address-level1"]',
-    ]);
+    const stateInput = fillableTextControls(form).find(
+      (el) =>
+        el.getAttribute('autocomplete') === 'address-level1' || anyWord(fieldWords(el), STATE_WORD)
+    );
     if (stateInput && state) {
       fillInputValue(stateInput, state);
       filled.push('state');
@@ -1344,39 +1307,19 @@ export async function fillExtendedProfileFields(
   }
 
   // ── City ────────────────────────────────────────────────────────────
-  const cityInput =
-    queryFirstInput(form, [
-      'input[name="city"]',
-      'input[id="city"]',
-      'input[name*="city"]',
-      'input[id*="city"]',
-      'input[autocomplete="address-level2"]',
-    ]) ||
-    (typeof document !== 'undefined'
-      ? (document.getElementById('city') as HTMLInputElement | null)
-      : null);
-  if (isUsableTextField(cityInput) && fillInputValueForce(cityInput, city)) {
+  const cityInput = fillableTextControls(form).find(
+    (el) =>
+      el.getAttribute('autocomplete') === 'address-level2' || anyWord(fieldWords(el), CITY_WORD)
+  );
+  if (cityInput && fillInputValueForce(cityInput, city)) {
     filled.push('city');
   }
 
   // ── Zip / postal (zipcode, postal, etc.) ────────────────────────────
-  const zipInput =
-    queryFirstInput(form, [
-      'input[name="zipcode"]',
-      'input[id="zipcode"]',
-      'input[name*="zipcode"]',
-      'input[id*="zipcode"]',
-      'input[name*="zip"]',
-      'input[id*="zip"]',
-      'input[name*="postal"]',
-      'input[id*="postal"]',
-      'input[name*="postcode"]',
-      'input[autocomplete="postal-code"]',
-    ]) ||
-    (typeof document !== 'undefined'
-      ? (document.getElementById('zipcode') as HTMLInputElement | null)
-      : null);
-  if (isUsableTextField(zipInput) && fillInputValueForce(zipInput, pin)) {
+  const zipInput = fillableTextControls(form).find(
+    (el) => el.getAttribute('autocomplete') === 'postal-code' || anyWord(fieldWords(el), ZIP_WORD)
+  );
+  if (zipInput && fillInputValueForce(zipInput, pin)) {
     filled.push('pin');
   }
 
@@ -1387,30 +1330,20 @@ export async function fillExtendedProfileFields(
   }
 
   // ── DOB ─────────────────────────────────────────────────────────────
-  const dobInput = queryFirstInput(form, [
-    'input[name="dob" i]',
-    'input[id="dob" i]',
-    'input[type="date"]',
-    'input[name*="dob" i]',
-    'input[id*="dob" i]',
-    'input[name*="birth" i]',
-    'input[id*="birth" i]',
-    'input[autocomplete="bday"]',
-    'input[placeholder*="mm/dd" i]',
-    'input[placeholder*="date of birth" i]',
-  ]) as HTMLInputElement | null;
+  // A date input alone is not a birth date (check-in, appointment, expiry).
+  const dobInput = fillableTextControls(form).find(
+    (el): el is HTMLInputElement =>
+      el instanceof HTMLInputElement &&
+      (el.getAttribute('autocomplete') === 'bday' ||
+        anyWord(fieldWords(el, `${safePlaceholder(el)} ${safeAccessibleName(el)}`), DOB_WORD))
+  );
   if (dobInput && dob) {
     fillInputValue(dobInput, formatDobForField(dob, dobInput));
     filled.push('dateOfBirth');
   }
 
   // ── Gender select (not only radios) ─────────────────────────────────
-  const genderSelect = queryFirstSelect(form, [
-    'select[name*="gender" i]',
-    'select[id*="gender" i]',
-    'select[name*="sex" i]',
-    'select[id*="sex" i]',
-  ]);
+  const genderSelect = findSelect(form, GENDER_WORD);
   if (genderSelect) {
     const gPrefs = genderPreferredValues(gender);
     // RunSignup: Male, Female, Non-Binary, Prefer Not to Say
@@ -1426,21 +1359,23 @@ export async function fillExtendedProfileFields(
     }
   } else {
     // Radio gender
-    const radios = form.querySelectorAll<HTMLInputElement>(
-      'input[type="radio"][name*="gender" i], input[type="radio"][name*="sex" i]'
-    );
+    const radios = Array.from(
+      form.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+    ).filter((r) => anyWord(splitWords(r.name), GENDER_WORD));
     if (radios.length) {
       const gPrefs = genderPreferredValues(gender).map((p) => p.toLowerCase());
       let picked = false;
-      for (const r of Array.from(radios)) {
-        const meta = `${r.value} ${r.id} ${
+      for (const r of radios) {
+        const value = r.value.toLowerCase();
+        // Whole words: "male" must not select "female". `_` separates words.
+        const meta = `${r.id} ${
           r.labels
             ? Array.from(r.labels)
                 .map((l) => l.textContent)
                 .join(' ')
             : ''
-        }`.toLowerCase();
-        if (gPrefs.some((p) => meta.includes(p))) {
+        }`.replace(/_/g, ' ');
+        if (gPrefs.some((p) => value === p || (p.length > 1 && containsWord(meta, p)))) {
           try {
             r.click();
           } catch {
@@ -1464,22 +1399,18 @@ export async function fillExtendedProfileFields(
     }
   }
 
-  // ── Age / terms checkboxes (RunSignup ageConfirmation) ──────────────
-  form
-    .querySelectorAll<HTMLInputElement>(
-      'input[type="checkbox"][name*="age" i], input[type="checkbox"][id*="age" i], input[type="checkbox"][name*="confirm" i]'
-    )
-    .forEach((cb) => {
-      if (!cb.checked && !cb.disabled) {
-        try {
-          cb.click();
-        } catch {
-          /* ignore */
-          cb.checked = true;
-          cb.dispatchEvent(new Event('change', { bubbles: true }));
-        }
+  // ── Age confirmation checkbox only (RunSignup ageConfirmation) ──────
+  form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((cb) => {
+    if (!cb.checked && isAgeConfirmation(cb) && isFillableField(cb)) {
+      try {
+        cb.click();
+      } catch {
+        /* ignore */
+        cb.checked = true;
+        cb.dispatchEvent(new Event('change', { bubbles: true }));
       }
-    });
+    }
+  });
 
   // ── Profile picture ─────────────────────────────────────────────────
   let pic = identity?.profilePicture || null;
@@ -1563,7 +1494,7 @@ function countryPreferredValues(codeOrName: string): string[] {
   }
   // If full name stored, also try reverse-lookup code
   for (const [code, names] of Object.entries(COUNTRY_NAME_BY_CODE)) {
-    if (names.some((n) => n === lower || lower.includes(n))) {
+    if (names.some((n) => n === lower || containsWord(lower, n))) {
       out.add(code);
       out.add(code.toUpperCase());
     }
@@ -1582,8 +1513,8 @@ function genderPreferredValues(gender: string): string[] {
 }
 
 /**
- * Fill selects preferring identity country/gender when the control looks related;
- * otherwise fall back to random valid option.
+ * Apply the identity's country/gender to selects that are clearly for them.
+ * Every other select (plan, region, session length...) is left alone.
  */
 export function fillSelectsWithIdentity(
   form: ParentNode,
@@ -1596,31 +1527,18 @@ export function fillSelectsWithIdentity(
   const genderPrefs = identity?.gender ? genderPreferredValues(identity.gender) : [];
 
   form.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
-    const meta = selectMeta(select);
+    if (!isFillableField(select)) return;
+    const words = splitWords(selectMeta(select));
     let matched: HTMLOptionElement | null = null;
 
-    if (countryPrefs.length && /country|nation|region|locale|citizenship/.test(meta)) {
+    if (countryPrefs.length && anyWord(words, COUNTRY_WORD)) {
       matched = matchSelectOption(select, countryPrefs);
-    } else if (genderPrefs.length && /gender|sex/.test(meta)) {
+    } else if (genderPrefs.length && anyWord(words, GENDER_WORD)) {
       matched = matchSelectOption(select, genderPrefs);
     }
+    if (!matched) return;
 
-    if (matched) {
-      select.value = matched.value;
-    } else {
-      // Last resort: try country/gender prefs on any unmatched select that has a hit
-      if (!matched && countryPrefs.length) {
-        matched = matchSelectOption(select, countryPrefs);
-      }
-      if (!matched && genderPrefs.length) {
-        matched = matchSelectOption(select, genderPrefs);
-      }
-      if (matched) select.value = matched.value;
-      else fillSelectElement(select);
-    }
-
-    select.dispatchEvent(new Event('input', { bubbles: true }));
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    commitSelect(select, matched.value);
   });
 }
 
@@ -1711,9 +1629,10 @@ async function fillFormWithReplayCredential(
     filledFields.add('password');
   });
 
-  // Build session credentials for clipboard copy (consistent with generate path)
+  // Build session credentials for clipboard copy (consistent with generate path).
+  // `website` is this page: the background rejects the whole update otherwise.
   const credentials: Record<string, string> = {};
-  credentials.website = cred.website || window.location.hostname;
+  credentials.website = window.location.hostname;
   credentials.email = cred.email;
   if (cred.username) credentials.username = cred.username;
   credentials.password = cred.password;
@@ -1935,7 +1854,7 @@ export async function fillSignupForm(
   try {
     // Saved-login replay retains the email used for the existing account.
     if (replayCredential) {
-      return fillFormWithReplayCredential(form, updateAndCopyCredentials, replayCredential);
+      return await fillFormWithReplayCredential(form, updateAndCopyCredentials, replayCredential);
     }
     const {
       activeAddressId,
@@ -2181,8 +2100,20 @@ export async function fillSignupForm(
       }
     }
 
-    let password: string;
-    if (
+    // Only real new-password fields receive a generated password. On a sign-in
+    // surface nothing is generated and no login record is created: the new
+    // value would overwrite the user's password and never work.
+    const passwordTargets = findNewPasswordTargets(form);
+    const signInOnly =
+      passwordTargets.length < 2 &&
+      !form.querySelector('input[autocomplete~="new-password"]') &&
+      (!!form.querySelector('input[autocomplete~="current-password"]') ||
+        classifyFormIntent(form as HTMLFormElement) === 'signin');
+
+    let password = '';
+    if (signInOnly) {
+      passwordTargets.length = 0;
+    } else if (
       !effectiveIdentity?.useRandomPassword &&
       (effectiveIdentity?.customPassword ||
         (effectiveIdentity as { hasCustomPassword?: boolean } | undefined)?.hasCustomPassword)
@@ -2341,6 +2272,7 @@ export async function fillSignupForm(
     // Password only - never write password into username/email/name fields
     const correctedPassword = correctedField('password') || learnedField('password');
     if (
+      !signInOnly &&
       correctedPassword instanceof HTMLInputElement &&
       correctedPassword.type === 'password' &&
       isFillableField(correctedPassword)
@@ -2348,46 +2280,17 @@ export async function fillSignupForm(
       fillInputValue(correctedPassword, password);
       filledFields.add('password');
     }
-    form
-      .querySelectorAll<HTMLInputElement>(
-        'input[type="password"], input[autocomplete="new-password"], input[autocomplete="current-password"]'
-      )
-      .forEach((input: HTMLInputElement) => {
-        if (input === correctedPassword) return;
-        if (input === usernameInput) return;
-        if (!isFillableField(input)) {
-          if (input.readOnly) skippedFields.add('password_readonly');
-          return;
-        }
-        if (input.type !== 'password') {
-          // Only non-password inputs if name/id explicitly password (avoid username false match)
-          const meta = fieldMeta(input);
-          if (!/password|passwd|\bpwd\b|passcode/.test(meta)) return;
-          if (/\busername\b|\buser\s*name\b|\buserid\b|\bhandle\b|\bemail\b/.test(meta)) return;
-        }
-        if (looksLikeEmailField(input)) return;
-        filledFields.add('password');
-        fillInputValue(input, password);
-      });
-    // Confirm-password siblings (same type=password already covered); also name* password text fields
-    form
-      .querySelectorAll<HTMLInputElement>(
-        'input:not([type="password"]):not([type="email"]):not([type="hidden"])'
-      )
-      .forEach((input: HTMLInputElement) => {
-        if (input === correctedPassword) return;
-        if (input === usernameInput) return;
-        if (!isFillableField(input)) {
-          if (input.readOnly) skippedFields.add('password_readonly');
-          return;
-        }
-        const meta = fieldMeta(input);
-        if (!/password|passwd|\bpwd\b|passcode|confirm.?pass/.test(meta)) return;
-        if (/\busername\b|\buser\s*name\b|\buserid\b|\bhandle\b/.test(meta)) return;
-        if (looksLikeEmailField(input)) return;
-        filledFields.add('password');
-        fillInputValue(input, password);
-      });
+    if (
+      !signInOnly &&
+      form.querySelector<HTMLInputElement>('input[type="password"]:read-only') !== null
+    ) {
+      skippedFields.add('password_readonly');
+    }
+    for (const input of passwordTargets) {
+      if (input === correctedPassword || input === usernameInput) continue;
+      filledFields.add('password');
+      fillInputValue(input, password);
+    }
 
     // Address / city / zip / state / country / DOB / gender / profile pic
     // Always runs with locale fallbacks (fixes RunSignup address1, zipcode, etc.)
@@ -2451,10 +2354,27 @@ export async function fillSignupForm(
       };
     }
 
+    const selectedAddressId =
+      addresses.find((candidate) => candidate.address.toLowerCase() === emailAddress.toLowerCase())
+        ?.id || activeAddressId;
+    if (signInOnly) {
+      await updateAndCopyCredentials({ website: pageHost, email: emailAddress });
+      return {
+        success: true,
+        filledFields: filledUnique,
+        skippedFields: [...skippedFields],
+        email: emailAddress,
+        addressId: selectedAddressId,
+      };
+    }
+
     const credentialId = `login_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-    const credentials: Record<string, string> = { signupCredentialId: credentialId };
-    if (randomWebsite) credentials.website = randomWebsite;
-    else credentials.website = pageHost;
+    // `website` is always this page: the background rejects the whole update
+    // (and clipboard copy) when it names another site.
+    const credentials: Record<string, string> = {
+      signupCredentialId: credentialId,
+      website: pageHost,
+    };
     credentials.email = emailAddress;
     const filledUsername = usernameInput?.value || randomUsername;
     if (filledUsername) credentials.username = filledUsername;
@@ -2481,9 +2401,6 @@ export async function fillSignupForm(
       logError('Failed to encrypt password before saving credential; password not persisted:', err);
     }
 
-    const selectedAddressId =
-      addresses.find((candidate) => candidate.address.toLowerCase() === emailAddress.toLowerCase())
-        ?.id || activeAddressId;
     const newCredential: CredentialsHistoryItem = {
       id: credentialId,
       email: emailAddress,
@@ -2512,6 +2429,8 @@ export async function fillSignupForm(
       const bg = (await sendMessageViaBg<{ success?: boolean }>({
         type: 'saveLoginCredential',
         credential: newCredential,
+        // Re-encrypted under the store lock, so a concurrent re-key cannot orphan it.
+        password,
       })) as { success?: boolean };
       if (!bg?.success) {
         throw new Error('background saveLoginCredential failed');

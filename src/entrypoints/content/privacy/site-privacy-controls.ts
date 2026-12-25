@@ -18,7 +18,11 @@ import { getOrCreateShadowRoot } from '../dom/shadow-dom.js';
 
 const HOST_ATTRIBUTE = 'data-site-privacy-controls';
 
+/** Hidden by the user: stays away until the page is loaded again. */
+let hiddenForPage = false;
+
 export function sitePrivacyControlsMounted(): boolean {
+  if (hiddenForPage) return true;
   return Boolean(getOrCreateShadowRoot()?.querySelector(`[${HOST_ATTRIBUTE}]`));
 }
 
@@ -58,6 +62,15 @@ export function mountSitePrivacyControls(): () => void {
   hostLabel.style.cssText =
     'font-size:var(--md-type-body-small-size,12px);line-height:var(--md-type-body-small-line,16px);color:var(--md-on-surface-variant);margin-bottom:10px;overflow-wrap:anywhere;';
   panel.append(heading, hostLabel);
+
+  const status = document.createElement('div');
+  status.setAttribute('role', 'status');
+  status.style.cssText =
+    'font-size:var(--md-type-body-small-size,12px);line-height:var(--md-type-body-small-line,16px);color:var(--md-error,#b3261e);';
+  const reportSaveFailure = async () => {
+    const message = await t('privacy.siteSaveFailed');
+    if (!disposed) status.textContent = message;
+  };
 
   const controls: HTMLInputElement[] = [];
   let disposed = false;
@@ -113,6 +126,7 @@ export function mountSitePrivacyControls(): () => void {
       controls.forEach((control) => {
         control.disabled = true;
       });
+      status.textContent = '';
       try {
         if (row.feature === 'autofill') {
           const currentlyBlocked = await isDomainBlocked(location.hostname);
@@ -122,11 +136,15 @@ export function mountSitePrivacyControls(): () => void {
           }
         } else {
           const saved = await setSitePrivacySettingViaBg(row.feature, checkbox.checked);
-          if (!saved) logError('Could not save site privacy preference');
+          if (!saved) {
+            logError('Could not save site privacy preference');
+            await reportSaveFailure();
+          }
         }
         await refresh();
       } catch (error: unknown) {
         logError('Could not update site privacy preference', error);
+        await reportSaveFailure();
         await refresh();
       } finally {
         busy = false;
@@ -139,6 +157,20 @@ export function mountSitePrivacyControls(): () => void {
     panel.append(label);
     controls.push(checkbox);
   }
+
+  const hide = document.createElement('button');
+  hide.type = 'button';
+  hide.style.cssText =
+    'margin-top:8px;padding:6px 0;border:0;background:none;color:var(--md-primary,#6750a4);cursor:pointer;font:inherit;font-size:var(--md-type-label-large-size,14px);';
+  void t('privacy.siteControlsHide').then((label) => {
+    if (!disposed) hide.textContent = label;
+  });
+  hide.addEventListener('click', (event) => {
+    if (!event.isTrusted) return;
+    hiddenForPage = true;
+    wrapper.remove();
+  });
+  panel.append(status, hide);
 
   trigger.addEventListener('click', (event) => {
     if (!event.isTrusted) return;

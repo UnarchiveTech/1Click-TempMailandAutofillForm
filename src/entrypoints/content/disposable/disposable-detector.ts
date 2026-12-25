@@ -334,9 +334,11 @@ export async function createTempAddress(): Promise<{
 }
 
 function buildChip(text: string): HTMLElement {
-  const chip = document.createElement('div');
+  const chip = document.createElement('button');
+  chip.type = 'button';
   chip.className = 'disposable-suggest-chip';
   chip.style.cssText = `
+    border: none;
     position: absolute;
     z-index: ${CONTENT_Z.chip};
     background-color: var(--md-primary);
@@ -364,11 +366,13 @@ function buildChip(text: string): HTMLElement {
 
 interface DisposableTracker {
   cleanup: () => void;
+  field: HTMLInputElement;
 }
 
 export function attachDisposableHint(
   field: HTMLInputElement,
-  updatePositionListeners: Array<() => void>
+  // Chips own their position trackers and release them when hidden.
+  _updatePositionListeners?: Array<() => void>
 ): DisposableTracker | null {
   if (!isEmailField(field)) return null;
   if (field.dataset.disposableHintAttached === '1') return null;
@@ -383,8 +387,16 @@ export function attachDisposableHint(
 
   let warningChip: HTMLElement | null = null;
   const rejectingDomain = getDisposableRejectingDomain(window.location.hostname);
+  let stopChipTracking: (() => void) | null = null;
+  let stopWarningTracking: (() => void) | null = null;
+  /** Bumped by every refresh/hide so a slow await cannot append a stale chip. */
+  let sequence = 0;
+  /** Set by Escape: no more suggestions for this field. */
+  let dismissedByUser = false;
 
   async function refreshChip(): Promise<void> {
+    if (dismissedByUser) return;
+    const run = ++sequence;
     const value = field.value;
     const domain = getEmailDomain(value);
 
@@ -415,45 +427,53 @@ export function attachDisposableHint(
       }
     }
 
+    const address = await getActiveAddress();
+    if (run !== sequence) return;
     currentDomain = domain;
-    currentAddress = await getActiveAddress();
-    await showChip();
+    currentAddress = address;
+    await showChip(run);
+  }
+
+  function removeChip(): void {
+    stopChipTracking?.();
+    stopChipTracking = null;
+    currentChip?.remove();
+    currentChip = null;
   }
 
   function hideChip(): void {
-    if (currentChip?.parentNode) {
-      currentChip.parentNode.removeChild(currentChip);
-    }
-    currentChip = null;
+    removeChip();
     currentDomain = null;
   }
 
   async function showWarningChip(): Promise<void> {
+    const run = sequence;
     if (warningChip) return; // already showing
     const text = await t('disposable.rejectWarning', { domain: rejectingDomain || '' });
+    if (run !== sequence || warningChip) return;
     const chip = buildWarningChip(text);
-    positionChip(chip, field, updatePositionListeners);
+    stopWarningTracking = positionChip(chip, field);
     getOrCreateShadowRoot()?.appendChild(chip);
     warningChip = chip;
   }
 
   function hideWarningChip(): void {
-    if (warningChip?.parentNode) {
-      warningChip.parentNode.removeChild(warningChip);
-    }
+    stopWarningTracking?.();
+    stopWarningTracking = null;
+    warningChip?.remove();
     warningChip = null;
   }
 
-  async function showChip(): Promise<void> {
+  async function showChip(run: number): Promise<void> {
     const isPreferred = await isDomainPreferred(currentDomain || '');
-    const text = currentAddress
+    let text = currentAddress
       ? await t('disposable.useAddressInstead', { address: currentAddress.address })
       : await t('disposable.createAliasInstead');
+    if (currentChip && isPreferred) text += ` · ${await t('disposable.preferredDomain')}`;
+    if (run !== sequence) return;
 
     if (currentChip) {
-      currentChip.textContent = isPreferred
-        ? `${text} · ${await t('disposable.preferredDomain')}`
-        : text;
+      currentChip.textContent = text;
       return;
     }
 
@@ -492,7 +512,9 @@ export function attachDisposableHint(
       })
     );
 
-    positionChip(chip, field, updatePositionListeners);
+    chip.addEventListener('blur', onBlur);
+    chip.addEventListener('keydown', onKeyDown);
+    stopChipTracking = positionChip(chip, field);
     getOrCreateShadowRoot()?.appendChild(chip);
     currentChip = chip;
   }
@@ -531,10 +553,7 @@ export function attachDisposableHint(
       await _dismissDomain(domainToDismiss);
       // Remember this domain as preferred so the chip shows again in future
       await savePreferredDomain(domainToDismiss);
-      if (currentChip?.parentNode) {
-        currentChip.parentNode.removeChild(currentChip);
-      }
-      currentChip = null;
+      removeChip();
     } catch (error: unknown) {
       if (error instanceof NoActiveAddressError) {
         await showErrorTooltip(currentChip, await t('disposable.noActiveAlias'));
@@ -557,20 +576,44 @@ export function attachDisposableHint(
     if (blurTimer) clearTimeout(blurTimer);
     blurTimer = setTimeout(() => {
       blurTimer = null;
+      // Keep the chip while keyboard focus is on it.
+      const root = currentChip?.getRootNode() as ShadowRoot | undefined;
+      if (currentChip && root?.activeElement === currentChip) return;
+      sequence += 1;
       hideChip();
       hideWarningChip();
     }, 150);
   }
 
+  /** ArrowDown moves to the suggestion; Escape dismisses it. */
+  function onKeyDown(event: KeyboardEvent): void {
+    if (!currentChip) return;
+    if (event.key === 'ArrowDown' && event.currentTarget === field) {
+      event.preventDefault();
+      currentChip.focus();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      dismissedByUser = true;
+      sequence += 1;
+      if (currentDomain) void _dismissDomain(currentDomain);
+      hideChip();
+      field.focus();
+    }
+  }
+
   field.addEventListener('input', onInput);
   field.addEventListener('blur', onBlur);
+  field.addEventListener('keydown', onKeyDown);
 
   return {
+    field,
     cleanup: () => {
       field.removeEventListener('input', onInput);
       field.removeEventListener('blur', onBlur);
+      field.removeEventListener('keydown', onKeyDown);
       if (debounceTimer) clearTimeout(debounceTimer);
       if (blurTimer) clearTimeout(blurTimer);
+      sequence += 1;
       hideChip();
       hideWarningChip();
       delete field.dataset.disposableHintAttached;
@@ -602,10 +645,6 @@ async function showErrorTooltip(chip: HTMLElement | null, message: string): Prom
   }, 1500);
 }
 
-function positionChip(
-  chip: HTMLElement,
-  field: HTMLElement,
-  updatePositionListeners: Array<() => void>
-): void {
-  trackElementPosition(chip, field, positionAtEndOfField, updatePositionListeners);
+function positionChip(chip: HTMLElement, field: HTMLElement): () => void {
+  return trackElementPosition(chip, field, positionAtEndOfField, []).cleanup;
 }

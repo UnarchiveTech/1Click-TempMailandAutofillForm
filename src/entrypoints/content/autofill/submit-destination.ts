@@ -4,8 +4,11 @@ import { domainsShareRegistrableSite } from '@/utils/validation.js';
 export function getExternalSubmitDestination(
   form: HTMLFormElement | HTMLElement
 ): { currentSite: string; destinationSites: string[] } | null {
+  // A detected container may sit inside the form that will submit its fields.
   const htmlForm =
-    form instanceof HTMLFormElement ? form : form.querySelector<HTMLFormElement>('form');
+    form instanceof HTMLFormElement
+      ? form
+      : form.closest<HTMLFormElement>('form') || form.querySelector<HTMLFormElement>('form');
   if (!htmlForm || typeof location === 'undefined') return null;
 
   const actionCandidates = [htmlForm.getAttribute('action') || location.href];

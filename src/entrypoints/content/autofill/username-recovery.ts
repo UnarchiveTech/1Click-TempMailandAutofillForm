@@ -368,6 +368,11 @@ export function startUsernameRecovery(options: UsernameRecoveryOptions): () => v
   }
   function onEscape(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || !panel) return;
+    // Leave Escape to the page (its modals) unless focus is on our field or
+    // prompt. A closed shadow root retargets the event to its host.
+    const root = panel.getRootNode() as ShadowRoot;
+    const target = event.composedPath()[0];
+    if (target !== input && target !== root.host && !panel.contains(target as Node)) return;
     event.preventDefault();
     event.stopPropagation();
     suppressedValue = input.value;

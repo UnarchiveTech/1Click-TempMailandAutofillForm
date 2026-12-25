@@ -204,18 +204,15 @@ export function getOrCreateShadowRoot(): ShadowRoot | null {
     try {
       shadowRoot = host.attachShadow({ mode: 'closed' });
     } catch {
-      shadowRoot = (host as unknown as { _shadowRoot?: ShadowRoot | null })._shadowRoot || null;
-      if (!shadowRoot) {
-        try {
-          // Host may already have shadow - recreate host
-          host.remove();
-          hostEl = null;
-          shadowRoot = null;
-          return getOrCreateShadowRoot();
-        } catch {
-          /* ignore */
-          return null;
-        }
+      try {
+        // Host may already have shadow - recreate host
+        host.remove();
+        hostEl = null;
+        shadowRoot = null;
+        return getOrCreateShadowRoot();
+      } catch {
+        /* ignore */
+        return null;
       }
     }
   }

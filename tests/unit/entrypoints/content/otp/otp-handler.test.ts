@@ -37,7 +37,26 @@ function boxes(count = 6, maxLength?: number): HTMLInputElement[] {
   });
 }
 
+describe('signup fields that are not codes', () => {
+  test.each(['firstName', 'company', 'city'])('the %s field is never claimed', (name) => {
+    const [input] = boxes(1);
+    input.name = name;
+    input.inputMode = 'text';
+    expect(findOtpInputs()).toEqual([]);
+  });
+});
+
 describe('segmented OTP fields', () => {
+  test('never splits a code across separate text fields', async () => {
+    const inputs = boxes(2);
+    inputs[0].name = 'verification_code';
+    inputs[0].inputMode = 'text';
+    inputs[1].name = 'security_code';
+    inputs[1].inputMode = 'text';
+    await fillOtp('482901');
+    expect(inputs.map((input) => input.value)).toEqual(['482901', '']);
+  });
+
   test('finds default-size boxes without maxlength and fills each digit', async () => {
     const inputs = boxes();
     expect(inputs.every((input) => input.size === 20 && input.maxLength === -1)).toBe(true);

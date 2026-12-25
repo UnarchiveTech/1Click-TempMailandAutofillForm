@@ -27,6 +27,7 @@ export interface PositionTracker {
 }
 
 const SCROLL_OVERFLOW_RE = /auto|scroll|overlay/;
+const LAYOUT_MUTATION_INTERVAL_MS = 100;
 
 function isScrollable(el: Element): boolean {
   const style = getComputedStyle(el);
@@ -39,12 +40,15 @@ function isScrollable(el: Element): boolean {
 
 function findScrollableAncestors(target: HTMLElement): HTMLElement[] {
   const ancestors: HTMLElement[] = [];
-  let current: HTMLElement | null = target.parentElement;
+  // Step out of shadow roots: the scrolling container is often outside them.
+  const parentOf = (el: HTMLElement): HTMLElement | null =>
+    el.parentElement ?? ((el.getRootNode() as ShadowRoot).host as HTMLElement | undefined) ?? null;
+  let current = parentOf(target);
   while (current && current !== document.documentElement) {
     if (isScrollable(current)) {
       ancestors.push(current);
     }
-    current = current.parentElement;
+    current = parentOf(current);
   }
   return ancestors;
 }
@@ -231,8 +235,28 @@ export function trackElementPosition(
     intersectionObserver.observe(target);
   }
 
+  // The toolbar positioner reads every obstacle's style and rect, so an
+  // animating page must not trigger it on every frame: leading edge, then at
+  // most once per interval.
+  let mutationCooldown: ReturnType<typeof setTimeout> | null = null;
+  let mutationPending = false;
+  const onLayoutMutation = (): void => {
+    if (mutationCooldown) {
+      mutationPending = true;
+      return;
+    }
+    update();
+    mutationCooldown = setTimeout(() => {
+      mutationCooldown = null;
+      if (!mutationPending) return;
+      mutationPending = false;
+      onLayoutMutation();
+    }, LAYOUT_MUTATION_INTERVAL_MS);
+  };
   const layoutObserver =
-    layoutRoot && typeof MutationObserver !== 'undefined' ? new MutationObserver(update) : null;
+    layoutRoot && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(onLayoutMutation)
+      : null;
   if (layoutRoot)
     layoutObserver?.observe(layoutRoot, {
       subtree: true,
@@ -251,6 +275,7 @@ export function trackElementPosition(
     }
     window.removeEventListener('resize', resizeListener);
     layoutObserver?.disconnect();
+    if (mutationCooldown) clearTimeout(mutationCooldown);
     window.removeEventListener('scroll', scrollListener);
     for (const ancestor of ancestors) {
       ancestor.removeEventListener('scroll', scrollListener);

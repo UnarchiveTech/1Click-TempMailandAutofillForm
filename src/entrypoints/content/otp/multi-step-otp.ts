@@ -11,7 +11,9 @@ import {
 } from '@/utils/content/content-bg-bridge.js';
 import { getCachedSitePrivacySettingsOrDisabled } from '@/utils/content/site-privacy-settings.js';
 import { logDebug } from '@/utils/logger.js';
+import { isFillableField } from '../autofill/fillable.js';
 import { detectPageFormType } from '../autofill/form-detector.js';
+import { isTabRelatedToOtp } from '../content-frame-gate.js';
 import { getOrCreateShadowRoot, protectShadowHost } from '../dom/shadow-dom.js';
 import { isPlausibleOtpCode, otpFreshEnough } from './otp-code.js';
 import { fillOtp, findOtpInputs } from './otp-handler.js';
@@ -31,6 +33,7 @@ let multiStepGeneration = 0;
  * DETECTION (DOM-only) while removing its per-tick storage round-trips.
  */
 export const MULTI_STEP_OTP_STORAGE_POLL_MIN_GAP_MS = 10_000;
+const MUTATION_DEBOUNCE_MS = 150;
 
 /**
  * Pure decision core for the poll's storage read gate (unit-pinned):
@@ -59,7 +62,7 @@ export async function startMultiStepOtpWatch(opts?: { email?: string | null }): 
 
   const email = opts?.email || null;
   let stopped = false;
-  let lastFilled = '';
+  let lastAttempted = '';
   // Do not mount a waiting panel merely because an email was filled. Only
   // attach it when the SPA actually transitions to a verification step or
   // exposes OTP inputs. This prevents false OTP panels on ordinary signup
@@ -117,19 +120,23 @@ export async function startMultiStepOtpWatch(opts?: { email?: string | null }): 
   const retryTimers: Array<ReturnType<typeof setTimeout>> = [];
   let autoStopTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // Retry timers, the poll and the observer all call this: one at a time.
+  let fillInFlight = false;
   const tryFillFromStorage = async () => {
     if (
+      fillInFlight ||
       stopped ||
       generation !== multiStepGeneration ||
       !getCachedSitePrivacySettingsOrDisabled().otpDetection
     )
       return;
+    fillInFlight = true;
     try {
       const { latestOtp } = (await getStorageViaBg(['latestOtp'])) as {
-        latestOtp?: { otp?: string; recipient?: string; received_at?: number };
+        latestOtp?: { otp?: string; sender?: string; recipient?: string; received_at?: number };
       };
       const otp = latestOtp?.otp;
-      if (!otp || otp === lastFilled) return;
+      if (!otp || otp === lastAttempted) return;
       // Same trust boundary as the wait panel: never fill a malformed code or
       // a code that predates this watch (stale - possibly already-consumed -
       // codes must not land in the form or re-notify the panel).
@@ -139,29 +146,61 @@ export async function startMultiStepOtpWatch(opts?: { email?: string | null }): 
       // Recipient matching: only fill a code addressed to the address we
       // filled this flow with (stale codes from other addresses are ignored).
       if (!waitPanelRecipientMatches(email || '', latestOtp?.recipient)) return;
+      // Same sender/site relation the fillOTP message path requires.
+      if (!isTabRelatedToOtp(window.location.hostname, latestOtp?.sender || '')) return;
+      const smartSettings = (await loadSmartAutofillSettingsViaBg()) as {
+        smartOtpAttach?: unknown;
+      } | null;
+      if (smartSettings?.smartOtpAttach !== true) return;
+      if (stopped || generation !== multiStepGeneration) return;
       const inputs = findOtpInputs();
-      if (inputs.length === 0) return;
+      if (inputs.length === 0 || !inputs.every(isFillableField)) return;
       const formType = detectPageFormType();
+      // Recorded before writing: a rejected fill must not be retried on every
+      // DOM mutation, clearing what the user types meanwhile.
+      lastAttempted = otp;
       if (!(await fillOtp(otp))) return;
-      lastFilled = otp;
       void completeOtpUseViaBg(otp, latestOtp?.recipient || email || '', 'otp.filled', formType);
       if (stopped || generation !== multiStepGeneration) return;
       const panel = getActiveWaitOtpPanel();
       if (panel) {
-        void panel.notifyOtp(otp, { recipient: latestOtp?.recipient || email || undefined });
+        void panel.notifyOtp(otp, {
+          recipient: latestOtp?.recipient || email || undefined,
+          alreadyFilled: true,
+        });
       }
       logDebug('Multi-step OTP auto-filled');
     } catch (e) {
       logDebug(`Multi-step OTP fill failed: ${String(e)}`);
+    } finally {
+      fillInFlight = false;
     }
   };
 
+  let hadOtpInputs = false;
+  let lastStoragePollAt = 0;
+  /** Storage is read only as often as shouldOtpStoragePoll allows. */
+  const checkStorage = (hasInputs: boolean) => {
+    const now = Date.now();
+    if (shouldOtpStoragePoll(hasInputs, hadOtpInputs, lastStoragePollAt, now)) {
+      lastStoragePollAt = now;
+      void tryFillFromStorage();
+    }
+    hadOtpInputs = hasInputs;
+  };
+
+  // Debounced: findOtpInputs() walks the whole document.
+  let mutationTimer: ReturnType<typeof setTimeout> | null = null;
   const onMut = () => {
-    if (stopped || generation !== multiStepGeneration) return;
-    // When OTP fields or verification copy appears (SPA step), attach the
-    // panel and try filling immediately.
-    void ensureVerificationPanel();
-    if (findOtpInputs().length > 0) void tryFillFromStorage();
+    if (mutationTimer || stopped || generation !== multiStepGeneration) return;
+    mutationTimer = setTimeout(() => {
+      mutationTimer = null;
+      if (stopped || generation !== multiStepGeneration) return;
+      // When OTP fields or verification copy appears (SPA step), attach the
+      // panel and try filling immediately.
+      void ensureVerificationPanel();
+      checkStorage(findOtpInputs().length > 0);
+    }, MUTATION_DEBOUNCE_MS);
   };
 
   const observer = new MutationObserver(onMut);
@@ -172,8 +211,6 @@ export async function startMultiStepOtpWatch(opts?: { email?: string | null }): 
   }
 
   // Periodic poll for SPA that don't mutate heavily (Canva OTP step)
-  let hadOtpInputs = false;
-  let lastStoragePollAt = 0;
   const poll = setInterval(() => {
     if (stopped || generation !== multiStepGeneration) return;
     const found = findOtpInputs();
@@ -189,16 +226,11 @@ export async function startMultiStepOtpWatch(opts?: { email?: string | null }): 
           /* ignore */
         }
       })();
-      // Amortized storage read (see shouldOtpStoragePoll): the fillOTP
-      // broadcast covers mounted panels, so the poll reads only on the
-      // inputs-appeared transition or on the ≥10s fallback cadence.
-      const now = Date.now();
-      if (shouldOtpStoragePoll(hasInputs, hadOtpInputs, lastStoragePollAt, now)) {
-        lastStoragePollAt = now;
-        void tryFillFromStorage();
-      }
     }
-    hadOtpInputs = hasInputs;
+    // Amortized storage read (see shouldOtpStoragePoll): the fillOTP
+    // broadcast covers mounted panels, so the poll reads only on the
+    // inputs-appeared transition or on the ≥10s fallback cadence.
+    checkStorage(hasInputs);
   }, 1200);
 
   // Initial check + delayed retries after Continue transitions
@@ -212,6 +244,7 @@ export async function startMultiStepOtpWatch(opts?: { email?: string | null }): 
     multiStepGeneration += 1;
     stopped = true;
     observer.disconnect();
+    if (mutationTimer) clearTimeout(mutationTimer);
     clearInterval(poll);
     for (const timer of retryTimers) clearTimeout(timer);
     if (autoStopTimer) clearTimeout(autoStopTimer);

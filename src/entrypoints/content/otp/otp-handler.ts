@@ -46,7 +46,12 @@ function pageLooksLikeOtpStep(): boolean {
       return true;
     }
     const title = (document.title || '').toLowerCase();
-    if (/(verify|verification|code|otp|2fa|security)/.test(title)) return true;
+    // Whole words and phrases only: "Codecademy" or "Security blog" is not a step.
+    if (
+      /\b(verify|verification|otp|2fa|one.?time|security code|enter\b.{0,20}\bcode)\b/.test(title)
+    ) {
+      return true;
+    }
     // Short page headings
     for (const el of Array.from(document.querySelectorAll('h1, h2, h3, [role="heading"]')).slice(
       0,
@@ -66,6 +71,10 @@ function pageLooksLikeOtpStep(): boolean {
   }
   return false;
 }
+
+/** Ordinary signup fields that the short-field guesses must never claim. */
+const NOT_A_CODE_FIELD =
+  /(user|name|address|street|city|state|country|company|phone|password|search)/;
 
 function looksLikeOtpField(input: HTMLInputElement): boolean {
   if (isZipOrPostalField(input)) return false;
@@ -91,6 +100,10 @@ function looksLikeOtpField(input: HTMLInputElement): boolean {
     'sms code',
   ];
   const hay = `${id} ${name} ${placeholder} ${ariaLabel} ${autocomplete}`;
+  // "Code" fields that are never verification codes.
+  if (/(referr?al|promo|coupon|invit|discount|gift|voucher|affiliate|country)/.test(hay)) {
+    return false;
+  }
   for (const keyword of strong) {
     if (hay.includes(keyword)) return true;
   }
@@ -133,7 +146,7 @@ function looksLikeOtpField(input: HTMLInputElement): boolean {
         !input.type)
     ) {
       // Prefer fields without long free-text labels (username, address)
-      if (!/(user|name|address|street|password|search)/.test(hay)) {
+      if (!NOT_A_CODE_FIELD.test(hay)) {
         // Single visible short field is common for “enter the code we emailed”
         return true;
       }
@@ -305,7 +318,10 @@ export function findOtpInputs(): HTMLInputElement[] {
   // Page is clearly OTP step: take first short numeric-ish field
   if (pageLooksLikeOtpStep()) {
     const short = visibleInputs.find((el) => {
-      if (el.type === 'password' || el.type === 'email') return false;
+      if (el.type === 'password' || el.type === 'email' || isZipOrPostalField(el)) return false;
+      const label = el.getAttribute('aria-label') || '';
+      const hay = `${safeId(el)} ${safeName(el)} ${safePlaceholder(el)} ${label}`.toLowerCase();
+      if (NOT_A_CODE_FIELD.test(hay)) return false;
       const maxL = el.maxLength;
       return maxL === -1 || maxL === 0 || (maxL >= 4 && maxL <= 10);
     });
@@ -341,10 +357,27 @@ function setNativeValue(input: HTMLInputElement, value: string): void {
   }
 }
 
+/** Best candidate when several separate fields matched: they are not one code. */
+function pickSingleOtpField(inputs: HTMLInputElement[], code: string): HTMLInputElement[] {
+  const score = (input: HTMLInputElement): number => {
+    if (input.maxLength >= 0 && input.maxLength < code.length) return -1;
+    const hay = `${safeName(input)} ${safeId(input)} ${safePlaceholder(input)} ${input.getAttribute('aria-label') || ''}`;
+    if ((input.getAttribute('autocomplete') || '').toLowerCase() === 'one-time-code') return 3;
+    if (/otp|verif|2fa|mfa|totp|one.?time|security|auth/i.test(hay)) return 2;
+    return input.maxLength === code.length ? 1 : 0;
+  };
+  const best = [...inputs].sort((a, b) => score(b) - score(a))[0];
+  return best ? [best] : [];
+}
+
 export async function fillOtp(otp: string): Promise<boolean> {
   const code = normalizeOtpCode(otp);
   if (!code) return false;
-  const inputs = findOtpInputs();
+  let inputs = findOtpInputs();
+  // Split the code only across a real digit group (the last box may be wider).
+  if (inputs.length > 1 && !inputs.slice(0, -1).every(isSingleDigitOtpInput)) {
+    inputs = pickSingleOtpField(inputs, code);
+  }
   if (inputs.length === 0) {
     logDebug('No OTP input field found.');
     return false;
