@@ -43,7 +43,10 @@ export function getIconSvg(name: IconSvgName, opts?: { size?: number; color?: st
     )
       ? rawColor
       : 'currentColor';
-  const common = `xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${color}" style="pointer-events:none" aria-hidden="true"`;
+  // No `fill` here: stroke icons add `fill="none"`, and the HTML parser keeps
+  // only the first of two duplicate attributes.
+  const common = `xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" style="pointer-events:none" aria-hidden="true"`;
+  const solid = `${common} fill="${color}"`;
   switch (name) {
     case 'logoMark':
       return logoMarkSvg(size, color);
@@ -54,7 +57,7 @@ export function getIconSvg(name: IconSvgName, opts?: { size?: number; color?: st
     case 'lock':
       return `<svg ${common} fill="none" stroke="${color}" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
     case 'phone':
-      return `<svg ${common}><path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>`;
+      return `<svg ${solid}><path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>`;
     case 'globe':
       return `<svg ${common} fill="none" stroke="${color}" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`;
     case 'edit':
@@ -62,9 +65,9 @@ export function getIconSvg(name: IconSvgName, opts?: { size?: number; color?: st
     case 'mail':
       return `<svg ${common} fill="none" stroke="${color}" stroke-width="2"><path stroke-linecap="round" d="M3 8l7.89 5.26a2 2 0 0 0 2.22 0L21 8M5 19h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2z"/></svg>`;
     case 'mailSolid':
-      return `<svg ${common}><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>`;
+      return `<svg ${solid}><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>`;
     case 'autofillForm':
-      return `<svg ${common}><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 8h-3v3c0 .55-.45 1-1 1s-1-.45-1-1v-3H9c-.55 0-1-.45-1-1s.45-1 1-1h3V7c0-.55.45-1 1-1s1 .45 1 1v3h3c.55 0 1 .45 1 1s-.45 1-1 1z"/></svg>`;
+      return `<svg ${solid}><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 8h-3v3c0 .55-.45 1-1 1s-1-.45-1-1v-3H9c-.55 0-1-.45-1-1s.45-1 1-1h3V7c0-.55.45-1 1-1s1 .45 1 1v3h3c.55 0 1 .45 1 1s-.45 1-1 1z"/></svg>`;
     case 'chevronDown':
       return `<svg ${common} fill="none" stroke="${color}" stroke-width="2"><path stroke-linecap="round" d="M19 9l-7 7-7-7"/></svg>`;
     case 'x':

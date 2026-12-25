@@ -5,7 +5,7 @@ Static HTML pages for verifying the content-script autofill UX without real thir
 ## Serve locally
 
 ```bash
-bunx serve tests/fixtures/pages -p 4173
+bunx serve tests/unit/fixtures/pages -p 4173
 ```
 
 Then open:

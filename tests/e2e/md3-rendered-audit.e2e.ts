@@ -72,6 +72,15 @@ for (const shell of [
                 .slice(0, 120) ?? '',
             visibleControls: controls.length,
             smallControls: small.length,
+            // WCAG 2.2 AA floor (24px) for button-like controls. The 48px list
+            // above is inventory only.
+            belowMinimumTarget: controls
+              .filter((el) => el.matches('button, [role="button"], [role="tab"]'))
+              .filter((el) => {
+                const box = el.getBoundingClientRect();
+                return box.width < 24 || box.height < 24;
+              })
+              .map((el) => el.id || el.getAttribute('aria-label') || el.outerHTML.slice(0, 120)),
             smallExamples: small.slice(0, 8).map((el) => ({
               tag: el.tagName,
               id: el.id,
@@ -113,6 +122,11 @@ for (const shell of [
           unnamedAccessibleNodes: unnamedRoles.length,
           unnamedRoles,
         });
+        const where = `${view} ${theme}`;
+        expect.soft(geometry.belowMinimumTarget, `${where}: targets under 24px`).toEqual([]);
+        expect.soft(geometry.nestedControls, `${where}: nested controls`).toEqual([]);
+        expect.soft(unnamedRoles, `${where}: unnamed controls`).toEqual([]);
+        expect.soft(geometry.documentOverflow, `${where}: horizontal overflow`).toBe(false);
       }
     }
     await writeFile(info.outputPath('inventory.json'), JSON.stringify(results, null, 2));

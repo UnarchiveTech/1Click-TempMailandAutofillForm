@@ -106,6 +106,46 @@
 
 @plugin "@tailwindcss/forms";
 
+/* The forms plugin replaces native checkboxes/radios, so `accent-color` has no
+   effect and their checked fill comes from `color` (plugin default: blue). */
+[type="checkbox"],
+[type="radio"] {
+  color: var(--md-primary);
+}
+
+/* One disclosure marker for every <details>; summaries that draw their own
+   opt out with `list-none`. */
+summary:not(.list-none) {
+  list-style: none;
+}
+
+summary:not(.list-none)::-webkit-details-marker {
+  display: none;
+}
+
+summary:not(.list-none)::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.4em;
+  block-size: 0.4em;
+  margin-inline: 0.15em 0.55em;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-0.1em) rotate(-45deg);
+}
+
+[dir="rtl"] summary:not(.list-none)::before {
+  transform: translateY(-0.1em) rotate(45deg);
+}
+
+details[open] > summary:not(.list-none)::before {
+  transform: translateY(-0.2em) rotate(45deg);
+}
+
+[dir="rtl"] details[open] > summary:not(.list-none)::before {
+  transform: translateY(-0.2em) rotate(-45deg);
+}
+
 /* Semantic UI roles; badges and fitted actions retain their separate scale. */
 @utility ui-support {
   font-size: var(--md-type-body-small-size);
@@ -328,7 +368,8 @@
   }
   .menu-list-item:focus-visible:not(:disabled):not(.is-active) {
     background-color: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
-    outline: none;
+    outline: 2px solid var(--md-primary);
+    outline-offset: -2px;
   }
   .menu-list-item:active:not(:disabled):not(.is-active) {
     background-color: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
@@ -494,6 +535,13 @@ textarea,
 [contenteditable="true"] {
   /* No competing unlayered rule targets these elements - plain declarations
      suffice (the only user-select: none is scoped to td/th). */
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* The policy above targets elements by tag, so a selectable container has to
+   reach its descendants too or their `user-select: none` wins. */
+:is([data-selectable-text="true"], .select-text)
+  :where(div, span, a, p, h1, h2, h3, h4, h5, h6, li, td, th) {
   -webkit-user-select: text;
   user-select: text;
 }

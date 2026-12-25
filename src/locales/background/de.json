@@ -274,7 +274,9 @@
     "siteControlsTitle": "Datenschutz für diese Website",
     "siteAutofill": "Autofill",
     "siteOtpDetection": "OTP-Erkennung",
-    "siteFormScanning": "Formularerkennung"
+    "siteFormScanning": "Formularerkennung",
+    "siteControlsHide": "Auf dieser Seite ausblenden",
+    "siteSaveFailed": "Diese Einstellung konnte nicht gespeichert werden."
   },
   "savedLoginInfo": {
     "identity": "Identität",

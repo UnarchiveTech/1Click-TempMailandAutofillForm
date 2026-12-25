@@ -274,7 +274,9 @@
     "siteControlsTitle": "Site privacy controls",
     "siteAutofill": "Autofill",
     "siteOtpDetection": "OTP detection",
-    "siteFormScanning": "Form scanning"
+    "siteFormScanning": "Form scanning",
+    "siteControlsHide": "Hide on this page",
+    "siteSaveFailed": "Could not save this setting."
   },
   "savedLoginInfo": {
     "identity": "Identity",

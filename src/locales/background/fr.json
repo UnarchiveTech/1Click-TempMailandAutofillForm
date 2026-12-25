@@ -274,7 +274,9 @@
     "siteControlsTitle": "Confidentialité de ce site",
     "siteAutofill": "Remplissage automatique",
     "siteOtpDetection": "Détection des codes OTP",
-    "siteFormScanning": "Analyse des formulaires"
+    "siteFormScanning": "Analyse des formulaires",
+    "siteControlsHide": "Masquer sur cette page",
+    "siteSaveFailed": "Impossible d’enregistrer ce réglage."
   },
   "savedLoginInfo": {
     "identity": "Identité",

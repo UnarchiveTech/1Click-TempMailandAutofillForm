@@ -274,7 +274,9 @@
     "siteControlsTitle": "网站隐私控制",
     "siteAutofill": "自动填充",
     "siteOtpDetection": "OTP 检测",
-    "siteFormScanning": "表单扫描"
+    "siteFormScanning": "表单扫描",
+    "siteControlsHide": "在此页面隐藏",
+    "siteSaveFailed": "无法保存此设置。"
   },
   "savedLoginInfo": {
     "identity": "身份",

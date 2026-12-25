@@ -132,6 +132,43 @@ describe('WebMCP draft registration and execution lifecycle', () => {
       })
     );
   });
+  test('replies with the wrong source, channel or direction are ignored', async () => {
+    context();
+    boot();
+    await settle();
+    let result: string | undefined;
+    void tools
+      .get('get_active_email')
+      ?.execute({})
+      .then((value) => {
+        result = value;
+      });
+    const reply = (source: unknown, data: Record<string, unknown>) => {
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent('message', {
+          source: source as Window,
+          data: {
+            channel: 'ONECLICK_WEBMCP',
+            direction: 'response',
+            requestId: sent[0].requestId,
+            ok: true,
+            result: { from: 'forged' },
+            ...data,
+          },
+        })
+      );
+    };
+    const otherWindow = new JSDOM('').window;
+    reply(otherWindow, {});
+    reply(dom.window, { channel: 'OTHER' });
+    reply(dom.window, { direction: 'request' });
+    await settle();
+    expect(result).toBeUndefined();
+    reply(dom.window, { result: { from: 'bridge' } });
+    await settle();
+    expect(result).toBe('{"from":"bridge"}');
+    otherWindow.close();
+  });
   test('normal execution preserves JSON output and the same-origin bridge target', async () => {
     context();
     boot();

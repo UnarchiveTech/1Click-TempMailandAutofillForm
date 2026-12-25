@@ -48,7 +48,12 @@ const BROWSER_STUB = `
     const runtime = {
       id: 'test-extension-id',
       getURL: (p) => p,
-      sendMessage: (message) => res(message?.type === 'clearSessionCredentials' ? { success: true } : {}),
+      sendMessage: (message) => {
+        (window.__ocSent ||= []).push(message);
+        if (message?.type === 'getSitePrivacySettings')
+          return res({ success: true, settings: { otpDetection: true, formScanning: true } });
+        return res(message?.type === 'clearSessionCredentials' ? { success: true } : {});
+      },
       onMessage: { addListener: noop, removeListener: noop },
       onConnect: { addListener: noop },
       lastError: undefined,
@@ -129,9 +134,18 @@ test.describe('Safari content scripts on a WebKit engine', () => {
       `console errors: ${consoleErrors.join(' | ')}`
     ).toBeLessThanOrEqual(0);
 
-    // The fill actually reached the DOM through WebKit's event pipeline.
-    const value = await firstInput.inputValue();
-    expect(value).toBe('user@example.com');
+    // Only the content script can send this: it scanned the page and found the
+    // signup form. (Reading back the value Playwright typed would prove nothing.)
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (
+            (window as unknown as { __ocSent?: Array<{ type?: string; formDetected?: boolean }> })
+              .__ocSent ?? []
+          ).some((message) => message.type === 'formPresence' && message.formDetected === true)
+        )
+      )
+      .toBe(true);
 
     await context.close();
   });

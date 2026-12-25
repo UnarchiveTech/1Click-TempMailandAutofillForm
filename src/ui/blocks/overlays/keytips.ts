@@ -15,6 +15,9 @@ const controls = [
   '[role="menuitem"][tabindex]',
 ].join(',');
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+// Control badges never use these letters, so copy, paste, find, the command
+// palette and the other editing chords keep working after the reveal delay.
+const controlLetters = letters.replace(/[ACFKLPRSVXYZ]/g, '');
 
 type Entry = { control: HTMLElement; badge: HTMLElement; code: string };
 
@@ -109,15 +112,17 @@ export function installKeytips() {
         visibleTarget(control)
     );
     const generatedCount = targets.filter((control) => !control.dataset.keytipShortcut).length;
+    const alphabet = modifier === 'Control' ? controlLetters : letters;
     const length =
-      generatedCount <= letters.length ? 1 : generatedCount <= letters.length ** 2 ? 2 : 3;
+      generatedCount <= alphabet.length ? 1 : generatedCount <= alphabet.length ** 2 ? 2 : 3;
     let index = 0;
     entries = targets.map((control) => {
       const code =
         control.dataset.keytipShortcut ||
         Array.from(
           { length },
-          (_, i) => letters[Math.floor(index / letters.length ** (length - i - 1)) % letters.length]
+          (_, i) =>
+            alphabet[Math.floor(index / alphabet.length ** (length - i - 1)) % alphabet.length]
         ).join('');
       if (!control.dataset.keytipShortcut) index++;
       const badge = document.createElement('kbd');

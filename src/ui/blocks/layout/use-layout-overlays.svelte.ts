@@ -1,5 +1,3 @@
-import type { ToastType } from '@/ui/blocks/feedback/toast-types.js';
-import type { PaletteCommand } from '@/ui/blocks/overlays/palette-command-types.js';
 import type { ProviderConfig } from '@/utils/email/email-service.js';
 
 export type QrDialogComponentType =
@@ -100,6 +98,3 @@ export function createLayoutOverlays(): OverlayDomain {
 }
 
 export type LayoutOverlays = ReturnType<typeof createLayoutOverlays>;
-export type OverlayCleanup = () => void;
-export type OverlayToastType = ToastType;
-export type OverlayPaletteCommand = PaletteCommand;

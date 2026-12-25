@@ -1764,7 +1764,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
             maxWidth="sm"
           >
             <div class="space-y-2">
-              <label class="block text-sm text-md-on-surface-variant" for="edit-filter-name"
+              <label class="ui-label block text-md-on-surface-variant" for="edit-filter-name"
                 >{$t('filtersManagement.filterName')}</label
               >
               <input
@@ -1773,7 +1773,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 class="w-full bg-md-secondary-container text-sm text-md-on-secondary-container rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-md-primary"
                 bind:value={filterEditDraft.name}
               />
-              <label class="block text-sm text-md-on-surface-variant" for="edit-filter-q"
+              <label class="ui-label block text-md-on-surface-variant" for="edit-filter-q"
                 >{$t('filtersManagement.searchQuery')}</label
               >
               <input
@@ -1783,7 +1783,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 bind:value={filterEditDraft.searchQuery}
                 placeholder={$t('filtersManagement.searchQueryPlaceholder')}
               />
-              <label class="block text-sm text-md-on-surface-variant" for="edit-filter-dom"
+              <label class="ui-label block text-md-on-surface-variant" for="edit-filter-dom"
                 >{$t('filtersManagement.senderDomain')}</label
               >
               <input
@@ -1795,7 +1795,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
               />
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="block text-sm text-md-on-surface-variant" for="edit-filter-from"
+                  <label class="ui-label block text-md-on-surface-variant" for="edit-filter-from"
                     >{$t('filtersManagement.dateFrom')}</label
                   >
                   <input
@@ -1806,7 +1806,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                   />
                 </div>
                 <div>
-                  <label class="block text-sm text-md-on-surface-variant" for="edit-filter-to"
+                  <label class="ui-label block text-md-on-surface-variant" for="edit-filter-to"
                     >{$t('filtersManagement.dateTo')}</label
                   >
                   <input

@@ -241,14 +241,31 @@ interface Tag {
 function tagsOf(source: string): Tag[] {
   const text = stripComments(source);
   const tags: Tag[] = [];
-  for (const match of text.match(/<[a-z][a-z0-9-]*\b[^>]*>/gs) ?? []) {
+  for (const start of text.matchAll(/<([a-z][a-z0-9-]*)\b/g)) {
+    const match = text.slice(start.index, tagEnd(text, start.index));
     tags.push({
-      line: text.slice(0, text.indexOf(match)).split('\n').length,
-      name: /^<([a-z0-9-]+)/.exec(match)?.[1] ?? '',
+      line: text.slice(0, start.index).split('\n').length,
+      name: start[1] ?? '',
       attrs: match.replace(/\s+/g, ' '),
     });
   }
   return tags;
+}
+
+/** The closing `>` of a tag, ignoring any inside quotes or `{...}` (arrow handlers). */
+function tagEnd(text: string, from: number): number {
+  let depth = 0;
+  let quote = '';
+  for (let i = from; i < text.length; i++) {
+    const char = text[i] as string;
+    if (quote) {
+      if (char === quote) quote = '';
+    } else if (char === '"' || char === "'" || char === '`') quote = char;
+    else if (char === '{') depth++;
+    else if (char === '}') depth--;
+    else if (char === '>' && depth === 0) return i + 1;
+  }
+  return text.length;
 }
 
 const svelteFiles = collectSourceFiles({ dirs: ['src'], extensions: ['.svelte'] });
@@ -333,5 +350,7 @@ describe('the legacy backdrop shape is gone from src/, and cannot come back', ()
     expect(/role="button"/.test(tag?.attrs ?? '') && /tabindex="-1"/.test(tag?.attrs ?? '')).toBe(
       true
     );
+    const afterHandler = tagsOf('<div onclick={() => close()} role="button" tabindex="-1">')[0];
+    expect(afterHandler?.attrs).toContain('tabindex="-1"');
   });
 });

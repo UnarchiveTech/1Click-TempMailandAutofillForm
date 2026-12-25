@@ -137,4 +137,9 @@ test('sample rendered text contrast across views and seed palettes', async ({
   }
   await writeFile(info.outputPath('rendered-text.json'), JSON.stringify(results, null, 2));
   expect(results).toHaveLength(30);
+  for (const { view, dark, seed, checked, findings } of results) {
+    const where = `${view} ${dark ? 'dark' : 'light'} ${seed ?? 'default'}`;
+    expect(checked, `${where}: no text was measured`).toBeGreaterThan(0);
+    expect.soft(findings, `${where}: low-contrast text`).toEqual([]);
+  }
 });

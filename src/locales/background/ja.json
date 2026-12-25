@@ -274,7 +274,9 @@
     "siteControlsTitle": "サイトのプライバシー設定",
     "siteAutofill": "自動入力",
     "siteOtpDetection": "OTP の検出",
-    "siteFormScanning": "フォームのスキャン"
+    "siteFormScanning": "フォームのスキャン",
+    "siteControlsHide": "このページでは隠す",
+    "siteSaveFailed": "この設定を保存できませんでした。"
   },
   "savedLoginInfo": {
     "identity": "ID",

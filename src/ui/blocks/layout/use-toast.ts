@@ -80,9 +80,11 @@ export function showToast(
   const isMailRelated = MAIL_ACTIVITY_TOAST_TYPES.has(activityType);
 
   if (!isMailRelated) {
+    // An object message carries its own type; the argument is only its default.
+    const logType = (typeof message === 'string' ? undefined : message.type) || type;
     const toastType =
-      type === 'success' || type === 'error' || type === 'warning' || type === 'info'
-        ? type
+      logType === 'success' || logType === 'error' || logType === 'warning' || logType === 'info'
+        ? logType
         : 'info';
     addToastNotification(messageText, toastType);
   }

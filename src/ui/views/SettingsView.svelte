@@ -77,6 +77,7 @@ import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
 import { setLanguage } from '@/utils/i18n/i18n.js';
 import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
 import { logError } from '@/utils/logger.js';
+import { withLock } from '@/utils/mutex.js';
 import {
   getNotificationPermissionStatus,
   openNotificationSettingsPage,
@@ -105,6 +106,7 @@ import {
   saveVaultConfig,
   setupBiometricVault,
   setupMasterPassword,
+  unlockVaultWithPassword,
   type VaultAutoLockTimeout,
   type VaultSecurityMode,
   verifyVaultRekey,
@@ -140,7 +142,8 @@ let vaultAutoLockTimeout = $state<VaultAutoLockTimeout>('15m');
 let selectedDesignTheme = $state<'material'>('material');
 let biometricSupported = $state(false);
 let isPasswordModalOpen = $state(false);
-let passwordModalMode = $state<'setup' | 'change' | 'switch' | 'rotate'>('setup');
+let passwordModalMode = $state<'setup' | 'change' | 'switch' | 'rotate' | 'confirm'>('setup');
+let pendingVaultTarget: 'standard' | 'biometrics' | null = null;
 // True once the fresh-lock verification proved the new password survives a
 // restart - only then is a re-key final and its rollback stash swept.
 let rekeyVerified = $state(false);
@@ -386,10 +389,13 @@ async function persistAiConfig() {
   // Store the API key vault-encrypted like every other secret (the background
   // decrypts it on load). Plaintext only lives in memory while editing/testing.
   const update: Record<string, string> = { aiBaseUrl, aiModel };
-  if (!(aiApiKeyUnavailable && !aiApiKey)) {
-    update.aiApiKey = aiApiKey ? await encryptSecret(aiApiKey) : '';
-  }
-  await writeWithRetry(update);
+  // Same lock as a vault re-key, so the ciphertext cannot straddle a key change.
+  await withLock('vault_rekey_lock', async () => {
+    if (!(aiApiKeyUnavailable && !aiApiKey)) {
+      update.aiApiKey = aiApiKey ? await encryptSecret(aiApiKey) : '';
+    }
+    await writeWithRetry(update);
+  });
   if (aiBaseUrl) await requestAiHostPermission(aiBaseUrl);
 }
 
@@ -765,21 +771,41 @@ async function persistClipboardPrivacy() {
 }
 
 async function handleSetVaultMode(targetMode: VaultSecurityMode) {
-  if (targetMode === 'standard') {
-    const ok = await disableVaultLock();
-    if (ok) {
-      vaultMode = 'standard';
-      toastStore.success($t('preferences.vaultSetStandard'));
+  // Removing or replacing protection needs the current credential: an unlocked
+  // browser left unattended must not be enough.
+  if (targetMode !== 'password') {
+    if (vaultMode === 'password') {
+      pendingVaultTarget = targetMode;
+      passwordModalMode = 'confirm';
+      isPasswordModalOpen = true;
+      return;
     }
-  } else if (targetMode === 'password') {
+    // A biometrics vault is re-verified inside the vault functions.
+    await applyUnprotectedVaultMode(targetMode);
+  } else {
     // Password-protected → change / re-key flow; biometrics-protected → switch
     // (biometrics unlock inside rekeyVault, no typed current password).
     passwordModalMode =
       vaultMode === 'password' ? 'change' : vaultMode === 'biometrics' ? 'switch' : 'setup';
     rekeyVerified = false;
     isPasswordModalOpen = true;
-  } else if (targetMode === 'biometrics') {
-    const ok = await setupBiometricVault();
+  }
+}
+
+async function applyUnprotectedVaultMode(
+  targetMode: 'standard' | 'biometrics',
+  currentPassword?: string
+) {
+  if (targetMode === 'standard') {
+    const ok = await disableVaultLock({ currentPassword });
+    if (ok) {
+      vaultMode = 'standard';
+      toastStore.success($t('preferences.vaultSetStandard'));
+    } else if (vaultMode === 'biometrics') {
+      toastStore.error($t('savedLoginInfo.biometricVerificationFailed'));
+    }
+  } else {
+    const ok = await setupBiometricVault({ currentPassword });
     if (ok) {
       vaultMode = 'biometrics';
       toastStore.success($t('preferences.biometricVaultEnabled'));
@@ -803,6 +829,18 @@ async function handleSaveMasterPassword(payload: {
   currentPassword?: string;
   newPassword: string;
 }): Promise<boolean> {
+  if (passwordModalMode === 'confirm') {
+    const unlock = await unlockVaultWithPassword(payload.currentPassword ?? '');
+    if (!unlock.success) {
+      if (unlock.lockedOutUntil) toastStore.error($t('preferences.masterPasswordLockedOut'));
+      return false;
+    }
+    if (pendingVaultTarget) {
+      await applyUnprotectedVaultMode(pendingVaultTarget, payload.currentPassword);
+    }
+    pendingVaultTarget = null;
+    return true;
+  }
   if (
     passwordModalMode === 'change' ||
     passwordModalMode === 'switch' ||
@@ -888,7 +926,7 @@ async function handleVerifyMasterPassword(
 async function handleClosePasswordModal() {
   // Closing mid-change without the verification proof undoes the change - the
   // vault goes back to the previous password with all data intact.
-  if (passwordModalMode !== 'setup' && !rekeyVerified) {
+  if (passwordModalMode !== 'setup' && passwordModalMode !== 'confirm' && !rekeyVerified) {
     const { rolledBack } = await cancelVaultRekey();
     if (rolledBack) {
       vaultMode = (await getVaultConfig()).mode;

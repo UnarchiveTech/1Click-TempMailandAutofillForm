@@ -32,12 +32,20 @@
  *
  *   mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
  *
- * (bun's mock.module applies to the whole test-file process, and bun test runs
- * each file in its own process, so this cannot leak into sibling suites.)
+ * (bun's mock.module outlives the file that registers it; `bun test --isolate`,
+ * which the package scripts use, is what keeps it out of sibling suites.)
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { JSDOM } from 'jsdom';
@@ -52,6 +60,10 @@ const stripTypes = new Bun.Transpiler({ loader: 'ts' });
 const OUT = join(ROOT, '.wxt', 'component-test-modules');
 const SVELTE_CLIENT_URL = pathToFileURL(
   join(ROOT, 'node_modules', 'svelte', 'src', 'index-client.js')
+).href;
+
+const SVELTE_INIT_OPERATIONS_URL = pathToFileURL(
+  join(ROOT, 'node_modules', 'svelte', 'src', 'internal', 'init-operations.js')
 ).href;
 
 let dom: JSDOM | null = null;
@@ -170,8 +182,24 @@ export function cleanupDom(): void {
 const HARNESS_REVISION = createHash('sha1')
   .update(SVELTE_VERSION)
   .update(readFileSync(new URL(import.meta.url)))
+  .update(sourceTreeStamp())
   .digest('hex')
   .slice(0, 8);
+
+/**
+ * Path, size and mtime of every file under `src/`. A parent artifact embeds its
+ * children's artifact URLs, so hashing only the parent's own source would keep a
+ * cached parent importing a stale child. Any source edit recompiles everything.
+ */
+function sourceTreeStamp(): string {
+  return (readdirSync(SRC, { recursive: true }) as string[])
+    .sort()
+    .map((path) => {
+      const stat = statSync(join(SRC, path));
+      return stat.isFile() ? `${path}:${stat.size}:${stat.mtimeMs}` : '';
+    })
+    .join('\n');
+}
 
 /**
  * Rewrite the import specifiers that are CODE, leaving every other occurrence of the
@@ -309,7 +337,13 @@ function compileComponent(sourcePath: string): string {
   // resolves to the SERVER build (the package exports map has no `browser`
   // condition), and a component that calls `onMount` / `onDestroy` - every dialog
   // does - then throws "ssr_context is null" before it renders.
-  const code = rewriteImports(js.code, (spec) => {
+  // The side-effect import `svelte/internal/init-operations` has no `from`, so the
+  // rewrite below never sees it, and Bun would resolve it to the server no-op.
+  const clientJs = js.code.replace(
+    "'svelte/internal/init-operations'",
+    JSON.stringify(SVELTE_INIT_OPERATIONS_URL)
+  );
+  const code = rewriteImports(clientJs, (spec) => {
     if (spec === 'svelte') return SVELTE_CLIENT_URL;
     if (!spec.startsWith('@/') && !spec.startsWith('.')) return spec;
     const target = resolveSpecifier(sourcePath, spec);

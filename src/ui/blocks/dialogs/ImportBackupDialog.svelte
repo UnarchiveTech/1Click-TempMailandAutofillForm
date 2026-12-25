@@ -7,6 +7,7 @@ import {
   type BackupFileV3,
   type BackupInspection,
   type ConflictPolicy,
+  customInstanceOrigins,
   type ExpiredAddressMode,
   formatBytes,
   type ImportPreview,
@@ -76,7 +77,9 @@ let selected = $state<Record<BackupCategory, boolean>>({
 let includeEmails = $state(true);
 // Prefer importing expired sessions too so export → hard-reset → import restores mailboxes
 let expiredMode = $state<ExpiredAddressMode>('all');
-let conflictPolicy = $state<ConflictPolicy>('replace');
+// Merge by default: replace overwrites identities, logins and rules, and the
+// post-import Undo is only offered for a few seconds.
+let conflictPolicy = $state<ConflictPolicy>('merge');
 let isProcessing = $state(false);
 let isDone = $state(false);
 let dragOver = $state(false);
@@ -132,7 +135,7 @@ function resetState() {
   };
   includeEmails = true;
   expiredMode = 'all';
-  conflictPolicy = 'replace';
+  conflictPolicy = 'merge';
   isProcessing = false;
   isDone = false;
   dragOver = false;
@@ -513,6 +516,16 @@ async function handleImport() {
   if (!canImport || !payload) return;
   importError = '';
   isProcessing = true;
+  // Asked before any await, while the click still counts. Not awaited: a
+  // declined prompt only leaves those instances needing access later.
+  const origins = selectedCategories.includes('settings')
+    ? customInstanceOrigins(payload.data as Record<string, unknown>)
+    : [];
+  if (origins.length) {
+    void browser.permissions
+      .request({ origins })
+      .catch((error: unknown) => logError('Could not request instance access', error));
+  }
   try {
     const summary = await importBackup(
       browser,

@@ -16,6 +16,7 @@ import Icon from '@/ui/components/icons/Icon.svelte';
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import FaviconImage from '@/ui/components/primitives/FaviconImage.svelte';
 import { controlSurface } from '@/utils/ui/row-surface.js';
+import { scrollFade } from '@/utils/ui/scroll-fade.js';
 import { selectScrolledTab } from '@/utils/ui/select-scrolled-tab.js';
 import {
   clearSidebarActiveTabs,
@@ -157,7 +158,7 @@ function showBadge(tab: TabItem): boolean {
 {#if variant === 'pill' || variant === 'filter'}
   <!-- ── Pill / segmented tabs ─────────────────────────────────────────── -->
   <div
-    class="tabs-m3 flex gap-1 shrink-0 overflow-x-auto {variant === 'pill' ? 'p-1 rounded-full bg-md-surface-variant' : 'py-0.5 items-center'} {fullWidth ? 'w-full' : ''}"
+    class="tabs-m3 flex gap-1 shrink-0 overflow-x-auto {variant === 'pill' ? 'py-1 rounded-full bg-md-surface-variant' : 'py-0.5 items-center'} {fullWidth ? 'w-full' : ''}"
     role="tablist"
     tabindex="-1"
     hidden={showInSidebar && $sidebarTabsVisible}
@@ -165,6 +166,7 @@ function showBadge(tab: TabItem): boolean {
     aria-label={ariaLabel || undefined}
     aria-orientation="horizontal"
     use:selectScrolledTab
+    use:scrollFade
   >
     {#each tabs as tab (tab.id)}
       {@const isActive = activeTab === tab.id}
@@ -242,6 +244,7 @@ function showBadge(tab: TabItem): boolean {
     aria-label={ariaLabel || undefined}
     aria-orientation="horizontal"
     use:selectScrolledTab
+    use:scrollFade
   >
     {#each tabs as tab (tab.id)}
       {@const isActive = activeTab === tab.id}

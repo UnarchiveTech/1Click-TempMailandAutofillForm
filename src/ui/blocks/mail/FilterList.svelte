@@ -94,6 +94,8 @@ let {
   onSearchDismiss = () => {},
   inHeader = false,
   compactActions = undefined as Snippet | undefined,
+  /** Wide layouts already have a header search, so the dock omits its own. */
+  hideSearchTrigger = false,
   /** When true, parent shows “filters applied” strip; chips stay available */
   showFilterMenuExternal = false,
 }: FilterQueryProps & {
@@ -109,6 +111,7 @@ let {
   onSearchDismiss?: () => void;
   inHeader?: boolean;
   compactActions?: Snippet;
+  hideSearchTrigger?: boolean;
   /** When true, parent shows “filters applied” strip; chips stay available */
   showFilterMenuExternal?: boolean;
 } = $props();
@@ -671,11 +674,13 @@ let dateChipLabel = $derived.by(() => {
 
 <div class="flex items-center gap-1 relative {compactActions ? 'pointer-events-auto rounded-full border border-md-outline-variant/60 bg-md-surface-container-high px-1.5 py-0.5' : inHeader ? 'min-h-10' : 'pb-1'}" bind:this={searchRowRef}>
   {#if compactActions}
-    <button type="button" data-mailbox-open-search class="md-action flex size-10 items-center justify-center rounded-full text-md-on-surface-variant"
-      aria-label={$t('inbox.focusSearch')} title={$t('inbox.focusSearch')}
-      onclick={(event) => { event.stopPropagation(); onSearchActivate(); }}>
-      <Icon name="search" class="w-4 h-4" />
-    </button>
+    {#if !hideSearchTrigger}
+      <button type="button" data-mailbox-open-search class="md-action flex size-10 items-center justify-center rounded-full text-md-on-surface-variant"
+        aria-label={$t('inbox.focusSearch')} title={$t('inbox.focusSearch')}
+        onclick={(event) => { event.stopPropagation(); onSearchActivate(); }}>
+        <Icon name="search" class="w-4 h-4" />
+      </button>
+    {/if}
     {@render filterTrigger()}
     {@render compactActions()}
   {:else}
@@ -909,10 +914,10 @@ let dateChipLabel = $derived.by(() => {
           {:else if filterFlyout === 'date'}
             <div use:anchoredFlyout={{ placement: 'inline-start', onClose: () => { filterFlyout = null; } }} class="absolute top-0 end-full me-1 w-[220px] rounded-xl border border-md-outline-variant bg-md-surface-container-low {ELEVATION.level2} {PORTAL_Z_CLASS.accountMenu} p-3 space-y-2" role="menu">
               <button type="button" class="w-full text-start p-2 text-sm text-md-primary" onclick={() => { filterFlyout = null; }}><Icon name="back" class="inline w-4 h-4 rtl-flip" /> {$t('common.back')}</button>
-              <label class="block text-sm text-md-on-surface-variant">{$t('inbox.filterDateFrom')}
+              <label class="ui-label block text-md-on-surface-variant">{$t('inbox.filterDateFrom')}
                 <input type="date" class="mt-0.5 w-full px-2 py-1.5 text-sm rounded-lg border border-md-outline-variant bg-md-surface" value={dateFrom} onchange={(e) => onDateFromChange((e.target as HTMLInputElement).value)} />
               </label>
-              <label class="block text-sm text-md-on-surface-variant">{$t('inbox.filterDateTo')}
+              <label class="ui-label block text-md-on-surface-variant">{$t('inbox.filterDateTo')}
                 <input type="date" class="mt-0.5 w-full px-2 py-1.5 text-sm rounded-lg border border-md-outline-variant bg-md-surface" value={dateTo} onchange={(e) => onDateToChange((e.target as HTMLInputElement).value)} />
               </label>
             </div>

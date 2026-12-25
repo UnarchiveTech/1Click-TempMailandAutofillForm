@@ -51,9 +51,9 @@ test('reader dates use separate rows and show the persisted deletion reason', as
     true
   );
   const [received, deleted] = Array.from(root.querySelectorAll('time'));
-  expect(received?.textContent).toBe('Received Date: 24/10/2026, 09:13:00 PM (2 hours ago)');
+  expect(received?.textContent).toBe('Received Date: 24/10/2026, 21:13:00 (2 hours ago)');
   expect(deleted?.textContent).toBe(
-    'Deleted Date: 24/10/2026, 10:13:00 PM (1 hour ago), Moved to Bin by the configured retention policy'
+    'Deleted Date: 24/10/2026, 22:13:00 (1 hour ago), Moved to Bin by the configured retention policy'
   );
 });
 test('live mail has received-only tooltip and no cloud-offline icon', async () => {

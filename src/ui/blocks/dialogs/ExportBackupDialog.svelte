@@ -334,7 +334,10 @@ async function handleExport() {
         password: usePassword ? password : undefined,
         format: exportFormat,
       };
-      await exportBackup(browser, selection, preparation?.get(selection));
+      if (!(await exportBackup(browser, selection, preparation?.get(selection)))) {
+        isProcessing = false;
+        return;
+      }
       isDone = true;
       // Plain (integrity-hash-only) exports stay readable by anyone with the
       // file - nudge toward password-protected (AES-GCM) exports, but only on

@@ -558,7 +558,7 @@ let store = $derived(storeUrl());
               aria-expanded={isFaqOpen(id)}
               onclick={() => toggleFaqItem(id)}
             >
-              <span class="faq-question-label flex-1 text-xs font-semibold text-md-on-surface">
+              <span class="faq-question-label flex-1 text-sm font-semibold text-md-on-surface">
                 {$t(`about.faq.${id}.q`)}
               </span>
               <Icon
@@ -638,9 +638,9 @@ let store = $derived(storeUrl());
     padding: 0.625rem 0.75rem; /* py-2.5 px-3 */
     box-sizing: border-box;
     white-space: nowrap;
-    font-size: 0.75rem; /* text-xs */
+    font-size: 0.875rem; /* text-sm */
     font-weight: 600;
-    line-height: 1rem;
+    line-height: 1.25rem;
   }
   .faq-measure-text {
     white-space: nowrap;

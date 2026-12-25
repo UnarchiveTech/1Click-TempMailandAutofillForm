@@ -4,6 +4,7 @@ import { getAddressColor, updateAddressColors } from '@/features/settings/addres
 import { applyCustomColor, applyTheme } from '@/features/theme/theme-actions.js';
 import { pickInitialAddress } from '@/utils/address/address-status.js';
 import { logError } from '@/utils/logger.js';
+import { watchUiPresence } from '@/utils/storage/mail-expected.js';
 import { parseStringRecord } from '@/utils/storage/rmw.js';
 import { filterPersistedAddresses } from '@/utils/storage/storage-keys.js';
 import App from './Popup.svelte';
@@ -59,5 +60,6 @@ if (target) {
       logError('Could not preload the popup theme', error);
     }
     mount(App, { target });
+    watchUiPresence();
   })();
 }

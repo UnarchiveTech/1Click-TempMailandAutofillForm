@@ -78,5 +78,6 @@ test('creates an inbox from the account drawer, copies it, and reads its deliver
     })
     .first();
   await expect(badge).toBeVisible();
-  await badge.click({ force: true });
+  await badge.click();
+  await expect.poll(() => active.evaluate(() => navigator.clipboard.readText())).toBe(code);
 });

@@ -172,6 +172,14 @@
   margin-block-start: var(--dialog-action-offset, 4px);
 }
 
+/* Dialog footers keep the 8px inter-button baseline (Design.md §8.1), also when
+   the footer is a ButtonGroup whose tier gap is wider. */
+.dialog-actions.button-group[data-action-tier],
+.dialog-actions .button-group[data-action-tier],
+.dialog-footer .button-group[data-action-tier] {
+  gap: 8px;
+}
+
 .dialog-field-label {
   font-size: var(--md-type-label-large-size);
   line-height: var(--md-type-label-large-line);

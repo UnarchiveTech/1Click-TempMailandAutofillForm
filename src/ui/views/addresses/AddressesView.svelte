@@ -1608,7 +1608,7 @@ async function confirmAddressRule() {
           }}
         >
           <div class="flex items-center justify-between gap-1 mb-0.5 min-w-0">
-            <button type="button" data-row-primary class="font-bold text-start text-sm truncate leading-tight flex-1 min-w-0 cursor-pointer {ink('primary')}" style="direction:ltr;unicode-bidi:isolate;" title={account.address}>{account.address}</button>
+            <button type="button" data-row-primary class="font-medium text-start text-sm truncate leading-tight flex-1 min-w-0 cursor-pointer {ink('primary')}" style="direction:ltr;unicode-bidi:isolate;" title={account.address}>{account.address}</button>
             {#if expiryText && expiryCap}
               <span class="text-xs font-medium cursor-help {ink('meta')} shrink-0 tabular-nums" title={$t(expiryCap.key, { values: expiryCap.values })}>{expiryText}</span>
             {/if}

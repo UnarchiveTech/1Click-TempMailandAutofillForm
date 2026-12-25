@@ -7,10 +7,12 @@ import { browser } from 'wxt/browser';
 import {
   deleteIdentities,
   deleteIdentity,
+  importIdentities,
   loadIdentities,
   reorderIdentities,
   saveIdentity,
   selectIdentity,
+  setDefaultIdentity,
 } from '@/features/identities/identity-actions.js';
 import { registerEscapeTier, topEscapeTierId } from '@/features/keyboard-shortcuts/escape-stack.js';
 import ActiveFilterChips from '@/ui/components/composites/ActiveFilterChips.svelte';
@@ -22,7 +24,11 @@ import Icon from '@/ui/components/icons/Icon.svelte';
 import { Btn, Checkbox, Dropdown, InputField, Toggle } from '@/ui/components/primitives';
 import Badge from '@/ui/components/primitives/Badge.svelte';
 import { getRandomUserAgentConfig, USER_AGENT_PRESETS } from '@/utils/content/user-agent.js';
-import { downloadCSV, exportIdentitiesToCSV } from '@/utils/email/csv-export.js';
+import {
+  downloadCSV,
+  exportIdentitiesToCSV,
+  parseIdentitiesCSV,
+} from '@/utils/email/csv-export.js';
 import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
 import {
   detectCountryLocally,
@@ -42,9 +48,8 @@ import {
   PREFERRED_EMAIL_RANDOM_ACTIVE,
 } from '@/utils/provider/blocked-temp-mail-sites.js';
 import { restoreScopedRefinements } from '@/utils/search/scoped-search-filters.js';
-import { decrypt, encrypt, VaultLockedError } from '@/utils/security/crypto.js';
+import { decrypt, VaultLockedError } from '@/utils/security/crypto.js';
 import { getEmailMaps } from '@/utils/storage/storage-keys.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import { generateDefaultAvatarDataUrl } from '@/utils/theme/default-avatar.js';
 import { formatLocalDateTime } from '@/utils/time/time.js';
 import { localDateStamp } from '@/utils/time/time-format.js';
@@ -329,6 +334,29 @@ function handleExportCSV() {
   const csv = exportIdentitiesToCSV(identities);
   downloadCSV(csv, `1click-identities-${localDateStamp()}.csv`);
   toastStore.success(get(t)('toasts.dataExportedSuccessfully'));
+}
+
+let importInput = $state<HTMLInputElement | null>(null);
+
+async function handleImportCSV(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  const file = input.files?.[0];
+  // Cleared so choosing the same file again still fires a change.
+  input.value = '';
+  if (!file) return;
+  try {
+    const parsed = parseIdentitiesCSV(await file.text());
+    if (parsed.length === 0) {
+      toastStore.warning(get(t)('backup.emptyBackup'));
+      return;
+    }
+    const added = await importIdentities(browser, parsed, identitySetters);
+    if (added === 0) toastStore.info(get(t)('backup.emptyBackup'));
+    else toastStore.success(get(t)('toasts.dataImportedSuccessfully'));
+  } catch (error: unknown) {
+    logError('Failed to import identities:', undefined, error as Error);
+    toastStore.error(get(t)('toasts.importFailed'));
+  }
 }
 
 function restoreSplitPlaceholder() {
@@ -821,11 +849,6 @@ async function tryDecryptPassword(value: string | undefined): Promise<string> {
   }
 }
 
-async function encryptOptionalPassword(value: string | undefined): Promise<string | undefined> {
-  if (!value) return undefined;
-  return encrypt(value);
-}
-
 /**
  * Keep the dirty state tied to the editor values, not only to bubbling DOM
  * events. InputField/Dropdown are reusable components, and relying on a form
@@ -1116,12 +1139,11 @@ async function saveIdentityChanges() {
     // the original blob when undecryptable, and blocks save with an unlock
     // prompt when the vault is locked (saving '' would wipe the password).
     let customPasswordValue: string | undefined;
+    let typedPassword: string | undefined;
     if (newIdentityUseRandomPassword) {
       customPasswordValue = undefined;
     } else if (newIdentityCustomPassword) {
-      customPasswordValue = await encryptOptionalPassword(
-        validateOptionalPassword(newIdentityCustomPassword)
-      );
+      typedPassword = validateOptionalPassword(newIdentityCustomPassword);
     } else if (customPasswordFieldState === 'locked') {
       validationError = $t('contentAutofill.vaultLocked');
       return;
@@ -1174,22 +1196,14 @@ async function saveIdentityChanges() {
       updateHistory: nextHistory,
     };
 
-    const saved = await saveIdentity(browser, updatedIdentity, identitySetters);
+    const saved = await saveIdentity(browser, updatedIdentity, identitySetters, typedPassword);
     if (!saved) {
       validationError = $t('identities.saveFailed');
       return;
     }
     if (newIdentitySetAsDefault) {
       try {
-        const list = identities.map((i) => ({
-          ...i,
-          isDefault: i.id === updatedIdentity.id,
-        }));
-        await writeWithRetry({
-          identities: list,
-          selectedIdentityId: updatedIdentity.id,
-        });
-        identities = list;
+        await setDefaultIdentity(browser, updatedIdentity.id, identitySetters);
       } catch {
         /* ignore */
       }
@@ -1472,9 +1486,6 @@ async function createNewIdentity() {
         : '',
       username: newIdentityUsername.trim() || null,
       useRandomPassword: newIdentityUseRandomPassword,
-      customPassword: newIdentityUseRandomPassword
-        ? undefined
-        : await encryptOptionalPassword(validateOptionalPassword(newIdentityCustomPassword)),
       phone: validateOptionalPhone(newIdentityPhone),
       pin: validateOptionalPin(newIdentityPin),
       preferredEmail: newIdentityPreferredEmail.trim() || null,
@@ -1506,7 +1517,12 @@ async function createNewIdentity() {
       updateHistory: [{ at: now, summary: 'create' }],
     };
 
-    const created = await saveIdentity(browser, newIdentity, identitySetters);
+    const created = await saveIdentity(
+      browser,
+      newIdentity,
+      identitySetters,
+      newIdentityUseRandomPassword ? undefined : validateOptionalPassword(newIdentityCustomPassword)
+    );
     if (!created) {
       validationError = $t('identities.saveFailed');
       return;
@@ -1514,23 +1530,7 @@ async function createNewIdentity() {
     // Only promote to default identity when user checked the box
     if (newIdentitySetAsDefault) {
       try {
-        const next = identities.map((i) => ({
-          ...i,
-          isDefault: i.id === newIdentity.id,
-        }));
-        // Ensure the new one is default
-        const idx = next.findIndex((i) => i.id === newIdentity.id);
-        if (idx < 0) next.push({ ...newIdentity, isDefault: true });
-        else next[idx] = { ...newIdentity, isDefault: true };
-        await writeWithRetry({
-          identities: next.map((i) =>
-            i.id === newIdentity.id ? { ...i, isDefault: true } : { ...i, isDefault: false }
-          ),
-          selectedIdentityId: newIdentity.id,
-        });
-        identities = next.map((i) =>
-          i.id === newIdentity.id ? { ...i, isDefault: true } : { ...i, isDefault: false }
-        );
+        await setDefaultIdentity(browser, newIdentity.id, identitySetters);
       } catch {
         /* ignore */
       }
@@ -1949,12 +1949,10 @@ loadIdentitiesData();
           selectIdentity(browser, id, identitySetters);
         }}
       />
-      <Btn variant="secondary" class="rounded-full! px-2! shrink-0" icon="download" aria-label={$t('identities.exportCsv')} onclick={(event) => { event.stopPropagation(); handleExportCSV(); }}>
-        {$t('inbox.emailActions.download')}
-      </Btn>
-      <Btn variant="secondary" class="rounded-full! px-2! shrink-0" icon="upload" onclick={(event) => event.stopPropagation()}>
-        {$t('identities.importAction')}
-      </Btn>
+      <!-- Icon-only so the identity name keeps the strip's width. -->
+      <Btn variant="secondary" class="rounded-full! w-10! px-0! shrink-0" icon="download" aria-label={$t('identities.exportCsv')} title={$t('identities.exportCsv')} onclick={(event) => { event.stopPropagation(); handleExportCSV(); }} />
+      <Btn variant="secondary" class="rounded-full! w-10! px-0! shrink-0" icon="upload" aria-label={$t('identities.importAction')} title={$t('identities.importAction')} onclick={(event) => { event.stopPropagation(); importInput?.click(); }} />
+      <input bind:this={importInput} type="file" accept=".csv,text/csv" class="hidden" onchange={handleImportCSV} />
     </div>
   </div>
   {/if}
@@ -2041,21 +2039,21 @@ loadIdentitiesData();
             <div class="h-px flex-1 bg-md-outline-variant/25"></div>
           </div>
           <div>
-            <label for="edit-identity-name" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.name')}</label>
+            <label for="edit-identity-name" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.name')}</label>
             <InputField id="edit-identity-name" placeholder={$t('identities.namePlaceholder')} bind:value={newIdentityName} />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="edit-first-names" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.firstNames')}</label>
+              <label for="edit-first-names" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.firstNames')}</label>
               <InputField id="edit-first-names" bind:value={newIdentityFirstNames} />
             </div>
             <div>
-              <label for="edit-last-names" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.lastNames')}</label>
+              <label for="edit-last-names" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.lastNames')}</label>
               <InputField id="edit-last-names" bind:value={newIdentityLastNames} />
             </div>
           </div>
           <div>
-            <label for="edit-username" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.username')}</label>
+            <label for="edit-username" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.username')}</label>
             <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.usernameHint')}</p>
             <InputField id="edit-username" placeholder={$t('identities.usernamePlaceholder')} bind:value={newIdentityUsername} />
           </div>
@@ -2065,7 +2063,7 @@ loadIdentitiesData();
             <div class="h-px flex-1 bg-md-outline-variant/25"></div>
           </div>
           <div>
-            <label for="edit-country-ov" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.country')}</label>
+            <label for="edit-country-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.country')}</label>
             <Dropdown
               id="edit-country-ov"
               variant="outlined"
@@ -2079,7 +2077,7 @@ loadIdentitiesData();
             />
           </div>
           <div>
-            <label for="edit-gender-ov" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.gender')}</label>
+            <label for="edit-gender-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.gender')}</label>
             <Dropdown
               id="edit-gender-ov"
               variant="outlined"
@@ -2096,21 +2094,21 @@ loadIdentitiesData();
             />
           </div>
           <div>
-            <label for="edit-dob-ov" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.dateOfBirth')}</label>
+            <label for="edit-dob-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.dateOfBirth')}</label>
             <InputField id="edit-dob-ov" type="date" bind:value={newIdentityDob} />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="edit-city-ov" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.city')}</label>
+              <label for="edit-city-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.city')}</label>
               <InputField id="edit-city-ov" bind:value={newIdentityCity} />
             </div>
             <div>
-              <label for="edit-state-ov" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.state')}</label>
+              <label for="edit-state-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.state')}</label>
               <InputField id="edit-state-ov" placeholder={$t('identities.optional')} bind:value={newIdentityState} />
             </div>
           </div>
           <div>
-            <label for="edit-address-ov" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.address')}</label>
+            <label for="edit-address-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.address')}</label>
             <InputField id="edit-address-ov" placeholder={$t('identities.optional')} bind:value={newIdentityAddress} />
           </div>
           <div class="flex items-center gap-2 mt-5">
@@ -2119,7 +2117,7 @@ loadIdentitiesData();
             <div class="h-px flex-1 bg-md-outline-variant/25"></div>
           </div>
           <div>
-            <label for="edit-avatar-ov" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.profilePicture')}</label>
+            <label for="edit-avatar-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.profilePicture')}</label>
             <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.profilePictureHint')}</p>
             <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full overflow-hidden">
               {#if newIdentityProfilePicture}
@@ -2132,7 +2130,7 @@ loadIdentitiesData();
             </div>
           </div>
           <div>
-            <label for="edit-ua-select" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.userAgentAnonymity')}</label>
+            <label for="edit-ua-select" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.userAgentAnonymity')}</label>
             <div class="flex gap-2 mb-2">
               <Dropdown
                 id="edit-ua-select"
@@ -2269,7 +2267,7 @@ loadIdentitiesData();
         </div>
         </div>
         <!-- Sticky save at bottom of popup -->
-        <div class="dialog-inset scroll-edge shrink-0 py-3 border-t border-md-outline-variant/30 bg-md-surface">
+        <div class="dialog-footer dialog-inset scroll-edge shrink-0 py-3 border-t border-md-outline-variant/30 bg-md-surface">
           <ButtonGroup>
             <Btn
               type="button"
@@ -2360,7 +2358,7 @@ loadIdentitiesData();
 
           <!-- Identity Name -->
           <div>
-            <label for="create-identity-name" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.name')}</label>
+            <label for="create-identity-name" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.name')}</label>
             <InputField
               id="create-identity-name"
               placeholder={$t('identities.namePlaceholder')}
@@ -2371,7 +2369,7 @@ loadIdentitiesData();
           <!-- Name Selection (empty by default; suggest localized samples) -->
           <div>
             <div class="flex items-center justify-between mb-1">
-              <button type="button" class="text-xs text-md-primary hover:underline" onclick={applySuggestedNames}>
+              <button type="button" class="text-xs text-md-on-surface-variant underline hover:text-md-primary" onclick={applySuggestedNames}>
                 {$t('identities.suggestedNamesHint')}
               </button>
             </div>
@@ -2391,7 +2389,7 @@ loadIdentitiesData();
             </div>
           </div>
           <div>
-            <label for="create-username" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.username')}</label>
+            <label for="create-username" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.username')}</label>
             <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.usernameHint')}</p>
             <InputField
               id="create-username"
@@ -2402,7 +2400,7 @@ loadIdentitiesData();
 
           <!-- Preferred mailbox email -->
           <div>
-            <label for="create-preferred-email" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.preferredEmail')}</label>
+            <label for="create-preferred-email" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.preferredEmail')}</label>
             <p class="text-xs text-md-on-surface/40 mb-1.5">{$t('identities.preferredEmailHint')}</p>
             <Dropdown
               id="create-preferred-email"
@@ -2435,7 +2433,7 @@ loadIdentitiesData();
           <!-- Password Settings -->
           <div>
             <div class="flex items-center justify-between mb-2">
-              <label for="create-password" class="text-sm text-md-on-surface-variant">{$t('identities.password')}</label>
+              <label for="create-password" class="ui-label text-md-on-surface-variant">{$t('identities.password')}</label>
               <div class="flex items-center gap-2">
                 <Toggle
                   checked={newIdentityUseRandomPassword}
@@ -2466,7 +2464,7 @@ loadIdentitiesData();
           <!-- Gender / DOB / Country -->
           <div class="space-y-2">
             <div>
-              <label class="text-sm text-md-on-surface-variant mb-1 block" for="create-gender">{$t('identities.gender')} ({$t('identities.optional')})</label>
+              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-gender">{$t('identities.gender')} ({$t('identities.optional')})</label>
               <Dropdown
                 id="create-gender"
                 variant="outlined"
@@ -2483,7 +2481,7 @@ loadIdentitiesData();
               />
             </div>
             <div>
-              <label class="text-sm text-md-on-surface-variant mb-1 block" for="create-dob">{$t('identities.dateOfBirth')} ({$t('identities.optional')})</label>
+              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-dob">{$t('identities.dateOfBirth')} ({$t('identities.optional')})</label>
               <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.dobAdultHint')}</p>
               <div class="flex gap-1 mb-1.5">
                 <button
@@ -2515,7 +2513,7 @@ loadIdentitiesData();
               {:else}
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="text-sm text-md-on-surface-variant" for="dob-from-y">{$t('identities.dobFromYear')}</label>
+                    <label class="ui-label text-md-on-surface-variant" for="dob-from-y">{$t('identities.dobFromYear')}</label>
                     <InputField
                       id="dob-from-y"
                       type="number"
@@ -2526,7 +2524,7 @@ loadIdentitiesData();
                     />
                   </div>
                   <div>
-                    <label class="text-sm text-md-on-surface-variant" for="dob-to-y">{$t('identities.dobToYear')}</label>
+                    <label class="ui-label text-md-on-surface-variant" for="dob-to-y">{$t('identities.dobToYear')}</label>
                     <InputField
                       id="dob-to-y"
                       type="number"
@@ -2548,7 +2546,7 @@ loadIdentitiesData();
               {/if}
             </div>
             <div>
-              <label class="text-sm text-md-on-surface-variant mb-1 block" for="create-country">{$t('identities.country')} ({$t('identities.optional')})</label>
+              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-country">{$t('identities.country')} ({$t('identities.optional')})</label>
               <Dropdown
                 id="create-country"
                 variant="outlined"
@@ -2569,11 +2567,11 @@ loadIdentitiesData();
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="text-sm text-md-on-surface-variant mb-1 block" for="create-city">{$t('identities.city')} ({$t('identities.optional')})</label>
+                <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-city">{$t('identities.city')} ({$t('identities.optional')})</label>
                 <InputField id="create-city" bind:value={newIdentityCity} />
               </div>
               <div>
-                <label class="text-sm text-md-on-surface-variant mb-1 block" for="create-state">{$t('identities.state')} ({$t('identities.optional')})</label>
+                <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-state">{$t('identities.state')} ({$t('identities.optional')})</label>
                 <InputField
                   id="create-state"
                   placeholder={$t('identities.optional')}
@@ -2582,7 +2580,7 @@ loadIdentitiesData();
               </div>
             </div>
             <div>
-              <label class="text-sm text-md-on-surface-variant mb-1 block" for="create-address">{$t('identities.address')} ({$t('identities.optional')})</label>
+              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-address">{$t('identities.address')} ({$t('identities.optional')})</label>
               <InputField
                 id="create-address"
                 placeholder={$t('identities.optional')}
@@ -2595,7 +2593,7 @@ loadIdentitiesData();
               <div class="h-px flex-1 bg-md-outline-variant/25"></div>
             </div>
             <div>
-              <label class="text-sm text-md-on-surface-variant mb-1 block" for="create-avatar">{$t('identities.profilePicture')} ({$t('identities.optional')})</label>
+              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-avatar">{$t('identities.profilePicture')} ({$t('identities.optional')})</label>
               <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.profilePictureHint')}</p>
               <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full overflow-hidden">
                 {#if newIdentityProfilePicture}
@@ -2608,7 +2606,7 @@ loadIdentitiesData();
               </div>
             </div>
             <div>
-              <label for="create-ua-select" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.userAgentAnonymity')}</label>
+              <label for="create-ua-select" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.userAgentAnonymity')}</label>
               <div class="flex gap-2 mb-2">
                 <Dropdown
                   id="create-ua-select"
@@ -2647,7 +2645,7 @@ loadIdentitiesData();
           <!-- Phone / PIN -->
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="create-phone" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.phoneNumber')} ({$t('identities.optional')})</label>
+              <label for="create-phone" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.phoneNumber')} ({$t('identities.optional')})</label>
               <InputField
                 id="create-phone"
                 type="tel"
@@ -2656,7 +2654,7 @@ loadIdentitiesData();
               />
             </div>
             <div>
-              <label for="create-pin" class="text-sm text-md-on-surface-variant mb-1 block">{$t('identities.pinCode')} ({$t('identities.optional')})</label>
+              <label for="create-pin" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.pinCode')} ({$t('identities.optional')})</label>
               <InputField
                 id="create-pin"
                 placeholder={$t('identities.optional')}
@@ -2679,7 +2677,7 @@ loadIdentitiesData();
         </div>
         </div>
         <!-- Sticky save pinned at bottom of popup -->
-        <div class="dialog-inset scroll-edge shrink-0 py-3 border-t border-md-outline-variant/30 bg-md-surface">
+        <div class="dialog-footer dialog-inset scroll-edge shrink-0 py-3 border-t border-md-outline-variant/30 bg-md-surface">
           <ButtonGroup>
             <Btn
               type="button"

@@ -10,6 +10,7 @@ import { t } from 'svelte-i18n';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import { enableHorizontalWheelScroll } from '@/utils/ui/horizontal-wheel-scroll.js';
+import { scrollFade } from '@/utils/ui/scroll-fade.js';
 
 export type ScrollSpySection = {
   id: string;
@@ -138,7 +139,11 @@ $effect(() => {
   const el = scrollerEl;
   if (!el) return;
   const action = enableHorizontalWheelScroll(el);
-  return () => action.destroy();
+  const fade = scrollFade(el);
+  return () => {
+    action.destroy();
+    fade.destroy();
+  };
 });
 
 // Auto-scroll active chip to center immediately when activeId changes
@@ -167,7 +172,7 @@ onDestroy(() => {
       <button
         type="button"
         data-spy-id={section.id}
-        class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ui-label transition-colors {activeId ===
+        class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors {activeId ===
         section.id
           ? 'bg-md-secondary-container text-md-on-secondary-container'
           : 'border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low'} hover:bg-md-secondary-container active:bg-md-secondary-container-pressed hover:text-md-on-secondary-container"

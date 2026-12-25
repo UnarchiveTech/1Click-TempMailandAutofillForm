@@ -85,7 +85,9 @@ test.describe('Per-site OTP auto-copy', () => {
     ).toBeVisible();
 
     await extensionPage.bringToFront();
-    const clip = await extensionPage.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+    // A copy would trail the toast; give it time to land before asserting absence.
+    await extensionPage.waitForTimeout(1000);
+    const clip = await extensionPage.evaluate(() => navigator.clipboard.readText());
     expect(clip).not.toBe(GITHUB_OTP);
     await expect(extensionPage.getByText('OTP copied to clipboard')).toHaveCount(0);
   });

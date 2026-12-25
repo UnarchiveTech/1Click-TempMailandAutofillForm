@@ -3879,7 +3879,7 @@ onDestroy(() => {
     {:else}
       <Btn
         id="button-delete"
-        variant="danger"
+        variant="dangerOutline"
         icon="delete"
         label={$t('common.delete')}
         aria-label={$t('inbox.deleteEmailAria')}
@@ -4032,6 +4032,7 @@ onDestroy(() => {
 {#snippet mailboxFilters(compactActions?: Snippet)}
 <FilterList
   {compactActions}
+  hideSearchTrigger={workspaceSearch}
   expanded={searchMode}
   clearGeneration={searchClearGeneration}
   searchQuery={searchQuery}

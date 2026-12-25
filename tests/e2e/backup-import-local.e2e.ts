@@ -226,6 +226,8 @@ test('local backup restores through the real import dialog', async ({ context, e
   expect(detection.count).toBe(audit.totalEmails);
   expect(detection.otps + detection.invalidatedCachedOtps).toBe(audit.cachedOtps);
   expect(detection.otpMismatches).toBe(0);
+  // Some cached codes may be invalidated, but never every one of them.
+  if (audit.cachedOtps > 0) expect(detection.otps).toBeGreaterThan(0);
   expect(detectionMs).toBeLessThan(5000);
   await page.screenshot({ path: path.join(output, 'mailbox.png'), animations: 'disabled' });
   await writeFile(

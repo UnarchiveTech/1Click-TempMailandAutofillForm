@@ -235,14 +235,15 @@ describe('AutomationView rule undo generation guard', () => {
     const save = [...(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
       (button) => button.textContent?.trim() === 'Save'
     );
+    expect(save).toBeDefined();
     save?.click();
     await flush();
-    expect(
-      (
-        ((storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
-          storage.mailboxRules) as { enabled: boolean }[]
-      )[0].enabled
-    ).toBe(false);
+    const saved = (
+      ((storage.automationRules_v1 as { mailboxRules?: unknown } | undefined)?.mailboxRules ??
+        storage.mailboxRules) as { enabled: boolean; updatedAt: number }[]
+    )[0];
+    expect(saved?.enabled).toBe(false);
+    expect(saved?.updatedAt).toBeGreaterThan(1);
     expect(target).toBeDefined();
     await unmountComponent(rendered.instance);
     cleanupDom();

@@ -1058,27 +1058,27 @@ let addressesExpanded = $state(false);
       <div data-activity-grid="totals" class="activity-totals-grid gap-px overflow-hidden rounded-2xl border border-md-outline-variant/30 bg-md-outline-variant/30">
         <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
           <div class="text-xl font-bold tabular-nums text-md-primary">{formatCompactDuration(timeSaved.totalSeconds * 1000)}</div>
-          <div class="truncate text-label-sm text-md-on-surface/55">{$t('activity.timeSavedLabel')}</div>
+          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.timeSavedLabel')}</div>
         </div>
         <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
           <div class="text-xl font-bold tabular-nums text-md-primary">{analytics.accountsCreated}</div>
-          <div class="truncate text-label-sm text-md-on-surface/55">{$t('activity.addresses')}</div>
+          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.addresses')}</div>
         </div>
         <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
           <div class="text-xl font-bold tabular-nums text-md-secondary">{analytics.emailsReceived}</div>
-          <div class="truncate text-label-sm text-md-on-surface/55">{$t('activity.emails')}</div>
+          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.emails')}</div>
         </div>
         <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
           <div class="text-xl font-bold tabular-nums text-md-tertiary">{analytics.otpsDetected}</div>
-          <div class="truncate text-label-sm text-md-on-surface/55">{$t('activity.otps')}</div>
+          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.otps')}</div>
         </div>
         <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
           <div class="text-xl font-bold tabular-nums text-md-primary">{analytics.extensionOpens || 0}</div>
-          <div class="truncate text-label-sm text-md-on-surface/55">{$t('activity.extensionOpens')}</div>
+          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.extensionOpens')}</div>
         </div>
         <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
           <div class="text-xl font-bold tabular-nums text-md-secondary">{analytics.emailsRead || 0}</div>
-          <div class="truncate text-label-sm text-md-on-surface/55">{$t('activity.emailsRead')}</div>
+          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.emailsRead')}</div>
         </div>
     </div>
 
@@ -1098,7 +1098,7 @@ let addressesExpanded = $state(false);
             <div class="scroll-body max-h-44 space-y-3 overflow-y-auto px-1">
               {#each visitBreakdown.pageVisits as [viewId, count] (viewId)}
                 <div class="min-w-0">
-                  <div class="mb-1 flex items-center justify-between gap-2 text-label-sm">
+                  <div class="mb-1 flex items-center justify-between gap-2 text-xs">
                     <span class="truncate text-md-on-surface/75">{labelForVisit(viewId)}</span>
                     <span class="shrink-0 font-semibold tabular-nums text-md-on-surface">{count}</span>
                   </div>
@@ -1134,7 +1134,7 @@ let addressesExpanded = $state(false);
             <div class="scroll-body max-h-44 space-y-3 overflow-y-auto px-1">
               {#each visitBreakdown.dialogVisits as [viewId, count] (viewId)}
                 <div class="min-w-0">
-                  <div class="mb-1 flex items-center justify-between gap-2 text-label-sm">
+                  <div class="mb-1 flex items-center justify-between gap-2 text-xs">
                     <span class="truncate text-md-on-surface/75">{labelForVisit(viewId)}</span>
                     <span class="shrink-0 font-semibold tabular-nums text-md-on-surface">{count}</span>
                   </div>
@@ -1174,7 +1174,7 @@ let addressesExpanded = $state(false);
       <div data-activity-card="timeSaved" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-48">
         <div class="flex items-center gap-2 mb-2">
           <Icon name="schedule" class="w-4 h-4 text-md-primary" />
-          <span class="text-xs font-semibold text-md-on-surface/80">{$t('activity.timeSaved')}</span>
+          <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.timeSaved')}</span>
         </div>
         <div class="flex items-center gap-4 flex-1">
           <div class="relative w-20 h-20 flex items-center justify-center shrink-0">
@@ -1227,7 +1227,7 @@ let addressesExpanded = $state(false);
       <div data-activity-card="expiry" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-48">
         <div class="flex items-center gap-2 mb-2">
           <Icon name="refresh" class="w-4 h-4 text-md-tertiary" />
-          <span class="text-xs font-semibold text-md-on-surface/80">{$t('activity.expiryOutlook')}</span>
+          <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.expiryOutlook')}</span>
         </div>
         
         <div class="flex-1 flex flex-col justify-center space-y-4">
@@ -1282,7 +1282,7 @@ let addressesExpanded = $state(false);
         <div class="flex items-center justify-between mb-2">
           <div class="flex items-center gap-2">
             <Icon name="barChart" class="w-4 h-4 text-md-primary" />
-            <span class="text-xs font-semibold text-md-on-surface/80">{$t('activity.activityTimeline')}</span>
+            <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.activityTimeline')}</span>
           </div>
           {#if (activeTimelineHover ?? pinnedTimelineIdx) !== null}
             {@const hoveredDay = timelineData.days[(activeTimelineHover ?? pinnedTimelineIdx) as number]}
@@ -1423,7 +1423,7 @@ let addressesExpanded = $state(false);
         <div class="flex items-center justify-between mb-2">
           <div class="flex items-center gap-2">
             <Icon name="mail" class="w-4 h-4 text-md-secondary" />
-            <span class="text-xs font-semibold text-md-on-surface/80">{$t('activity.eventBreakdown')}</span>
+            <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.eventBreakdown')}</span>
           </div>
           {#if activeDonutHover !== null}
             <span class="text-xs bg-md-secondary-container text-md-on-secondary-container px-2 py-0.5 rounded-full transition-opacity duration-200">
@@ -1466,7 +1466,7 @@ let addressesExpanded = $state(false);
               <span class="text-base font-bold text-md-on-surface leading-none">
                 {eventBreakdown.total}
               </span>
-              <span class="text-label-sm text-md-on-surface/50 font-semibold leading-none mt-1">
+              <span class="text-xs text-md-on-surface/50 font-semibold leading-none mt-1">
                 {$t('activity.total')}
               </span>
             </div>
@@ -1486,7 +1486,7 @@ let addressesExpanded = $state(false);
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {segment.color}"></span>
                 <div class="flex flex-col min-w-0">
                   <span class="text-xs font-semibold text-md-on-surface/90 leading-none truncate">{segment.label}</span>
-                  <span class="text-label-sm text-md-on-surface/50 leading-none mt-0.5">{segment.count} ({segment.percent}%)</span>
+                  <span class="text-xs text-md-on-surface/50 leading-none mt-0.5">{segment.count} ({segment.percent}%)</span>
                 </div>
               </button>
             {/each}
@@ -1501,13 +1501,13 @@ let addressesExpanded = $state(false);
       <div data-activity-card="sites" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56">
         <div class="flex items-center gap-2 mb-3">
           <Icon name="globe" class="w-4 h-4 text-md-primary" />
-          <span class="text-xs font-semibold text-md-on-surface/80">{$t('activity.topWebsites')}</span>
+          <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.topWebsites')}</span>
         </div>
 
         <div class="flex-1 flex flex-col justify-between space-y-2 pb-1">
           {#each topWebsites as site, idx}
             <button type="button" class="md-action rounded-lg p-1 text-start space-y-1 w-full" title={$t('activityExplorer.showActivity')} onclick={() => void filterChart(null, null, 'auto_fill', site.domain)}>
-              <div class="flex justify-between items-center text-label-sm">
+              <div class="flex justify-between items-center text-xs">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-xs font-bold text-md-primary/70 bg-md-primary-container/50 px-1 py-px rounded">#{idx + 1}</span>
                   <span class="text-md-on-surface truncate font-medium">{site.domain}</span>
@@ -1536,7 +1536,7 @@ let addressesExpanded = $state(false);
         <div class="flex items-center justify-between mb-2">
           <div class="flex items-center gap-2">
             <Icon name="schedule" class="w-4 h-4 text-md-tertiary" />
-            <span class="text-xs font-semibold text-md-on-surface/80">{$t('activity.fetchLatencyMs')}</span>
+            <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.fetchLatencyMs')}</span>
           </div>
           <span class="text-xs text-md-on-surface/60 font-semibold">
             {$t('activity.avgValue', {
@@ -1598,7 +1598,7 @@ let addressesExpanded = $state(false);
           </svg>
         </div>
 
-        <div class="text-label-sm text-md-on-surface/50 text-center border-t border-md-outline-variant/10 pt-1.5 mt-1 shrink-0">
+        <div class="text-xs text-md-on-surface/50 text-center border-t border-md-outline-variant/10 pt-1.5 mt-1 shrink-0">
           {$t('activity.latencyRange', {
             values: {
               min: latencyData.times.length > 0 ? Math.min(...latencyData.times) : 0,
@@ -1616,7 +1616,7 @@ let addressesExpanded = $state(false);
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <Icon name="schedule" class="w-4 h-4 text-md-primary" />
-            <span class="text-xs font-semibold text-md-on-surface/80">{$t('activity.heatmapTitle')}</span>
+            <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.heatmapTitle')}</span>
           </div>
           <span class="text-xs text-md-on-surface/50 font-mono">{$t('activity.heatmapSubtitle')}</span>
         </div>

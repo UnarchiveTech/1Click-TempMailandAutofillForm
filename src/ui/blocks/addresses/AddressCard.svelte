@@ -306,7 +306,7 @@ function toggleMenu(e: MouseEvent) {
         <button
           id="button-select-inbox-{account.id}"
           type="button"
-          class="min-w-0 flex-1 max-w-full text-start cursor-pointer bg-transparent border-0 p-0 overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30 font-bold text-sm leading-tight truncate {ink('primary')}"
+          class="min-w-0 flex-1 max-w-full text-start cursor-pointer bg-transparent border-0 p-0 overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30 font-medium text-sm leading-tight truncate {ink('primary')}"
           style="direction:ltr;unicode-bidi:isolate;"
           aria-label={$t('address.selectEmail')}
           title={account.address}

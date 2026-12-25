@@ -18,6 +18,7 @@ let {
    * 'change' = re-key / reset from a password vault (current + new)
    * 'switch' = replace biometrics/PIN protection with a password (new only)
    * 'rotate' = manual key rotation (current password / biometric prompt only)
+   * 'confirm' = re-enter the current password before removing or replacing it
    */
   mode = 'setup',
   /** Current vault protection mode - drives the 'rotate' form/verify UI. */
@@ -29,7 +30,7 @@ let {
   onVerify = async (_password: string) => 'wrong' as const,
 }: {
   isOpen?: boolean;
-  mode?: 'setup' | 'change' | 'switch' | 'rotate';
+  mode?: 'setup' | 'change' | 'switch' | 'rotate' | 'confirm';
   vaultMode?: 'standard' | 'password' | 'biometrics';
   preflight?: { migratable: number; undecryptable: number; checked: boolean } | null;
   onClose?: () => void;
@@ -51,6 +52,10 @@ let {
 let phase = $state<'form' | 'verify'>('form');
 // Rotation of a biometrics vault needs no typed password anywhere.
 let biometricRotate = $derived(mode === 'rotate' && vaultMode === 'biometrics');
+let needsCurrentPassword = $derived(
+  mode === 'change' || mode === 'confirm' || (mode === 'rotate' && vaultMode === 'password')
+);
+let needsNewPassword = $derived(mode !== 'rotate' && mode !== 'confirm');
 let password = $state('');
 let confirmPassword = $state('');
 let currentPassword = $state('');
@@ -117,13 +122,13 @@ async function handleSubmit() {
   }
 
   // ── Form phase ───────────────────────────────────────────────────────────
-  if (mode === 'change' || (mode === 'rotate' && vaultMode === 'password')) {
+  if (needsCurrentPassword) {
     if (!currentPassword) {
       error = $t('settings.masterPasswordCurrentRequired');
       return;
     }
   }
-  if (mode !== 'rotate') {
+  if (needsNewPassword) {
     if (!password || password.length < MIN_PROTECTION_PASSWORD_LENGTH) {
       error = $t('settings.masterPasswordTooShort');
       return;
@@ -133,11 +138,19 @@ async function handleSubmit() {
       return;
     }
   }
-  const payload =
-    mode === 'change' || (mode === 'rotate' && vaultMode === 'password')
-      ? { currentPassword, newPassword: password }
-      : { newPassword: password };
+  const payload = needsCurrentPassword
+    ? { currentPassword, newPassword: password }
+    : { newPassword: password };
   const ok = await onSave(payload);
+  if (mode === 'confirm') {
+    if (!ok) {
+      error = $t('preferences.masterPasswordWrongCurrent');
+      return;
+    }
+    currentPassword = '';
+    onClose();
+    return;
+  }
   if (mode === 'change' || mode === 'switch' || mode === 'rotate') {
     if (ok) {
       // Re-key applied with a rollback stash - now the fresh-lock proof.
@@ -188,6 +201,8 @@ async function handleSubmit() {
               ? biometricRotate
                 ? $t('settings.masterPasswordVerifyBiometricTitle')
                 : $t('settings.masterPasswordVerifyTitle')
+              : mode === 'confirm'
+                ? $t('settings.masterPasswordCurrentPlaceholder')
               : mode === 'setup'
                 ? $t('settings.setMasterPassword')
                 : mode === 'change'
@@ -209,6 +224,8 @@ async function handleSubmit() {
               ? biometricRotate
                 ? $t('settings.masterPasswordVerifyBiometricSubtitle')
                 : $t('settings.masterPasswordVerifySubtitle')
+              : mode === 'confirm'
+                ? $t('preferences.vaultProtectionDescription')
               : mode === 'setup'
                 ? $t('settings.masterPasswordSubtitle')
                 : mode === 'change'
@@ -260,7 +277,7 @@ async function handleSubmit() {
             </div>
           {/if}
 
-          {#if mode === 'change' || (mode === 'rotate' && vaultMode === 'password')}
+          {#if needsCurrentPassword}
             <div>
               <label for="input-current-master-password" class="block text-xs font-medium text-md-on-surface/80 mb-1">{$t('settings.masterPasswordCurrentPlaceholder')}</label>
               <InputField
@@ -274,7 +291,7 @@ async function handleSubmit() {
             </div>
           {/if}
 
-          {#if mode !== 'rotate'}
+          {#if needsNewPassword}
             <div>
               <label for="input-master-password" class="block text-xs font-medium text-md-on-surface/80 mb-1">{$t('settings.masterPasswordPlaceholder')}</label>
               <InputField
@@ -319,6 +336,8 @@ async function handleSubmit() {
               ? biometricRotate
                 ? $t('settings.masterPasswordVerifyBiometricButton')
                 : $t('settings.masterPasswordVerifyButton')
+              : mode === 'confirm'
+                ? $t('common.confirm')
               : mode === 'rotate'
                 ? $t('settings.masterPasswordRotateButton')
                 : $t('settings.masterPasswordSave')}

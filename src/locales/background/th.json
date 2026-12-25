@@ -274,7 +274,9 @@
     "siteControlsTitle": "การควบคุมความเป็นส่วนตัวของเว็บไซต์",
     "siteAutofill": "กรอกอัตโนมัติ",
     "siteOtpDetection": "ตรวจจับ OTP",
-    "siteFormScanning": "สแกนแบบฟอร์ม"
+    "siteFormScanning": "สแกนแบบฟอร์ม",
+    "siteControlsHide": "ซ่อนในหน้านี้",
+    "siteSaveFailed": "บันทึกการตั้งค่านี้ไม่ได้"
   },
   "savedLoginInfo": {
     "identity": "ข้อมูลประจำตัว",

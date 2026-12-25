@@ -274,7 +274,9 @@
     "siteControlsTitle": "Controles de privacidad del sitio",
     "siteAutofill": "Autocompletar",
     "siteOtpDetection": "Detección de OTP",
-    "siteFormScanning": "Análisis de formularios"
+    "siteFormScanning": "Análisis de formularios",
+    "siteControlsHide": "Ocultar en esta página",
+    "siteSaveFailed": "No se pudo guardar este ajuste."
   },
   "savedLoginInfo": {
     "identity": "Identidad",

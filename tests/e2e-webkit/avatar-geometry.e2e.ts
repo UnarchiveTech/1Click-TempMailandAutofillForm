@@ -315,6 +315,9 @@ globalThis.__mounted = true;`;
       const real = measure(shot, rects);
       const trimActive =
         state.supportsTrim && state.trim === 'trim-both' && state.transform === 'none';
+      // Playwright's WebKit supports text-box-trim. Losing it here means the
+      // component dropped the trim, which must not just widen the tolerance.
+      expect(trimActive, `leading trim inactive: ${mechanism}`).toBe(true);
       // Trim path is engine-exact on the platform font (strict ±0.5px both
       // axes); only the pinned Roboto's known −1px x-bias widens dx.
       const realTol = trimActive ? HALF_PX : 2.0;

@@ -116,6 +116,17 @@ test('rendered palette roles and representative interaction states', async ({
     JSON.stringify({ results, focused, hovered, dialogState, disabled }, null, 2)
   );
   expect(results).toHaveLength(36);
+  const lowContrast = results.flatMap(({ dark, level, seed, pairs: sample }) =>
+    sample
+      .filter((pair) => !(pair.ratio >= 4.5))
+      .map(
+        (pair) =>
+          `${dark ? 'dark' : 'light'}-${level} ${seed ?? 'default'} ${pair.fg}/${pair.bg} ${pair.ratio.toFixed(2)}`
+      )
+  );
+  expect(lowContrast).toEqual([]);
+  expect(dialogState.modal).toBe('true');
+  expect(dialogState.label ?? dialogState.labelledby).toBeTruthy();
   expect(focused.focused).toBe(true);
   expect(hovered.matches).toBe(true);
 });

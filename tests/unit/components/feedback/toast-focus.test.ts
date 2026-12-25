@@ -47,6 +47,9 @@ test('real toast focus protects Undo against stack eviction and releases protect
     expect(currentIds).toContain(id);
     undo?.blur();
     toastStore.info('Incoming after blur');
+    // Plain toasts make room first; newer Undo toasts may push it out.
+    expect(currentIds).toContain(id);
+    for (let i = 0; i < 3; i++) toastStore.success(`Deleted ${i}`, 8000, () => {});
     expect(currentIds).not.toContain(id);
     unsubscribe();
   } finally {

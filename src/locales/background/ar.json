@@ -274,7 +274,9 @@
     "siteControlsTitle": "عناصر التحكم في خصوصية الموقع",
     "siteAutofill": "التعبئة التلقائية",
     "siteOtpDetection": "اكتشاف رمز التحقق",
-    "siteFormScanning": "فحص النماذج"
+    "siteFormScanning": "فحص النماذج",
+    "siteControlsHide": "إخفاء في هذه الصفحة",
+    "siteSaveFailed": "تعذّر حفظ هذا الإعداد."
   },
   "savedLoginInfo": {
     "identity": "الهوية",

@@ -224,15 +224,15 @@ onDestroy(() => {
         {#if selectedSnoozeOption === 'custom'}
           <div class="mt-2 rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low p-2.5" role="group" aria-label={$t('inbox.snoozeCustom')}>
             <div class="grid grid-cols-3 gap-2">
-              <label class="min-w-0 text-sm text-md-on-surface-variant">
+              <label class="ui-label min-w-0 text-md-on-surface-variant">
                 <span class="block mb-1 truncate">{$t('inbox.snoozeUnitMin')}</span>
                 <input type="number" min="0" max="999" bind:value={snoozeCustomMin} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomMin')} />
               </label>
-              <label class="min-w-0 text-sm text-md-on-surface-variant">
+              <label class="ui-label min-w-0 text-md-on-surface-variant">
                 <span class="block mb-1 truncate">{$t('inbox.snoozeUnitHrs')}</span>
                 <input type="number" min="0" max="999" bind:value={snoozeCustomHrs} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomHrs')} />
               </label>
-              <label class="min-w-0 text-sm text-md-on-surface-variant">
+              <label class="ui-label min-w-0 text-md-on-surface-variant">
                 <span class="block mb-1 truncate">{$t('inbox.snoozeUnitDays')}</span>
                 <input type="number" min="0" max="365" bind:value={snoozeCustomDays} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomDays')} />
               </label>

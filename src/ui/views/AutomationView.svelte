@@ -2860,7 +2860,9 @@ function duplicateSiteRule(rule: SiteRuleRow) {
         </div>
       {/if}
     {/each}
-    <p class="text-xs text-md-on-surface-variant mt-1">{$t('automation.ruleShortcutsHint')}</p>
+    {#if (activeTabId === 'mailbox' ? mailboxRules : siteRules).length > 0}
+      <p class="text-xs text-md-on-surface-variant mt-1">{$t('automation.ruleShortcutsHint')}</p>
+    {/if}
   </div>
 
   <div
@@ -2877,7 +2879,6 @@ function duplicateSiteRule(rule: SiteRuleRow) {
           icon="threads"
           title={$t('automation.ruleEmpty')}
           description={$t('automation.mailboxRulesHint')}
-          compact
           fillParent
         />
       {:else}
@@ -3126,7 +3127,6 @@ function duplicateSiteRule(rule: SiteRuleRow) {
           icon="filter"
           title={$t('intelligence.rulesEmpty')}
           description={$t('intelligence.rulesHint')}
-          compact
           fillParent
         />
       {:else}

@@ -53,10 +53,9 @@ test.describe('Popup - basic mount', () => {
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(extensionUrl(extensionId, 'popup.html'));
     await page.waitForSelector('#app > *', { timeout: 10_000 });
-    const critical = errors.filter(
-      (e) => !e.includes('storage') && !e.includes('chrome') && !e.includes('browser')
-    );
-    expect(critical).toEqual([]);
+    // No substring allow-list: "storage"/"chrome"/"browser" matched almost any
+    // extension error. Add an exact message here only if one proves benign.
+    expect(errors).toEqual([]);
     await page.close();
   });
 });
@@ -454,6 +453,15 @@ test.describe('Onboarding flow', () => {
     // Main layout footer should appear
     const footer = page.locator('footer, nav, [role="navigation"]').first();
     await expect(footer).toBeAttached({ timeout: 8000 });
+    // The mocked provider's address was actually created and stored.
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const { addresses } = await chrome.storage.local.get('addresses');
+          return ((addresses ?? []) as Array<{ address: string }>).map((item) => item.address);
+        })
+      )
+      .toEqual(['mocked.user@guerrillamail.com']);
 
     await page.close();
   });

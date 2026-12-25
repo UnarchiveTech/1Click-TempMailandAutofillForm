@@ -49,6 +49,7 @@ import { isView, type View } from '@/features/types/view-types.js';
 import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
 import LabelEditDialog from '@/ui/blocks/dialogs/LabelEditDialog.svelte';
 import PostUnsubscribeDialog from '@/ui/blocks/dialogs/PostUnsubscribeDialog.svelte';
+import WebmcpCreateConfirm from '@/ui/blocks/dialogs/WebmcpCreateConfirm.svelte';
 import ClipboardCountdown from '@/ui/blocks/feedback/ClipboardCountdown.svelte';
 import OfflineBanner from '@/ui/blocks/feedback/OfflineBanner.svelte';
 import ToastContainer from '@/ui/blocks/feedback/ToastContainer.svelte';
@@ -2518,6 +2519,7 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
   {/if}
 
   <ConfirmDialog {confirmDialog} onClose={closeConfirm} />
+  <WebmcpCreateConfirm />
   <!-- Tag dialog for non-split EmailDetail (full mainview) -->
   {#if addressViewTagDialogOpen && !(layoutSplit || layoutVerticalSplit)}
     {#if tagDialog.component}
@@ -2659,6 +2661,8 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
               if (!restored) showToast($t('toasts.undoSuperseded'), 'warning');
             }).finally(() => {
               void loadAddresses();
+              void loadSettings().catch(() => {});
+              void loadLoginInfo().catch(() => {});
             });
           }
         : null;

@@ -73,6 +73,8 @@ const EMAIL_BODY_CSS = `
   display: block;
   min-width: 0;
   max-width: 100%;
+  /* Sender CSS (negative margins) must not paint over the reader around it. */
+  contain: paint;
   line-height: 1.55;
   word-break: break-word;
   overflow-wrap: anywhere;
