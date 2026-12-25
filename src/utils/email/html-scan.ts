@@ -245,9 +245,11 @@ export function stripTagBlocks(html: string, names: readonly string[], replaceme
   let out = '';
   let cursor = 0;
   let lt = html.indexOf('<', cursor);
+  let gt = -1;
   while (lt !== -1) {
     const name = TAG_NAME_RE.exec(html.slice(lt, lt + 32))?.[1]?.toLowerCase();
-    const gt = html.indexOf('>', lt + 1);
+    // Reuse the previous `>` while it is still ahead: a run of `<` shares one.
+    if (gt <= lt) gt = html.indexOf('>', lt + 1);
     if (gt === -1) break; // no tag can close from here on: the rest is text
     const closeRe = name && wanted.has(name) ? closeRes.get(name) : undefined;
     if (closeRe) {
@@ -259,6 +261,9 @@ export function stripTagBlocks(html: string, names: readonly string[], replaceme
         lt = html.indexOf('<', cursor);
         continue;
       }
+      // No close tag ahead of here means none ahead of any later opener either;
+      // searching again per opener is quadratic.
+      closeRes.delete(name as string);
     }
     // Not a block (or unterminated): emit this `<` and keep scanning.
     out += html.slice(cursor, lt + 1);

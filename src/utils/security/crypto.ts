@@ -160,20 +160,17 @@ export async function getOrCreateMasterKey(): Promise<CryptoKey> {
  * password/biometrics keep the raw key only in session while unlocked.
  */
 async function getVaultSecurityMode(): Promise<'standard' | 'password' | 'biometrics'> {
-  try {
-    const res = (await browser.storage.local.get(VAULT_CONFIG_KEY)) as {
-      [VAULT_CONFIG_KEY]?: { mode?: string };
-    };
-    const mode = res[VAULT_CONFIG_KEY]?.mode;
-    if (mode === 'password' || mode === 'biometrics') return mode;
-    return 'standard';
-  } catch {
-    /* ignore */
-    return 'standard';
-  }
+  // A failed read must propagate: treating it as 'standard' would fail open and
+  // could mint a replacement key for a protected vault.
+  const res = (await browser.storage.local.get(VAULT_CONFIG_KEY)) as {
+    [VAULT_CONFIG_KEY]?: { mode?: string };
+  };
+  const mode = res[VAULT_CONFIG_KEY]?.mode;
+  if (mode === 'password' || mode === 'biometrics') return mode;
+  return 'standard';
 }
 
-async function _getOrCreateMasterKeyImpl(): Promise<CryptoKey> {
+async function _getOrCreateMasterKeyImpl(holdsCreationLock = false): Promise<CryptoKey> {
   try {
     const vaultMode = await getVaultSecurityMode();
     const isProtectedVault = vaultMode === 'password' || vaultMode === 'biometrics';
@@ -229,6 +226,12 @@ async function _getOrCreateMasterKeyImpl(): Promise<CryptoKey> {
     // Protected vault with no key in session/local → locked. Do not mint a new key.
     if (isProtectedVault) {
       throw new VaultLockedError('Vault is locked. Unlock before encrypting or decrypting.');
+    }
+
+    // First run: popup, side panel and worker can all get here at once. Only one
+    // may mint the key; the others re-read it under the lock.
+    if (!holdsCreationLock) {
+      return await withLock('master_key_create_lock', () => _getOrCreateMasterKeyImpl(true));
     }
 
     // Standard mode: generate new key with initial metadata
@@ -321,6 +324,48 @@ function isDemoPlaceholderToken(record: Record<string, unknown>, value: string):
     /^demo-token-[1-9]\d*$/.test(value)
   );
 }
+
+/**
+ * Every storage key that holds master-key ciphertext. Re-key, rotation,
+ * rollback and preflight all read exactly this list; add new stores here AND to
+ * `reencryptCiphertextStores` / `inspectCiphertextStores`.
+ */
+export const CIPHERTEXT_STORE_KEYS = [
+  'loginInfo',
+  'identities',
+  'addresses',
+  'archivedAddressOverflow',
+  'pendingImportUndo',
+  'passwordSettings',
+  'aiApiKey',
+  'virusTotalApiKey',
+  'webdavConfig',
+  'accountWorkspace_v1',
+  'addressTagRules',
+  'realModeSnapshot_v1',
+  'realModeUserDataSnapshot_v1',
+] as const;
+
+/** Read every master-key ciphertext store. */
+export async function readCiphertextStores(): Promise<Record<string, unknown>> {
+  return (await readAutomationStorage([...CIPHERTEXT_STORE_KEYS])) as Record<string, unknown>;
+}
+
+/**
+ * Hold every lock that ciphertext writers take, so a key change can read,
+ * migrate and commit the stores without losing a concurrent write. The order
+ * matches existing nesting (address → login_info in signup-attempts).
+ */
+export async function withCiphertextStoreLocks<T>(task: () => Promise<T>): Promise<T> {
+  return withAddressLock(() =>
+    withLock('login_info_lock', () =>
+      withLock('identities_lock', () => withLock('vault_rekey_lock', task))
+    )
+  );
+}
+
+/** Address lists that are copies of `addresses`, keyed by their containing store. */
+const ADDRESS_COPY_KEYS = ['addresses', 'archivedAddressOverflow'] as const;
 
 /**
  * Re-encrypt every master-key ciphertext store (login passwords, identity
@@ -476,6 +521,35 @@ export async function reencryptCiphertextStores(
     }
     out.accountWorkspace_v1 = workspace;
   }
+  // Evicted inboxes and the import-undo copy hold address records too. A value
+  // there that no longer decrypts was already unreadable (left behind by an
+  // earlier key change), so it stays as-is and never blocks this one.
+  const swapAddressCopy = async (list: unknown[]) => {
+    const result = await reencryptCiphertextStores({ addresses: list }, sourceKey, targetKey);
+    swapped += result.swapped;
+    return result.data.addresses;
+  };
+  if (Array.isArray(out.archivedAddressOverflow)) {
+    out.archivedAddressOverflow = await swapAddressCopy(out.archivedAddressOverflow);
+  }
+  if (out.pendingImportUndo && typeof out.pendingImportUndo === 'object') {
+    const undo = { ...(out.pendingImportUndo as Record<string, unknown>) };
+    for (const k of ADDRESS_COPY_KEYS) {
+      const list = undo[k];
+      if (Array.isArray(list)) undo[k] = await swapAddressCopy(list);
+    }
+    // Logins, identities and settings the import overwrote, kept for Undo.
+    if (undo.storageBefore && typeof undo.storageBefore === 'object') {
+      const result = await reencryptCiphertextStores(
+        undo.storageBefore as Record<string, unknown>,
+        sourceKey,
+        targetKey
+      );
+      swapped += result.swapped;
+      undo.storageBefore = result.data;
+    }
+    out.pendingImportUndo = undo;
+  }
   for (const [snapshotKey, fields] of [
     ['realModeSnapshot_v1', ['addresses']],
     ['realModeUserDataSnapshot_v1', ['identities', 'loginInfo']],
@@ -601,6 +675,18 @@ export async function inspectCiphertextStores(
       if (typeof value === 'string') await inspect(value, '_enc_:');
     }
   }
+  // Same leniency as the migration: unreadable copies are counted nowhere.
+  const undo = data.pendingImportUndo as Record<string, unknown> | undefined;
+  if (undo?.storageBefore && typeof undo.storageBefore === 'object') {
+    migratable += (
+      await inspectCiphertextStores(undo.storageBefore as Record<string, unknown>, key)
+    ).migratable;
+  }
+  for (const list of [data.archivedAddressOverflow, ...ADDRESS_COPY_KEYS.map((k) => undo?.[k])]) {
+    if (Array.isArray(list)) {
+      migratable += (await inspectCiphertextStores({ addresses: list }, key)).migratable;
+    }
+  }
   for (const [snapshotKey, fields] of [
     ['realModeSnapshot_v1', ['addresses']],
     ['realModeUserDataSnapshot_v1', ['identities', 'loginInfo']],
@@ -647,7 +733,7 @@ export async function shouldRotateKey(): Promise<boolean> {
  * itself, which the extension does not retain after unlock.
  */
 export async function rotateEncryptionKey(): Promise<void> {
-  await withAddressLock(() => withLock('vault_rekey_lock', rotateEncryptionKeyUnlocked));
+  await withCiphertextStoreLocks(rotateEncryptionKeyUnlocked);
 }
 
 async function rotateEncryptionKeyUnlocked(): Promise<void> {
@@ -669,19 +755,7 @@ async function rotateEncryptionKeyUnlocked(): Promise<void> {
     //    that can't be decrypted with the old key ABORTS the rotation so we
     //    never persist a mix of old-key and new-key ciphertext. ─────────────
     const oldKey = await getOrCreateMasterKey();
-    const stores = (await readAutomationStorage([
-      'passwordSettings',
-      'addresses',
-      'loginInfo',
-      'identities',
-      'aiApiKey',
-      'virusTotalApiKey',
-      'webdavConfig',
-      'accountWorkspace_v1',
-      'addressTagRules',
-      'realModeSnapshot_v1',
-      'realModeUserDataSnapshot_v1',
-    ])) as Record<string, unknown>;
+    const stores = await readCiphertextStores();
     const result = await reencryptCiphertextStores(stores, oldKey, newKey);
     if (result.leftUntouched > 0) {
       throw new KeyRotationError({

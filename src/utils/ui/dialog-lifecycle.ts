@@ -13,6 +13,10 @@ export interface DialogLifecycle {
   cleanup(): void;
 }
 
+// Shared by every open dialog, so closing them in any order restores the page.
+let scrollLocks = 0;
+let overflowBeforeLock = '';
+
 /**
  * Begin the common lifecycle shared by portaled dialogs and bottom sheets.
  * Call `attach` after the next tick when the dialog element exists, and return
@@ -21,13 +25,13 @@ export interface DialogLifecycle {
 export function beginDialogLifecycle(options: DialogLifecycleOptions = {}): DialogLifecycle {
   const previousActiveElement =
     document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const previousOverflow = document.body.style.overflow;
   const lockBodyScroll = options.lockBodyScroll !== false;
   let cleanupFocusTrap: (() => void) | null = null;
   let cleanupDensity: (() => void) | null = null;
   let cleanedUp = false;
 
   if (lockBodyScroll) {
+    if (scrollLocks++ === 0) overflowBeforeLock = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
   }
 
@@ -48,8 +52,8 @@ export function beginDialogLifecycle(options: DialogLifecycleOptions = {}): Dial
       cleanupFocusTrap = null;
       cleanupDensity?.();
       cleanupDensity = null;
-      if (lockBodyScroll) {
-        document.body.style.overflow = previousOverflow;
+      if (lockBodyScroll && --scrollLocks === 0) {
+        document.body.style.overflow = overflowBeforeLock;
       }
       if (previousActiveElement && document.contains(previousActiveElement)) {
         previousActiveElement.focus();

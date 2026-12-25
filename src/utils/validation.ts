@@ -5,7 +5,7 @@
 
 import { CONSTANTS } from './constants.js';
 import { ValidationError } from './errors.js';
-import { PUBLIC_SUFFIXES } from './security/root-domain.js';
+import { getRootDomain, isPublicSuffixName } from './security/root-domain.js';
 
 /**
  * Sanitize HTML content to prevent XSS attacks
@@ -87,26 +87,7 @@ export function normalizeDomain(d: string): string {
  * act as the parent side of a subdomain credential match.
  */
 export function isPublicSuffix(domain: string): boolean {
-  return PUBLIC_SUFFIXES.has((domain || '').trim().toLowerCase());
-}
-
-function registrableSiteDomain(domain: string): string {
-  const labels = domain.split('.').filter(Boolean);
-  if (labels.length < 2) return domain;
-
-  // Find the longest known public suffix and include its directly preceding
-  // label. This groups sibling subdomains of one registrable site while
-  // keeping separate tenants under shared hosts (for example, github.io).
-  for (let index = 0; index < labels.length; index += 1) {
-    const suffix = labels.slice(index).join('.');
-    if (PUBLIC_SUFFIXES.has(suffix)) {
-      return index === 0 ? domain : labels.slice(index - 1).join('.');
-    }
-  }
-
-  // Keep a conservative fallback for common single-label TLDs absent from
-  // the curated suffix set.
-  return labels.slice(-2).join('.');
+  return isPublicSuffixName((domain || '').trim().toLowerCase());
 }
 
 /**
@@ -129,7 +110,9 @@ export function domainsShareRegistrableSite(left: string, right: string): boolea
   const leftDomain = normalizeDomain(left);
   const rightDomain = normalizeDomain(right);
   if (!leftDomain || !rightDomain) return false;
-  return registrableSiteDomain(leftDomain) === registrableSiteDomain(rightDomain);
+  // getRootDomain groups sibling subdomains, keeps shared-host tenants apart
+  // and never collapses IP literals.
+  return getRootDomain(leftDomain) === getRootDomain(rightDomain);
 }
 
 /** True when a host is exactly a configured domain or lies below that parent. */
@@ -257,9 +240,9 @@ export function validatePhoneNumber(phone: string): void {
   }
   // Remove common formatting characters
   const cleaned = phone.replace(/[\s\-()]/g, '');
-  // Check if it's a valid phone number (10-15 digits)
-  if (!/^\d{10,15}$/.test(cleaned)) {
-    throw new ValidationError('Phone number must be 10-15 digits', { field: 'phone' });
+  // 7-15 digits (E.164 tops out at 15), optionally with a leading "+"
+  if (!/^\+?\d{7,15}$/.test(cleaned)) {
+    throw new ValidationError('Phone number must be 7-15 digits', { field: 'phone' });
   }
 }
 
@@ -296,7 +279,8 @@ export function validateTextInput(
       { field: fieldName, max: maxLength }
     );
   }
-  return sanitizeHTML(cleaned);
+  // Stored and autofilled as typed: escaping belongs at the HTML sink.
+  return cleaned;
 }
 
 /**

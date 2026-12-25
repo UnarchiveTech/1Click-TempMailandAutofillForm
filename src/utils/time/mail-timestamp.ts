@@ -96,15 +96,18 @@ const detailDate = new Intl.DateTimeFormat('en-GB', {
   month: '2-digit',
   year: 'numeric',
 });
-const detailTime = new Intl.DateTimeFormat('en-US', {
+const detailClock: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
-  hour12: true,
-});
+};
+const detailTimes: Record<MailTimeFormat, Intl.DateTimeFormat> = {
+  '12': new Intl.DateTimeFormat('en-US', { ...detailClock, hourCycle: 'h12' }),
+  '24': new Intl.DateTimeFormat('en-US', { ...detailClock, hourCycle: 'h23' }),
+};
 
-export function detailedMailTime(timestamp: number): string {
-  return `${detailDate.format(timestamp)}, ${detailTime.format(timestamp)}`;
+export function detailedMailTime(timestamp: number, format: MailTimeFormat): string {
+  return `${detailDate.format(timestamp)}, ${detailTimes[normalizeMailTimeFormat(format)].format(timestamp)}`;
 }
 
 export function mailboxTimestamp(
@@ -132,6 +135,14 @@ export function mailboxTimestamp(
   }).format(date);
   if (days === 0) return time;
   if (days === 1) return `${labels.yesterday}, ${time}`;
+  // A weekday and day number only identify a date within the last week.
+  if (days < 0 || days >= 7) {
+    return new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+      year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+    }).format(date);
+  }
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(date);
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric' }).format(date);
   return `${weekday}${/[a-z]$/i.test(weekday) ? '.' : ''} ${day}`;

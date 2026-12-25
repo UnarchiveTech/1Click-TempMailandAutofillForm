@@ -15,18 +15,14 @@ export const MAX_SEARCH_HISTORY_LIMIT = 20;
 
 type HistoryMap = Record<string, string[]>;
 
+/** Read errors propagate, so a writer never saves `{}` over the whole history. */
 async function readMap(): Promise<HistoryMap> {
-  try {
-    const res = (await browser.storage.local.get([HISTORY_KEY])) as {
-      [HISTORY_KEY]?: HistoryMap;
-    };
-    const raw = res[HISTORY_KEY];
-    if (!raw || typeof raw !== 'object') return {};
-    return raw;
-  } catch {
-    /* ignore */
-    return {};
-  }
+  const res = (await browser.storage.local.get([HISTORY_KEY])) as {
+    [HISTORY_KEY]?: HistoryMap;
+  };
+  const raw = res[HISTORY_KEY];
+  if (!raw || typeof raw !== 'object') return {};
+  return raw;
 }
 
 export async function getSearchHistoryLimit(): Promise<number> {
@@ -63,7 +59,7 @@ export async function setSearchHistoryLimit(limit: number): Promise<number> {
 
 export async function getSearchHistory(scope: string): Promise<string[]> {
   const limit = await getSearchHistoryLimit();
-  const map = await readMap();
+  const map = await readMap().catch((): HistoryMap => ({}));
   return (map[scope] || []).slice(0, limit);
 }
 
@@ -72,7 +68,8 @@ export async function pushSearchHistory(scope: string, query: string): Promise<s
   if (!q) return getSearchHistory(scope);
   return withLock(LOCKS.SEARCH_HISTORY, async () => {
     const limit = await getSearchHistoryLimit();
-    const map = await readMap();
+    const map = await readMap().catch(() => null);
+    if (!map) return [q]; // unreadable: keep what is stored
     const prev = map[scope] || [];
     const next = [q, ...prev.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, limit);
     map[scope] = next;

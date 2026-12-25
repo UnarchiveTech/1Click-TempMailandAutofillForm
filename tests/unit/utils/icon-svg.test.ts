@@ -21,5 +21,28 @@ test('SVG paint and size options cannot create attributes, elements or remote pa
   for (const size of [NaN, Infinity, -1, 0, 513])
     expect(getIconSvg('mail', { size })).toContain('width="16"');
   for (const color of ['currentColor', '#ffffff', 'var(--md-primary)', 'rgb(12, 34, 56)', 'white'])
-    expect(getIconSvg('mail', { color, size: 24 })).toContain(`fill="${color}"`);
+    expect(getIconSvg('mail', { color, size: 24 })).toContain(`stroke="${color}"`);
+});
+
+test('every icon declares fill exactly once, so stroke icons stay outlines', () => {
+  const names = [
+    'logoMark',
+    'plus',
+    'user',
+    'lock',
+    'phone',
+    'globe',
+    'edit',
+    'mail',
+    'mailSolid',
+    'autofillForm',
+    'chevronDown',
+    'x',
+    'check',
+  ] as const;
+  for (const name of names) {
+    const tag = getIconSvg(name).match(/^<svg[^>]*>/)?.[0] ?? '';
+    expect([name, tag.match(/\sfill=/g)?.length]).toEqual([name, 1]);
+    expect([name, tag.includes('fill="none"')]).toEqual([name, tag.includes('stroke=')]);
+  }
 });

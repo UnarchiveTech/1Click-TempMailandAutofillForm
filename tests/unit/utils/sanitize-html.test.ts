@@ -55,7 +55,7 @@ describe('sanitizeHtml', () => {
 
   describe('with DOMPurify loaded', () => {
     test('preloads DOMPurify successfully', async () => {
-      await initSanitize();
+      expect(await initSanitize()).toBe(true);
     });
 
     test('reuses repeated CSS only within one message and reparses for a new theme', () => {
@@ -565,11 +565,87 @@ describe('html-rendering toggles cannot reach a remote frame or a submittable fo
 
   test('the extension-page CSP still blocks remote frame/object loads', () => {
     const config = readFileSync(join(PROJECT_ROOT, 'wxt.config.ts'), 'utf8');
-    expect(config).toContain('content_security_policy');
-    // frame-src (→ default-src) keeps <iframe src="https://…"> unloadable…
-    expect(config).toContain("default-src 'self'");
+    const csp = /extension_pages:\s*"([^"]+)"/.exec(config)?.[1] ?? '';
+    const directives = new Map(
+      csp
+        .split(';')
+        .map((part) => part.trim().split(/\s+/))
+        .map(([name, ...values]) => [name, values.join(' ')])
+    );
+    // No frame-src, so default-src keeps <iframe src="https://…"> unloadable…
+    expect(directives.has('frame-src')).toBe(false);
+    expect(directives.get('default-src')).toBe("'self'");
     // …and object-src covers <embed>/<object>, which no frame-src can reach.
-    expect(config).toContain("object-src 'none'");
-    expect(config).toContain("script-src 'self'");
+    expect(directives.get('object-src')).toBe("'none'");
+    expect(directives.get('script-src')).toBe("'self' 'wasm-unsafe-eval'");
   });
+
+  test.each([
+    '<a href="javascript:alert(1)">x</a>',
+    '<a href="java&#09;script:alert(1)">x</a>',
+    '<a href="data:text/html,<script>alert(1)</script>">x</a>',
+    '<a href="httpevil:alert(1)">x</a>',
+    '<img src="x" onerror="alert(1)">',
+    '<svg onload="alert(1)"><path d="M0 0" onclick="alert(1)"/></svg>',
+    '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)></style></mglyph></table></mtext></math>',
+    '<svg></p><style><a id="</style><img src=x onerror=alert(1)>">',
+  ])('neutralizes hostile payload %s', async (payload) => {
+    await initSanitize();
+    const sanitized = sanitizeHtml(payload, { allowImages: true });
+    expect(sanitized).not.toMatch(/<[^>]*\son[a-z]+\s*=/i);
+    expect(sanitized).not.toMatch(/<[^>]*(?:javascript:|data:text|httpevil:)/i);
+  });
+});
+
+describe('audit regressions', () => {
+  test.each([
+    'background-image: var(--a, url(https://t.example/p.gif))',
+    'background-image: var(--a, var(--b, u\\72 l("https://t.example/p.gif")))',
+    'background: env(x, image-set("https://t.example/p.gif" 1x))',
+    'list-style-image: var(--a, -webkit-image-set("https://t.example/p.gif" 1x))',
+  ])('blocks a resource hidden in a fallback: %s', async (style) => {
+    await initSanitize();
+    const inline = sanitizeHtml(`<div style='${style}'>x</div>`);
+    expect(inline).not.toContain('t.example');
+    expect(sanitizeStyleBlockCss(`.a { ${style}; }`)).toBe('');
+  });
+
+  test('keeps harmless var() fallbacks', async () => {
+    await initSanitize();
+    expect(sanitizeHtml('<p style="color: var(--brand, #333)">x</p>')).toContain('var(--brand');
+  });
+
+  test('escaped text is not turned into markup', async () => {
+    await initSanitize();
+    const sanitized = sanitizeHtml(
+      '<p>List&lt;String&gt; &lt;https://site.example/verify?t=1&gt;</p>'
+    );
+    expect(sanitized).toContain('List&lt;String&gt;');
+    expect(sanitized).toContain('&lt;https://site.example/verify?t=1&gt;');
+  });
+
+  test('tracker heuristic compares exact property names and drops srcset', async () => {
+    await initSanitize();
+    const kept = sanitizeHtml(
+      '<img src="https://c.example/a.png" style="border-width:0; line-height:0; min-width:0">',
+      { allowImages: true }
+    );
+    expect(kept).not.toContain('data-blocked-tracker');
+    const tracker = sanitizeHtml(
+      '<img src="https://c.example/t" srcset="https://c.example/t2 2x" style="visibility:hidden">',
+      { allowImages: true }
+    );
+    expect(tracker).toContain('data-blocked-tracker');
+    expect(tracker).not.toContain('c.example');
+  });
+
+  test.each(['<style>', '<script>', '<a', '<br', '<!--', '&lt;div ', '<'])(
+    'hostile run of %s is processed in linear time',
+    async (unit) => {
+      await initSanitize();
+      const started = performance.now();
+      sanitizeHtml(unit.repeat(Math.ceil(200_000 / unit.length)), { allowStyleBlocks: true });
+      expect(performance.now() - started).toBeLessThan(8000);
+    }
+  );
 });

@@ -56,16 +56,20 @@ export function createHoldController(overrides: HoldTimingOverrides = {}): HoldC
   const holdMs = overrides.holdMs ?? GESTURE.holdMs;
   const suppressClickMs = overrides.suppressClickMs ?? GESTURE.suppressClickMs;
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Keys whose hold fired while the pointer is still down. */
+  const fired = new Set<string>();
   let suppressClickUntil = 0;
 
   return {
     start(key, onHold) {
       const pending = timers.get(key);
       if (pending !== undefined) clearTimeout(pending);
+      fired.delete(key);
       timers.set(
         key,
         setTimeout(() => {
           timers.delete(key);
+          fired.add(key);
           onHold();
           // A completed hold is always followed by the synthetic click that
           // raised the pointer; ignore it so it cannot toggle the row off.
@@ -74,6 +78,9 @@ export function createHoldController(overrides: HoldTimingOverrides = {}): HoldC
       );
     },
     cancel(key) {
+      // Release after a completed hold: the click arrives now, however long
+      // the pointer stayed down, so restart the window.
+      if (fired.delete(key)) suppressClickUntil = Date.now() + suppressClickMs;
       const pending = timers.get(key);
       if (pending !== undefined) {
         clearTimeout(pending);
@@ -83,6 +90,7 @@ export function createHoldController(overrides: HoldTimingOverrides = {}): HoldC
     cancelAll() {
       for (const pending of timers.values()) clearTimeout(pending);
       timers.clear();
+      fired.clear();
     },
     armSuppression() {
       suppressClickUntil = Date.now() + suppressClickMs;

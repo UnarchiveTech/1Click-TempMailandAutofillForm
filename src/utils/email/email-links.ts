@@ -18,6 +18,7 @@ import { decodeHtmlEntities } from './decode-html-entities.js';
 import {
   findTagEnd,
   parseAnchors,
+  stripAllTags,
   stripAnchors,
   stripHtmlComments,
   stripTagBlocks,
@@ -92,12 +93,30 @@ function stripLinkMetadata(html: string): string {
   return result + body.slice(cursor);
 }
 
-/** Normalize a candidate URL - null when it isn't a usable http(s) link. */
-function normalizeUrl(raw: string): string | null {
-  // Strip trailing punctuation/quote characters that aren't part of the URL.
-  // Includes closing brackets when a URL appears inside [brackets] or {braces},
-  // and common trailing quotation marks from HTML-encoded email bodies.
-  const trimmed = raw.trim().replace(/[),.;:!?\]}'"»›\u201D\u2019]+$/, '');
+const TRAILING_PUNCTUATION = ',.;:!?\'"»›\u201D\u2019';
+const BRACKETS: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+/** Strip punctuation around a URL found in prose, keeping brackets that are
+ * balanced inside it (`/wiki/Foo_(bar)`). Linear in the URL length. */
+function trimTrailingPunctuation(value: string): string {
+  const counts: Record<string, number> = {};
+  for (const char of value) counts[char] = (counts[char] ?? 0) + 1;
+  let end = value.length;
+  while (end > 0) {
+    const char = value[end - 1];
+    const opener = BRACKETS[char];
+    if (opener ? counts[char] <= (counts[opener] ?? 0) : !TRAILING_PUNCTUATION.includes(char))
+      break;
+    counts[char]--;
+    end--;
+  }
+  return value.slice(0, end);
+}
+
+/** Normalize a candidate URL - null when it isn't a usable http(s) link.
+ * `authored` URLs come from an attribute and are already exactly delimited. */
+function normalizeUrl(raw: string, authored = false): string | null {
+  const trimmed = authored ? raw.trim() : trimTrailingPunctuation(raw.trim());
   if (!trimmed) return null;
   try {
     const u = new URL(trimmed);
@@ -133,11 +152,11 @@ export function extractEmailLinks(input: {
   const seen = new Set<string>();
   const out: EmailLink[] = [];
 
-  const push = (raw: string, label?: string) => {
+  const push = (raw: string, label?: string, authored = false) => {
     // The source strings are HTML (anchor attributes / rendered text), so the
     // matched URL is entity-encoded (e.g. `&amp;` for `&`). Decode ONCE so the
     // copied URL and dedupe key are the real URL, not the encoded spelling.
-    const url = normalizeUrl(decodeHtmlEntities(raw));
+    const url = normalizeUrl(decodeHtmlEntities(raw), authored);
     if (!url || seen.has(url)) return;
     seen.add(url);
     out.push({
@@ -155,11 +174,9 @@ export function extractEmailLinks(input: {
   const anchorLabelByHref = new Map<string, string>();
   for (const anchor of anchors) {
     if (!anchor.hasHref) continue;
-    const label = decodeHtmlEntities(
-      anchor.innerHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
-    ).trim();
+    const label = decodeHtmlEntities(stripAllTags(anchor.innerHtml).replace(/\s+/g, ' ')).trim();
     if (label) anchorLabelByHref.set(anchor.href.trim(), label);
-    push(anchor.href, label);
+    push(anchor.href, label, true);
   }
   // Drop the anchor spans so their hrefs are not double-counted as bare URLs.
   const htmlWithoutAnchors = stripAnchors(html, anchors);
@@ -212,7 +229,8 @@ export function splitEmailLinks(message: {
         const value = decodeHtmlEntities(match[2] ?? match[3] ?? match[4] ?? '');
         const sources = match[1].toLowerCase() === 'srcset' ? value.match(URL_RE) || [] : [value];
         for (const source of sources) {
-          const url = normalizeUrl(source);
+          // A srcset entry is matched with its separating comma.
+          const url = normalizeUrl(source, match[1].toLowerCase() !== 'srcset');
           if (url) embedded.add(url);
         }
       }

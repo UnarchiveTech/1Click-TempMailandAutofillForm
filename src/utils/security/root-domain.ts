@@ -29,6 +29,29 @@ export const PUBLIC_SUFFIXES: ReadonlySet<string> = new Set([
   'streamlit.app',
   'huggingface.co',
   'codepen.io',
+  'blogspot.com',
+  'wordpress.com',
+  'myshopify.com',
+  'fly.dev',
+  'deno.dev',
+  'r2.dev',
+  'run.app',
+  'ngrok.io',
+  'ngrok-free.app',
+  'trycloudflare.com',
+  'amplifyapp.com',
+  'elasticbeanstalk.com',
+  'cloudapp.azure.com',
+  'web.core.windows.net',
+  'replit.app',
+  'replit.dev',
+  'lovable.app',
+  'app.github.dev',
+  // Country suffixes the `isPublicSuffix` shape rule below does not cover
+  'in.th',
+  'ed.jp',
+  'gr.jp',
+  'lg.jp',
   // Common multi-label public suffixes (country/community TLDs)
   'co.uk',
   'org.uk',
@@ -93,11 +116,23 @@ export const PUBLIC_SUFFIXES: ReadonlySet<string> = new Set([
   'ai',
 ]);
 
+/**
+ * `com.vn`, `co.th`, `gob.mx` …: a registry label under a country code. The
+ * list above cannot be complete, so this shape counts as a suffix too. Erring
+ * that way only separates hosts; it never merges unrelated ones.
+ */
+const COUNTRY_SUFFIX_SHAPE = /^(?:com|co|net|org|gov|gob|edu|ac|mil|or|ne|go|sch|nic)\.[a-z]{2}$/;
+
+/** True when `name` (lower case, no dots at the ends) is a public suffix. */
+export function isPublicSuffixName(name: string): boolean {
+  return PUBLIC_SUFFIXES.has(name) || COUNTRY_SUFFIX_SHAPE.test(name);
+}
+
 function publicSuffixLength(parts: string[]): number {
   // Prefer the longest known suffix: `foo.s3.amazonaws.com` is scoped to the
   // bucket, not merely `amazonaws.com`.
   for (let length = parts.length; length >= 1; length -= 1) {
-    if (PUBLIC_SUFFIXES.has(parts.slice(-length).join('.'))) return length;
+    if (isPublicSuffixName(parts.slice(-length).join('.'))) return length;
   }
   return 1;
 }

@@ -3,7 +3,7 @@ import type { Email } from '@/utils/types.js';
 import { cleanEmailDisplayText } from './message-display-text.js';
 import { decodeMimeHeader, readMimeHeader } from './mime-text.js';
 import { isPersonalEmailDomain } from './personal-email-domains.js';
-import { senderAddress } from './sender-address.js';
+import { senderAddress, senderDisplayName } from './sender-address.js';
 import { emailWebsiteName } from './website-name.js';
 
 /** Original subject text, without UI-only brand prefixes or encoded MIME words. */
@@ -40,7 +40,7 @@ export function emailListSubject(mail: Email): string {
     const personal = isPersonalEmailDomain(domain);
     // A consumer mailbox identifies its sender, not the company hosting mail.
     // Some providers embed the display name in From instead of from_name.
-    const headerName = mail.from?.match(/^\s*(.*?)\s*<[^<>]+>\s*$/)?.[1] || '';
+    const headerName = senderDisplayName(mail.from);
     const senderName = cleanEmailDisplayText(decodeMimeHeader(mail.from_name || headerName))
       .replace(/^"(.*)"$/s, '$1')
       .trim();

@@ -206,6 +206,7 @@ export type StorageKey =
   | 'selectedIdentityId'
   | 'passwordSettings'
   | 'pendingImportUndo'
+  | 'htmlEntityNamesDecoded_v1'
   | 'nameSettings'
   | 'notificationSettings'
   | 'themeMode'
@@ -298,6 +299,8 @@ export type StorageKey =
   | 'webmcpAccessList'
   | 'webmcpSiteDecisions'
   | 'webmcpInboxScopes'
+  | 'webmcpCreateRequest'
+  | 'webmcpCreateApproval'
   | `webmcpOnce_${string}`
   | 'siteFieldMaps_v1'
   | 'siteRules'
@@ -538,6 +541,14 @@ export async function prepareAddresses(addresses: Address[]): Promise<Address[]>
     delete item.__encryptedToken;
     delete item.__encryptedSidToken;
     encryptedAddresses.push(item);
+  }
+  // Records that fail validation are invisible to every reader, so callers
+  // cannot mean to delete them: carry them over instead of erasing them.
+  const stored = (await browser.storage.local.get(['addresses'])).addresses;
+  for (const record of Array.isArray(stored) ? stored : []) {
+    if (isRecord(record) && !isPersistedAddress(record) && !seenIds.has(record.id as string)) {
+      encryptedAddresses.push(record as unknown as Address);
+    }
   }
   return encryptedAddresses;
 }
@@ -1177,11 +1188,48 @@ async function setLogicalEmailMapsUnlocked(
   // Successful cleanup still removes the unused physical keys.
   const emptyKeys: string[] = [];
 
+  // Ids whose addresses differ only by case are read as ONE merged bag, so it
+  // must be split again here: writing it to every id doubles unread counts.
+  const idsByAddress = new Map<string, string[]>();
+  for (const [id, address] of Object.entries(index)) {
+    const lower = address.toLowerCase();
+    idsByAddress.set(lower, [...(idsByAddress.get(lower) ?? []), id]);
+  }
+  const groups = [...idsByAddress.values()].filter((ids) => ids.length > 1);
+  const heldKeys = groups
+    .flat()
+    .flatMap((id) => [storedEmailsByAddressKey(id), archivedEmailsByAddressKey(id)]);
+  const held = heldKeys.length
+    ? await readMailboxBags(browser.storage.local, heldKeys)
+    : ({} as Record<string, unknown>);
+  // The first id takes the whole bag except messages only a later id holds.
+  const ownShare = (bag: Email[], id: string, address: string, keyOf: (id: string) => string) => {
+    const ids = idsByAddress.get(address.toLowerCase()) ?? [id];
+    if (ids.length < 2) return bag;
+    const owner = new Map<string, string>();
+    for (const candidate of ids) {
+      for (const email of asEmailBag(held[keyOf(candidate)])) {
+        if (!owner.has(email.id)) owner.set(email.id, candidate);
+      }
+    }
+    return bag.filter((email) => (owner.get(email.id) ?? ids[0]) === id);
+  };
+
   for (const [id, address] of Object.entries(index)) {
     const storedKey = storedEmailsByAddressKey(id);
     const archivedKey = archivedEmailsByAddressKey(id);
-    const storedBag = asEmailBag(storedEmails[resolveBagKey(storedEmails, address)]);
-    const archivedBag = asEmailBag(archivedEmails[resolveBagKey(archivedEmails, address)]);
+    const storedBag = ownShare(
+      asEmailBag(storedEmails[resolveBagKey(storedEmails, address)]),
+      id,
+      address,
+      storedEmailsByAddressKey
+    );
+    const archivedBag = ownShare(
+      asEmailBag(archivedEmails[resolveBagKey(archivedEmails, address)]),
+      id,
+      address,
+      archivedEmailsByAddressKey
+    );
     patch[storedKey] = storedBag;
     patch[archivedKey] = archivedBag;
     if (storedBag.length === 0) emptyKeys.push(storedKey);

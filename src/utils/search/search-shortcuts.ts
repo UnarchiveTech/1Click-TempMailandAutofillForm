@@ -344,7 +344,8 @@ function highlightRegexForTerms(terms: string[]): RegExp | null {
   let regex: RegExp | null = null;
   if (uniqueTerms.length > 0) {
     try {
-      const escapedTerms = uniqueTerms.map((term) => escapeRegex(escapeHtml(term)));
+      // Matched against the RAW text, so entities are never split.
+      const escapedTerms = uniqueTerms.map(escapeRegex);
       regex = new RegExp(`(${escapedTerms.join('|')})`, 'gi');
     } catch {
       // Ignore compilation errors
@@ -371,19 +372,18 @@ export function highlightMatches(
 ): string {
   if (!text) return '';
 
-  // Escape HTML characters first
-  const result = escapeHtml(text);
-
-  if (!terms?.length) {
-    return result;
-  }
-
-  const regex = highlightRegexForTerms(terms);
+  const regex = terms?.length ? highlightRegexForTerms(terms) : null;
   if (!regex) {
-    return result;
+    return escapeHtml(text);
   }
 
-  return result.replace(regex, `<mark class="${highlightClass}">$1</mark>`);
+  // Split with a capture group: odd indexes are the matches. Escape each piece.
+  return text
+    .split(regex)
+    .map((part, index) =>
+      index % 2 ? `<mark class="${highlightClass}">${escapeHtml(part)}</mark>` : escapeHtml(part)
+    )
+    .join('');
 }
 
 /**

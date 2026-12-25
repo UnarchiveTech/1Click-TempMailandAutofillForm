@@ -1,10 +1,7 @@
 import { browser } from 'wxt/browser';
-import {
-  readAutomationStorage,
-  writeAutomationStorage,
-} from '@/features/automation/rule-storage.js';
+import { writeAutomationStorage } from '@/features/automation/rule-storage.js';
 import { logError } from '../logger.js';
-import { withAddressLock, withLock } from '../mutex.js';
+import { withLock } from '../mutex.js';
 import {
   ARGON2ID_KDF,
   type Argon2idKdf,
@@ -15,7 +12,9 @@ import {
   inspectCiphertextStores,
   isSupportedArgon2idKdf,
   MASTER_KEY_ID,
+  readCiphertextStores,
   reencryptCiphertextStores,
+  withCiphertextStoreLocks,
 } from '../security/crypto.js';
 import { MIN_PROTECTION_PASSWORD_LENGTH } from '../security/password-policy.js';
 import { removeWithRetry, writeWithRetry } from './storage-write.js';
@@ -86,18 +85,25 @@ export async function isBiometricSupported(): Promise<boolean> {
 }
 
 /**
- * Load current vault security configuration.
+ * Load current vault security configuration. A failed storage read throws:
+ * reporting 'standard' instead would treat a protected vault as unprotected.
  */
 export async function getVaultConfig(): Promise<VaultConfig> {
-  try {
-    const res = (await browser.storage.local.get([VAULT_CONFIG_KEY])) as {
-      [VAULT_CONFIG_KEY]?: VaultConfig;
-    };
-    return res[VAULT_CONFIG_KEY] || { mode: 'standard' };
-  } catch {
-    /* ignore */
-    return { mode: 'standard' };
-  }
+  const res = (await browser.storage.local.get([VAULT_CONFIG_KEY])) as {
+    [VAULT_CONFIG_KEY]?: VaultConfig;
+  };
+  return res[VAULT_CONFIG_KEY] || { mode: 'standard' };
+}
+
+/**
+ * Removing or replacing protection needs fresh proof of the current credential:
+ * an already-unlocked browser is not enough.
+ */
+async function confirmVaultOwner(config: VaultConfig, currentPassword?: string): Promise<boolean> {
+  if (config.mode === 'standard') return true;
+  if (config.mode === 'biometrics') return unlockVaultWithBiometrics();
+  if (!currentPassword) return false;
+  return (await unlockVaultWithPassword(currentPassword)).success;
 }
 
 /**
@@ -113,12 +119,12 @@ export async function saveVaultConfig(config: VaultConfig): Promise<void> {
  * Check if the Vault is currently locked (session Master Key is missing in password/biometrics mode).
  */
 export async function isVaultLocked(): Promise<boolean> {
-  const config = await getVaultConfig();
-  if (config.mode === 'standard') {
-    return false;
-  }
-
   try {
+    const config = await getVaultConfig();
+    if (config.mode === 'standard') {
+      return false;
+    }
+
     const sessionRes = (await browser.storage.session.get([MASTER_KEY_ID])) as {
       [MASTER_KEY_ID]?: string;
     };
@@ -137,6 +143,10 @@ export async function setupMasterPassword(password: string): Promise<boolean> {
   if (typeof password !== 'string' || password.length < MIN_PROTECTION_PASSWORD_LENGTH)
     return false;
   try {
+    // Changing an existing protection goes through rekeyVault.
+    const current = await getVaultConfig();
+    if (current.mode !== 'standard') return false;
+
     // 1. Get current master key JWK
     const key = await getOrCreateMasterKey();
     const exportedKey = await crypto.subtle.exportKey('jwk', key);
@@ -160,6 +170,7 @@ export async function setupMasterPassword(password: string): Promise<boolean> {
       salt,
       encryptedMasterKey,
       kdf: ARGON2ID_KDF,
+      autoLockTimeout: current.autoLockTimeout,
     };
     // Stage the unlocked key first, then switch mode and clear the persistent
     // JWK in one local-storage write. A crash can leave the old standard state
@@ -205,9 +216,11 @@ async function unlockVaultWithPasswordUnlocked(password: string): Promise<{
 }> {
   try {
     // ── Brute-force lockout check ─────────────────────────────────────────
-    const lockoutRes = (await browser.storage.local
-      .get([VAULT_LOCKOUT_KEY])
-      .catch(() => ({}))) as Record<string, unknown>;
+    // A failed read throws (and fails the attempt) rather than reading as "no lockout".
+    const lockoutRes = (await browser.storage.local.get([VAULT_LOCKOUT_KEY])) as Record<
+      string,
+      unknown
+    >;
     const lockout = lockoutRes[VAULT_LOCKOUT_KEY] as
       | { attempts: number; lockedUntil: number; tier: number }
       | undefined;
@@ -285,12 +298,17 @@ async function unlockVaultWithPasswordUnlocked(password: string): Promise<{
 
 /**
  * Enable Biometric / System PIN Protection (Windows Hello / Touch ID / WebAuthn).
+ * Replacing existing protection requires the current credential first.
  */
-export async function setupBiometricVault(): Promise<boolean> {
+export async function setupBiometricVault(
+  opts: { currentPassword?: string } = {}
+): Promise<boolean> {
   try {
     if (!(await isBiometricSupported())) {
       return false;
     }
+    const current = await getVaultConfig();
+    if (!(await confirmVaultOwner(current, opts.currentPassword))) return false;
 
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const userId = crypto.getRandomValues(new Uint8Array(16));
@@ -397,6 +415,7 @@ export async function setupBiometricVault(): Promise<boolean> {
       encryptedMasterKey,
       biometricCredentialId: credIdHex,
       kdf: ARGON2ID_KDF,
+      autoLockTimeout: current.autoLockTimeout,
     };
     // As in password setup, stage the key in session before atomically
     // committing protected mode and clearing the persistent JWK.
@@ -605,14 +624,6 @@ export async function rekeyVault(opts: {
    */
   prepareRollback?: boolean;
 }): Promise<{ success: boolean; error?: string }> {
-  return withAddressLock(() => withLock('vault_rekey_lock', () => rekeyVaultUnlocked(opts)));
-}
-
-async function rekeyVaultUnlocked(opts: {
-  newPassword: string;
-  currentPassword?: string;
-  prepareRollback?: boolean;
-}): Promise<{ success: boolean; error?: string }> {
   try {
     const newPassword = opts?.newPassword || '';
     if (newPassword.length < MIN_PROTECTION_PASSWORD_LENGTH) {
@@ -648,26 +659,9 @@ async function rekeyVaultUnlocked(opts: {
       }
     }
 
-    // 1.5. (optional) Stash the old config + old raw key for rollback. The old
-    // key is in session at this point (from the unlock above, or a prior
-    // unlock in this browser session).
-    if (opts?.prepareRollback && !(await stashVaultRekeyRollback(config))) {
-      // Can't offer a rollback without the old key - refuse rather than
-      // commit a change we couldn't undo.
-      return { success: false, error: 'unknown' };
-    }
-
-    // 2. Fresh key; migrate every store old-key → new-key in memory (abort
-    // BEFORE any write if any value can't be decrypted).
-    const migration = await createFreshKeyAndMigrateStores();
-    if (!migration.ok) {
-      // Abort BEFORE any write - never persist a mixed-key state.
-      return { success: false, error: migration.error };
-    }
-    const newKey = migration.newKey;
-    const result = migration.migrated;
-
-    // 3. Wrap the fresh key with the new password.
+    // 2. Fresh key, wrapped with the new password. The slow KDF runs BEFORE the
+    // store locks are taken so writers are only blocked for the migration.
+    const newKey = await generateVaultKey();
     const newKeyJson = JSON.stringify(await crypto.subtle.exportKey('jwk', newKey));
     const saltBytes = crypto.getRandomValues(new Uint8Array(16));
     const salt = Array.from(saltBytes)
@@ -680,24 +674,76 @@ async function rekeyVaultUnlocked(opts: {
       ARGON2ID_KDF
     );
 
-    // 4. Atomic commit: migrated stores + the new vault config in ONE write.
-    await writeAutomationStorage({
-      ...result.data,
-      [VAULT_CONFIG_KEY]: {
-        mode: 'password',
-        salt,
-        encryptedMasterKey,
-        kdf: ARGON2ID_KDF,
-      },
+    // 3. Migrate and commit under the store locks.
+    const committed = await migrateAndCommit(config, newKey, opts.prepareRollback, {
+      mode: 'password',
+      salt,
+      encryptedMasterKey,
+      kdf: ARGON2ID_KDF,
+      autoLockTimeout: config.autoLockTimeout,
     });
-
-    // 5. Unlocked state: keep the raw key in SESSION only.
-    await commitFreshKeyToSession(newKey);
-
-    return { success: true };
+    return committed.ok ? { success: true } : { success: false, error: committed.error };
   } catch (e) {
     logError('rekeyVault failed', e);
     return { success: false, error: 'unknown' };
+  }
+}
+
+async function generateVaultKey(): Promise<CryptoKey> {
+  return crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+}
+
+/**
+ * Under the store locks: re-check the config is still the one the caller
+ * authenticated against, migrate every store onto `newKey` in memory, stash the
+ * rollback material, and commit. Nothing is written when any step fails.
+ */
+async function migrateAndCommit(
+  config: VaultConfig,
+  newKey: CryptoKey,
+  prepareRollback: boolean | undefined,
+  nextConfig: VaultConfig
+): Promise<{ ok: true; swapped: number } | { ok: false; error: string }> {
+  return withCiphertextStoreLocks(async () => {
+    const latest = await getVaultConfig();
+    if (latest.encryptedMasterKey !== config.encryptedMasterKey) {
+      return { ok: false as const, error: 'unknown' };
+    }
+    // Abort BEFORE any write if any value can't be decrypted.
+    const migration = await createFreshKeyAndMigrateStores(newKey);
+    if (!migration.ok) return { ok: false as const, error: migration.error };
+    // Can't offer a rollback without the old key - refuse rather than commit a
+    // change we couldn't undo.
+    if (prepareRollback && !(await stashVaultRekeyRollback(latest))) {
+      return { ok: false as const, error: 'unknown' };
+    }
+    await commitProtectedStores(
+      // `autoLockTimeout` may have changed while the KDF ran.
+      { ...nextConfig, autoLockTimeout: latest.autoLockTimeout },
+      migration.migrated.data
+    );
+    await commitFreshKeyToSession(newKey);
+    return { ok: true as const, swapped: migration.migrated.swapped };
+  });
+}
+
+/**
+ * Atomic commit of migrated stores + the matching vault config. The session key
+ * is removed FIRST: if this page closes mid-way the vault reads as locked,
+ * never as unlocked with a key the stored config no longer wraps.
+ */
+async function commitProtectedStores(
+  config: VaultConfig,
+  data: Record<string, unknown>
+): Promise<void> {
+  const previous = (await browser.storage.session.get([MASTER_KEY_ID]))[MASTER_KEY_ID];
+  await browser.storage.session.remove([MASTER_KEY_ID]);
+  clearCachedMasterKey();
+  try {
+    await writeAutomationStorage({ ...data, [VAULT_CONFIG_KEY]: config });
+  } catch (error) {
+    if (previous) await browser.storage.session.set({ [MASTER_KEY_ID]: previous });
+    throw error;
   }
 }
 
@@ -735,35 +781,20 @@ export async function stashVaultRekeyRollback(config: VaultConfig): Promise<bool
 }
 
 /**
- * Mint a FRESH master key and re-encrypt every master-key ciphertext store
- * (saved-login passwords, identity custom passwords, inbox tokens, settings
- * custom password, the AI API key, and WebDAV connection/backup passwords)
- * onto it - all in memory, nothing persisted. Returns `ok: false` with
+ * Re-encrypt every master-key ciphertext store (see `CIPHERTEXT_STORE_KEYS`)
+ * onto a fresh key - all in memory, nothing persisted. Returns `ok: false` with
  * `migration-failed` when any value can't be decrypted with the old key; the
  * caller MUST abort BEFORE any write so a mixed-key state is never persisted.
  */
-export async function createFreshKeyAndMigrateStores(): Promise<
+export async function createFreshKeyAndMigrateStores(
+  freshKey?: CryptoKey
+): Promise<
   | { ok: true; newKey: CryptoKey; migrated: Awaited<ReturnType<typeof reencryptCiphertextStores>> }
   | { ok: false; error: string }
 > {
   const oldKey = await getOrCreateMasterKey();
-  const newKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
-    'encrypt',
-    'decrypt',
-  ]);
-  const stores = (await readAutomationStorage([
-    'loginInfo',
-    'identities',
-    'addresses',
-    'passwordSettings',
-    'aiApiKey',
-    'virusTotalApiKey',
-    'webdavConfig',
-    'accountWorkspace_v1',
-    'addressTagRules',
-    'realModeSnapshot_v1',
-    'realModeUserDataSnapshot_v1',
-  ])) as Record<string, unknown>;
+  const newKey = freshKey ?? (await generateVaultKey());
+  const stores = await readCiphertextStores();
   const migrated = await reencryptCiphertextStores(stores, oldKey, newKey);
   if (migrated.leftUntouched > 0) {
     // Abort BEFORE any write - never persist a mixed-key state.
@@ -861,9 +892,12 @@ export async function verifyVaultRekey(newPassword: string): Promise<{
  * store back onto the OLD key, so the vault works again with the PREVIOUS
  * password. No-op (rolledBack: false) when no stash exists - e.g. the modal
  * was closed before the change ever ran.
+ *
+ * Cancelling needs no credential, so it never unlocks: a vault that is locked
+ * (failed verification, auto-lock) stays locked.
  */
 export async function cancelVaultRekey(): Promise<{ rolledBack: boolean }> {
-  return withAddressLock(() => withLock('vault_rekey_lock', cancelVaultRekeyUnlocked));
+  return withCiphertextStoreLocks(cancelVaultRekeyUnlocked);
 }
 
 async function cancelVaultRekeyUnlocked(): Promise<{ rolledBack: boolean }> {
@@ -917,19 +951,7 @@ async function rollbackVaultRekey(backup: VaultConfig): Promise<boolean> {
       ['encrypt', 'decrypt']
     );
 
-    const stores = (await readAutomationStorage([
-      'loginInfo',
-      'identities',
-      'addresses',
-      'passwordSettings',
-      'aiApiKey',
-      'virusTotalApiKey',
-      'webdavConfig',
-      'accountWorkspace_v1',
-      'addressTagRules',
-      'realModeSnapshot_v1',
-      'realModeUserDataSnapshot_v1',
-    ])) as Record<string, unknown>;
+    const stores = await readCiphertextStores();
     const result = await reencryptCiphertextStores(stores, newKey, oldKey);
     if (result.leftUntouched > 0) {
       // Never persist a mixed-key state.
@@ -937,11 +959,14 @@ async function rollbackVaultRekey(backup: VaultConfig): Promise<boolean> {
       return false;
     }
 
-    await writeAutomationStorage({ ...result.data, [VAULT_CONFIG_KEY]: backup });
-    await browser.storage.session.set({
-      [MASTER_KEY_ID]: oldKeyJson,
-      [VAULT_LAST_ACTIVITY_KEY]: Date.now(),
-    });
+    const wasUnlocked = !!sessionRes[MASTER_KEY_ID];
+    await commitProtectedStores(backup, result.data);
+    if (wasUnlocked) {
+      await browser.storage.session.set({
+        [MASTER_KEY_ID]: oldKeyJson,
+        [VAULT_LAST_ACTIVITY_KEY]: Date.now(),
+      });
+    }
     await browser.storage.session.remove([VAULT_OLD_KEY_SESSION_KEY, VAULT_NEW_KEY_SESSION_KEY]);
     await removeWithRetry(VAULT_CONFIG_BACKUP_KEY);
     clearCachedMasterKey();
@@ -967,19 +992,7 @@ export async function preflightVaultReKey(): Promise<{
   checked: boolean;
 }> {
   try {
-    const stores = (await readAutomationStorage([
-      'loginInfo',
-      'identities',
-      'addresses',
-      'passwordSettings',
-      'aiApiKey',
-      'virusTotalApiKey',
-      'webdavConfig',
-      'accountWorkspace_v1',
-      'addressTagRules',
-      'realModeSnapshot_v1',
-      'realModeUserDataSnapshot_v1',
-    ])) as Record<string, unknown>;
+    const stores = await readCiphertextStores();
     if (await isVaultLocked()) {
       const { migratable } = await inspectCiphertextStores(stores, null);
       return { migratable, undecryptable: 0, checked: false };
@@ -1005,13 +1018,6 @@ export async function preflightVaultReKey(): Promise<{
  * (old key + old wrapped config restored) if the user cancels.
  */
 export async function rotateVaultKey(opts: {
-  currentPassword?: string;
-  prepareRollback?: boolean;
-}): Promise<{ success: boolean; error?: string; migratable?: number }> {
-  return withAddressLock(() => withLock('vault_rekey_lock', () => rotateVaultKeyUnlocked(opts)));
-}
-
-async function rotateVaultKeyUnlocked(opts: {
   currentPassword?: string;
   prepareRollback?: boolean;
 }): Promise<{ success: boolean; error?: string; migratable?: number }> {
@@ -1090,22 +1096,8 @@ async function rotateVaultKeyUnlocked(opts: {
       rewrapPassword = opts.currentPassword;
     }
 
-    // 2. (optional) Rollback stash - same shape as rekeyVault.
-    if (opts?.prepareRollback && !(await stashVaultRekeyRollback(config))) {
-      return { success: false, error: 'unknown' };
-    }
-
-    // 3. Fresh key; migrate every store old-key → new-key in memory (abort
-    // BEFORE any write if any value can't be decrypted).
-    const migration = await createFreshKeyAndMigrateStores();
-    if (!migration.ok) {
-      // Abort BEFORE any write - never persist a mixed-key state.
-      return { success: false, error: migration.error };
-    }
-    const newKey = migration.newKey;
-    const result = migration.migrated;
-
-    // 4. Re-wrap the fresh key with the SAME credential.
+    // 2. Fresh key, re-wrapped with the SAME credential (before the store locks).
+    const newKey = await generateVaultKey();
     const newKeyJson = JSON.stringify(await crypto.subtle.exportKey('jwk', newKey));
     const salt =
       config.mode === 'biometrics'
@@ -1120,21 +1112,16 @@ async function rotateVaultKeyUnlocked(opts: {
       ARGON2ID_KDF
     );
 
-    // 5. Atomic commit: migrated stores + the new wrapped config (same mode).
-    await writeAutomationStorage({
-      ...result.data,
-      [VAULT_CONFIG_KEY]: {
-        ...config,
-        salt,
-        encryptedMasterKey,
-        kdf: ARGON2ID_KDF,
-      },
+    // 3. Migrate and commit under the store locks (same mode).
+    const committed = await migrateAndCommit(config, newKey, opts.prepareRollback, {
+      ...config,
+      salt,
+      encryptedMasterKey,
+      kdf: ARGON2ID_KDF,
     });
-
-    // 6. Unlocked state: keep the raw key in SESSION only.
-    await commitFreshKeyToSession(newKey);
-
-    return { success: true, migratable: result.swapped };
+    return committed.ok
+      ? { success: true, migratable: committed.swapped }
+      : { success: false, error: committed.error };
   } catch (e) {
     logError('rotateVaultKey failed', e);
     return { success: false, error: 'unknown' };
@@ -1142,10 +1129,12 @@ async function rotateVaultKeyUnlocked(opts: {
 }
 
 /**
- * Revert Vault to Standard Mode (unprotected local storage key).
+ * Revert Vault to Standard Mode (unprotected local storage key). Requires the
+ * current password, or a fresh assertion for a biometrics vault.
  */
-export async function disableVaultLock(): Promise<boolean> {
+export async function disableVaultLock(opts: { currentPassword?: string } = {}): Promise<boolean> {
   try {
+    if (!(await confirmVaultOwner(await getVaultConfig(), opts.currentPassword))) return false;
     const key = await getOrCreateMasterKey();
     const exportedKey = await crypto.subtle.exportKey('jwk', key);
     const keyJson = JSON.stringify(exportedKey);

@@ -5,6 +5,7 @@
 
 import type { CssNode } from 'css-tree';
 import { browser } from 'wxt/browser';
+import { stripTagBlocks, stripTagSpans } from '@/utils/email/html-scan.js';
 import { logError } from '@/utils/logger.js';
 import { isObjectRecord } from '@/utils/storage/storage-shape-guards.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
@@ -180,7 +181,8 @@ function neutralizeLightStyle(node: Element): void {
     let out = '';
     let cursor = 0;
     let rewritten = false;
-    const declRe = /([a-zA-Z-]+)\s*:\s*([^;]+);?/g;
+    // The lookbehind stops a long colon-less word being retried at every letter.
+    const declRe = /(?<![a-zA-Z-])([a-zA-Z-]+)\s*:\s*([^;]+);?/g;
     let m: RegExpExecArray | null;
     for (;;) {
       m = declRe.exec(styleStr);
@@ -233,6 +235,10 @@ const FORBIDDEN_CSS_PROPS = [
   'cursor',
   'opacity',
   'transform',
+  'translate',
+  'scale',
+  'rotate',
+  'offset',
   'animation',
   'transition',
   'filter',
@@ -240,6 +246,9 @@ const FORBIDDEN_CSS_PROPS = [
   'clip',
   'clip-path',
 ];
+
+/** Elements dropped with their content before the single-tag pass below. */
+const DOC_LEVEL_BLOCKS = ['style', 'script', 'head'] as const;
 
 /**
  * Document-level tags that must never survive into the email body. A <style> or
@@ -252,7 +261,63 @@ const FORBIDDEN_CSS_PROPS = [
  * only ever sees (and strips) residual/unclosed <style> tags.
  */
 const DOC_LEVEL_TAG_RE =
-  /<(?:style|script)\b[^>]*>[\s\S]*?<\/(?:style|script)\s*>|<!DOCTYPE[^>]*>|<\/?style\b[^>]*>|<\/?script\b[^>]*>|<\/?link\b[^>]*>|<\/?meta\b[^>]*>|<\/?base\b[^>]*>|<\/?title\b[^>]*>|<\/?html\b[^>]*>|<\/?body\b[^>]*>|<head\b[^>]*>[\s\S]*?<\/head\s*>|<\/?head\b[^>]*>/gi;
+  /<!DOCTYPE[^<>]*>|<\/?(?:style|script|link|meta|base|title|html|body|head)\b[^<>]*>/gi;
+
+/** Remove every closed `<style>` block, handing its CSS to `onCss`. One pass. */
+function extractStyleBlocks(html: string, onCss: (css: string) => void): string {
+  const open = /<style\b[^<>]*>/gi;
+  const close = /<\/style\s*>/gi;
+  let out = '';
+  let cursor = 0;
+  for (let tag = open.exec(html); tag; tag = open.exec(html)) {
+    close.lastIndex = open.lastIndex;
+    const end = close.exec(html);
+    if (!end) break;
+    onCss(html.slice(open.lastIndex, end.index));
+    out += html.slice(cursor, tag.index);
+    cursor = open.lastIndex = close.lastIndex;
+  }
+  return out + html.slice(cursor);
+}
+
+/** Tag names whose entity-encoded form marks a body as encoded HTML. */
+const ENCODABLE_TAGS =
+  'a|abbr|address|article|aside|b|big|blockquote|body|br|button|caption|center|cite|code|col|colgroup|dd|del|details|div|dl|dt|em|figcaption|figure|font|footer|form|h[1-6]|head|header|hr|html|i|iframe|img|input|ins|label|li|link|main|mark|meta|nav|object|ol|p|picture|pre|s|script|section|small|source|span|strike|strong|style|sub|summary|sup|svg|table|tbody|td|textarea|tfoot|th|thead|title|tr|u|ul|video';
+const ENCODED_TAG_RE = new RegExp(
+  `&lt;(?:!--|!doctype|\\/?(?:${ENCODABLE_TAGS})(?=\\s|\\/|&gt;))`,
+  'gi'
+);
+
+function decodeMarkupEntities(value: string): string {
+  return value
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/**
+ * Some providers deliver HTML entity-encoded (`&lt;div …&gt;`), sometimes mixed
+ * with raw markup. Only real tag names count: escaped text such as
+ * `List&lt;String&gt;` or `&lt;https://…&gt;` must stay text. A wholly encoded
+ * body is decoded once in full; in mixed content only the encoded tags are.
+ */
+function decodeEncodedMarkup(html: string): string {
+  ENCODED_TAG_RE.lastIndex = 0;
+  let tag = ENCODED_TAG_RE.exec(html);
+  if (!tag) return html;
+  if (!/<[a-z!/]/i.test(html)) return decodeMarkupEntities(html);
+  let out = '';
+  let cursor = 0;
+  for (; tag; tag = ENCODED_TAG_RE.exec(html)) {
+    const end = html.indexOf('&gt;', tag.index + 4);
+    if (end === -1) break;
+    out += html.slice(cursor, tag.index) + decodeMarkupEntities(html.slice(tag.index, end + 4));
+    cursor = ENCODED_TAG_RE.lastIndex = end + 4;
+  }
+  return out + html.slice(cursor);
+}
 
 // ============================================================================
 // SAFE SUBSET OF EMAIL <style> BLOCKS
@@ -308,29 +373,38 @@ function normalizeCssIdentifier(value: string): string {
   }
 }
 
-/** Remove URL and image-producing functions regardless of CSS spelling or nesting. */
+const RESOURCE_FUNCTIONS = new Set([
+  'url',
+  'image-set',
+  'cross-fade',
+  'image',
+  'src',
+  'expression',
+]);
+
+/**
+ * Remove URL and image-producing functions regardless of CSS spelling or
+ * nesting. Scans the value's TOKENS, not its AST: css-tree leaves a `var()` /
+ * `env()` fallback as opaque raw text, which the browser still substitutes and
+ * loads. A plain `var(--a, #333)` stays.
+ */
 function containsExternalImageResource(value: CssNode): boolean {
   const cssTree = _cssTree;
   if (!cssTree) return true;
   let blocked = false;
-  cssTree.walk(value, (node) => {
-    if (node.type === 'Url') {
-      blocked = true;
-      return;
-    }
-    if (node.type !== 'Function' || !node.name) return;
-    const name = normalizeCssIdentifier(node.name).replace(/^-(?:webkit|moz|ms|o)-/, '');
-    if (
-      name === 'url' ||
-      name === 'image-set' ||
-      name === 'cross-fade' ||
-      name === 'image' ||
-      name === 'src' ||
-      name === 'expression'
-    ) {
-      blocked = true;
-    }
-  });
+  try {
+    const text = cssTree.generate(value);
+    const { Url, BadUrl, Function: FunctionToken } = cssTree.tokenTypes;
+    cssTree.tokenize(text, (type, start, end) => {
+      if (type === Url || type === BadUrl) blocked = true;
+      else if (type === FunctionToken) {
+        const name = normalizeCssProperty(text.slice(start, end - 1));
+        if (!name || RESOURCE_FUNCTIONS.has(name)) blocked = true;
+      }
+    });
+  } catch {
+    return true;
+  }
   return blocked;
 }
 
@@ -508,6 +582,25 @@ async function resolveDomWindow(): Promise<Window | null> {
   }
 }
 
+/** Exact property names: `border-width:0` or `line-height:0` hide nothing. */
+function isHiddenImageStyle(style: string): boolean {
+  return style.split(';').some((declaration) => {
+    const colon = declaration.indexOf(':');
+    const property = declaration.slice(0, colon).trim().toLowerCase();
+    const value = declaration
+      .slice(colon + 1)
+      .toLowerCase()
+      .replace('!important', '')
+      .trim();
+    if (colon === -1) return false;
+    if (property === 'display') return value === 'none';
+    if (property === 'visibility') return value === 'hidden';
+    if (property === 'opacity') return /^0(?:\.0+)?%?$/.test(value);
+    if (property === 'width' || property === 'height') return /^(?:0(?:px|%|em)?|1px)$/.test(value);
+    return false;
+  });
+}
+
 async function ensureLoaded(): Promise<void> {
   if (_dompurify && _cssTree) return;
   if (_loading) return _loading;
@@ -532,6 +625,9 @@ async function ensureLoaded(): Promise<void> {
           node.setAttribute('rel', 'noopener noreferrer');
           node.setAttribute('target', '_blank');
         }
+        // Read before filtering: visibility/opacity are removed below, but still
+        // mark a tracking image.
+        const authoredStyle = node.getAttribute('style') || '';
         // Parse and filter every inline declaration. DOMPurify allows the style
         // attribute but does not sanitize CSS URL/image functions for us.
         if (node.hasAttribute('style')) {
@@ -546,36 +642,12 @@ async function ensureLoaded(): Promise<void> {
         // (gated by the sanitizeHtml({ darkMode }) option).
         if (activeDarkMode) neutralizeLightStyle(node);
         if (node.tagName === 'IMG') {
-          const src = node.getAttribute('src') || '';
           const w = (node.getAttribute('width') || '').trim();
           const h = (node.getAttribute('height') || '').trim();
-          const style = (node.getAttribute('style') || '').toLowerCase().replace(/\s/g, '');
+          const isZeroSize = [w, h].some((size) => /^(?:0|1)(?:px)?$/.test(size));
 
-          const isZeroSize =
-            w === '0' ||
-            w === '1' ||
-            w === '0px' ||
-            w === '1px' ||
-            h === '0' ||
-            h === '1' ||
-            h === '0px' ||
-            h === '1px';
-
-          const isHiddenStyle =
-            style.includes('display:none') ||
-            style.includes('visibility:hidden') ||
-            style.includes('opacity:0') ||
-            style.includes('width:0') ||
-            style.includes('width:1px') ||
-            style.includes('height:0') ||
-            style.includes('height:1px');
-
-          const isTrackingUrl =
-            /(\/pixel|\/track|\/beacon|\/open\.php|\/t\.gif|pixel\.png|pixel\.gif|open\.gif|tracking)/i.test(
-              src
-            );
-
-          if (isZeroSize || isHiddenStyle || (isTrackingUrl && (isZeroSize || isHiddenStyle))) {
+          if (isZeroSize || isHiddenImageStyle(authoredStyle)) {
+            node.removeAttribute('srcset');
             node.setAttribute(
               'src',
               'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
@@ -685,18 +757,10 @@ export function sanitizeHtml(
     initSanitize();
   }
 
-  // Detect and decode HTML-entity encoded HTML (e.g. &lt;div style="..."&gt;).
-  // Decode whenever encoded tags are present - even when the message ALSO
-  // contains raw `<` (mixed content). The pass is single-level (&amp; is
-  // replaced last), so `&amp;lt;` can never be double-decoded into a raw tag.
-  if (unblockedHtml && (unblockedHtml.includes('&lt;') || unblockedHtml.includes('&gt;'))) {
-    unblockedHtml = unblockedHtml
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&amp;/g, '&');
-  }
+  // Detect and decode HTML-entity encoded HTML (e.g. &lt;div style="..."&gt;),
+  // also in mixed content. The pass is single-level (&amp; is replaced last),
+  // so `&amp;lt;` can never be double-decoded into a raw tag.
+  unblockedHtml = decodeEncodedMarkup(unblockedHtml);
 
   // When style blocks are allowed, extract them BEFORE the doc-level regex
   // runs (which would otherwise eat them along with <head>). Sanitize each
@@ -704,30 +768,26 @@ export function sanitizeHtml(
   const darkMode = options?.darkMode === true;
   let safeStyleBlocks = '';
   if (allowStyleBlocks) {
-    unblockedHtml = unblockedHtml.replace(
-      /<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi,
-      (_match, cssText: string) => {
-        const safeCss = sanitizeStyleBlockCss(cssText, { darkMode });
-        if (safeCss) {
-          // escapeStyleElementText prevents a `</style` inside a CSS string
-          // from closing the tag early and leaking raw HTML into the shadow
-          // root (the re-injected block bypasses DOMPurify by construction).
-          safeStyleBlocks += `\n<style>${escapeStyleElementText(safeCss)}</style>`;
-        }
-        return '';
+    unblockedHtml = extractStyleBlocks(unblockedHtml, (cssText) => {
+      const safeCss = sanitizeStyleBlockCss(cssText, { darkMode });
+      if (safeCss) {
+        // escapeStyleElementText prevents a `</style` inside a CSS string
+        // from closing the tag early and leaking raw HTML into the shadow
+        // root (the re-injected block bypasses DOMPurify by construction).
+        safeStyleBlocks += `\n<style>${escapeStyleElementText(safeCss)}</style>`;
       }
-    );
+    });
   }
 
   // Strip document-level CSS/metadata tags (contents included) AFTER entity
   // decoding so neither raw nor encoded <style>/<link> can inject global CSS.
-  unblockedHtml = unblockedHtml.replace(DOC_LEVEL_TAG_RE, '');
+  unblockedHtml = stripTagBlocks(unblockedHtml, DOC_LEVEL_BLOCKS, '').replace(DOC_LEVEL_TAG_RE, '');
 
   if (!_dompurify) {
     // The fallback is deliberately text-only. Re-injecting even sanitized CSS
     // here would bypass DOMPurify's document boundary and violate the
     // strip-all-tags contract when no DOM implementation is available.
-    return unblockedHtml.replace(/<[^>]*>/g, '');
+    return stripTagSpans(unblockedHtml);
   }
 
   const baseAllowed = [
@@ -830,8 +890,34 @@ export function sanitizeHtml(
         'type',
         'media',
       ],
+      // DOMPurify tests every attribute it does not know to be URI-free against
+      // ALLOWED_URI_REGEXP, which dropped layout values such as width="600".
+      ADD_URI_SAFE_ATTR: [
+        'width',
+        'height',
+        'target',
+        'rel',
+        'colspan',
+        'rowspan',
+        'align',
+        'valign',
+        'cellpadding',
+        'cellspacing',
+        'bgcolor',
+        'color',
+        'face',
+        'size',
+        'border',
+        'role',
+        'dir',
+        'lang',
+        'aria-hidden',
+        'aria-label',
+        'type',
+        'media',
+      ],
       // SECURITY: Allow only image/font data URIs and cid/http/https/mailto schemes
-      ALLOWED_URI_REGEXP: /^(?:https?|mailto|cid|data:image\/|data:font\/)/i,
+      ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|cid):|data:(?:image|font)\/)/i,
       // DOMPurify keeps allowed style text as-is; sanitizeStyleAttribute applies
       // the CSS parser policy in the hook above. <style> blocks are extracted
       // separately and parsed before being scoped back into the email shadow root.

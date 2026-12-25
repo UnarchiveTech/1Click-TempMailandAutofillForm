@@ -5,12 +5,12 @@
  *
  * Security model:
  * - Tokens are HMAC-SHA256 signed with a random 256-bit secret generated on
- *   first use and persisted in storage.local - NOT derived from the extension
- *   runtime ID, which is public knowledge for any store-published extension
- *   (CWS URL, AMO listing, externally_connectable messaging, …). An
- *   ID-derived key would let any web page mint valid tokens itself and invoke
- *   privileged handlers (createAddressWithGesture) with zero user interaction;
- *   the random secret is unguessable from outside the extension.
+ *   first use and kept in storage.session, which content scripts cannot read
+ *   (they can read storage.local) - NOT derived from the extension runtime ID,
+ *   which is public knowledge for any store-published extension (CWS URL, AMO
+ *   listing, externally_connectable messaging, …). An ID-derived key would let
+ *   any web page mint valid tokens itself and invoke privileged handlers
+ *   (createAddressWithGesture) with zero user interaction.
  * - Tokens carry a purpose string, originating tab id, timestamp, and random nonce.
  * - Tokens are single-use: the background script tracks consumed token
  *   nonces in session storage.
@@ -20,7 +20,7 @@
 
 import { browser } from 'wxt/browser';
 import { withLock } from '@/utils/mutex.js';
-import { writeWithRetry } from '@/utils/storage/storage-write.js';
+import { removeWithRetry } from '@/utils/storage/storage-write.js';
 
 /** How long a gesture token remains valid (5 seconds). */
 export const GESTURE_TOKEN_EXPIRY_MS = 5_000;
@@ -41,19 +41,23 @@ function pendingTokenKey(purpose: string, tabId: number): string {
 }
 
 /**
- * Read the persisted 256-bit HMAC secret, generating and persisting a fresh
- * random one on first use (or when the stored value is corrupt).
+ * Read the 256-bit HMAC secret, generating a fresh random one on first use (or
+ * when the stored value is corrupt). Locked so concurrent first uses agree.
  */
 async function getOrCreateSecretHex(): Promise<string> {
-  const { [GESTURE_SECRET_KEY]: stored } = (await browser.storage.local.get(
-    GESTURE_SECRET_KEY
-  )) as { [GESTURE_SECRET_KEY]?: string };
-  if (typeof stored === 'string' && /^[0-9a-f]{64}$/.test(stored)) return stored;
-  const raw = new Uint8Array(32);
-  crypto.getRandomValues(raw);
-  const hex = bytesToHex(raw);
-  await writeWithRetry({ [GESTURE_SECRET_KEY]: hex });
-  return hex;
+  return withLock('gesture_tokens_lock', async () => {
+    const { [GESTURE_SECRET_KEY]: stored } = (await browser.storage.session.get(
+      GESTURE_SECRET_KEY
+    )) as { [GESTURE_SECRET_KEY]?: string };
+    if (typeof stored === 'string' && /^[0-9a-f]{64}$/.test(stored)) return stored;
+    const raw = new Uint8Array(32);
+    crypto.getRandomValues(raw);
+    const hex = bytesToHex(raw);
+    await browser.storage.session.set({ [GESTURE_SECRET_KEY]: hex });
+    // Earlier versions kept the secret where content scripts could read it.
+    await removeWithRetry(GESTURE_SECRET_KEY).catch(() => {});
+    return hex;
+  });
 }
 
 /** Derive the HMAC signing key from the persisted random secret. */

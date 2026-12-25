@@ -1,26 +1,20 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { readTestMailbox } from '../harness/mailbox-store.js';
+
+const originalBrowser = (globalThis as unknown as { browser?: unknown }).browser;
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
   mock.restore();
+  (globalThis as unknown as { browser?: unknown }).browser = originalBrowser;
 });
-// ── Mock 'wxt/browser' BEFORE importing action-history ──────────────────────
-// action-history reaches storage through wxt/browser AND the injected global
-// (getEmailMaps / setLogicalEmailMaps), so provide both like the other
-// storage-level tests.
 
 const localStore: Record<string, unknown> = {};
-const sessionStore: Record<string, unknown> = {};
 
-function pick(
-  store: Record<string, unknown>,
-  keys?: string | string[] | null
-): Record<string, unknown> {
-  if (keys === null || keys === undefined) return { ...store };
-  const list = Array.isArray(keys) ? keys : [keys];
+function pick(keys?: string | string[] | null): Record<string, unknown> {
+  if (keys === null || keys === undefined) return { ...localStore };
   const result: Record<string, unknown> = {};
-  for (const k of list) if (k in store) result[k] = store[k];
+  for (const k of Array.isArray(keys) ? keys : [keys])
+    if (k in localStore) result[k] = localStore[k];
   return result;
 }
 
@@ -28,17 +22,10 @@ const mockBrowser = {
   runtime: { id: 'test-action-history' },
   storage: {
     local: {
-      get: async (keys?: string | string[] | null) => pick(localStore, keys),
+      get: async (keys?: string | string[] | null) => pick(keys),
       set: async (items: Record<string, unknown>) => Object.assign(localStore, items),
       remove: async (keys: string | string[]) => {
         for (const k of Array.isArray(keys) ? keys : [keys]) delete localStore[k];
-      },
-    },
-    session: {
-      get: async (keys?: string | string[] | null) => pick(sessionStore, keys),
-      set: async (items: Record<string, unknown>) => Object.assign(sessionStore, items),
-      remove: async (keys: string | string[]) => {
-        for (const k of Array.isArray(keys) ? keys : [keys]) delete sessionStore[k];
       },
     },
   },
@@ -47,58 +34,51 @@ const mockBrowser = {
 (globalThis as unknown as { browser?: unknown }).browser = mockBrowser;
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
 
-const { revertLastAction } = await import('@/utils/activity/action-history.js');
+const { revertLastAction, saveLastGoodSnapshot } = await import(
+  '@/utils/activity/action-history.js'
+);
 
-const address = (id: string, value: string) => ({
-  id,
-  address: value,
-  provider: 'demo',
-  createdAt: 1,
-  expiresAt: 0,
-  accountStatus: 'active',
-});
+const address = (id: string, value: string) => ({ id, address: value });
 
-const email = (id: string, originalInbox: string) => ({
-  id,
-  received_at: 1,
-  subject: id,
-  original_inbox: originalInbox,
-});
-
-describe('action-history revertLastAction', () => {
+describe('action history', () => {
   beforeEach(() => {
     for (const key of Object.keys(localStore)) delete localStore[key];
-    for (const key of Object.keys(sessionStore)) delete sessionStore[key];
   });
 
-  test('reverting recomputes metadata so the badge matches the reverted bags', async () => {
-    // Last-good snapshot: address a1 with ONE stored email (m1) that was read.
+  test('revert restores view state and never rewrites newer user data', async () => {
+    // A snapshot written by an older build still carries whole data bags.
     localStore.actionHistory_v1 = [
+      { themeMode: 'light' },
       {
-        addresses: [address('a1', 'one@example.test')],
-        readEmails: { 'one@example.test_m1': true },
-        storedEmails: { 'one@example.test': [email('m1', 'one@example.test')] },
-        archivedEmails: {},
-        _savedAt: 1,
+        themeMode: 'dark',
+        activeAddressId: 'gone',
+        addresses: [],
+        loginInfo: [],
+        storedEmails: {},
       },
     ];
-    // The action then replaced the bag with two UNREAD emails and the badge
-    // metadata followed the new bag - reverting must restore both together.
-    localStore.emailStorageAddressIndex = { a1: 'one@example.test' };
-    localStore.storedEmailsByAddress_a1 = [
-      email('m2', 'one@example.test'),
-      email('m3', 'one@example.test'),
-    ];
-    localStore.emailStorageMetadata = {
-      a1: { messageCount: 2, unreadCount: 2, revision: 5 },
-    };
+    const addresses = [address('a2', 'two@example.test')];
+    localStore.addresses = addresses;
+    localStore.activeAddressId = 'a2';
+    localStore.loginInfo = [{ id: 'l1' }];
 
     expect(await revertLastAction(mockBrowser as never)).toBe(true);
 
-    expect(await readTestMailbox(localStore, 'storedEmailsByAddress_a1')).toEqual([
-      email('m1', 'one@example.test'),
-    ]);
-    const metadata = (localStore.emailStorageMetadata as Record<string, Record<string, number>>).a1;
-    expect(metadata).toMatchObject({ messageCount: 1, unreadCount: 0 });
+    expect(localStore.themeMode).toBe('dark');
+    expect(localStore.activeAddressId).toBe('a2');
+    expect(localStore.addresses).toEqual(addresses);
+    expect(localStore.loginInfo).toEqual([{ id: 'l1' }]);
+  });
+
+  test('snapshots hold no mail or credentials and purge old ones', async () => {
+    localStore.actionHistory_v1 = [{ themeMode: 'dark', loginInfo: [{ password: 'x' }] }];
+    localStore.loginInfo = [{ password: 'y' }];
+    localStore.themeMode = 'light';
+
+    await saveLastGoodSnapshot(mockBrowser as never);
+
+    const stored = JSON.stringify([localStore.actionHistory_v1, localStore.lastGoodUiSnapshot_v1]);
+    expect(stored).not.toContain('password');
+    expect(localStore.actionHistory_v1).toHaveLength(2);
   });
 });

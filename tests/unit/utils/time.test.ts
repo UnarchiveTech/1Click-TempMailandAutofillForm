@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { setCachedLocale } from '@/utils/i18n/i18n-background.js';
 import { t } from '@/utils/i18n/i18n-utils';
 import { formatLocalDateTime, formatTimeLeft, formatTimeRemaining } from '@/utils/time/time';
@@ -68,6 +68,10 @@ describe('timeAgo', () => {
 });
 
 describe('formatDate', () => {
+  // Noon, mid-month: "Today"/"Yesterday" cannot flip over midnight or a DST change.
+  beforeAll(() => setSystemTime(new Date(2026, 0, 15, 12)));
+  afterAll(() => setSystemTime());
+
   test('formats older absolute dates with the selected locale', () => {
     const timestamp = Date.UTC(2020, 0, 2, 12);
     try {

@@ -435,3 +435,12 @@ describe('favicon memory mirror', () => {
     expect(resolveFaviconEntryUrl(undefined)).toBeNull();
   });
 });
+
+test('a success write keeps aged icons and refuses oversized ones', async () => {
+  storageStore.favicon_success_cache = {
+    'old.test': { timestamp: 1, resolutionVersion: 4, url: 'data:image/png;base64,eA==' },
+  };
+  await setFaviconCacheSuccess('new.test', 'data:image/png;base64,eA==');
+  await setFaviconCacheSuccess('huge.test', `data:image/png;base64,${'a'.repeat(70_000)}`);
+  expect(Object.keys(await getFaviconCache()).sort()).toEqual(['new.test', 'old.test']);
+});

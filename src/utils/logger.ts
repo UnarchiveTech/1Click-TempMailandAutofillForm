@@ -80,9 +80,10 @@ function parseLogLevel(level: string): LogLevel {
 /**
  * Format log entry for console output
  */
+// Suffix match, so `newPassword`, `accessToken` and `clientSecret` are covered.
 const SENSITIVE_LOG_KEYS =
-  /^(?:token|auth|authorization|password|secret|api[_-]?key|cookie|sid[_-]?token|credential|sessioncredentials?)$/i;
-const URL_LOG_KEYS = /^(?:url|uri|href)$/i;
+  /(?:^auth|token|authorization|password|passwd|secret|api[_-]?key|cookie|credentials?)$/i;
+const URL_LOG_KEYS = /(?:url|uri|href)$/i;
 
 function redactLogValue(value: unknown, key?: string, depth = 0): unknown {
   if (key && SENSITIVE_LOG_KEYS.test(key)) return '[REDACTED]';
@@ -196,7 +197,7 @@ export function logWarn(message: string, context?: LogContext | unknown): void {
 }
 
 /**
- * Error level log - always logs regardless of setting
+ * Error level log. Like every level, silent while logging is disabled.
  */
 export function logError(message: string, context?: LogContext | unknown, error?: Error): void {
   // Auto-detect when an Error is mistakenly passed as the 2nd-arg (context) -

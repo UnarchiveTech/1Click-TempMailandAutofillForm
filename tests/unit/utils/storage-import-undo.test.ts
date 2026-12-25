@@ -320,3 +320,19 @@ describe('replace-import undo snapshot', () => {
     expect(await restoreImportUndo(mockBrowser as never)).toBe(false);
   });
 });
+
+test('undo restores the other stores a replace import overwrote, without touching mail', async () => {
+  for (const key of Object.keys(localStore)) delete localStore[key];
+  localStore.identities = [{ id: 'imported' }];
+  localStore.toastsEnabled = false;
+  localStore.storedEmailsByAddress_keep = [{ id: 'mail' }];
+  localStore.emailStorageAddressIndex = { keep: 'keep@example.com' };
+  await restoreImportUndoSnapshot(mockBrowser as never, {
+    capturedAt: Date.now(),
+    mailUntouched: true,
+    storageBefore: { identities: [{ id: 'original' }], toastsEnabled: null },
+  });
+  expect(localStore.identities).toEqual([{ id: 'original' }]);
+  expect('toastsEnabled' in localStore).toBe(false);
+  expect(localStore.storedEmailsByAddress_keep).toEqual([{ id: 'mail' }]);
+});

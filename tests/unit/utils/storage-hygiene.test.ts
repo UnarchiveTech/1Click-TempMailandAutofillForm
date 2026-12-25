@@ -151,3 +151,12 @@ test('periodic hygiene keeps retained mail above the former count and size limit
   expect(store['storedEmailsByAddress_inbox-80']).toEqual([messages[0]]);
   expect(store['archivedEmailsByAddress_inbox-0']).toEqual(backup);
 });
+
+test('the replace-import undo snapshot expires', async () => {
+  store.pendingImportUndo = { capturedAt: Date.now() };
+  await runStorageHygiene();
+  expect(store.pendingImportUndo).toBeDefined();
+  store.pendingImportUndo = { capturedAt: Date.now() - 25 * 60 * 60 * 1000 };
+  await runStorageHygiene();
+  expect(store.pendingImportUndo).toBeUndefined();
+});

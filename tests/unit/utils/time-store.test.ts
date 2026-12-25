@@ -9,14 +9,17 @@ describe('time-store', () => {
     expect(get(timeRef)).toBeLessThanOrEqual(Date.now());
   });
 
-  test('subscribes and updates, and handles double unsubscribe cleanly', () => {
+  test('subscribes and updates, and handles double unsubscribe cleanly', async () => {
     const timeRef = useCurrentTime();
-    let count = 0;
-    const unsub = timeRef.subscribe(() => {
-      count++;
+    const seen: number[] = [];
+    const unsub = timeRef.subscribe((now) => {
+      seen.push(now);
     });
-
-    expect(count).toBeGreaterThanOrEqual(1);
+    const initial = seen.length;
+    expect(initial).toBeGreaterThanOrEqual(1);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    expect(seen.length).toBeGreaterThan(initial);
+    expect(seen[seen.length - 1]).toBeGreaterThan(seen[0]);
 
     // Unsubscribe first time
     unsub();

@@ -98,7 +98,7 @@ const WEB_LOCKS_TIMEOUT_OVERRIDES = new Map<string, number>();
 // the browser if its owning document/worker closes. Keep each named lock in a
 // separate store so unrelated locks (including nested locks) remain usable.
 const FALLBACK_LOCK_DB = '1click-cross-context-locks';
-const FALLBACK_LOCK_DB_VERSION = 4;
+const FALLBACK_LOCK_DB_VERSION = 5;
 const FALLBACK_LOCK_STORE_PREFIX = 'lock:';
 const FALLBACK_LOCK_KEEPALIVE_KEY = '__keepalive__';
 const FALLBACK_LOCK_NAMES = new Set([
@@ -120,6 +120,7 @@ const FALLBACK_LOCK_NAMES = new Set([
   'email_labels_lock',
   'latest_otp_lock',
   'vault_rekey_lock',
+  'master_key_create_lock',
   'account_workspace_lock',
   'message_facts_lock',
   'content_reload_required_tabs_lock',

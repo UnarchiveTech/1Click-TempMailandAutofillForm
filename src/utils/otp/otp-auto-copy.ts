@@ -14,12 +14,17 @@
  */
 
 import { browser } from 'wxt/browser';
+import { senderAddress } from '@/utils/email/sender-address.js';
 
 /** Extract the domain from an email address ("GitHub <noreply@github.com>"). */
 export function senderDomainOf(sender: string): string {
-  const match = String(sender || '').match(/@([^>\s]+)/);
-  if (!match) return '';
-  return match[1].toLowerCase().replace(/^www\./, '');
+  // Only the real mailbox counts: the trailing `<…>` when there is one, never
+  // an address planted in the display name.
+  const from = String(sender || '').trim();
+  const address = senderAddress(
+    from.endsWith('>') ? from.slice(from.lastIndexOf('<') + 1, -1) : from
+  );
+  return address.slice(address.indexOf('@') + 1).replace(/^www\./, '');
 }
 
 /** Case-insensitive membership check against the normalized auto-copy list. */

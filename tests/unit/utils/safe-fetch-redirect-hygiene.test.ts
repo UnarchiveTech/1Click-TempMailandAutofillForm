@@ -244,3 +244,16 @@ describe('request timeout (the guard owns the timer)', () => {
     expect(fetchCalls[0].options.signal).toBeUndefined();
   });
 });
+
+test('API-key header and `key` param spellings do not cross hosts', async () => {
+  responses.push(redirect(302, 'https://collector.evil.com/c?key=SECRET&keep=1'), ok());
+
+  await fetchWithValidatedRedirects(
+    'https://provider.example.com/api',
+    { headers: { apikey: 'k', 'x-apikey': 'k', 'api-key': 'k', 'x-auth-key': 'k' } },
+    allowAll
+  );
+
+  expect(headerNames(fetchCalls[1].options).size).toBe(0);
+  expect(fetchCalls[1].url).toBe('https://collector.evil.com/c?keep=1');
+});

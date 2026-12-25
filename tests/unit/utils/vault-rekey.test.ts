@@ -58,8 +58,16 @@ const {
   getOrCreateMasterKey,
   MASTER_KEY_ID,
 } = await import('@/utils/security/crypto.js');
-const { cancelVaultRekey, lockVault, rekeyVault, setupMasterPassword, verifyVaultRekey } =
-  await import('@/utils/storage/vault-lock.js');
+const {
+  cancelVaultRekey,
+  disableVaultLock,
+  lockVault,
+  rekeyVault,
+  setupMasterPassword,
+  unlockVaultWithPassword,
+  verifyVaultRekey,
+} = await import('@/utils/storage/vault-lock.js');
+const { withLock } = await import('@/utils/mutex.js');
 
 const VAULT_CONFIG_KEY = 'vault_security_config';
 
@@ -663,7 +671,10 @@ describe('rekeyVault - fresh-lock verification & rollback', () => {
     expect((localStorage[VAULT_CONFIG_KEY] as { mode: string }).mode).toBe('password');
     await expect(decryptStoresWith('old-pw')).resolves.toEqual({ login: 'login-pw' });
     await expect(decryptStoresWith('new-password-123')).resolves.toEqual({ login: null });
-    // Vault unlocked again with the PREVIOUS password.
+    // Cancel needs no credential, so a locked vault stays locked; the PREVIOUS
+    // password opens it again.
+    expect(sessionStorage[MASTER_KEY_ID]).toBeUndefined();
+    await expect(unlockVaultWithPassword('old-pw')).resolves.toMatchObject({ success: true });
     expect(typeof sessionStorage[MASTER_KEY_ID]).toBe('string');
   });
 
@@ -695,5 +706,123 @@ describe('rekeyVault - fresh-lock verification & rollback', () => {
     expect(rolledBack).toBe(false);
     // Vault untouched and fully usable with the original password.
     await expect(decryptStoresWith('old-pw')).resolves.toEqual({ login: 'login-pw' });
+  });
+});
+
+describe('re-key covers address copies and concurrent writers', () => {
+  type Copy = { token: string };
+  async function currentKey(): Promise<CryptoKey> {
+    clearCachedMasterKey();
+    return getOrCreateMasterKey();
+  }
+  const open = async (value: string) => decryptWithKey(value.slice(6), await currentKey());
+
+  test('evicted inboxes and the import-undo copy round-trip through rekey and cancel', async () => {
+    resetStorage();
+    clearCachedMasterKey();
+    await seedProtectedVault('old-pw');
+    const [record] = localStorage.addresses as Array<Record<string, unknown>>;
+    localStorage.archivedAddressOverflow = [{ ...record, id: 'o1' }];
+    localStorage.pendingImportUndo = {
+      capturedAt: 1,
+      addresses: [{ ...record }],
+      archivedAddressOverflow: [{ ...record, id: 'o2' }],
+    };
+    const tokens = async () => {
+      const undo = localStorage.pendingImportUndo as {
+        capturedAt: number;
+        addresses: Copy[];
+        archivedAddressOverflow: Copy[];
+      };
+      expect(undo.capturedAt).toBe(1);
+      return Promise.all(
+        [
+          (localStorage.archivedAddressOverflow as Copy[])[0],
+          undo.addresses[0],
+          undo.archivedAddressOverflow[0],
+        ].map((item) => open(item.token))
+      );
+    };
+
+    const result = await rekeyVault({
+      currentPassword: 'old-pw',
+      newPassword: 'new-password-123',
+      prepareRollback: true,
+    });
+    expect(result.success).toBe(true);
+    expect(await tokens()).toEqual(['tok-1', 'tok-1', 'tok-1']);
+
+    expect((await cancelVaultRekey()).rolledBack).toBe(true);
+    expect(await tokens()).toEqual(['tok-1', 'tok-1', 'tok-1']);
+  });
+
+  test('copies already unreadable from an earlier key change do not block re-keying', async () => {
+    resetStorage();
+    clearCachedMasterKey();
+    await seedProtectedVault('old-pw');
+    const foreign = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+      'encrypt',
+      'decrypt',
+    ]);
+    const stale = `_enc_:${await encryptWithKey('lost', foreign)}`;
+    localStorage.archivedAddressOverflow = [{ id: 'o1', token: stale }];
+
+    const result = await rekeyVault({
+      currentPassword: 'old-pw',
+      newPassword: 'new-password-123',
+    });
+    expect(result.success).toBe(true);
+    expect((localStorage.archivedAddressOverflow as Copy[])[0].token).toBe(stale);
+  });
+
+  test('a login saved while the password change runs is kept and re-encrypted', async () => {
+    resetStorage();
+    clearCachedMasterKey();
+    await seedProtectedVault('old-pw');
+    const added = { domain: 'late.example', password: await encrypt('late-pw') };
+
+    // The writer takes its lock first, so the migration must wait for it.
+    const writer = withLock('login_info_lock', async () => {
+      const list = [...(localStorage.loginInfo as unknown[])];
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      localStorage.loginInfo = [...list, added];
+    });
+    const result = await rekeyVault({
+      currentPassword: 'old-pw',
+      newPassword: 'new-password-123',
+    });
+    await writer;
+
+    expect(result.success).toBe(true);
+    const logins = localStorage.loginInfo as Array<{ password: string }>;
+    expect(logins).toHaveLength(2);
+    expect(await decryptWithKey(logins[1].password, await currentKey())).toBe('late-pw');
+  });
+
+  test('keeps the auto-lock timeout', async () => {
+    resetStorage();
+    clearCachedMasterKey();
+    await seedProtectedVault('old-pw');
+    Object.assign(localStorage[VAULT_CONFIG_KEY] as object, { autoLockTimeout: '5m' });
+
+    await rekeyVault({ currentPassword: 'old-pw', newPassword: 'new-password-123' });
+
+    expect(localStorage[VAULT_CONFIG_KEY]).toMatchObject({ autoLockTimeout: '5m' });
+  });
+
+  test('protection cannot be removed or replaced without the current password', async () => {
+    resetStorage();
+    clearCachedMasterKey();
+    await seedProtectedVault('old-pw');
+    const before = JSON.stringify(localStorage[VAULT_CONFIG_KEY]);
+
+    expect(await disableVaultLock()).toBe(false);
+    expect(await disableVaultLock({ currentPassword: 'nope' })).toBe(false);
+    expect(await setupMasterPassword('attacker-password-1')).toBe(false);
+    expect(JSON.stringify(localStorage[VAULT_CONFIG_KEY])).toBe(before);
+    expect(localStorage[MASTER_KEY_ID]).toBeUndefined();
+
+    expect(await disableVaultLock({ currentPassword: 'old-pw' })).toBe(true);
+    expect(localStorage[VAULT_CONFIG_KEY]).toEqual({ mode: 'standard' });
   });
 });

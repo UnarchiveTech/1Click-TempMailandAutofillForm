@@ -8,6 +8,7 @@ import {
   isPublicSuffix,
   normalizeDomain,
   validateEmail,
+  validatePhoneNumber,
   validateTextInput,
   validateURL,
   validateUsername,
@@ -155,5 +156,18 @@ describe('domain scope matching', () => {
     expect(hostMatchesDomainScope('https://login.example.com/path', 'www.example.com')).toBe(true);
     expect(hostMatchesDomainScope('example.com', '   ')).toBe(false);
     expect(hostMatchesDomainScope('example.com', 42 as unknown as string)).toBe(false);
+  });
+});
+
+describe('shared suffixes and phone numbers', () => {
+  test('two hosts under a country-shaped or shared suffix are different sites', () => {
+    expect(domainsShareRegistrableSite('bank.co.th', 'evil.co.th')).toBe(false);
+    expect(domainsShareRegistrableSite('a.blogspot.com', 'b.blogspot.com')).toBe(false);
+    expect(domainsShareRegistrableSite('192.168.1.1', '10.0.1.1')).toBe(false);
+  });
+
+  test('accepts an international number with a leading plus', () => {
+    expect(() => validatePhoneNumber('+1 555 123 4567')).not.toThrow();
+    expect(() => validatePhoneNumber('12+3456789')).toThrow();
   });
 });

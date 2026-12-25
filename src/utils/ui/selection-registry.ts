@@ -63,7 +63,11 @@ export function publishSelectionSurface(entry: PublishedSelection): () => void {
   void entry.state.universeCounted;
 
   const already = published.get(entry.surface);
-  const isNewActivation = active && (already === undefined || !already.state.active);
+  // A refresh runs the caller's cleanup first, so `already` is usually gone:
+  // the retained activation stamp is what tells a refresh from an activation.
+  const isNewActivation =
+    active && (!activatedAt.has(entry.surface) || already?.state.active === false);
+  if (!active) activatedAt.delete(entry.surface);
   published.set(entry.surface, entry);
   touchedAt.set(entry.surface, ++sequence);
   if (isNewActivation) activatedAt.set(entry.surface, ++sequence);
@@ -77,9 +81,12 @@ export function publishSelectionSurface(entry: PublishedSelection): () => void {
     // replaced it must not be torn down by the previous mount's cleanup.
     if (published.get(entry.surface) !== entry) return;
     published.delete(entry.surface);
-    activatedAt.delete(entry.surface);
     touchedAt.delete(entry.surface);
     notify();
+    // Forget the stamp only if this was an unmount, not a same-tick republish.
+    queueMicrotask(() => {
+      if (!published.has(entry.surface)) activatedAt.delete(entry.surface);
+    });
   };
 }
 

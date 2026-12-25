@@ -97,7 +97,12 @@ class ToastStore {
     const updatedToasts = [...this.toasts];
     // Keep stack short - OTP-strip-sized notifications
     if (updatedToasts.length >= 3) {
-      const removable = updatedToasts.findIndex((toast) => toast.id !== this.focusedToastId);
+      // A pending Undo is the only way back, so plain toasts make room first.
+      const plain = updatedToasts.findIndex(
+        (toast) => toast.id !== this.focusedToastId && !toast.undoAction
+      );
+      const removable =
+        plain >= 0 ? plain : updatedToasts.findIndex((toast) => toast.id !== this.focusedToastId);
       if (removable >= 0) updatedToasts.splice(removable, 1);
     }
     this.toasts = [...updatedToasts, toast];

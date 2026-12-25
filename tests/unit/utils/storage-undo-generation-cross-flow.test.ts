@@ -194,3 +194,23 @@ describe('shared undo revision across flows', () => {
     expect(await isUndoCurrent(staleUndoRevision)).toBe(false);
   });
 });
+
+test('a replace import of identities alone can be undone, leaving inboxes alone', async () => {
+  localStore.identities = [{ id: 'mine', name: 'Mine' }];
+  localStore.addresses = [address('keep', 'keep@example.com')];
+  const summary = await importBackup(
+    mockBrowser as never,
+    {
+      version: '3',
+      exportDate: new Date(NOW).toISOString(),
+      data: { identities: [{ id: 'old', name: 'Old' }] },
+    } as never,
+    { categories: ['identities'], conflictPolicy: 'replace' } as never,
+    async () => {}
+  );
+  expect(summary.undoAvailable).toBe(true);
+  expect(localStore.identities).toEqual([{ id: 'old', name: 'Old' }]);
+  expect(await restoreImportUndo(mockBrowser as never, summary.undoRevision)).toBe(true);
+  expect(localStore.identities).toEqual([{ id: 'mine', name: 'Mine' }]);
+  expect((localStore.addresses as Array<{ id: string }>).map((a) => a.id)).toEqual(['keep']);
+});

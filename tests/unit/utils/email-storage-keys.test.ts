@@ -510,3 +510,27 @@ describe('setAddresses deduplication', () => {
     expect(persisted.find((item) => item.id === 'a2')?.address).toBe('foo@example.com');
   });
 });
+
+test('case-colliding address ids do not duplicate mail when the maps are saved', async () => {
+  for (const key of Object.keys(store)) delete store[key];
+  const email = (id: string) => ({ id, received_at: 1 }) as unknown as Email;
+  store.emailStorageAddressIndex = { one: 'A@example.com', two: 'a@example.com' };
+  store[storedEmailsByAddressKey('one')] = [email('1')];
+  store[storedEmailsByAddressKey('two')] = [email('2')];
+
+  const { storedEmails, archivedEmails } = await getEmailMaps();
+  await setLogicalEmailMaps(storedEmails, archivedEmails);
+
+  expect(await readTestMailbox(store, storedEmailsByAddressKey('one'))).toEqual([email('1')]);
+  expect(await readTestMailbox(store, storedEmailsByAddressKey('two'))).toEqual([email('2')]);
+});
+
+test('saving addresses keeps stored records that fail validation', async () => {
+  for (const key of Object.keys(store)) delete store[key];
+  const unreadable = { id: 'broken', note: 'no address field' };
+  store.addresses = [unreadable];
+
+  await setAddresses([]);
+
+  expect(store.addresses).toEqual([unreadable]);
+});

@@ -249,17 +249,33 @@ describe('executeWithRetry', () => {
     expect(result.address).toBe('test@test.com');
   });
 
-  test('retries on API error and succeeds', async () => {
-    mockFetch([
-      errorJson({ error: true, error_msg: 'Temporary failure' }),
-      successJson({ email_addr: 'test@test.com', sid_token: 'tok' }),
-    ]);
+  test('does not retry a provider rejection', async () => {
+    mockFetch([errorJson({ error: true, error_msg: 'Invalid token' })]);
 
     const service = new EmailService(testConfig, {} as never);
-    const result = await service.executeOperation('createInbox');
+    await expect(service.executeOperation('createInbox')).rejects.toThrow();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
 
-    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
-    expect(result.address).toBe('test@test.com');
+  test('retries an unreachable provider, but never a create that got no answer', async () => {
+    installFetch(() => Promise.reject(new TypeError('network')));
+    const service = new EmailService(testConfig, {} as never);
+    await expect(
+      service.executeOperation('checkEmails', { auth: { token: 't' } })
+    ).rejects.toThrow();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(3);
+
+    installFetch(() => Promise.reject(new TypeError('network')));
+    await expect(service.executeOperation('createInbox')).rejects.toThrow();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('fails instead of sleeping through a very long Retry-After', async () => {
+    mockFetch([{ ...httpError(429), headers: new Headers({ 'retry-after': '86400' }) } as never]);
+
+    const service = new EmailService(testConfig, {} as never);
+    await expect(service.executeOperation('createInbox')).rejects.toThrow(/HTTP 429/);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 
   test('exhausts all retries and throws last error', async () => {
@@ -557,7 +573,8 @@ describe('retryOn status codes', () => {
       { ok: false, status: 500, text: () => Promise.resolve('Internal server error') },
     ]);
     const service = new EmailService(config, {} as never);
-    await expect(service.executeOperation('testOp')).rejects.toThrow();
+    await expect(service.executeOperation('testOp')).rejects.toThrow(/HTTP 500/);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 });
 

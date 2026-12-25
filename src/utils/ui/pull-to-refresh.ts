@@ -50,18 +50,19 @@ export function pullToRefresh(el: HTMLElement, options: PullToRefreshOptions) {
   const begin = (clientY: number) => {
     startY = clientY;
     distance = 0;
-    pulling = true;
+    // Only a gesture that starts at the top is a pull; one that scrolls up to
+    // the top must not measure the distance travelled on the way.
+    pulling = el.scrollTop <= 0;
     opts.onProgress(0);
   };
 
-  /** Track the drag; returns true when the reported distance moved forward. */
-  const progress = (clientY: number, minDistance: number): boolean => {
-    if (!pulling || opts.isRefreshing() || el.scrollTop > 0) return false;
+  /** Track the drag. */
+  const progress = (clientY: number, minDistance: number): void => {
+    if (!pulling || opts.isRefreshing() || el.scrollTop > 0) return;
     const next = pullDistanceFor(clientY, startY, opts);
-    if (next <= minDistance) return false;
+    if (next <= minDistance) return;
     distance = next;
     opts.onProgress(next);
-    return true;
   };
 
   const reset = () => {
@@ -74,10 +75,13 @@ export function pullToRefresh(el: HTMLElement, options: PullToRefreshOptions) {
   const settle = async () => {
     // Refresh only when the drag crossed the threshold and the list is still
     // at the top - releasing mid-scroll must not fire a fetch.
-    if (distance > (opts.readyThreshold ?? 60) && el.scrollTop === 0) {
-      await opts.onRefresh();
+    try {
+      if (distance > (opts.readyThreshold ?? 60) && el.scrollTop === 0) {
+        await opts.onRefresh();
+      }
+    } finally {
+      reset();
     }
-    reset();
   };
 
   const onRelease = () => {
@@ -90,7 +94,7 @@ export function pullToRefresh(el: HTMLElement, options: PullToRefreshOptions) {
 
   const onTouchMove = (e: TouchEvent) => {
     // Touch reports from the first pixel; the mouse path needs a dead zone.
-    if (progress(e.touches[0].clientY, 0)) e.preventDefault();
+    progress(e.touches[0].clientY, 0);
   };
 
   const onMouseDown = (e: MouseEvent) => {
@@ -112,6 +116,7 @@ export function pullToRefresh(el: HTMLElement, options: PullToRefreshOptions) {
   el.addEventListener('touchstart', onTouchStart, { passive: true });
   el.addEventListener('touchmove', onTouchMove, { passive: true });
   el.addEventListener('touchend', onRelease);
+  el.addEventListener('touchcancel', reset);
   el.addEventListener('mousedown', onMouseDown);
   el.addEventListener('mousemove', onMouseMove);
   el.addEventListener('mouseup', onRelease);
@@ -125,6 +130,7 @@ export function pullToRefresh(el: HTMLElement, options: PullToRefreshOptions) {
       el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchmove', onTouchMove);
       el.removeEventListener('touchend', onRelease);
+      el.removeEventListener('touchcancel', reset);
       el.removeEventListener('mousedown', onMouseDown);
       el.removeEventListener('mousemove', onMouseMove);
       el.removeEventListener('mouseup', onRelease);

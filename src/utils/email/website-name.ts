@@ -71,7 +71,8 @@ export function websiteNameFromHtml(domain: string, html: string): string | null
       candidates.push(attributes.content || '');
     if (candidates.length >= 8) break;
   }
-  const title = html.match(/<title\b[^>]*>([^<]{1,500})<\/title\s*>/i)?.[1];
+  // `[^<>]` (not `[^>]`) keeps unterminated openers from rescanning the body.
+  const title = html.match(/<title\b[^<>]*>([^<]{1,500})<\/title\s*>/i)?.[1];
   if (title) candidates.push(...title.split(/\s+[|–—-]\s+|\s*\|\s*/));
   return (
     candidates
@@ -89,7 +90,7 @@ export function emailWebsiteName(
   const candidates = [senderName || ''];
   // Only short, explicitly styled brand headings; arbitrary prose is not a brand.
   for (const match of (body || '').matchAll(
-    /<(?:h[1-3]|strong|b)\b[^>]*>([^<]{2,90})<\/(?:h[1-3]|strong|b)\s*>/gi
+    /<(?:h[1-3]|strong|b)\b[^<>]*>([^<]{2,90})<\/(?:h[1-3]|strong|b)\s*>/gi
   )) {
     candidates.push(match[1]);
     if (candidates.length >= 12) break;

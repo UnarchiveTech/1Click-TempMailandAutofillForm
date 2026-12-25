@@ -1,5 +1,5 @@
 import { decodeHtmlEntities } from './decode-html-entities.js';
-import { parseAnchors } from './html-scan.js';
+import { parseAnchors, stripAllTags } from './html-scan.js';
 
 const unsubscribeWords =
   /\b(?:unsubscribe|opt[-_ ]?out|cancel subscription|abmelden|abbestellen|d[ée]sabonner|d[ée]sabonnement|darse de baja|cancelar suscripci[oó]n)\b|إلغاء الاشتراك|配信停止|登録解除|退订|退訂|取消订阅|取消訂閱|ยกเลิกการสมัคร|ยกเลิกรับ/iu;
@@ -36,7 +36,7 @@ export function findUnsubscribeLink(message: {
   for (const anchor of parseAnchors(message.body_html || message.body || '')) {
     const url = safeDestination(anchor.href);
     if (!url) continue;
-    const label = decodeHtmlEntities(anchor.innerHtml.replace(/<[^>]+>/g, ' '));
+    const label = decodeHtmlEntities(stripAllTags(anchor.innerHtml));
     const parsed = new URL(url);
     if (
       unsubscribeWords.test(label) ||

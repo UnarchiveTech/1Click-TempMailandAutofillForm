@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { withLock } from '@/utils/mutex.js';
 import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 
 /**
@@ -82,6 +83,7 @@ export const CONSTANTS: { -readonly [K in ConstantKey]: (typeof DEFAULT_CONSTANT
 };
 
 const STORAGE_KEY = 'developer_constant_overrides';
+const OVERRIDES_LOCK = 'developer_constants_lock';
 
 /** Keys that must never be mutated by runtime overrides. */
 const FIXED_KEYS = new Set<ConstantKey>(['NEAR_EXPIRY_BADGE_WINDOW_MS', 'NEAR_EXPIRY_BADGE_COLOR']);
@@ -109,6 +111,10 @@ export async function applyConstantOverrides(
     const k = key as ConstantKey;
     if (FIXED_KEYS.has(k)) continue;
     const defaultVal = DEFAULT_CONSTANTS[k];
+    // Zero or negative where the default is positive would spin timers or
+    // disable limits.
+    if (typeof value === 'number' && (!Number.isFinite(value) || value < 0)) continue;
+    if (value === 0 && (defaultVal as unknown) !== 0) continue;
     if (typeof value === typeof defaultVal && value !== undefined) {
       (CONSTANTS as Record<string, unknown>)[k] = value;
     }
@@ -118,17 +124,21 @@ export async function applyConstantOverrides(
 export async function saveConstantOverrides(
   overrides: Partial<Record<ConstantKey, unknown>>
 ): Promise<void> {
-  const current = await getConstantOverrides();
-  const updated = { ...current, ...overrides };
-  await writeWithRetry({ [STORAGE_KEY]: updated });
-  await applyConstantOverrides(updated);
+  await withLock(OVERRIDES_LOCK, async () => {
+    const current = await getConstantOverrides();
+    const updated = { ...current, ...overrides };
+    await writeWithRetry({ [STORAGE_KEY]: updated });
+    await applyConstantOverrides(updated);
+  });
 }
 
 export async function resetConstantOverride(key: ConstantKey): Promise<void> {
-  const current = await getConstantOverrides();
-  delete current[key];
-  await writeWithRetry({ [STORAGE_KEY]: current });
-  (CONSTANTS as Record<string, unknown>)[key] = DEFAULT_CONSTANTS[key];
+  await withLock(OVERRIDES_LOCK, async () => {
+    const current = await getConstantOverrides();
+    delete current[key];
+    await writeWithRetry({ [STORAGE_KEY]: current });
+    (CONSTANTS as Record<string, unknown>)[key] = DEFAULT_CONSTANTS[key];
+  });
 }
 
 export async function resetAllConstantOverrides(): Promise<void> {

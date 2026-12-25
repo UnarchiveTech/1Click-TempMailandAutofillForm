@@ -7,7 +7,12 @@ import { browser } from 'wxt/browser';
 import { MAX_PROFILE_PICTURE_DATA_URL_CHARS } from '@/utils/identity/profile-picture.js';
 import { logDebug } from '@/utils/logger.js';
 import { removeOrphanedEmailStorageBags } from '@/utils/storage/storage-keys.js';
-import { writeWithRetry } from './storage-write.js';
+import { withAddressLock, withLock } from '../mutex.js';
+import { IMPORT_UNDO_KEY } from './storage-snapshot.js';
+import { removeWithRetry, writeWithRetry } from './storage-write.js';
+
+/** How long a replace-import undo snapshot is kept. */
+export const IMPORT_UNDO_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const STORAGE_CAPS = {
   /** Max favicon cache entries */
@@ -52,6 +57,19 @@ export function pruneFaviconCache(
 }
 
 /**
+ * The replace-import undo holds a full copy of the replaced mail and addresses,
+ * so it must not outlive the point where anyone would still undo.
+ */
+async function dropExpiredImportUndo(): Promise<void> {
+  const snapshot = (await browser.storage.local.get([IMPORT_UNDO_KEY]))[IMPORT_UNDO_KEY] as
+    | { capturedAt?: number }
+    | undefined;
+  if (snapshot && !(Date.now() - (snapshot.capturedAt ?? 0) < IMPORT_UNDO_TTL_MS)) {
+    await removeWithRetry(IMPORT_UNDO_KEY);
+  }
+}
+
+/**
  * Run full hygiene pass on browser.storage.local.
  */
 export async function runStorageHygiene(): Promise<{
@@ -73,11 +91,9 @@ export async function runStorageHygiene(): Promise<{
     const base = (await browser.storage.local.get([
       'favicon_success_cache',
       'favicon_error_cache',
-      'identities',
     ])) as {
       favicon_success_cache?: Record<string, unknown>;
       favicon_error_cache?: Record<string, unknown>;
-      identities?: Array<Record<string, unknown>>;
     };
     try {
       orphanedBagsRemoved = await removeOrphanedEmailStorageBags();
@@ -105,21 +121,30 @@ export async function runStorageHygiene(): Promise<{
       faviconsPruned = true;
     }
 
-    if (Array.isArray(base.identities)) {
-      let changed = false;
-      const next = base.identities.map((id) => {
+    // Read and write under the identity lock: an edit made during the sweep
+    // above must not be overwritten.
+    await withLock('identities_lock', async () => {
+      const { identities } = await browser.storage.local.get(['identities']);
+      if (!Array.isArray(identities)) return;
+      const next = identities.map((id: Record<string, unknown>) => {
         const pic = id.profilePicture;
         if (typeof pic === 'string' && pic.length > STORAGE_CAPS.maxProfilePictureChars) {
           avatarsStripped += 1;
-          changed = true;
           return { ...id, profilePicture: null };
         }
         return id;
       });
-      if (changed) patch.identities = next;
-    }
+      if (avatarsStripped > 0) await writeWithRetry({ identities: next });
+    });
 
-    if (Object.keys(patch).length > 0 || orphanedBagsRemoved > 0 || emailsPruned) {
+    await withAddressLock(dropExpiredImportUndo);
+
+    if (
+      Object.keys(patch).length > 0 ||
+      avatarsStripped > 0 ||
+      orphanedBagsRemoved > 0 ||
+      emailsPruned
+    ) {
       if (Object.keys(patch).length > 0) await writeWithRetry(patch);
       logDebug(
         `storage hygiene: emails=${emailsPruned} orphanBags=${orphanedBagsRemoved} favicons=${faviconsPruned} avatars=${avatarsStripped}`

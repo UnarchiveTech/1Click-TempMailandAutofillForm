@@ -19,7 +19,15 @@ import {
   extractPlainTextPartFromRawSource,
 } from '@/utils/email/mime-html.js';
 import { decodeMimeHeader, readMimeHeader } from '@/utils/email/mime-text.js';
-import { ProviderRequestRejectedError, urlGateError, ValidationError } from '@/utils/errors.js';
+import { senderDisplayName } from '@/utils/email/sender-address.js';
+import { withSessionGate } from '@/utils/email/session-gate.js';
+import {
+  BaseExtensionError,
+  ProviderRequestRejectedError,
+  ProviderUnreachableError,
+  urlGateError,
+  ValidationError,
+} from '@/utils/errors.js';
 import { log } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
 import {
@@ -745,18 +753,12 @@ async function fetchEmailsSingleStep(
   const apiLatency = performance.now() - apiStartTime;
   await recordProviderLatency(config.id, apiLatency);
 
-  log(`API response:`, JSON.stringify(response)?.substring(0, 200));
-
   // Apply responseMapping if configured
   let messages: unknown[] = [];
   const responseMapping = emailFetchingConfig.responseMapping;
   const attachmentMapping = emailFetchingConfig.attachmentMapping;
   if (responseMapping && emailFetchingConfig.dataPath) {
     const rawData = extractPath(response, emailFetchingConfig.dataPath);
-    log(
-      `Extracted data from path ${emailFetchingConfig.dataPath}:`,
-      JSON.stringify(rawData)?.substring(0, 200)
-    );
     if (Array.isArray(rawData)) {
       messages = rawData.map((item: unknown) =>
         mapMessageItem(item, responseMapping, attachmentMapping)
@@ -810,10 +812,8 @@ async function fetchEmailsSingleStep(
 
     // Extract sender name from from field if it contains "Name <email>" format
     if (!msg.from_name && msg.from) {
-      const match = msg.from.match(/^(.+?)\s*<[^>]+>$/);
-      if (match) {
-        msg.from_name = match[1].trim();
-      }
+      const name = senderDisplayName(msg.from);
+      if (name) msg.from_name = name;
     }
   });
 
@@ -853,8 +853,16 @@ async function mapWithConcurrency<T, TResult>(
   return results;
 }
 
+/** A failure that says "try again later", not "this message is broken". */
+function isTransientFetchError(error: unknown): boolean {
+  if (error instanceof ProviderUnreachableError) return true;
+  if (!(error instanceof BaseExtensionError)) return false;
+  const status = error.context?.status;
+  return typeof status === 'number' && (status === 429 || status >= 500);
+}
+
 async function fetchEmailsMultiStep(
-  _config: ProviderConfig,
+  config: ProviderConfig,
   record: Address,
   executeOperation: (
     operationName: string,
@@ -863,6 +871,42 @@ async function fetchEmailsMultiStep(
   emailFetchingConfig: NonNullable<ProviderConfig['emailFetching']>,
   filters: EmailFilters
 ): Promise<Email[]> {
+  // Selecting a mailbox changes server-side session state, so two polls of the
+  // same session must not interleave select → list → detail.
+  const fetched = await withSessionGate(
+    `session:${config.id}:${record.token || record.sidToken || ''}`,
+    Symbol('poll'),
+    () => fetchNewMessages(config, record, executeOperation, emailFetchingConfig)
+  );
+  if (!fetched) return [];
+  const { messages, newDetailedMessages, failedIds, listItemIdField } = fetched;
+
+  // Outside the gate: detection and storage need no provider session.
+  return storeMultiStepMessages(
+    record,
+    emailFetchingConfig,
+    messages,
+    newDetailedMessages,
+    failedIds,
+    listItemIdField,
+    filters
+  );
+}
+
+async function fetchNewMessages(
+  _config: ProviderConfig,
+  record: Address,
+  executeOperation: (
+    operationName: string,
+    context: EmailServiceContext
+  ) => Promise<Record<string, unknown>>,
+  emailFetchingConfig: NonNullable<ProviderConfig['emailFetching']>
+): Promise<{
+  messages: Record<string, unknown>[];
+  newDetailedMessages: Email[];
+  failedIds: string[];
+  listItemIdField: string;
+} | null> {
   log('=== FETCHING EMAILS (multi step) ===');
 
   const token = record.token || record.sidToken;
@@ -926,9 +970,22 @@ async function fetchEmailsMultiStep(
   const listOperation = emailFetchingConfig.listOperation;
   if (!listOperation) {
     log('multi_step email fetching requires a listOperation');
-    return [];
+    return null;
   }
   const listData = await executeOperation(listOperation, listContext);
+
+  // Providers that echo the session's mailbox must name this inbox. Domains are
+  // aliases of one mailbox, so only the local part is compared.
+  const listedMailbox = listData.email;
+  if (typeof listedMailbox === 'string' && listedMailbox.includes('@')) {
+    const local = (value: string) => value.split('@')[0].toLowerCase();
+    const listed = local(listedMailbox);
+    if (listed !== local(record.address) && listed !== local(String(record.emailUser || ''))) {
+      throw new ProviderRequestRejectedError('Provider session answered for another mailbox', {
+        reason: 'mailbox_mismatch',
+      });
+    }
+  }
 
   const listPath = emailFetchingConfig.listPath || '';
   const messages = (extractPath(listData, listPath) as unknown as Record<string, unknown>[]) || [];
@@ -944,7 +1001,7 @@ async function fetchEmailsMultiStep(
   const listItemIdField = emailFetchingConfig.listItemIdField;
   if (!listItemIdField) {
     log('multi_step email fetching requires a listItemIdField');
-    return [];
+    return null;
   }
   // Capture list-level attachment flags (e.g. `att: "1"`) so hasAttachment is
   // known from the list response itself - the badge lights up the moment mail
@@ -981,125 +1038,159 @@ async function fetchEmailsMultiStep(
     log(
       'multi_step email fetching requires detailOperation, detailItemIdParam, and detailResponseMapping'
     );
-    return [];
+    return null;
   }
 
-  const newDetailedMessages: Email[] = await mapWithConcurrency(
+  // One broken message must not hold back the rest of the inbox: failures are
+  // collected, the successes stored, and the failed IDs retried next poll.
+  const failures: { id: string; error: unknown }[] = [];
+  const fetchDetail = async (msg: Record<string, unknown>): Promise<Email> => {
+    const detailContext: EmailServiceContext = token
+      ? {
+          auth: { token: token as string },
+          variables: { [detailItemIdParam]: String(msg[listItemIdField]) },
+          ...instanceContext,
+        }
+      : {
+          variables: { [detailItemIdParam]: String(msg[listItemIdField]) },
+          ...instanceContext,
+        };
+
+    const detailApiStartTime = performance.now();
+    const emailData = await executeOperation(detailOperation, detailContext);
+    const detailApiLatency = performance.now() - detailApiStartTime;
+    await recordProviderLatency(_config.id, detailApiLatency);
+
+    // Map response fields to internal format
+    const mapped = mapMessageItem(
+      emailData,
+      detailResponseMapping,
+      emailFetchingConfig.attachmentMapping
+    );
+
+    // Fetch the untouched raw MIME source when the provider configures a
+    // rawSource block. Generic and config-driven - the operation name, id
+    // param, and response path all come from providers.jsonc. Best-effort:
+    // a raw-source failure never fails the message fetch (we fall back to
+    // the provider's `body_html` below).
+    let rawSource: string | undefined;
+    const rawSourceConfig = emailFetchingConfig.rawSource;
+    if (rawSourceConfig) {
+      try {
+        const rawContext: EmailServiceContext = token
+          ? {
+              auth: { token: token as string },
+              variables: { [rawSourceConfig.itemIdParam]: String(msg[listItemIdField]) },
+              ...instanceContext,
+            }
+          : {
+              variables: { [rawSourceConfig.itemIdParam]: String(msg[listItemIdField]) },
+              ...instanceContext,
+            };
+        const rawSourceData = await executeOperation(rawSourceConfig.operation, rawContext);
+        const rawValue = extractPath(rawSourceData, rawSourceConfig.sourcePath);
+        if (typeof rawValue === 'string' && rawValue.trim().length > 0) {
+          rawSource = rawValue;
+        }
+      } catch (rawError: unknown) {
+        log(
+          `Failed to fetch raw source for message ${String(msg[listItemIdField])}: ${String(
+            rawError
+          )}`
+        );
+      }
+    }
+
+    // Parse timestamp. The last-resort fallback must look at THIS message's
+    // raw data (the detail response), not the whole list response - a
+    // list-level field would stamp every message with the same value.
+    const timestamp = parseTimestamp(
+      mapped.timestamp_field,
+      mapped.date_field,
+      mapped.fallback_timestamp_field,
+      emailData
+    );
+
+    // Prefer the untouched HTML from the raw source over the provider's
+    // filtered `body_html` when the raw source actually carries an HTML
+    // part - this restores original styling/structure that servers strip.
+    const rawHtml = rawSource ? extractHtmlPartFromRawSource(rawSource) : null;
+    const bodyHtml = String((rawHtml ?? mapped.body_html) || '');
+    const bodyPlain =
+      (rawSource && extractPlainTextPartFromRawSource(rawSource)) ||
+      String(mapped.body_plain || '');
+
+    const subject = decodeMimeHeader(
+      readMimeHeader(rawSource, 'subject') ?? String(mapped.subject || '')
+    );
+
+    // Extract sender name from from field if it contains "Name <email>" format
+    let senderName = String(mapped.from_name || '');
+    if (!senderName && mapped.from) {
+      // Check if from field contains "Name <email>" format
+      senderName = senderDisplayName(String(mapped.from));
+    }
+
+    return {
+      id: String(mapped.id || msg[listItemIdField]),
+      from_name: decodeMimeHeader(senderName),
+      from: String(mapped.from || mapped.from_name || ''),
+      subject,
+      decodedTextFields: mapped.decodedTextFields as Email['decodedTextFields'],
+      body_html: bodyHtml,
+      body_plain: bodyPlain,
+      raw_source: rawSource,
+      received_at: timestamp || Math.floor(Date.now() / 1000),
+      stored_at: Date.now(),
+      attachments: mapped.attachments as Email['attachments'],
+      // List-flag OR detail-flag OR manifest - the stored email is
+      // self-describing even if only one source carried the info.
+      hasAttachment:
+        mapped.hasAttachment === true ||
+        listAttFlags.get(String(msg[listItemIdField])) === true ||
+        (Array.isArray(mapped.attachments) && mapped.attachments.length > 0),
+    };
+  };
+
+  const results = await mapWithConcurrency(
     newMessages,
     MULTI_STEP_DETAIL_CONCURRENCY,
     async (msg: Record<string, unknown>) => {
-      const detailContext: EmailServiceContext = token
-        ? {
-            auth: { token: token as string },
-            variables: { [detailItemIdParam]: String(msg[listItemIdField]) },
-            ...instanceContext,
-          }
-        : {
-            variables: { [detailItemIdParam]: String(msg[listItemIdField]) },
-            ...instanceContext,
-          };
-
-      const detailApiStartTime = performance.now();
-      const emailData = await executeOperation(detailOperation, detailContext);
-      const detailApiLatency = performance.now() - detailApiStartTime;
-      await recordProviderLatency(_config.id, detailApiLatency);
-
-      // Map response fields to internal format
-      const mapped = mapMessageItem(
-        emailData,
-        detailResponseMapping,
-        emailFetchingConfig.attachmentMapping
-      );
-
-      // Fetch the untouched raw MIME source when the provider configures a
-      // rawSource block. Generic and config-driven - the operation name, id
-      // param, and response path all come from providers.jsonc. Best-effort:
-      // a raw-source failure never fails the message fetch (we fall back to
-      // the provider's `body_html` below).
-      let rawSource: string | undefined;
-      const rawSourceConfig = emailFetchingConfig.rawSource;
-      if (rawSourceConfig) {
-        try {
-          const rawContext: EmailServiceContext = token
-            ? {
-                auth: { token: token as string },
-                variables: { [rawSourceConfig.itemIdParam]: String(msg[listItemIdField]) },
-                ...instanceContext,
-              }
-            : {
-                variables: { [rawSourceConfig.itemIdParam]: String(msg[listItemIdField]) },
-                ...instanceContext,
-              };
-          const rawSourceData = await executeOperation(rawSourceConfig.operation, rawContext);
-          const rawValue = extractPath(rawSourceData, rawSourceConfig.sourcePath);
-          if (typeof rawValue === 'string' && rawValue.trim().length > 0) {
-            rawSource = rawValue;
-          }
-        } catch (rawError: unknown) {
-          log(
-            `Failed to fetch raw source for message ${String(msg[listItemIdField])}: ${String(
-              rawError
-            )}`
-          );
-        }
+      try {
+        return await fetchDetail(msg);
+      } catch (error) {
+        failures.push({ id: String(msg[listItemIdField]), error });
+        log(`Failed to fetch message ${String(msg[listItemIdField])}: ${String(error)}`);
+        return null;
       }
-
-      // Parse timestamp. The last-resort fallback must look at THIS message's
-      // raw data (the detail response), not the whole list response - a
-      // list-level field would stamp every message with the same value.
-      const timestamp = parseTimestamp(
-        mapped.timestamp_field,
-        mapped.date_field,
-        mapped.fallback_timestamp_field,
-        emailData
-      );
-
-      // Prefer the untouched HTML from the raw source over the provider's
-      // filtered `body_html` when the raw source actually carries an HTML
-      // part - this restores original styling/structure that servers strip.
-      const rawHtml = rawSource ? extractHtmlPartFromRawSource(rawSource) : null;
-      const bodyHtml = String((rawHtml ?? mapped.body_html) || '');
-      const bodyPlain =
-        (rawSource && extractPlainTextPartFromRawSource(rawSource)) ||
-        String(mapped.body_plain || '');
-
-      const subject = decodeMimeHeader(
-        readMimeHeader(rawSource, 'subject') ?? String(mapped.subject || '')
-      );
-
-      // Extract sender name from from field if it contains "Name <email>" format
-      let senderName = String(mapped.from_name || '');
-      if (!senderName && mapped.from) {
-        const fromValue = String(mapped.from);
-        // Check if from field contains "Name <email>" format
-        const match = fromValue.match(/^(.+?)\s*<[^>]+>$/);
-        if (match) {
-          senderName = match[1].trim();
-        }
-      }
-
-      return {
-        id: String(mapped.id || msg[listItemIdField]),
-        from_name: decodeMimeHeader(senderName),
-        from: String(mapped.from || mapped.from_name || ''),
-        subject,
-        decodedTextFields: mapped.decodedTextFields as Email['decodedTextFields'],
-        body_html: bodyHtml,
-        body_plain: bodyPlain,
-        raw_source: rawSource,
-        received_at: timestamp || Math.floor(Date.now() / 1000),
-        stored_at: Date.now(),
-        attachments: mapped.attachments as Email['attachments'],
-        // List-flag OR detail-flag OR manifest - the stored email is
-        // self-describing even if only one source carried the info.
-        hasAttachment:
-          mapped.hasAttachment === true ||
-          listAttFlags.get(String(msg[listItemIdField])) === true ||
-          (Array.isArray(mapped.attachments) && mapped.attachments.length > 0),
-      };
     }
   );
+  // Nothing arrived because the provider is unavailable: report the failure.
+  if (
+    failures.length > 0 &&
+    failures.length === newMessages.length &&
+    failures.every(({ error }) => isTransientFetchError(error))
+  ) {
+    throw failures[0].error;
+  }
 
+  return {
+    messages,
+    newDetailedMessages: results.filter((email): email is Email => email !== null),
+    failedIds: failures.map(({ id }) => id),
+    listItemIdField,
+  };
+}
+
+async function storeMultiStepMessages(
+  record: Address,
+  emailFetchingConfig: NonNullable<ProviderConfig['emailFetching']>,
+  messages: Record<string, unknown>[],
+  newDetailedMessages: Email[],
+  failedIds: string[],
+  listItemIdField: string,
+  filters: EmailFilters
+): Promise<Email[]> {
   // Extract OTP + magic links for all fetched messages in one pass - local
   // algorithm, or a single (chunked) AI request when the AI engine is selected.
   if (newDetailedMessages.length > 0) {
@@ -1135,7 +1226,8 @@ async function fetchEmailsMultiStep(
       record,
       messages,
       emailFetchingConfig.sequenceTracking,
-      listItemIdField
+      listItemIdField,
+      failedIds
     );
   }
 
@@ -1161,8 +1253,13 @@ function parseTimestamp(
 ): number | null {
   let timestamp: number | null = null;
 
+  // A bare "HH:MM:SS" date carries no day, so an epoch timestamp outranks it.
+  if (typeof dateField === 'string' && TIME_ONLY_RE.test(dateField) && timestampField) {
+    timestamp = parseTimestampValue(timestampField);
+  }
+
   // Try date field first
-  if (dateField) {
+  if (!timestamp && dateField) {
     if (typeof dateField === 'number') {
       timestamp = dateField;
     } else if (typeof dateField === 'string') {
@@ -1198,11 +1295,15 @@ function parseTimestamp(
   return timestamp;
 }
 
+const TIME_ONLY_RE = /^\s*\d{1,2}:\d{2}(?::\d{2})?\s*$/;
+/** How far ahead of the clock a time-only date may be before it means yesterday. */
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
 /**
  * Parse date string in various formats
  */
 function parseDateString(dateStr: string): Date | null {
-  if (dateStr.includes('-') && dateStr.includes(' ')) {
+  if (dateStr.includes('-') && (dateStr.includes(' ') || /^\d{4}-\d{2}-\d{2}T/.test(dateStr))) {
     // Normalize to ISO-8601 so every engine parses it the same way: swap the
     // date/time separator, keep an existing zone designator (Z or ±HHMM / ±HH:MM)
     // verbatim, and treat a missing zone as UTC. The old code only looked for
@@ -1237,6 +1338,9 @@ function parseDateString(dateStr: string): Date | null {
         )
       );
       if (!Number.isNaN(emailDate.getTime())) {
+        if (emailDate.getTime() - today.getTime() > CLOCK_SKEW_MS) {
+          emailDate.setUTCDate(emailDate.getUTCDate() - 1);
+        }
         return emailDate;
       }
     }
@@ -1284,7 +1388,8 @@ async function updateSequenceNumber(
   record: Address,
   messages: Record<string, unknown>[],
   sequenceTracking: NonNullable<ProviderConfig['emailFetching']>['sequenceTracking'],
-  _listItemIdField: string
+  listItemIdField: string,
+  failedIds: string[] = []
 ): Promise<void> {
   if (!sequenceTracking) return;
   const { sequenceField, listSequenceField, sequenceOperation } = sequenceTracking;
@@ -1304,6 +1409,16 @@ async function updateSequenceNumber(
   } else {
     const lastMailId = messages[messages.length - 1][listSequenceField];
     newSequence = Number(lastMailId);
+  }
+
+  // Never move past a message whose details could not be fetched.
+  if (failedIds.length > 0) {
+    const failed = new Set(failedIds);
+    for (const msg of messages) {
+      if (!failed.has(String(msg[listItemIdField]))) continue;
+      const sequence = Number(msg[listSequenceField]);
+      if (Number.isFinite(sequence)) newSequence = Math.min(newSequence, sequence - 1);
+    }
   }
 
   await withAddressLock(async () => {

@@ -1,7 +1,13 @@
 import lexicon from '@/config/otp-detection-lexicon.json';
 import { extractDealSummary } from '@/utils/email/deal-summary.js';
 import { decodeHtmlEntities } from '@/utils/email/decode-html-entities.js';
-import { parseAnchors, stripAnchors } from '@/utils/email/html-scan.js';
+import {
+  parseAnchors,
+  stripAnchors,
+  stripHtmlComments,
+  stripTagBlocks,
+  stripTagSpans,
+} from '@/utils/email/html-scan.js';
 import {
   extractHtmlPartFromRawSource,
   extractPlainTextPartFromRawSource,
@@ -127,10 +133,12 @@ function nonCodeRanges(text: string): Array<{ start: number; end: number; text: 
     // Unicode's currency class includes €, £, ₹, ¥ and the other currency
     // symbols. A price and its attached prose are not verification evidence.
     /\p{Sc}\s*\d+(?:[.,]\d+)*(?:[\t ]*[\p{L}]+)?/gu,
-    /(?<![\p{L}\d])\d+(?:[.,]\d+)*\s*\p{Sc}/gu,
+    // The lookbehind also rejects a start inside `1.2.3…`, which was quadratic.
+    /(?<![\p{L}\d]|\d[.,])\d+(?:[.,]\d+)*\s*\p{Sc}/gu,
     /(?<![\p{L}\d])\d+(?:[.,]\d+)?\s*(?:pts?|points?|puntos?|punkte?|نقاط|نقطة|ポイント|积分|積分|คะแนน)(?![\p{L}\d])/giu,
     /(?:\b(?:u|r)\/|(?<![\w])@)[a-z0-9_-]+/giu,
-    /(?:\b(?:up\s+to|to|save|at)\s+)?\d+(?:[.,]\d+)?\s*[%％٪]/giu,
+    // Start only at the head of a digit run: one start per digit was quadratic.
+    /(?:\b(?:up\s+to|to|save|at)\s+)?(?<!\d)\d+(?:[.,]\d+)?\s*[%％٪]/giu,
     /(?<![\p{L}\p{N}])\d+(?:[.,/:]\d+)+(?!\d)/gu,
     /(?<![\p{L}\p{N}._+-])[\p{L}\p{M}\p{N}._+-]+@(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}/gu,
     /(?<!\d)(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?!\d)/gu,
@@ -184,18 +192,23 @@ function phoneRanges(text: string): Array<{ start: number; end: number }> {
   return ranges;
 }
 
-/** Text only: attributes, comments and executable/style content are not evidence. */
+/** Visible text beyond this is not scanned; it bounds the pattern passes. */
+const MAX_EVIDENCE_CHARS = 500_000;
+
+/**
+ * Text only: attributes, comments and executable/style content are not evidence.
+ * Any sender controls the body, so every pass here must stay linear.
+ */
 export function emailEvidenceText(value: string | undefined, preserveLines = false): string {
-  return decodeHtmlEntities(
-    (value || '')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
-      .replace(/<\/(?:div|p|td|th|tr|h[1-6]|li)\s*>|<br\s*\/?\s*>/gi, '\n')
-      .replace(/<[^>]*>/g, ' ')
-  )
+  const markup = stripTagBlocks(stripHtmlComments(value || ''), ['script', 'style']).replace(
+    /<\/(?:div|p|td|th|tr|h[1-6]|li)\s*>|<br\s*(?:\/\s*)?>/gi,
+    '\n'
+  );
+  return decodeHtmlEntities(stripTagSpans(markup, ' '))
     .normalize('NFC')
     .replace(preserveLines ? /[^\S\r\n]+/gu : /\s+/gu, ' ')
-    .trim();
+    .trim()
+    .slice(0, MAX_EVIDENCE_CHARS);
 }
 
 export function extractCouponCode(

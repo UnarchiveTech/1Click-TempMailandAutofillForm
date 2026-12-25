@@ -131,3 +131,10 @@ describe('subscribeBottomSheetPreference', () => {
     expect(removeListener).toHaveBeenCalledTimes(1);
   });
 });
+
+test('a nested field is located by its real position, not its index in the form', () => {
+  const host = document.createElement('div');
+  host.innerHTML = '<form><div><input></div><div><input></div></form>';
+  const second = host.querySelectorAll('input')[1];
+  expect(host.querySelector(buildSelectorHint(second))).toBe(second);
+});

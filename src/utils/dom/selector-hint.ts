@@ -29,9 +29,17 @@ export function buildSelectorHint(el: Element): string {
   // Short path from form
   const form = el.closest('form');
   if (form) {
-    const inputs = Array.from(form.querySelectorAll(tag));
-    const idx = inputs.indexOf(el);
-    if (idx >= 0) return `form ${tag}:nth-of-type(${idx + 1})`;
+    // `:nth-of-type` counts siblings, so every step is indexed within its parent.
+    const steps: string[] = [];
+    for (let node: Element = el; node !== form && node.parentElement; node = node.parentElement) {
+      const own = node.tagName;
+      const siblings = Array.from(node.parentElement.children).filter((c) => c.tagName === own);
+      steps.unshift(`${own.toLowerCase()}:nth-of-type(${siblings.indexOf(node) + 1})`);
+    }
+    const short = `form ${steps[0]}`;
+    if (steps.length === 1 && (form.getRootNode() as ParentNode).querySelector(short) === el)
+      return short;
+    return `form > ${steps.join(' > ')}`;
   }
   return tag;
 }

@@ -15,6 +15,8 @@ export const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 // Retry old negative results once when the resolution chain gains new fallbacks.
 export const FAVICON_RESOLUTION_VERSION = 4;
 const FAVICON_CACHE_LOCK = 'favicon_cache_lock';
+/** Largest data URL worth persisting (about 48 KB of image). */
+const MAX_FAVICON_ENTRY_CHARS = 64 * 1024;
 
 /** Share concurrent favicon reads/revalidations across visible components. */
 const faviconRequestRegistry = new Map<string, Promise<unknown>>();
@@ -350,12 +352,18 @@ export async function setFaviconCacheSuccess(
     }
   }
 
+  // One copy per icon, and no oversized ones: every entry shares one storage
+  // key that is rewritten and cloned into each context on any change.
+  const stored = webpDataUrl || url;
+  if (stored.length > MAX_FAVICON_ENTRY_CHARS) return;
+
   await withLock(FAVICON_CACHE_LOCK, async () => {
-    const cache = cleanExpiredEntries(await getFaviconCache());
+    // No age pruning: stale icons are shown while revalidating; LRU bounds it.
+    const cache = await getFaviconCache();
     cache[domain] = {
       timestamp: Date.now(),
       resolutionVersion: FAVICON_RESOLUTION_VERSION,
-      url,
+      url: webpDataUrl ? undefined : url,
       webpDataUrl,
       originalUrl,
     };

@@ -739,13 +739,22 @@ export type BackgroundMessage =
       type: 'updateSessionCredentials';
       credentials: Partial<SessionCredentials>;
     }
-  | { type: 'saveLoginCredential'; credential: Partial<CredentialsHistoryItem> }
+  | { type: 'resolveWebmcpCreate'; requestId: string; approved: boolean }
+  | {
+      type: 'saveLoginCredential';
+      credential: Partial<CredentialsHistoryItem>;
+      /** Plaintext to encrypt under the store lock, replacing `credential.password`. */
+      password?: string;
+    }
   | {
       type: 'updatePendingSignupUsername';
       credentialId: string;
       domain: string;
-      expectedUsername: string;
-      username: string;
+      expectedUsername?: string;
+      username?: string;
+      /** Set instead of the username pair when the saved address was replaced. */
+      expectedEmail?: string;
+      email?: string;
     }
   | {
       type: 'openExtensionUi';
@@ -919,6 +928,8 @@ export type BackgroundMessage =
   | { type: 'ensureActiveTabAutofill' }
   | { type: 'createAddressWithGesture'; provider?: MailProvider; identityId?: string }
   | { type: 'formPresence'; formDetected: boolean; formType?: FormPageType }
+  /** A page holds one of our addresses, or a code is being waited for. */
+  | { type: 'mailExpected' }
   /** Dev-only: service worker answers with its perf ring + collects tab marks. */
   | { type: 'getPerfReport' }
   /**
@@ -989,9 +1000,13 @@ export type ContentMessage =
       type: 'updateSessionCredentials';
       credentials: Partial<SessionCredentials>;
     }
+  /** A content frame asking for the code a `fillOTP` offer announced. */
+  | { type: 'claimOtp'; offerId: string }
   | {
       type: 'fillOTP';
-      otp: string;
+      /** The background sends an id to claim instead of the code itself. */
+      offerId?: string;
+      otp?: string;
       sender?: string;
       senderName?: string;
       subject?: string;

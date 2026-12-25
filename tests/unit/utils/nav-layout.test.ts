@@ -14,6 +14,7 @@ import {
   NAV_BADGE_PAD_X_PX,
   NAV_FAB_SIZE_PX,
   NAV_FLAGS,
+  NAV_FLAGS_ORDERED,
   NAV_FLOAT_BOTTOM_PX,
   NAV_FLOAT_INSET_PX,
   NAV_GAP_PX,
@@ -100,11 +101,10 @@ describe('nav flag registry', () => {
   });
 
   test('the explicit order field (not array position) decides the order', () => {
-    // Shuffle the registry array: NAV_FLAGS_ORDERED must still sort by order.
-    const shuffled = [...NAV_FLAGS].reverse();
-    const sorted = [...shuffled].sort((a, b) => a.order - b.order);
-    expect(sorted.map((f) => f.key)).toEqual(DEFAULT_NAV_ORDER);
-    expect(sorted.map((f) => f.key)).toEqual([
+    const orders = NAV_FLAGS_ORDERED.map((f) => f.order);
+    expect(orders).toEqual([...orders].sort((a, b) => a - b));
+    expect(NAV_FLAGS_ORDERED.map((f) => f.key)).toEqual(DEFAULT_NAV_ORDER);
+    expect(NAV_FLAGS_ORDERED.map((f) => f.key)).toEqual([
       'mailbox',
       'addresses',
       'autofill',

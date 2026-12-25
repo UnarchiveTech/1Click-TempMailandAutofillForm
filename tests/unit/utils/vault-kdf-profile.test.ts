@@ -182,8 +182,17 @@ describe('vault Argon2id profile validation', () => {
       memoryKiB: 999999999,
     });
     const before = JSON.stringify(localStorage[VAULT_CONFIG_KEY]);
+    // Installed after seeding, so only the unlock attempt is observed.
+    let derivations = 0;
+    mock.module('hash-wasm/dist/argon2.umd.min.js', () => ({
+      argon2id: async () => {
+        derivations++;
+        return new Uint8Array(32);
+      },
+    }));
 
     expect(await unlockVaultWithPassword(PASSWORD)).toMatchObject({ success: false });
+    expect(derivations).toBe(0);
     expect(JSON.stringify(localStorage[VAULT_CONFIG_KEY])).toBe(before);
     expect(sessionStorage[MASTER_KEY_ID]).toBeUndefined();
   });

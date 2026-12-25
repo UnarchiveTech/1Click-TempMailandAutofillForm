@@ -18,6 +18,10 @@ describe('toastStore', () => {
     expect(current[0].undoAction).toBe(undo);
     toastStore.setFocused(focused, false);
     toastStore.info('After leaving Undo');
+    // Plain toasts make room first; only newer Undo toasts may push it out.
+    expect(current.some((toast) => toast.id === focused)).toBe(true);
+    for (let i = 0; i < 3; i++) toastStore.success(`Deleted ${i}`, 8000, () => {});
+    expect(current).toHaveLength(3);
     expect(current.some((toast) => toast.id === focused)).toBe(false);
     unsubscribe();
   });

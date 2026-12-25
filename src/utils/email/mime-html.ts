@@ -29,6 +29,12 @@ export function extractPlainTextPartFromRawSource(rawSource: string): string | n
   return cachedExtractTextPart(rawSource, 'plain');
 }
 
+/** `<letter … >` somewhere in the text, checked in one pass. */
+function hasHtmlTag(text: string): boolean {
+  const open = /<[a-z]/i.exec(text);
+  return open !== null && text.indexOf('>', open.index + 2) !== -1;
+}
+
 function extractTextPart(rawSource: string, kind: 'html' | 'plain'): string | null {
   if (!rawSource || typeof rawSource !== 'string') return null;
   let visited = 0;
@@ -59,7 +65,7 @@ function extractTextPart(rawSource: string, kind: 'html' | 'plain'): string | nu
     if (contentType && !new RegExp(`^text/${kind}(?:[;\\s]|$)`, 'i').test(contentType)) return null;
     if (!contentType && kind === 'plain' && !separator) return null;
     const decoded = decodeMimeText(body, headers)?.trim();
-    return decoded && (kind === 'plain' || /<[a-zA-Z][^>]*>/i.test(decoded)) ? decoded : null;
+    return decoded && (kind === 'plain' || hasHtmlTag(decoded)) ? decoded : null;
   };
   return visit(rawSource, 0);
 }

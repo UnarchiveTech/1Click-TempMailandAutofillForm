@@ -104,14 +104,17 @@ describe('gesture-token', () => {
     expect(expiresAt - Date.now()).toBeCloseTo(GESTURE_TOKEN_EXPIRY_MS, -2);
   });
 
-  test('signing key is a random persisted 256-bit secret, not the extension id', async () => {
+  test('signing key is a random session-only 256-bit secret, not the extension id', async () => {
+    localStore.gestureTokenSecret = 'a'.repeat(64); // left behind by an older version
     await generateGestureToken('autofill-create-address', TAB_ID);
-    const stored = localStore.gestureTokenSecret;
+    const stored = sessionStore.gestureTokenSecret;
     expect(typeof stored).toBe('string');
     expect(stored).toMatch(/^[0-9a-f]{64}$/); // 256-bit secret, hex-encoded
-    // Reuse the SAME persisted key across mints (no per-call reseed)
+    // Never where content scripts can read it
+    expect(localStore.gestureTokenSecret).toBeUndefined();
+    // Reuse the SAME key across mints (no per-call reseed)
     const again = await generateGestureToken('autofill-create-address', TAB_ID);
-    expect(localStore.gestureTokenSecret).toBe(stored);
+    expect(sessionStore.gestureTokenSecret).toBe(stored);
     const ok = await validateAndConsumeGestureToken(again.token, 'autofill-create-address', TAB_ID);
     expect(ok).toBe(true);
   });
@@ -134,7 +137,7 @@ describe('gesture-token', () => {
   test('rotating the stored secret invalidates outstanding tokens', async () => {
     const { token } = await generateGestureToken('autofill-create-address', TAB_ID);
     // Simulate a new install / manual secret rotation
-    localStore.gestureTokenSecret = 'f'.repeat(64);
+    sessionStore.gestureTokenSecret = 'f'.repeat(64);
     const ok = await validateAndConsumeGestureToken(token, 'autofill-create-address', TAB_ID);
     expect(ok).toBe(false);
   });

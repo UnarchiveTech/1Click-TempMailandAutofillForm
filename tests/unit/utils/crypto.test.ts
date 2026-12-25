@@ -52,6 +52,23 @@ describe('hashPassword', () => {
         `argon2id$format=1$v=19$m=19456,t=2,p=1$${'a'.repeat(32)}$${'b'.repeat(64)}`
       )
     ).toBe(false);
+    // A genuine hash of the right password, made with weaker parameters.
+    const { argon2id } = await import('hash-wasm/dist/argon2.umd.min.js');
+    const weak = await argon2id({
+      password: new TextEncoder().encode('1click-extension-argon2id-v1\0secret'),
+      salt: new Uint8Array(16).fill(0xaa),
+      iterations: 1,
+      parallelism: 1,
+      memorySize: 8192,
+      hashLength: 32,
+      outputType: 'hex',
+    });
+    expect(
+      await verifyPassword(
+        'secret',
+        `argon2id$format=1$v=19$m=8192,t=1,p=1$${'a'.repeat(32)}$${weak}`
+      )
+    ).toBe(false);
     expect(ARGON2ID_KDF.algorithm).toBe('argon2id');
   });
 });

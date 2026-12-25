@@ -127,9 +127,9 @@ describe('detectIconFromMessage', () => {
     expect(detectIconFromMessage('done')).toBe('success');
   });
 
-  test('ICON_KEYWORD_MAPPING has entries for all 39 icon types', () => {
+  test('ICON_KEYWORD_MAPPING has entries for all 34 icon types', () => {
     const iconTypes = new Set(Object.values(ICON_KEYWORD_MAPPING));
-    expect(iconTypes.size).toBeGreaterThanOrEqual(30); // At least 30 distinct icon types
+    expect(iconTypes.size).toBe(34);
   });
 
   test('matches keywords as substrings', () => {

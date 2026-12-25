@@ -6,6 +6,7 @@
  * configurations are defined in JSON, making it easy to add new providers
  * without writing TypeScript code. */
 
+import { withSessionGate } from '@/utils/email/session-gate.js';
 import {
   ApiError,
   BaseExtensionError,
@@ -154,6 +155,9 @@ const PROVIDER_OVERRIDE_KEY = 'providerConfigOverrides';
  * user-visible operation (a network round-trip the user is waiting on).
  */
 const PROVIDER_REQUEST_TIMEOUT_MS = 30_000;
+
+/** Longest pause between retries, including a server's `Retry-After`. */
+const MAX_RETRY_DELAY_MS = 30_000;
 
 /** Resolved after user provider overrides are loaded from storage (or on first
  *  failed attempt). Provider-dependent alarm handlers and message handlers
@@ -958,25 +962,48 @@ export class EmailService {
     operationName: string
   ): Promise<Record<string, unknown>> {
     const isCreateAddress = operationName === 'createInbox' && !context.auth?.token;
-    if (isCreateAddress) {
-      await this.clearCookieAuth(context);
-      await this.clearSessionCookies(context);
-    } else {
-      await this.applyCookieAuth(context);
-      await this.applySessionCookies(context);
-    }
+    // A tokenless mailbox selection starts its own session: without clearing,
+    // the request would carry another inbox's cookie from the shared jar.
+    const isFreshSession =
+      isCreateAddress ||
+      (this.config.auth.type === 'cookie' &&
+        !context.auth?.token &&
+        operationName === this.config.emailFetching?.selectMailboxOperation);
+    const send = async (): Promise<Response> => {
+      if (isFreshSession) {
+        await this.clearCookieAuth(context);
+        await this.clearSessionCookies(context);
+      } else {
+        await this.applyCookieAuth(context);
+        await this.applySessionCookies(context);
+      }
 
-    // Build request using modular DSL component
-    const { url, options } = buildRequest(this.config, operation, {
-      ...context,
-      sessionCookies: isCreateAddress ? {} : this.sessionCookies,
-      sessionHeaders: this.sessionHeaders,
-    });
+      // Build request using modular DSL component
+      const { url, options } = buildRequest(this.config, operation, {
+        ...context,
+        sessionCookies: isCreateAddress ? {} : this.sessionCookies,
+        sessionHeaders: this.sessionHeaders,
+      });
 
-    // Make request (through the fetch-time SSRF guard)
-    const response = await this.safeFetch(url, options);
+      // Make request (through the fetch-time SSRF guard)
+      const result = await this.safeFetch(url, options);
+      this.captureCookiesFromHeaders(result.headers);
+      return result;
+    };
 
-    this.captureCookiesFromHeaders(response.headers);
+    // Cookies live in one jar per origin, so setting them and sending the
+    // request must not interleave with another session's.
+    const usesCookieJar = this.config.auth.type === 'cookie' || this.config.cookies?.send === true;
+    const response = usesCookieJar
+      ? await withSessionGate(
+          `jar:${this.config.apiUrl}:${context.instanceUrl ?? ''}`,
+          isFreshSession || !context.auth?.token
+            ? Symbol('session')
+            : JSON.stringify([context.auth.token, this.sessionCookies]),
+          send
+        )
+      : await send();
+
     this.captureHeadersFromResponse(response.headers);
     context.onQuotaRemaining?.(readProviderQuotaRemaining(response.headers));
 
@@ -1086,28 +1113,28 @@ export class EmailService {
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
 
-        // Do not retry permanent HTTP 4xx client errors (except 429), and cap 5xx server error retries.
-        // Keyed off BaseExtensionError + a numeric status: ProviderHttpError is the
-        // class that now carries a status, and it must drive the same policy
-        // (including the 429 Retry-After override below) as the old ApiError.
-        if (error instanceof BaseExtensionError && typeof error.context?.status === 'number') {
-          const status = error.context.status as number;
-          const retryOn = retryConfig.retryOn;
-
-          if (retryOn && retryOn.length > 0) {
-            if (!retryOn.includes(status)) {
-              throw error; // Not configured to retry on this status code
-            }
-          } else {
-            // Default retry logic
-            if (status >= 400 && status < 500 && status !== 429) {
-              throw error;
-            }
-            if (status >= 500 && attempt >= Math.min(3, retryConfig.maxAttempts)) {
-              throw error;
-            }
-          }
+        // Only transient failures are retried: an unreachable provider, or a
+        // retryable HTTP status (429 / 5xx by default, `retryOn` overrides).
+        // Rejections, validation and size-limit errors are permanent.
+        const status =
+          error instanceof BaseExtensionError && typeof error.context?.status === 'number'
+            ? (error.context.status as number)
+            : undefined;
+        const retryOn = retryConfig.retryOn;
+        if (status === undefined) {
+          if (!(error instanceof ProviderUnreachableError)) throw error;
+        } else if (retryOn && retryOn.length > 0) {
+          if (!retryOn.includes(status)) throw error;
+        } else {
+          if (status !== 429 && status < 500) throw error;
+          if (status >= 500 && attempt >= Math.min(3, retryConfig.maxAttempts)) throw error;
         }
+        // A timed-out create/POST may have succeeded on the server, so it is
+        // only repeated when a response came back. Mailbox selection is safe.
+        const repeatable =
+          operationName === this.config.emailFetching?.selectMailboxOperation ||
+          (operation.method !== 'POST' && !operationName.startsWith('create'));
+        if (!repeatable && status === undefined) throw error;
 
         if (attempt < retryConfig.maxAttempts) {
           let baseDelay = retryConfig.delayMs * retryConfig.backoffMultiplier ** (attempt - 1);
@@ -1117,7 +1144,10 @@ export class EmailService {
             typeof error.context?.retryAfter === 'number'
           ) {
             baseDelay = error.context.retryAfter * 1000;
+            // Waiting longer would outlive the service worker; report instead.
+            if (baseDelay > MAX_RETRY_DELAY_MS) throw error;
           }
+          baseDelay = Math.min(baseDelay, MAX_RETRY_DELAY_MS);
           // Add ±15% random jitter to avoid thundering herd problem
           const jitter = baseDelay * 0.3 * (Math.random() - 0.5);
           const backoffDelay = Math.max(0, Math.round(baseDelay + jitter));

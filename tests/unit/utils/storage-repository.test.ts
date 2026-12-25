@@ -99,3 +99,29 @@ describe('createLockedListRepository', () => {
     expect(await repository.load()).toEqual([{ id: 'saved' }]);
   });
 });
+
+test('preserveUnparsed keeps records the current parser rejects across writes', async () => {
+  const area = createMemoryArea();
+  type Rule = { id: string; kind: string };
+  await area.set({
+    rules: [
+      { id: 'a', kind: 'known' },
+      { id: 'b', kind: 'newer' },
+    ],
+  });
+  const repository = createLockedListRepository<Rule>(area, 'rules', {
+    lockName: 'preserve_unparsed_test',
+    maxItems: 10,
+    preserveUnparsed: true,
+    parse: (value) => (value as Rule[]).filter((rule) => rule.kind === 'known'),
+  });
+
+  await repository.update((rules) => [...rules, { id: 'c', kind: 'known' }]);
+  await repository.removeWhere((rule) => rule.id === 'a');
+
+  expect((await area.get(['rules'])).rules).toEqual([
+    { id: 'c', kind: 'known' },
+    { id: 'b', kind: 'newer' },
+  ]);
+  expect(await repository.load()).toEqual([{ id: 'c', kind: 'known' }]);
+});

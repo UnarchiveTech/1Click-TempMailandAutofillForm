@@ -20,4 +20,9 @@ declare module 'css-tree' {
   export function generate(node: CssNode): string;
   export function walk(node: CssNode, callback: (node: CssNode) => void): void;
   export const ident: { decode(value: string): string };
+  export function tokenize(
+    source: string,
+    onToken: (type: number, start: number, end: number) => void
+  ): void;
+  export const tokenTypes: { Url: number; BadUrl: number; Function: number };
 }

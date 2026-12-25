@@ -427,8 +427,8 @@ describe('rotateVaultKey - biometrics', () => {
       encryptedMasterKey: string;
       kdf?: typeof ARGON2ID_KDF;
     };
-    await expect(
-      decryptMasterKeyWithPassword(
+    expect(
+      await decryptMasterKeyWithPassword(
         config.encryptedMasterKey,
         PRF_SECRET_HEX,
         config.salt,

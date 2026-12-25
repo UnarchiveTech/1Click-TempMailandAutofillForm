@@ -75,10 +75,16 @@ async function safeFetchVia(
       safeFetch: (url: string, options: RequestInit) => Promise<Response>;
     };
     await fetcher.safeFetch(url, {});
-    return { skipDns: capturedSkipDns[capturedSkipDns.length - 1] ?? false, threw: false };
+    return { skipDns: lastSkipDns(), threw: false };
   } catch {
-    return { skipDns: capturedSkipDns[capturedSkipDns.length - 1] ?? false, threw: true };
+    return { skipDns: lastSkipDns(), threw: true };
   }
+}
+
+/** The recorded decision; fails when the validator was never consulted. */
+function lastSkipDns(): boolean {
+  expect(capturedSkipDns.length).toBeGreaterThan(0);
+  return capturedSkipDns[capturedSkipDns.length - 1];
 }
 
 const NOOP_BROWSER = {} as unknown as Browser;

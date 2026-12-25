@@ -38,9 +38,9 @@ export interface ValidatedRedirectOptions {
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const DEFAULT_MAX_REDIRECTS = 5;
 const SENSITIVE_REDIRECT_HEADER =
-  /^(authorization|proxy-authorization|cookie|cookie2|set-cookie|x-api-key|x-auth-token|x-access-token|x-burner-key|.*token.*|.*secret.*|.*password.*|.*credential.*|.*session.*)$/i;
+  /^(authorization|proxy-authorization|cookie|cookie2|set-cookie|x-burner-key|x-auth-key|.*api[_-]?key.*|.*token.*|.*secret.*|.*password.*|.*credential.*|.*session.*)$/i;
 const SENSITIVE_REDIRECT_QUERY =
-  /^(authorization|auth|token|.*(?:token|secret|password|passwd|api[_-]?key|session|credential).*)$/i;
+  /^(authorization|auth|key|token|.*(?:token|secret|password|passwd|api[_-]?key|session|credential).*)$/i;
 
 function normalizeHost(value: string): string | null {
   const trimmed = value.trim().toLowerCase();

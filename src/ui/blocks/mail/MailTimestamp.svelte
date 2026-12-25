@@ -116,12 +116,12 @@ const tooltip = $derived(
 {#if details}
   <div class="space-y-1 tabular-nums {className}">
     {#if received !== null}
-      <p><time datetime={new Date(received).toISOString()}>{$t('mailTimestamp.detailReceived', { values: { date: detailedMailTime(received), age: relativeMailTime(received, displayClock, lang) } })}</time></p>
+      <p><time datetime={new Date(received).toISOString()}>{$t('mailTimestamp.detailReceived', { values: { date: detailedMailTime(received, $mailTimeFormat), age: relativeMailTime(received, displayClock, lang) } })}</time></p>
     {:else}
       <p>{$t('mailTimestamp.unknown')}</p>
     {/if}
     {#if deleted !== null && (received === null || deleted >= received) && deleted <= displayClock}
-      <p><time datetime={new Date(deleted).toISOString()}>{$t('mailTimestamp.detailDeleted', { values: { date: detailedMailTime(deleted), age: relativeMailTime(deleted, displayClock, lang), reason: $t(deletionReasonKey) } })}</time></p>
+      <p><time datetime={new Date(deleted).toISOString()}>{$t('mailTimestamp.detailDeleted', { values: { date: detailedMailTime(deleted, $mailTimeFormat), age: relativeMailTime(deleted, displayClock, lang), reason: $t(deletionReasonKey) } })}</time></p>
     {/if}
   </div>
 {:else}

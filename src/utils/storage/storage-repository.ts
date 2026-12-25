@@ -72,6 +72,8 @@ export interface LockedListRepositoryOptions<T> {
   maxItems: number;
   lockName: string;
   parse?: (value: unknown) => T[];
+  /** Keep stored records that `parse` rejects instead of dropping them on write. */
+  preserveUnparsed?: boolean;
   /** Reject user-owned lists at capacity instead of silently evicting data. */
   overflow?: 'truncate' | 'reject';
   /** Runs after persistence, while the same mutation lock is still held. */
@@ -93,6 +95,19 @@ export function createLockedListRepository<T>(
     const value = await storage.load();
     return options.parse ? options.parse(value) : value;
   };
+  // Records `parse` rejects (written by a newer version, or relying on config
+  // this install lacks) are invisible to callers, so a write must carry them over.
+  const persist = async (items: T[]): Promise<void> => {
+    const { parse, preserveUnparsed } = options;
+    if (!preserveUnparsed || !parse) return storage.save(items);
+    const idOf = (item: unknown) => (item as { id?: unknown } | null)?.id;
+    const ids = new Set(items.map(idOf));
+    const stored = await storage.load();
+    const unknown = (Array.isArray(stored) ? stored : []).filter(
+      (item) => typeof idOf(item) === 'string' && !ids.has(idOf(item)) && !parse([item]).length
+    );
+    await storage.save([...items, ...unknown]);
+  };
   const save = async (items: T[]): Promise<void> => {
     await withLock(options.lockName, async () => {
       const previous = options.onSaved || options.overflow === 'reject' ? await load() : [];
@@ -105,7 +120,7 @@ export function createLockedListRepository<T>(
         throw new Error('rule-limit-exceeded');
       }
       const next = options.overflow === 'reject' ? parsed : parsed.slice(0, options.maxItems);
-      await storage.save(next);
+      await persist(next);
       await options.onSaved?.(previous, next);
     });
   };
@@ -122,7 +137,7 @@ export function createLockedListRepository<T>(
         throw new Error('rule-limit-exceeded');
       }
       const bounded = options.overflow === 'reject' ? next : next.slice(0, options.maxItems);
-      await storage.save(bounded);
+      await persist(bounded);
       await options.onSaved?.(parsed, bounded);
       return bounded;
     });

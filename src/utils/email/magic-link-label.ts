@@ -30,10 +30,10 @@ function restoreMagicLinkLabelsUncached(email: Email, links: MagicLink[]): Magic
   const wanted = new Set(links.map((link) => link.url));
   const labels = new Map<string, string>();
   for (const anchor of parseAnchors(html)) {
-    // The local parser decodes percent escapes once. AI records can retain
-    // the original URL, so match either form without rewriting either link.
-    const authored = normalizeUrl(anchor.href, false);
-    const decoded = normalizeUrl(anchor.href);
+    // Older records hold a percent-decoded URL; current ones keep the original.
+    // Match either form without rewriting either link.
+    const authored = normalizeUrl(anchor.href);
+    const decoded = normalizeUrl(anchor.href, true);
     const matches = [authored, decoded].filter((url): url is string => !!url && wanted.has(url));
     if (!matches.length) continue;
     const label = cleanEmailDisplayText(anchor.innerHtml);

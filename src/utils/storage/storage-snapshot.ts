@@ -1,3 +1,4 @@
+import { writeAutomationStorage } from '@/features/automation/rule-storage.js';
 import { withAddressLock, withLock } from '@/utils/mutex.js';
 import {
   commitMailboxPatch,
@@ -66,6 +67,39 @@ export interface ImportUndoSnapshot {
   archivedEmailsById?: Record<string, unknown>;
   /** Raw per-address metadata map, pre-import (badge fast-path counts). */
   emailStorageMetadata?: Record<string, EmailStorageMetadata>;
+  /**
+   * Pre-import values of the other storage keys the import wrote (identities,
+   * logins, rules, settings). `null` marks a key that did not exist.
+   */
+  storageBefore?: Record<string, unknown>;
+  /** The import wrote no inboxes, so the mail surface must not be touched. */
+  mailUntouched?: boolean;
+  /** Identity of each record row the import wrote, to tell newer rows apart. */
+  importedKeys?: Record<string, string[]>;
+}
+
+/** Stores that signups and edits append to while an Undo is still on offer. */
+export const APPENDABLE_STORES = ['identities', 'loginInfo', 'emailHistory'] as const;
+
+export function importRecordKey(store: string, row: unknown): string {
+  const record = (row ?? {}) as Record<string, unknown>;
+  const part = (value: unknown) =>
+    String(value ?? '')
+      .trim()
+      .toLowerCase();
+  if (store === 'identities') return String(record.id ?? '');
+  if (store === 'emailHistory') return part(record.email);
+  return `${part(record.domain)}|${part(record.email ?? record.username)}`;
+}
+
+/** The pre-import rows plus any row added after the import wrote its own. */
+function withLaterRows(store: string, before: unknown, current: unknown, imported: string[]) {
+  const previous = Array.isArray(before) ? before : [];
+  const known = new Set([...imported, ...previous.map((row) => importRecordKey(store, row))]);
+  const later = Array.isArray(current)
+    ? current.filter((row) => !known.has(importRecordKey(store, row)))
+    : [];
+  return later.length ? [...previous, ...later] : before;
 }
 
 /** Storage key holding the most recent replace-import undo snapshot. */
@@ -159,13 +193,33 @@ export async function restoreImportUndoSnapshot(
   ext: Browser,
   snapshot: ImportUndoSnapshot
 ): Promise<void> {
-  await withAddressLock(() => restoreImportUndoSnapshotLocked(ext, snapshot));
+  await withAddressLock(() =>
+    withLock('login_info_lock', () =>
+      withLock('identities_lock', () => restoreImportUndoSnapshotLocked(ext, snapshot))
+    )
+  );
 }
 
 async function restoreImportUndoSnapshotLocked(
   ext: Browser,
   snapshot: ImportUndoSnapshot
 ): Promise<void> {
+  if (snapshot.storageBefore) {
+    const patch: Record<string, unknown> = {};
+    const absent: string[] = [];
+    const current = await ext.storage.local.get([...APPENDABLE_STORES]);
+    for (const [key, before] of Object.entries(snapshot.storageBefore)) {
+      const imported = snapshot.importedKeys?.[key];
+      const value = imported ? withLaterRows(key, before, current[key], imported) : before;
+      if (value !== null) patch[key] = value;
+      // Rule lists share one record, so an empty list is how they are removed.
+      else if (['mailboxRules', 'siteRules', 'addressTagRules'].includes(key)) patch[key] = [];
+      else absent.push(key);
+    }
+    if (Object.keys(patch).length) await writeAutomationStorage(patch, ext.storage.local);
+    if (absent.length) await removeWithRetry(absent, removeAreaOf(ext));
+  }
+  if (snapshot.mailUntouched) return;
   await withLock('emails_storage_lock', async () => {
     const rawIndex = (await ext.storage.local.get(['emailStorageAddressIndex']))
       .emailStorageAddressIndex;

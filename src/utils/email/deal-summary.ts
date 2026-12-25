@@ -11,8 +11,10 @@ const discountAfter =
   /^\s*(?:off\b|discount\b|de descuento\b|de r[ée]duction\b|Rabatt\b|割引|优惠|優惠|ส่วนลด)/iu;
 const discountBefore =
   /(?:\b(?:save|up\s+to|discount|descuento|rabatt|r[ée]duction)(?:\s+(?:of|del|de))?|خصم|ลด)\s*$/iu;
+// The lookbehinds start a trailing-currency amount only at the head of a digit
+// run; without them a long sender-controlled run is rescanned from every digit.
 const pricePattern =
-  /(?:[$€£¥₹]\s*\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?\s*(?:USD|EUR|GBP|JPY|INR|[$€£¥₹]))(?!\d)/giu;
+  /(?:[$€£¥₹]\s*\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?|(?<!\d)(?<!\d[.,])\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?\s*(?:USD|EUR|GBP|JPY|INR|[$€£¥₹]))(?!\d)/giu;
 
 function plain(value: string): string {
   return decodeHtmlEntities(
