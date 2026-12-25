@@ -13,10 +13,9 @@
  * - `create_temp_email` and `burn_inbox` are the side-effecting tools. They
  *   are intentionally NOT marked read-only in the page script, so agents
  *   prompt the user before invoking them, and each is rate-limited per tab so
- *   a misbehaving page cannot spam mailbox creation or deletion. (The
- *   extension's stricter gesture-token flow - `createAddressWithGesture` -
- *   remains the path for content-script-driven creates; WebMCP agents go
- *   through these tools instead.)
+ *   a misbehaving page cannot spam mailbox creation or deletion. A page's
+ *   create also needs the user's approval in an extension page
+ *   (`webmcp-create-approval.ts`); a page can never burn an inbox on its own.
  */
 
 import { browser } from 'wxt/browser';
@@ -27,6 +26,11 @@ import {
   getWebmcpInboxScope,
   isWebmcpAccessAllowed,
 } from '@/utils/browser/webmcp-access.js';
+import {
+  claimWebmcpPrompt,
+  consumeWebmcpCreateApproval,
+  requestWebmcpCreate,
+} from '@/utils/browser/webmcp-create-approval.js';
 import { extractLatestOtp } from '@/utils/email/email-mapper.js';
 import { logError } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';
@@ -36,6 +40,7 @@ import {
   isOtpMessageAvailable,
 } from '@/utils/otp/otp-cache.js';
 import { isRealOtp } from '@/utils/otp/otp-code.js';
+import { getRootDomain } from '@/utils/security/root-domain.js';
 import {
   getAddresses,
   getArchivedEmailsMap,
@@ -45,10 +50,7 @@ import {
 import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 import { toMs } from '@/utils/time/time.js';
 import type { Address, Email, EmailFilters } from '@/utils/types.js';
-import {
-  consumePendingGestureToken,
-  validateAndConsumeGestureToken,
-} from '@/utils/ui/gesture-token.js';
+import { validateAndConsumeGestureToken } from '@/utils/ui/gesture-token.js';
 import { checkNewEmails, createAddress, deleteAddress } from '../address/address-manager.js';
 import { storeNewMessages } from '../address/email-storage.js';
 
@@ -99,7 +101,8 @@ function senderMatches(query: string, from: string): boolean {
   const at = addr.lastIndexOf('@');
   const domain = (at === -1 ? addr : addr.slice(at + 1)).replace(/\.$/, '');
   if (q.includes('.')) return domain === q || domain.endsWith(`.${q}`);
-  return domain.split('.').includes(q);
+  // Only the registrable label: `paypal` must not match `paypal.attacker.net`.
+  return getRootDomain(domain).split('.')[0] === q;
 }
 
 function sameAddress(left: string | undefined, right: string | undefined): boolean {
@@ -220,7 +223,26 @@ async function releaseCooldownReservation(
   });
 }
 
+/** These reach the provider on every call. */
+const PROVIDER_READ_TOOLS = new Set(['get_latest_emails', 'search_emails']);
+const READ_WINDOW_MS = 60_000;
+const READ_LIMIT = 20;
+const readsByTab = new Map<number, number[]>();
+
+/** Record a read; returns how long to wait when the tab is over its limit. */
+function reserveRead(tabId = -1): number {
+  const now = Date.now();
+  for (const [tab, times] of readsByTab) {
+    if (now - (times[times.length - 1] ?? 0) >= READ_WINDOW_MS) readsByTab.delete(tab);
+  }
+  const recent = (readsByTab.get(tabId) ?? []).filter((time) => now - time < READ_WINDOW_MS);
+  if (recent.length >= READ_LIMIT) return READ_WINDOW_MS - (now - recent[0]);
+  readsByTab.set(tabId, [...recent, now]);
+  return 0;
+}
+
 export function _resetWebmcpRateLimitsForTest(): void {
+  readsByTab.clear();
   lastCreateByTab.clear();
   lastCreateGlobal = 0;
   lastBurnByTab.clear();
@@ -265,31 +287,23 @@ async function burnAddress(
         'burn-inbox',
         senderTabId ?? -1
       );
-    } else {
-      const pending =
-        senderTabId == null ? null : await consumePendingGestureToken('burn-inbox', senderTabId);
-      if (pending) {
-        hasValidGesture = await validateAndConsumeGestureToken(
-          pending,
-          'burn-inbox',
-          senderTabId ?? -1
-        );
-      }
     }
     if (!hasValidGesture) {
       await releaseCooldownReservation('burn', senderTabId, cooldown.reservedAt);
       // A background-opened tab does not authorize deletion. The user must
       // perform the destructive action in the extension UI.
       try {
-        const { openExtensionUiInternal } = await import('../runtime/message-handler.js');
-        await openExtensionUiInternal(
-          {
-            type: 'openExtensionUi',
-            reason: 'burn-inbox',
-            hint: 'burn-inbox',
-          } as unknown as import('@/utils/types.js').RuntimeMessage,
-          senderTabId == null ? {} : { gestureTabId: senderTabId }
-        );
+        if (await claimWebmcpPrompt(host)) {
+          const { openExtensionUiInternal } = await import('../runtime/message-handler.js');
+          await openExtensionUiInternal(
+            {
+              type: 'openExtensionUi',
+              reason: 'burn-inbox',
+            } as unknown as import('@/utils/types.js').RuntimeMessage
+            // No gestureTabId: a popup opening is not the user's confirmation, so
+            // it must not mint a token that lets a repeated call delete the inbox.
+          );
+        }
       } catch {
         /* best-effort - the instructive error below is sufficient */
       }
@@ -325,8 +339,24 @@ async function burnAddress(
   };
 }
 
+/**
+ * The explicit creation gesture authorizes a new inbox for this site only. The
+ * inbox already exists, so a failure (the tab navigated) must not fail the call.
+ */
+async function bindInboxToCaller(
+  tabId: number | undefined,
+  tabUrl: string | undefined,
+  addressId: string
+): Promise<void> {
+  if (!tabUrl || typeof tabId !== 'number') return;
+  try {
+    await bindCreatedWebmcpInbox(tabId, tabUrl, addressId);
+  } catch (error: unknown) {
+    logError('WebMCP inbox binding failed:', error);
+  }
+}
+
 async function createTempEmail(
-  args: Record<string, unknown>,
   senderTabId?: number,
   senderTabUrl?: string
 ): Promise<WebmcpToolResult> {
@@ -352,47 +382,29 @@ async function createTempEmail(
   // page via WebMCP - so the gate only applies to page-context callers.
   const host = getHostnameFromUrl(senderTabUrl);
   if (host) {
-    let hasValidGesture = false;
-    const explicitToken =
-      typeof args.gestureToken === 'string' ? (args.gestureToken as string).trim() : '';
-    if (explicitToken) {
-      hasValidGesture = await validateAndConsumeGestureToken(
-        explicitToken,
-        'create-inbox',
-        senderTabId ?? -1
-      );
-    } else {
-      const pending =
-        senderTabId == null ? null : await consumePendingGestureToken('create-inbox', senderTabId);
-      if (pending) {
-        hasValidGesture = await validateAndConsumeGestureToken(
-          pending,
-          'create-inbox',
-          senderTabId ?? -1
-        );
-      }
-    }
-    if (!hasValidGesture) {
+    const approved =
+      senderTabId !== undefined && (await consumeWebmcpCreateApproval(senderTabId, host));
+    if (!approved) {
       await releaseCooldownReservation('create', senderTabId, cooldown.reservedAt);
-      // A background-opened tab does not authorize creation. The user must
-      // perform this account-changing action in the extension UI.
       try {
-        const { openExtensionUiInternal } = await import('../runtime/message-handler.js');
-        await openExtensionUiInternal(
-          {
+        if (
+          senderTabId !== undefined &&
+          (await claimWebmcpPrompt(host)) &&
+          (await requestWebmcpCreate(senderTabId, host))
+        ) {
+          const { openExtensionUiInternal } = await import('../runtime/message-handler.js');
+          await openExtensionUiInternal({
             type: 'openExtensionUi',
             reason: 'create-inbox',
-            hint: 'create-inbox',
-          } as unknown as import('@/utils/types.js').RuntimeMessage,
-          senderTabId == null ? {} : { gestureTabId: senderTabId }
-        );
-      } catch {
-        /* best-effort - the instructive error below is sufficient */
+          } as unknown as import('@/utils/types.js').RuntimeMessage);
+        }
+      } catch (error: unknown) {
+        logError('WebMCP create confirmation could not be requested:', error);
       }
       return {
         success: false,
         error:
-          'Creating an inbox requires confirmation in the extension UI. Open the extension and create the inbox there.',
+          'Creating an inbox requires confirmation in the extension UI. Ask the user to open the extension and allow it, then call create_temp_email again.',
       };
     }
   }
@@ -404,6 +416,7 @@ async function createTempEmail(
     const demoAddresses = await getAddresses();
     const record = demoAddresses.find((item) => item.address === address);
     if (!record) return { success: false, error: 'Failed to create demo inbox.' };
+    await bindInboxToCaller(senderTabId, senderTabUrl, record.id);
     await writeWithRetry({ activeAddressId: record.id });
     return {
       success: true,
@@ -439,9 +452,7 @@ async function createTempEmail(
     };
   }
 
-  // The explicit creation gesture authorizes this new inbox for this site only.
-  if (senderTabUrl && typeof senderTabId === 'number')
-    await bindCreatedWebmcpInbox(senderTabId, senderTabUrl, record.id);
+  await bindInboxToCaller(senderTabId, senderTabUrl, record.id);
   // Make the fresh mailbox the active one so subsequent reads target it.
   await writeWithRetry({ activeAddressId: record.id });
   return {
@@ -912,8 +923,8 @@ const TOOL_IMPL: Record<
   ) => Promise<WebmcpToolResult>
 > = {
   get_active_email: (_args, _id, _url, meta) => getActiveEmail(meta),
-  create_temp_email: (args, senderTabId, senderTabUrl) =>
-    createTempEmail(args, senderTabId, senderTabUrl),
+  create_temp_email: (_args, senderTabId, senderTabUrl) =>
+    createTempEmail(senderTabId, senderTabUrl),
   get_latest_emails: (args, _id, _url, meta) => getLatestEmails(args, meta),
   get_latest_otp: (_args, _id, url, meta) => getLatestOtp(meta, url),
   get_otp_from: (args, _id, url, meta) => getOtpFrom(args, meta, url),
@@ -960,6 +971,14 @@ export async function handleWebmcpTool(
           success: false,
           error:
             'This inbox is not approved for this website. Select the intended inbox and allow site access again.',
+        };
+    }
+    if (senderTabUrl !== undefined && PROVIDER_READ_TOOLS.has(tool)) {
+      const waitMs = reserveRead(senderTabId);
+      if (waitMs > 0)
+        return {
+          success: false,
+          error: `Please wait ${Math.ceil(waitMs / 1000)}s before reading the inbox again.`,
         };
     }
     return await impl(rawArgs ?? {}, senderTabId, senderTabUrl, meta);

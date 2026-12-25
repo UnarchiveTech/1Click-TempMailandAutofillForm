@@ -8,6 +8,7 @@
  */
 
 import { browser } from 'wxt/browser';
+import { isTabRelatedToOtp } from '@/entrypoints/content/content-frame-gate.js';
 
 export interface OtpBroadcastPayload {
   otp: string;
@@ -17,8 +18,35 @@ export interface OtpBroadcastPayload {
   recipient?: string;
 }
 
+/**
+ * Content only uses a code on a site related to its sender, so a tab whose URL
+ * is visible and unrelated never needs to receive it. An unknown URL is sent.
+ */
+function mayUseOtp(url: string | undefined, sender: string | undefined): boolean {
+  if (!url) return true;
+  try {
+    return isTabRelatedToOtp(new URL(url).hostname, sender || '');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Codes waiting to be claimed. The broadcast reaches every frame of a tab, so it
+ * carries only an id and the sender; the frame that wants the code asks for it
+ * and is judged by the URL the browser reports for it.
+ */
+const offers = new Map<string, { payload: OtpBroadcastPayload; expiresAt: number }>();
+const OFFER_TTL_MS = 60_000;
+
+export function claimOtpOffer(offerId: string, frameUrl: string): OtpBroadcastPayload | null {
+  const offer = offers.get(offerId);
+  if (!offer || offer.expiresAt < Date.now() || !frameUrl) return null;
+  return mayUseOtp(frameUrl, offer.payload.sender) ? offer.payload : null;
+}
+
 export async function broadcastOtpToTabs(payload: OtpBroadcastPayload): Promise<void> {
-  let tabs: Array<{ id?: number }>;
+  let tabs: Array<{ id?: number; url?: string }>;
   try {
     // Enumerate EVERY tab. A `{ url: [...] }` query looks narrower but silently
     // returns nothing here: the url filter only matches tabs this extension
@@ -36,13 +64,22 @@ export async function broadcastOtpToTabs(payload: OtpBroadcastPayload): Promise<
     return;
   }
 
+  const now = Date.now();
+  for (const [id, offer] of offers) if (offer.expiresAt < now) offers.delete(id);
+  const offerId = crypto.randomUUID();
+  offers.set(offerId, { payload, expiresAt: now + OFFER_TTL_MS });
+
   await Promise.allSettled(
     tabs
-      .filter((tab): tab is { id: number } => typeof tab.id === 'number')
+      .filter(
+        (tab): tab is { id: number; url?: string } =>
+          typeof tab.id === 'number' && mayUseOtp(tab.url, payload.sender)
+      )
       .map((tab) =>
         browser.tabs.sendMessage(tab.id, {
           type: 'fillOTP',
-          ...payload,
+          offerId,
+          sender: payload.sender,
         })
       )
   );

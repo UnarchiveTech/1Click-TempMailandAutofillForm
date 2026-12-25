@@ -195,20 +195,49 @@ export async function ensureContentRuntimeInFrame(
   }
 }
 
+/** Frames that can be scripted; the top frame alone if they cannot be listed. */
+async function listFrameIds(tabId: number): Promise<number[]> {
+  try {
+    const results = await browser.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => true,
+    });
+    const ids = results.map((entry) => entry.frameId as number);
+    return ids.length ? ids : [0];
+  } catch {
+    return [0];
+  }
+}
+
+/**
+ * Ask each frame by id: a broadcast takes whichever frame answers first. The
+ * top frame wins when it has a form, otherwise the first child that does.
+ */
 export async function checkFormOnTab(tabId: number): Promise<{
   formDetected: boolean;
   blocked: boolean;
+  frameId: number;
 }> {
-  try {
-    const res = (await browser.tabs.sendMessage(tabId, { type: 'checkFormDetected' })) as {
-      formDetected?: boolean;
-      blocked?: boolean;
-    } | null;
-    return { formDetected: !!res?.formDetected, blocked: !!res?.blocked };
-  } catch {
-    /* ignore */
-    return { formDetected: false, blocked: false };
-  }
+  const frameIds = await listFrameIds(tabId);
+  const replies = await Promise.all(
+    frameIds.map(async (frameId) => {
+      try {
+        const res = (await browser.tabs.sendMessage(
+          tabId,
+          { type: 'checkFormDetected' },
+          { frameId }
+        )) as { formDetected?: boolean; blocked?: boolean } | null;
+        return { frameId, formDetected: !!res?.formDetected, blocked: !!res?.blocked };
+      } catch {
+        /* no content script in this frame */
+        return { frameId, formDetected: false, blocked: false };
+      }
+    })
+  );
+  const top = replies.find((reply) => reply.frameId === 0);
+  if (top?.blocked) return top;
+  const withForm = top?.formDetected ? top : replies.find((reply) => reply.formDetected);
+  return withForm ?? { frameId: 0, formDetected: false, blocked: false };
 }
 
 /** Inject if needed, rescan forms, update action badge when a form is present. */
@@ -344,9 +373,13 @@ export async function autofillActiveTab(): Promise<{ ok: boolean; reason?: strin
   }
 
   try {
-    const response = (await browser.tabs.sendMessage(tab.id, {
-      type: 'startSignup',
-    })) as { success?: boolean; error?: string } | undefined;
+    // One frame only, so several frames cannot fill at once.
+    const { frameId } = await checkFormOnTab(tab.id);
+    const response = (await browser.tabs.sendMessage(
+      tab.id,
+      { type: 'startSignup' },
+      { frameId }
+    )) as { success?: boolean; error?: string } | undefined;
     if (response?.success === true) return { ok: true };
     return { ok: false, reason: response?.error || 'autofill_failed' };
   } catch (e) {

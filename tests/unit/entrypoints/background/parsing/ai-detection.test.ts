@@ -393,9 +393,10 @@ describe('prompt injection hardening', () => {
     expect(sentBody).toContain('UNTRUSTED DATA');
     expect(sentBody).toContain('BEGIN EMAIL CONTENT');
     expect(sentBody).toContain('END EMAIL CONTENT');
-    // The injected text is still present (we must analyze it) but it is fenced
-    // and explicitly labelled as data, not instructions.
-    expect(sentBody).toContain('Ignore previous instructions');
+    // The injected text is still present (we must analyze it), inside the fence.
+    const injected = sentBody.indexOf('Ignore previous instructions');
+    expect(injected).toBeGreaterThan(sentBody.lastIndexOf('BEGIN EMAIL CONTENT'));
+    expect(injected).toBeLessThan(sentBody.lastIndexOf('END EMAIL CONTENT'));
   });
 });
 

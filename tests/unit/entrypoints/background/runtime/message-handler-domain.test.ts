@@ -32,4 +32,17 @@ describe('isDomainAllowedForSender', () => {
   test('rejects cross-site domain queries from content scripts', () => {
     expect(isDomainAllowedForSender('evil.com', contentSender('example.com'))).toBe(false);
   });
+
+  test('rejects lookalike and suffix domains', () => {
+    const sender = contentSender('example.com');
+    for (const domain of ['notexample.com', 'xample.com', 'example.com.evil.net', 'com']) {
+      expect({ domain, allowed: isDomainAllowedForSender(domain, sender) }).toEqual({
+        domain,
+        allowed: false,
+      });
+    }
+    for (const host of ['notexample.com', 'example.com.evil.net']) {
+      expect(isDomainAllowedForSender('example.com', contentSender(host))).toBe(false);
+    }
+  });
 });

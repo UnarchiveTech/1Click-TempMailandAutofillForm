@@ -26,6 +26,9 @@ import { getRootDomain } from '@/utils/security/root-domain.js';
 /** Minimum score to treat a URL as a magic/login link. */
 export const MAGIC_LINK_SCORE_THRESHOLD = 6;
 
+/** Detection bound per body; a sender picks the message size. */
+const BODY_LIMIT = 512 * 1024;
+
 /** Max links to attach per message. */
 export const MAGIC_LINK_MAX = 3;
 
@@ -114,6 +117,8 @@ const STYLE_CLOSE_RE = /<\/style\s*>/gi;
 function stripTags(html: string): string {
   let out = '';
   let cursor = 0;
+  // Tag names with no close tag ahead; searching again per opener is quadratic.
+  const unclosed = new Set<RegExp>();
   while (cursor < html.length) {
     const lt = html.indexOf('<', cursor);
     if (lt === -1) break;
@@ -125,7 +130,7 @@ function stripTags(html: string): string {
       cursor = html.length;
       break;
     }
-    const blockEnd = scriptBlockEnd(html, lt, gt);
+    const blockEnd = scriptBlockEnd(html, lt, gt, unclosed);
     if (blockEnd !== -1) {
       // The whole block, content included, is dropped (the old passes did).
       out += ' ';
@@ -150,16 +155,24 @@ function stripTags(html: string): string {
  * when this `<` starts no such block (or the block is unterminated, in which
  * case the old regexes did not match it either and its tag is stripped alone).
  */
-function scriptBlockEnd(html: string, lt: number, openTagEnd: number): number {
+function scriptBlockEnd(
+  html: string,
+  lt: number,
+  openTagEnd: number,
+  unclosed: Set<RegExp>
+): number {
   SCRIPT_OPEN_RE.lastIndex = lt;
   const isScript = SCRIPT_OPEN_RE.test(html);
   STYLE_OPEN_RE.lastIndex = lt;
   const isStyle = !isScript && STYLE_OPEN_RE.test(html);
   if (!isScript && !isStyle) return -1;
   const closeRe = isScript ? SCRIPT_CLOSE_RE : STYLE_CLOSE_RE;
+  if (unclosed.has(closeRe)) return -1;
   closeRe.lastIndex = openTagEnd + 1;
   const close = closeRe.exec(html);
-  return close === null ? -1 : close.index + close[0].length;
+  if (close !== null) return close.index + close[0].length;
+  unclosed.add(closeRe);
+  return -1;
 }
 
 /**
@@ -204,16 +217,13 @@ export function magicLinkIsStale(receivedAt: number | undefined): boolean {
 }
 
 /**
- * Normalize URL: decode entities + a SINGLE percent-decode pass.
+ * Normalize URL: decode HTML entities only and let `URL` normalize.
  *
- * The decode is deliberately NOT looped until stable: some signup flows
- * double-encode tokens (e.g. `?token=abc%252Fdef`). Re-decoding until stable
- * would turn that into `abc/def` and corrupt the link, so we decode exactly
- * once - a double-encoded token stays `%2F` (still valid), and a
- * legitimately-encoded value is decoded exactly as the sender intended.
- * Malformed percent sequences (bare `%`) are left untouched.
+ * Percent escapes are part of the link: decoding the whole URL turns `%26`,
+ * `%23` and `%2B` inside a token into separators and breaks sign-in.
+ * `decodePercent` exists only to match links stored by older builds.
  */
-export function normalizeUrl(raw: string, decodePercent = true): string | null {
+export function normalizeUrl(raw: string, decodePercent = false): string | null {
   let u = decodeHtmlEntities(raw.trim());
   if (decodePercent) {
     try {
@@ -223,7 +233,10 @@ export function normalizeUrl(raw: string, decodePercent = true): string | null {
     }
   }
   // Strip wrapping punctuation common in plain text
-  u = u.replace(/^[<(["']+/, '').replace(/[>)\]",'.!?;:]+$/g, '');
+  // A loop, not `[…]+$`: that regex is quadratic on a long run mid-string.
+  let end = u.length;
+  while (end > 0 && `>)]",'.!?;:`.includes(u[end - 1])) end--;
+  u = u.slice(0, end).replace(/^[<(["']+/, '');
   if (!u) return null;
   // Protocol-relative
   if (u.startsWith('//')) u = `https:${u}`;
@@ -441,8 +454,8 @@ export function extractMagicLinks(
   if (magicLinkIsStale(receivedAt)) return [];
 
   const raw: Array<{ url: string; label: string }> = [
-    ...collectFromHtml(bodyHtml || ''),
-    ...collectFromPlain(bodyPlain || ''),
+    ...collectFromHtml((bodyHtml || '').slice(0, BODY_LIMIT)),
+    ...collectFromPlain((bodyPlain || '').slice(0, BODY_LIMIT)),
     // Subject rarely has links but include
     ...collectFromPlain(subj),
   ];
@@ -493,6 +506,18 @@ export function extractMagicLinks(
       host: c.host,
       kind: c.kind,
     }));
+}
+
+/** An https link on the sender's own registrable domain. */
+export function isSenderMagicLink(url: string | undefined, sender: string | undefined): boolean {
+  if (!url?.startsWith('https://')) return false;
+  const senderDomain = senderAddress(sender).split('@')[1];
+  if (!senderDomain) return false;
+  try {
+    return getRootDomain(new URL(url).hostname) === getRootDomain(senderDomain);
+  } catch {
+    return false;
+  }
 }
 
 /**

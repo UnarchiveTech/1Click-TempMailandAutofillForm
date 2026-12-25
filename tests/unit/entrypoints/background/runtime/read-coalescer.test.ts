@@ -12,6 +12,7 @@ afterAll(() => {
 const store: Record<string, unknown> = {};
 const sessionStore: Record<string, unknown> = {};
 let localGetCount = 0;
+let providerConfigLoads = 0;
 const localReadKeys: Array<string | string[] | null | undefined> = [];
 let sessionGetCount = 0;
 
@@ -96,6 +97,7 @@ mock.module('@/utils/email/email-service.js', () => ({
   tryLoadProviderConfig: (providerId: string) =>
     providerId === 'demo' ? { id: 'demo', name: 'demo', displayName: 'Demo' } : null,
   loadProviderConfig: (providerId: string) => {
+    providerConfigLoads += 1;
     if (providerId === 'demo') {
       return {
         id: 'demo',
@@ -217,6 +219,7 @@ beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
   for (const k of Object.keys(sessionStore)) delete sessionStore[k];
   localGetCount = 0;
+  providerConfigLoads = 0;
   localReadKeys.length = 0;
   sessionGetCount = 0;
   // NOTE: onChangedListeners is NOT reset - the module registered its
@@ -741,6 +744,7 @@ describe('getProviderDisplayName coalescing', () => {
     const [a, b] = await Promise.all([readProviderName('demo'), readProviderName('demo')]);
     expect(a.displayName).toBe('Demo');
     expect(b.displayName).toBe('Demo');
+    expect(providerConfigLoads).toBe(1);
   });
 
   test('different providers never share; unknown ids still error (soft-fail for empty only)', async () => {
@@ -754,6 +758,7 @@ describe('getProviderDisplayName coalescing', () => {
     fireStorageChanged('local', { providerConfigOverrides: { newValue: [] } });
     // Entry gone → re-resolves (same value, but a real resolution again).
     expect((await readProviderName('demo')).displayName).toBe('Demo');
+    expect(providerConfigLoads).toBe(2);
   });
 });
 

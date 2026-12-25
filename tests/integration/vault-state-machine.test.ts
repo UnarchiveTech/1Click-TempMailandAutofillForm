@@ -10,9 +10,10 @@
  *  - VaultLockedError thrown from getOrCreateMasterKey            (crypto.ts)
  *
  * vault-lock.ts functions (setupMasterPassword, lockVault, etc.) rely on
- * `browser.storage.*` from wxt/browser which is a host-only API. Those
- * end-to-end transitions are covered by the Playwright E2E suite. Here we
- * focus on the pure cryptographic contracts that underpin the vault:
+ * `browser.storage.*` from wxt/browser which is a host-only API. They are
+ * covered by the unit tests in tests/unit/utils/vault-*.test.ts; NO end-to-end
+ * test sets a master password, locks or unlocks. Here we focus on the pure
+ * cryptographic contracts that underpin the vault:
  *  1. encrypt-with-password round-trips
  *  2. wrong credential rejection
  *  3. encryptWithKey low-level fidelity

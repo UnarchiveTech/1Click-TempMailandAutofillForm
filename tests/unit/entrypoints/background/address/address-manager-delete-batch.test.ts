@@ -189,7 +189,8 @@ describe('deleteAddresses (batched bulk delete)', () => {
     expect(result.undoRevision).toBe(store._undo_generation as string);
     expect(await undo).toBe(false);
     expect(store.addresses).toEqual([]);
-    expect(store.pendingImportUndo).toBeDefined();
+    // Deleting also drops the snapshot, which still held a copy of the inbox.
+    expect(store.pendingImportUndo).toBeUndefined();
   });
 
   test('permanently deletes scoped stars for stored and archived messages only in that inbox', async () => {

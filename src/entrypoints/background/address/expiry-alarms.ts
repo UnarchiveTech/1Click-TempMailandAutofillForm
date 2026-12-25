@@ -164,7 +164,8 @@ export function computeNextExpiryEvent(
     }
     // T-warning: notification threshold applies to every live address.
     const warningAt = expiresAt - warningThresholdMs;
-    if (notificationsEnabled && (warningAt > now || !warningHandled)) {
+    // Past expiry the warning is moot, whatever its flag says.
+    if (notificationsEnabled && expiresAt > now && (warningAt > now || !warningHandled)) {
       consider(warningAt, 'warning', record.address);
     }
 

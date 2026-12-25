@@ -125,3 +125,18 @@ describe('pending signup username updates', () => {
     expect(records[0]?.username).toBe('alice');
   });
 });
+
+test('a replaced signup address is saved, and only over the address it replaced', async () => {
+  const { updatePendingSignupEmail } = await import(
+    '@/entrypoints/background/credentials/username-recovery.js'
+  );
+  const change = {
+    credentialId: 'signup-1',
+    domain: 'signup.example',
+    expectedEmail: 'test@temp.example',
+    email: 'fresh@temp.example',
+  };
+  expect((await updatePendingSignupEmail(change)).success).toBe(true);
+  expect(records[0]).toMatchObject({ email: 'fresh@temp.example', username: 'alice' });
+  expect((await updatePendingSignupEmail(change)).success).toBe(false);
+});

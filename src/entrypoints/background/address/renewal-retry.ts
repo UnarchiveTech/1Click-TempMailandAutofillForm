@@ -7,6 +7,34 @@ export const RENEWAL_BACKOFF_MAX_MS = 30 * 60 * 1000;
 
 export type RenewalFailureState = Pick<Address, 'renewalFailCount' | 'lastFailureAt'>;
 
+/**
+ * Inboxes whose manual renewal is running in THIS worker. Their persisted
+ * in-progress marker is live, not the remains of an interrupted attempt.
+ */
+export const liveManualRenewals = new Set<string>();
+
+const renewalTurns = new Map<string, Promise<void>>();
+
+/**
+ * One manual renewal per inbox at a time, so a second click cannot replace the
+ * first one's marker. Resolves to the function that ends the turn.
+ */
+export async function takeRenewalTurn(addressId: string): Promise<() => void> {
+  const previous = renewalTurns.get(addressId) ?? Promise.resolve();
+  let release = () => {};
+  const mine = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => mine);
+  renewalTurns.set(addressId, tail);
+  await previous;
+  return () => {
+    release();
+    // Nobody queued behind this turn: drop the entry.
+    if (renewalTurns.get(addressId) === tail) renewalTurns.delete(addressId);
+  };
+}
+
 /** Shared manual/automatic renewal retry bookkeeping. */
 export function getRenewalFailureUpdates(
   previous: RenewalFailureState,

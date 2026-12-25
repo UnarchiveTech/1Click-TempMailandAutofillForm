@@ -4,9 +4,11 @@
 
 import { browser } from 'wxt/browser';
 import {
+  clearAiDetectionCache,
   type DetectOtpAndMagicOptions,
   detectOtpAndMagicLinksBatch,
 } from '@/entrypoints/background/parsing/ai-detection.js';
+import { isSenderMagicLink } from '@/entrypoints/background/parsing/magic-link.js';
 import { matchesAddressTerm } from '@/features/address/email-filters.js';
 import { isAutomationQuietNow } from '@/features/automation/execution-policy.js';
 import {
@@ -46,6 +48,7 @@ import {
 } from '@/utils/otp/email-code-evidence.js';
 import { maybeAutoCopyOtp } from '@/utils/otp/otp-auto-copy.js';
 import { isRealOtp } from '@/utils/otp/otp-code.js';
+import { markMailExpected } from '@/utils/storage/mail-expected.js';
 import { isMailboxRecordKey } from '@/utils/storage/mailbox-record-storage.js';
 import { inspectStorageSizes } from '@/utils/storage/storage-inspection.js';
 import {
@@ -637,6 +640,8 @@ export async function storeNewMessages(address: string, newMessages: Email[]): P
 
   // Process side effects (notifications, OTP broadcast, rules) outside the lock.
   if (messagesToProcess?.messages.length) {
+    // A follow-up code or link often comes right behind.
+    void markMailExpected();
     await processNewMessages(
       address,
       messagesToProcess.messages,
@@ -1079,7 +1084,10 @@ async function processNewMessages(
                 // here as a fallback but is written by NOTHING in the codebase
                 // - and as an unvalidated string it would have bypassed every
                 // detector rule if a restored backup ever carried it. Removed.
-                const magicUrl = msg.magicLinks?.[0]?.url;
+                // Offer one-click opening only for the sender's own site; any
+                // other link is reached by reading the message first.
+                const firstLink = msg.magicLinks?.[0]?.url;
+                const magicUrl = isSenderMagicLink(firstLink, msg.from) ? firstLink : undefined;
                 // The magic URL itself must NOT be embedded in the id: SSO/magic
                 // URLs routinely approach Chrome's 500-char notification-id limit
                 // on their own (worse after encodeURIComponent), which fails
@@ -1100,7 +1108,7 @@ async function processNewMessages(
                   }`,
                   priority: 0,
                   contextMessage: magicUrl
-                    ? tSync('notifications.clickToOpenMagicLink')
+                    ? `${tSync('notifications.clickToOpenMagicLink')} (${new URL(magicUrl).hostname})`
                     : tSync('notifications.clickToViewEmail'),
                   // Respect the soundEnabled toggle: mute the OS notification chime.
                   silent: !batch.sound,
@@ -1277,6 +1285,8 @@ export async function clearAllOtps(): Promise<void> {
     }
     await setLogicalEmailMapsUnlockedForLockedCaller(storedEmails, archivedEmails);
     await withLock('latest_otp_lock', () => removeWithRetry('latestOtp'));
+    // The AI cache holds the same codes.
+    await clearAiDetectionCache();
   });
 }
 

@@ -84,6 +84,7 @@ import { addHardResetEvent } from '@/utils/activity/activity-tracker.js';
 import { isLive } from '@/utils/address/address-status.js';
 import { type AddressTagEntry, unifyTagColors } from '@/utils/address/address-tags.js';
 import {
+  CLIPBOARD_PURGE_ALARM,
   copyToClipboardAndSchedulePurge,
   copyToClipboardFromBackground,
 } from '@/utils/clipboard/clipboard.js';
@@ -167,6 +168,7 @@ import {
 
 export type { RuntimeMessage } from '@/utils/types.js';
 
+import { markMailExpected } from '@/utils/storage/mail-expected.js';
 import {
   archiveAddresses,
   checkNewEmails,
@@ -201,8 +203,12 @@ import {
   storeNewMessages,
 } from '../address/email-storage.js';
 import { updateRefreshAlarm } from '../address/periodic-checks.js';
+import { liveManualRenewals, takeRenewalTurn } from '../address/renewal-retry.js';
 import { handleUpdateSessionCredentials } from '../credentials/session-credentials.js';
-import { updatePendingSignupUsername } from '../credentials/username-recovery.js';
+import {
+  updatePendingSignupEmail,
+  updatePendingSignupUsername,
+} from '../credentials/username-recovery.js';
 
 /**
  * Discriminated union over the `BackgroundMessage | ContentMessage` catalogue
@@ -336,11 +342,17 @@ function signupCaller(sender: RuntimeMessageSender): SignupCaller {
   return { tabId: sender.tab.id, frameId: sender.frameId ?? 0, host: url.hostname, url: url.href };
 }
 
-/** Content scripts must only query credentials for the page they are injected on. */
+/**
+ * Content scripts must only query credentials for the page they are injected on:
+ * the claimed domain has to cover BOTH the tab and the requesting frame, so an
+ * embedded third-party frame cannot speak for the page around it.
+ */
 export function isDomainAllowedForSender(domain: string, sender: RuntimeMessageSender): boolean {
   const host = senderTabHostname(sender);
-  if (!host) return false;
-  return domainMatchesHost(domain, host);
+  if (!host || !domainMatchesHost(domain, host)) return false;
+  if (!sender.url) return true;
+  const frameHost = siteEmailHost(sender);
+  return !!frameHost && domainMatchesHost(domain, frameHost);
 }
 
 /**
@@ -465,6 +477,9 @@ async function isOtpOptedInForContentSender(sender: RuntimeMessageSender): Promi
     ?.toLowerCase()
     .replace(/^www\./, '');
   if (!host || !(await websiteAutofillEnabled())) return false;
+  // The opt-in belongs to the tab's site; a cross-site frame does not share it.
+  const frameHost = siteEmailHost(sender);
+  if (sender.url && !(frameHost && domainsShareSiteBoundary(frameHost, host))) return false;
   const { matchStoredSiteRules } = await import('@/features/intelligence/site-rules.js');
   const { otpOptInList, siteRules, featureMode } = (await readAutomationStorage([
     'otpOptInList',
@@ -579,8 +594,10 @@ async function createAddressInternal(
 
   if (!msg.skipHealthPick) {
     try {
-      const { resolveCreateProvider, getProviderFailoverOrder, recordProviderCreate } =
-        await import('@/features/intelligence/provider-health.js');
+      // createAddress records each attempt's outcome itself.
+      const { resolveCreateProvider, getProviderFailoverOrder } = await import(
+        '@/features/intelligence/provider-health.js'
+      );
       const resolved = await resolveCreateProvider({
         providerIds: allIds,
         explicitProviderId: msg.provider || null,
@@ -601,7 +618,6 @@ async function createAddressInternal(
       for (const pid of order) {
         if (!pid || tried.has(pid)) continue;
         tried.add(pid);
-        const t0 = Date.now();
         try {
           const record = await createAddress(
             pid,
@@ -612,7 +628,6 @@ async function createAddressInternal(
             operationKey,
             creationContext
           );
-          void recordProviderCreate(pid, true, Date.now() - t0);
           // Surface provider-level auto-failover to the user: either the health
           // pick deviated from the user's default provider, or the first pick
           // failed and a retry succeeded elsewhere. UI reads `lastProviderFailover`.
@@ -641,13 +656,6 @@ async function createAddressInternal(
           return;
         } catch (err: unknown) {
           lastError = err;
-          // A website's domain policy is not a provider outage.
-          if (
-            !(
-              err instanceof ValidationError && err.translationKey === 'errors.siteEmailUnavailable'
-            )
-          )
-            void recordProviderCreate(pid, false, Date.now() - t0, getErrorMessage(err));
           const e = err as { context?: { reason?: string } };
           if (
             e?.context?.reason === 'duplicate_live' ||
@@ -730,8 +738,6 @@ async function issueCreateAddressToken(reason: string, hint: string, tabId: numb
     purpose = 'autofill-create-address';
   } else if (reason === 'burn-inbox' || hint === 'burn-inbox') {
     purpose = 'burn-inbox';
-  } else if (reason === 'create-inbox' || hint === 'create-inbox') {
-    purpose = 'create-inbox';
   } else {
     return;
   }
@@ -2764,7 +2770,26 @@ export const handlers: Partial<HandlerMap> = {
         sendResponse({ success: false, error: 'errors.domainMismatch' });
         return;
       }
+      // Same rule as setStorageViaBg: a page path never stores a plaintext password.
+      if (
+        !isExtensionSender(sender) &&
+        credential.password &&
+        !looksLikeCiphertext(credential.password)
+      ) {
+        sendResponse({ success: false, error: 'errors.invalidRequestFormat' });
+        return;
+      }
+      const plain = (message as { password?: unknown }).password;
       await withLock('login_info_lock', async () => {
+        // Ciphertext made before this lock may predate a vault re-key; encrypting
+        // here cannot. A locked vault keeps what the sender encrypted.
+        if (credential.password && typeof plain === 'string' && plain) {
+          try {
+            credential.password = await encrypt(plain);
+          } catch (error) {
+            logDebug('saveLoginCredential: kept sender ciphertext', error);
+          }
+        }
         const result = (await browser.storage.local.get(['loginInfo'])) as {
           loginInfo?: CredentialsHistoryItem[];
         };
@@ -2800,13 +2825,22 @@ export const handlers: Partial<HandlerMap> = {
         sendResponse({ success: false, error: 'errors.domainMismatch' });
         return;
       }
+      const credentialId = requireString(message, 'credentialId');
       sendResponse(
-        await updatePendingSignupUsername({
-          domain,
-          credentialId: requireString(message, 'credentialId'),
-          expectedUsername: requireString(message, 'expectedUsername'),
-          username: requireString(message, 'username'),
-        })
+        // The conflict watcher replaced the address the pending signup was saved with.
+        'email' in message
+          ? await updatePendingSignupEmail({
+              domain,
+              credentialId,
+              expectedEmail: requireString(message, 'expectedEmail'),
+              email: requireString(message, 'email'),
+            })
+          : await updatePendingSignupUsername({
+              domain,
+              credentialId,
+              expectedUsername: requireString(message, 'expectedUsername'),
+              username: requireString(message, 'username'),
+            })
       );
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
@@ -2955,7 +2989,18 @@ export const handlers: Partial<HandlerMap> = {
   hardReset: async (_message, _sender, sendResponse) => {
     try {
       try {
-        await browser.alarms.clearAll();
+        // These three are nobody's inbox state and nothing here re-arms them; a
+        // dropped one can strand a password on the clipboard. Their handlers
+        // re-check their own settings when they fire.
+        const keep = new Set([
+          CLIPBOARD_PURGE_ALARM,
+          'vault_idle_autolock_check',
+          'webdav_auto_backup',
+        ]);
+        const alarms = await browser.alarms.getAll();
+        await Promise.all(
+          alarms.filter(({ name }) => !keep.has(name)).map(({ name }) => browser.alarms.clear(name))
+        );
       } catch (alarmErr) {
         logWarn('Non-fatal error clearing alarms during hard reset:', alarmErr);
       }
@@ -3128,15 +3173,14 @@ export const handlers: Partial<HandlerMap> = {
     // initial null value when checking the failure-cleanup branch.
     const readProgressMarker = (): { addressId: string; startedAt: number } | null =>
       progressMarker;
+    let endTurn = () => {};
     try {
       const addressId = requireString(message, 'addressId');
-      // TOCTOU guard: the whole renew runs as ONE critical section - read →
-      // network → apply - under withAddressLock, so a concurrent
-      // deleteAddress / reauthenticateAddress can't renew with a stale token /
-      // instanceUrl or write a renewal back over a deleted record. The network
-      // call lives inside the lock deliberately (checkNewEmails already does
-      // this with executeOperation).
-      await withAddressLock(async () => {
+      endTurn = await takeRenewalTurn(addressId);
+      // Mark under the address lock, call the provider outside it, then apply to
+      // a fresh read: a slow provider must not make delete, archive or import
+      // time out waiting. The marker tells whether the record is still ours.
+      const job = await withAddressLock(async () => {
         const currentAddresses = await getAddresses();
         const record = currentAddresses.find((i) => i.id === addressId);
         if (!record) {
@@ -3176,29 +3220,46 @@ export const handlers: Partial<HandlerMap> = {
           renewalInProgressAt: renewalStartedAt,
         };
         progressMarker = { addressId: record.id, startedAt: renewalStartedAt };
+        liveManualRenewals.add(record.id);
         await setAddresses(currentAddresses);
-        // Measure actual renewal latency for the adaptive auto-renew window.
-        const renewalStart = Date.now();
-        const renewalResponse = await service.executeOperation(renewalMethod, {
-          auth: { token },
-          variables: { emailUser: currentUser },
-          // Keep renewal on the instance that owns this mailbox.
-          ...(record.instanceUrl ? { instanceUrl: record.instanceUrl } : {}),
-        });
-        const measuredLatencyMs = Date.now() - renewalStart;
-        // `addresses` above is lock-fresh (read inside the critical section
-        // and only writable from inside it), so the apply can use it directly.
+        return {
+          record,
+          config,
+          service,
+          token,
+          currentUser,
+          renewalMethod,
+          renewalStartedAt,
+        };
+      });
+      if (!job) return;
+      const { record, config, service, token, currentUser, renewalMethod } = job;
+
+      // Measure actual renewal latency for the adaptive auto-renew window.
+      const renewalStart = Date.now();
+      const renewalResponse = await service.executeOperation(renewalMethod, {
+        auth: { token },
+        variables: { emailUser: currentUser },
+        ...(record.renewalOutcomeUnknown ? { singleAttempt: true } : {}),
+        // Keep renewal on the instance that owns this mailbox.
+        ...(record.instanceUrl ? { instanceUrl: record.instanceUrl } : {}),
+      });
+      const measuredLatencyMs = Date.now() - renewalStart;
+
+      await withAddressLock(async () => {
+        const currentAddresses = await getAddresses();
         const addressIndex = currentAddresses.findIndex((i: Address) => i.id === record.id);
-        if (addressIndex !== -1) {
+        const fresh = currentAddresses[addressIndex];
+        if (fresh && fresh.renewalInProgressAt === job.renewalStartedAt) {
           const shouldReactivateAfterRenewal =
-            record.accountStatus !== 'archived' ||
-            record.archiveReason !== 'manual' ||
-            record.unarchiveAfterRenewal === true;
+            fresh.accountStatus !== 'archived' ||
+            fresh.archiveReason !== 'manual' ||
+            fresh.unarchiveAfterRenewal === true;
           // Auto-archived addresses recover to Live after success. A manually
           // archived address follows the explicit choice made when enabling
           // auto-renew; keeping it archived must also keep its mail in archive.
           if (shouldReactivateAfterRenewal) {
-            await restoreArchivedEmailsToStored(record.address);
+            await restoreArchivedEmailsToStored(fresh.address);
           }
 
           // NOTE: We do NOT eagerly mark stored messages as `local_only` here -
@@ -3208,7 +3269,7 @@ export const handlers: Partial<HandlerMap> = {
           // its ID is absent from the latest API response, which is correct for both
           // Model 2 (independent retention) and Model 3 (post-expiry renewal reset).
 
-          const expiryConfig = providerConfig;
+          const expiryConfig = config;
           const capturedCookieToken =
             config.auth.type === 'cookie' && config.auth.cookieName
               ? service.getSessionCookies()[config.auth.cookieName]
@@ -3251,6 +3312,7 @@ export const handlers: Partial<HandlerMap> = {
           }
           delete renewedAddress.unarchiveAfterRenewal;
           delete renewedAddress.renewalInProgressAt;
+          delete renewedAddress.renewalOutcomeUnknown;
           currentAddresses[addressIndex] = renewedAddress;
           await setAddresses(currentAddresses);
           progressMarker = null;
@@ -3278,6 +3340,10 @@ export const handlers: Partial<HandlerMap> = {
         }
       }
       sendResponse(errorPayload(error));
+    } finally {
+      const addressId = (message as { addressId?: unknown }).addressId;
+      if (typeof addressId === 'string') liveManualRenewals.delete(addressId);
+      endTurn();
     }
   },
 
@@ -3643,6 +3709,11 @@ export const handlers: Partial<HandlerMap> = {
     }
   },
 
+  mailExpected: async (_message, _sender, sendResponse) => {
+    await markMailExpected();
+    sendResponse({ success: true });
+  },
+
   formPresence: async (message, sender, sendResponse) => {
     try {
       const detected = !!(message as { formDetected?: boolean }).formDetected;
@@ -3865,6 +3936,7 @@ export const handlers: Partial<HandlerMap> = {
   recordAutofillSuccess: async (message, sender, sendResponse) => {
     try {
       const domain = requireString(message, 'domain');
+      assertCryptoOracleSender({ domain }, sender);
       await recordAutofillSuccess(domain);
       const actualHost = siteEmailHost(sender);
       let manualSubmit = true;
@@ -3911,9 +3983,10 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse(errorPayload(error));
     }
   },
-  recordAutofillFailure: async (message, _sender, sendResponse) => {
+  recordAutofillFailure: async (message, sender, sendResponse) => {
     try {
       const domain = requireString(message, 'domain');
+      assertCryptoOracleSender({ domain }, sender);
       const result = await recordAutofillFailure(domain);
       sendResponse({ success: true, result });
     } catch (error: unknown) {
@@ -3983,9 +4056,10 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse(errorPayload(error));
     }
   },
-  recordAutofillOutcome: async (message, _sender, sendResponse) => {
+  recordAutofillOutcome: async (message, sender, sendResponse) => {
     try {
       const opts = (message as { opts?: Record<string, unknown> }).opts || {};
+      assertCryptoOracleSender(opts as { domain?: string }, sender);
       await recordAutofillOutcome(opts as Parameters<typeof recordAutofillOutcome>[0]);
       // Write-through: the outcome just rewrote the profile shouldPreferReplay
       // aggregates. Keyed through the same normalized encoding so casing
@@ -4288,9 +4362,10 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse(errorPayload(error));
     }
   },
-  recordFieldMapHit: async (message, _sender, sendResponse) => {
+  recordFieldMapHit: async (message, sender, sendResponse) => {
     try {
       const domain = requireString(message, 'domain');
+      assertCryptoOracleSender({ domain }, sender);
       const kind = requireString(message, 'kind');
       const selector = requireString(message, 'selector');
       await recordFieldMapHitBySelector(domain, kind, selector);
@@ -4380,6 +4455,31 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse(errorPayload(error));
     }
   },
+  // The frame is identified by the browser-reported sender, never by payload.
+  claimOtp: async (message, sender, sendResponse) => {
+    try {
+      const { claimOtpOffer } = await import('../address/otp-broadcast.js');
+      const offerId = String((message as { offerId?: unknown }).offerId);
+      const offer = sender.tab ? claimOtpOffer(offerId, sender.url || '') : null;
+      sendResponse(offer ? { success: true, ...offer } : { success: false });
+    } catch (error: unknown) {
+      sendResponse(errorPayload(error));
+    }
+  },
+
+  // Extension pages only (not in the content-script allowlist): a page must
+  // never be able to approve its own request.
+  resolveWebmcpCreate: async (message, _sender, sendResponse) => {
+    try {
+      const { resolveWebmcpCreate } = await import('@/utils/browser/webmcp-create-approval.js');
+      const msg = message as { requestId?: unknown; approved?: unknown };
+      const success = await resolveWebmcpCreate(String(msg.requestId), msg.approved === true);
+      sendResponse({ success });
+    } catch (error: unknown) {
+      sendResponse(errorPayload(error));
+    }
+  },
+
   webmcpTool: async (message, sender, sendResponse) => {
     try {
       // WebMCP is a page-facing protocol: every tool request must originate
@@ -4440,6 +4540,8 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   'findSiteReplay',
   'copySiteLoginPassword',
   'findReusableIdentity',
+  // Takes nothing from the payload: sender tab plus the stored User-Agent.
+  'applyUserAgentSpoof',
   'getProviderDisplayName',
   'generateLocaleExtras',
   'generateLocaleAwarePhone',
@@ -4479,6 +4581,8 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   // never accepts ciphertext in the message.
   'generateIdentityField',
   'formPresence',
+  // Only shortens the polling interval for a while.
+  'mailExpected',
   // Dev-only perf report: read-only ring-buffer dump, no sensitive payload.
   'getPerfReport',
   'copyToClipboard',
@@ -4490,6 +4594,7 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   'setSitePrivacySetting',
   'removeLatestOtp',
   'completeOtpUse',
+  'claimOtp',
   'webmcpTool',
   'getWebmcpAccessStatus',
   // requestInboxCheck triggers the checkEmails fetch + store path but responds

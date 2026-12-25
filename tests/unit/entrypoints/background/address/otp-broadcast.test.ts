@@ -16,7 +16,9 @@ mock.module('wxt/browser', () => ({
   },
 }));
 
-const { broadcastOtpToTabs } = await import('@/entrypoints/background/address/otp-broadcast.js');
+const { broadcastOtpToTabs, claimOtpOffer } = await import(
+  '@/entrypoints/background/address/otp-broadcast.js'
+);
 
 describe('broadcastOtpToTabs', () => {
   beforeEach(() => {
@@ -40,22 +42,19 @@ describe('broadcastOtpToTabs', () => {
     // it returned zero targets in the default install (measured in Chromium).
     expect(queryTabs).toHaveBeenCalledWith({});
     expect(sendTabMessage).toHaveBeenCalledTimes(2);
-    expect(sendTabMessage).toHaveBeenNthCalledWith(1, 11, {
+    // Every frame hears the offer, so it must not carry the code or its mail.
+    const offer = (sendTabMessage.mock.calls[0] as unknown[])[1] as { offerId: string };
+    expect(offer).toEqual({
       type: 'fillOTP',
-      otp: '482901',
+      offerId: expect.any(String),
       sender: 'security@example.com',
-      senderName: 'Security',
-      subject: 'Verification code',
-      recipient: 'user@example.com',
-    });
-    expect(sendTabMessage).toHaveBeenNthCalledWith(2, 22, {
-      type: 'fillOTP',
-      otp: '482901',
-      sender: 'security@example.com',
-      senderName: 'Security',
-      subject: 'Verification code',
-      recipient: 'user@example.com',
-    });
+    } as never);
+    expect((sendTabMessage.mock.calls[1] as unknown[])[1]).toEqual(offer);
+
+    expect(claimOtpOffer(offer.offerId, 'https://app.example.com/verify')?.otp).toBe('482901');
+    expect(claimOtpOffer(offer.offerId, 'https://ads.unrelated.test/frame')).toBeNull();
+    expect(claimOtpOffer(offer.offerId, '')).toBeNull();
+    expect(claimOtpOffer('unknown', 'https://app.example.com/')).toBeNull();
   });
 
   test('does not reject when a tab has no content-script listener', async () => {

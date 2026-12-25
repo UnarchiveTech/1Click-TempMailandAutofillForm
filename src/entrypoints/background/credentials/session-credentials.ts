@@ -4,6 +4,7 @@
  */
 
 import { browser } from 'wxt/browser';
+import { normalizeDomain } from '@/features/intelligence/storage.js';
 import { copyToClipboardFromBackground } from '@/utils/clipboard/clipboard.js';
 import { ValidationError } from '@/utils/errors.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
@@ -11,6 +12,7 @@ import { logError } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';
 import { isRecord } from '@/utils/storage/storage-keys.js';
 import type { SessionCredentials } from '@/utils/types.js';
+import { domainsShareSiteBoundary } from '@/utils/validation.js';
 
 export interface UpdateCredentialsMessage {
   type: 'updateSessionCredentials';
@@ -19,6 +21,52 @@ export interface UpdateCredentialsMessage {
 
 export interface MessageSender {
   tab?: { id?: number };
+}
+
+/** The one stored record, remembering which tab's signup it describes. */
+type StoredSessionCredentials = SessionCredentials & { tabId?: number };
+
+const CREDENTIAL_FIELDS = [
+  'signupCredentialId',
+  'website',
+  'email',
+  'username',
+  'password',
+  'name',
+  'phone',
+  'country',
+  'gender',
+  'dateOfBirth',
+  'pin',
+  'policyUrls',
+] as const;
+const MAX_FIELD_LENGTH = 4096;
+
+/** Page paths send this payload, so keep only known, bounded string fields. */
+function pickCredentialFields(value: unknown): SessionCredentials {
+  const picked: Record<string, string> = {};
+  if (!isRecord(value)) return picked;
+  for (const key of CREDENTIAL_FIELDS) {
+    const field = value[key];
+    if (typeof field === 'string' && field.length <= MAX_FIELD_LENGTH) picked[key] = field;
+  }
+  return picked;
+}
+
+function sameSite(stored: string | undefined, next: string | undefined): boolean {
+  if (!stored || !next) return true;
+  return domainsShareSiteBoundary(normalizeDomain(stored), normalizeDomain(next));
+}
+
+/** Drop a tab's record once it closes (no `url`) or navigates to another site. */
+export async function clearSessionCredentialsForTab(tabId: number, url?: string): Promise<void> {
+  await withLock('session_credentials_lock', async () => {
+    const result = await browser.storage.session.get('sessionCredentials');
+    const stored = result.sessionCredentials as StoredSessionCredentials | undefined;
+    if (stored?.tabId !== tabId) return;
+    if (url && stored.website && sameSite(stored.website, url)) return;
+    await browser.storage.session.remove('sessionCredentials');
+  });
 }
 
 export async function handleUpdateSessionCredentials(
@@ -34,13 +82,22 @@ export async function handleUpdateSessionCredentials(
 
   return withLock('session_credentials_lock', async () => {
     const sessionResult = await browser.storage.session.get('sessionCredentials');
-    const sessionCredentials: SessionCredentials = isRecord(sessionResult.sessionCredentials)
+    const stored: StoredSessionCredentials = isRecord(sessionResult.sessionCredentials)
       ? sessionResult.sessionCredentials
       : {};
     const autoCopyResult = await browser.storage.local.get('autoCopy');
     const autoCopy = typeof autoCopyResult.autoCopy === 'boolean' ? autoCopyResult.autoCopy : false;
 
-    const updatedCredentials = { ...sessionCredentials, ...message.credentials };
+    const incoming = pickCredentialFields(message.credentials);
+    // Merge only a partial update of the same signup: another tab's or site's
+    // fields must never end up beside these ones.
+    const sameSignup =
+      stored.tabId === tabId && sameSite(stored.website, incoming.website ?? stored.website);
+    const updatedCredentials: StoredSessionCredentials = {
+      ...(sameSignup ? stored : {}),
+      ...incoming,
+      tabId,
+    };
     await browser.storage.session.set({ sessionCredentials: updatedCredentials });
 
     let clipboardWritten: boolean | undefined;

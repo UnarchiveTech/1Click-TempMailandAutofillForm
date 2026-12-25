@@ -11,6 +11,7 @@
 
 import otpDetectionLexicon from '@/config/otp-detection-lexicon.json';
 import { decodeHtmlEntities } from '@/utils/email/decode-html-entities.js';
+import { stripAllTags, stripHtmlComments, stripTagBlocks } from '@/utils/email/html-scan.js';
 import { calendarMonthNameGroup, calendarRangePatterns } from '@/utils/otp/calendar-ranges.js';
 import {
   createOtpEvidenceChecker,
@@ -104,10 +105,13 @@ const EXPIRY_TEST_PATTERN = new RegExp(`(?:${EXPIRY_GROUP})`, 'iu');
 // block-level elements (e.g. `<div class="otp">123456</div>`). This is a
 // high-confidence signal that we should prefer over plain-text patterns.
 const BLOCK_TAG_NAMES = 'div|p|td|th|h[1-6]|strong|b|li|article|section|main|header|footer';
-const BLOCK_PAIR_PATTERN = new RegExp(
-  `<\\s*(${BLOCK_TAG_NAMES})\\b[^>]*>([\\s\\S]*?)<\\/\\s*\\1\\s*>`,
-  'gi'
-);
+
+// Detection bounds. Codes sit near the top of a message; a sender picks the size.
+const RAW_BODY_LIMIT = 1024 * 1024;
+const BODY_LIMIT = 256 * 1024;
+const SUBJECT_LIMIT = 2000;
+const MAX_EVIDENCE_CANDIDATES = 100;
+const MAX_BLOCK_CANDIDATES = 200;
 
 // OTP keyword test over a tag-stripped window (built once, shared by blocks).
 // `g` is required for matchAll.
@@ -198,9 +202,7 @@ function nearestOtpKeywordDistance(
 ): number | null {
   const start = Math.max(0, index - BLOCK_KEYWORD_WINDOW);
   const end = Math.min(html.length, index + length + BLOCK_KEYWORD_WINDOW);
-  const windowText = html
-    .slice(start, end)
-    .replace(/<[^>]+>/g, ' ')
+  const windowText = stripAllTags(html.slice(start, end))
     .replace(/&nbsp;/gi, ' ')
     .replace(/&#?\w+;?/g, ' ')
     .replace(/\s+/g, ' ')
@@ -222,9 +224,7 @@ function nearestOtpKeywordDistance(
 }
 
 function hasNearbyNonOtpNumberLabel(html: string, index: number): boolean {
-  const precedingText = html
-    .slice(Math.max(0, index - 120), index)
-    .replace(/<[^>]+>/g, ' ')
+  const precedingText = stripAllTags(html.slice(Math.max(0, index - 120), index))
     .replace(/&nbsp;/gi, ' ')
     .replace(/&#?\w+;?/g, ' ')
     .replace(/\s+/g, ' ');
@@ -237,13 +237,14 @@ function extractFromBlockTags(
   sender?: string,
   subject?: string
 ): string | null {
-  const noComments = html.replace(/<!--[\s\S]*?-->/g, ' ');
-  const assessEvidence = createOtpEvidenceChecker(subject, html, sender);
+  const noComments = stripHtmlComments(html);
+  const assessEvidence = boundedEvidence(createOtpEvidenceChecker(subject, html, sender));
   let best: { normalized: string; distance: number; classHinted: boolean } | null = null;
   let firstUnanchored: string | null = null;
-  for (const match of noComments.matchAll(BLOCK_PAIR_PATTERN)) {
-    const inner = match[2]
-      .replace(/<[^>]+>/g, ' ')
+  let wholeText: string | undefined;
+  let examined = 0;
+  for (const match of blockPairs(noComments)) {
+    const inner = stripAllTags(match.inner)
       .replace(/&nbsp;/gi, ' ')
       .replace(/&#?\w+;?/g, ' ')
       .replace(/\s+/g, ' ')
@@ -255,18 +256,18 @@ function extractFromBlockTags(
     const normalized = normalizeOtp(inner);
     if (!normalized) continue;
     if (assessEvidence(normalized) === 'rejected') continue;
+    // Each surviving block costs several passes; real mail has only a handful.
+    if (++examined > MAX_BLOCK_CANDIDATES) break;
 
     // Class/id hint (e.g. <div class="otp">) is the strongest anchor signal.
-    const openTag = match[0].match(/^<[^>]*>/)?.[0] ?? '';
-    const hintAttribute = openTag.match(BLOCK_CLASS_HINT)?.[0] || '';
+    const hintAttribute = match.openTag.match(BLOCK_CLASS_HINT)?.[0] || '';
     const classHinted =
       /(?:^|["'\s_-])(?:otp(?:[-_]?code)?|pin(?:[-_]?code)?|pass(?:word|code)?|verif(?:ication)?|confirm(?:ation)?|secur(?:ity)?|token|auth(?:entication)?|one[-_]?time)(?=$|["'\s_-])/i.test(
         hintAttribute
       );
-    if (match.index === undefined) continue;
     if (!classHinted) {
       const context = normalizeBody(
-        noComments.slice(Math.max(0, match.index - 100), match.index + match[0].length + 100)
+        noComments.slice(Math.max(0, match.index - 100), match.index + match.full.length + 100)
       );
       const innerContextIndex = context.indexOf(inner);
       const hasExplicitOtpLabel =
@@ -286,9 +287,12 @@ function extractFromBlockTags(
     if (!classHinted && hasNearbyNonOtpNumberLabel(noComments, match.index)) continue;
     const distance = classHinted
       ? 0
-      : nearestOtpKeywordDistance(noComments, match.index, match[0].length, inner);
+      : nearestOtpKeywordDistance(noComments, match.index, match.full.length, inner);
     if (distance === null) {
-      if (/[a-z]/i.test(normalized) && normalizeBody(noComments).trim() !== inner) continue;
+      if (/[a-z]/i.test(normalized)) {
+        wholeText ??= normalizeBody(noComments).trim();
+        if (wholeText !== inner) continue;
+      }
       // Keep code-only templates as a last resort, but never promote an
       // unlabelled footer year into an OTP.
       if (!/^(?:19|20)\d{2}$/.test(normalized)) firstUnanchored ??= normalized;
@@ -319,25 +323,79 @@ function normalizeOtp(candidate: string): string | null {
 
 function normalizeSubject(subject: string | undefined): string {
   if (!subject) return '';
-  return decodeHtmlEntities(subject)
-    .replace(/<[^>]+>/g, ' ')
+  return stripAllTags(decodeHtmlEntities(subject.slice(0, SUBJECT_LIMIT)))
     .replace(/[\s\u3000]+/g, ' ')
     .trim();
 }
 
+// Every pattern here must stay linear: any sender chooses this text.
 function normalizeBody(body: string | undefined): string {
   if (!body) return '';
-  let normalized = body;
-  normalized = normalized.replace(/<(style|script)[\s\S]*?>[\s\S]*?<\/(style|script)>/gi, '');
+  let normalized = stripTagBlocks(body, ['style', 'script'], '');
   normalized = normalized.replace(/<br\s*\/?>/gi, '\n');
-  normalized = normalized.replace(/<p.*?>/gi, '\n');
-  normalized = normalized.replace(/<div.*?>/gi, '\n');
-  normalized = normalized.replace(/<h[1-6].*?>/gi, '\n');
-  normalized = normalized.replace(/<[^>]+>/g, ' ');
+  normalized = normalized.replace(/<(?:p|div|h[1-6])[^<>\n]*>/gi, '\n');
+  normalized = stripAllTags(normalized);
   normalized = decodeHtmlEntities(normalized);
   normalized = normalized.replace(/[ \t]+/g, ' ').trim();
-  normalized = normalized.replace(/(\r\n|\r|\n){2,}/g, '\n');
+  // Fold every whitespace run, so the number-label lookbehind stays bounded.
+  normalized = normalized.replace(/\s{2,}/g, (run) => (/[\r\n]/.test(run) ? '\n' : ' '));
   return normalized;
+}
+
+/** Block-element pairs, `<p …>…</p>` style: lazy-regex semantics in one pass. */
+function* blockPairs(
+  html: string
+): Generator<{ index: number; full: string; openTag: string; inner: string }> {
+  const openRe = new RegExp(`<\\s*(${BLOCK_TAG_NAMES})\\b`, 'gi');
+  const closeRes = new Map<string, RegExp | null>();
+  let gt = -1;
+  for (let open = openRe.exec(html); open; open = openRe.exec(html)) {
+    if (gt < openRe.lastIndex) gt = html.indexOf('>', openRe.lastIndex);
+    if (gt === -1) return;
+    const name = open[1].toLowerCase();
+    let closeRe = closeRes.get(name);
+    if (closeRe === null) continue;
+    closeRe ??= new RegExp(`<\\/\\s*${name}\\s*>`, 'gi');
+    closeRes.set(name, closeRe);
+    closeRe.lastIndex = gt + 1;
+    const close = closeRe.exec(html);
+    if (!close) {
+      closeRes.set(name, null);
+      continue;
+    }
+    const end = close.index + close[0].length;
+    yield {
+      index: open.index,
+      full: html.slice(open.index, end),
+      openTag: html.slice(open.index, gt + 1),
+      inner: html.slice(gt + 1, close.index),
+    };
+    openRe.lastIndex = end;
+  }
+}
+
+/** Evidence checks rescan the whole message, so cap how many codes get one. */
+function boundedEvidence(
+  check: ReturnType<typeof createOtpEvidenceChecker>
+): ReturnType<typeof createOtpEvidenceChecker> {
+  const seen = new Map<string, ReturnType<typeof check>>();
+  return (candidate) => {
+    let result = seen.get(candidate);
+    if (result === undefined) {
+      result = seen.size >= MAX_EVIDENCE_CANDIDATES ? 'rejected' : check(candidate);
+      seen.set(candidate, result);
+    }
+    return result;
+  };
+}
+
+/** Comments and style/script go first so a CSS-heavy template keeps its code. */
+function boundBody(body: string): string {
+  return stripTagBlocks(
+    stripHtmlComments(body.slice(0, RAW_BODY_LIMIT)),
+    ['style', 'script'],
+    ' '
+  ).slice(0, BODY_LIMIT);
 }
 
 // Mask dates, phone numbers, and timestamps so they are not collapsed into false OTP candidates
@@ -414,8 +472,8 @@ export function extractOTP(
   sender?: string
 ): string | null {
   if (!otpDetectionEnabled) return null;
-  subject = stripOtpLinks((subject || '').normalize('NFC'));
-  body = stripOtpLinks((body || '').normalize('NFC'));
+  subject = stripOtpLinks((subject || '').slice(0, SUBJECT_LIMIT).normalize('NFC'));
+  body = stripOtpLinks(boundBody(body || '').normalize('NFC'));
   if (
     /\b(?:off|discount|voucher|coupon|sale)\b/i.test(normalizeSubject(subject)) &&
     /\b(?:using|use|apply|enter)\s+(?:the\s+)?(?:promo\s+)?code\b/i.test(normalizeBody(body)) &&
@@ -461,10 +519,8 @@ export function findOtpInText(
   subject = ''
 ): string | null {
   if (!text) return null;
-  const assessEvidence = createOtpEvidenceChecker(
-    isSubject ? text : subject,
-    isSubject ? '' : text,
-    sender
+  const assessEvidence = boundedEvidence(
+    createOtpEvidenceChecker(isSubject ? text : subject, isSubject ? '' : text, sender)
   );
   const candidates: Array<{ code: string; score: number }> = [];
   const add = (code: string, keyword: boolean) => {

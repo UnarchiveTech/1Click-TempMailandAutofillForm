@@ -65,7 +65,6 @@ import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.j
 import { safeStorageSet } from '@/utils/storage/storageMonitor.js';
 import { markAddressMutation } from '@/utils/storage/undo-generation.js';
 import { toMs } from '@/utils/time/time.js';
-import { timeAgo } from '@/utils/time/time-format.js';
 import type {
   Address,
   AddressStatus,
@@ -74,6 +73,7 @@ import type {
   MailProvider,
   ProviderInstance,
 } from '@/utils/types.js';
+import { clearAiDetectionCache } from '../parsing/ai-detection.js';
 import { incrementAnalytic } from './analytics.js';
 import {
   archiveStoredEmailsAndCommitAddresses,
@@ -82,7 +82,6 @@ import {
   getStoredEmails,
   restoreArchivedEmailsToStored,
 } from './email-storage.js';
-import { broadcastOtpToTabs } from './otp-broadcast.js';
 import { getRenewalFailureUpdates } from './renewal-retry.js';
 
 function mailboxRefreshFailureKind(error: unknown): 'network' | 'provider' | 'unknown' {
@@ -270,6 +269,8 @@ export interface AddressLifecycleResult {
 export interface AddressLifecycleBatchResult {
   /** Per-address outcomes, one per requested id, in request order. */
   results: AddressLifecycleResult[];
+  /** Undo generation published under the address lock (batch archive only). */
+  undoRevision?: string;
 }
 
 /** Bounded fan-out for provider-side forget_me calls - same limit as the periodic checker. */
@@ -543,7 +544,6 @@ async function _createAddress(
       let firstAttemptedId: string | null = null;
       let failures = 0;
       for (const instance of pool) {
-        const attemptStart = Date.now();
         if (firstAttemptedId === null) firstAttemptedId = instance.id;
         try {
           createdResult = await service.executeOperation('createInbox', {
@@ -553,14 +553,6 @@ async function _createAddress(
           });
           instanceUrl = instance.apiUrl;
           created = true;
-          try {
-            const { recordProviderCreate } = await import(
-              '@/features/intelligence/provider-health.js'
-            );
-            await recordProviderCreate(activeProvider, true, Date.now() - attemptStart);
-          } catch {
-            /* ignore */
-          }
           // Surface instance-level auto-failover to the user: the inbox was
           // created on a different instance than the first one tried. The UI
           // (MailProviderView) reads `lastInstanceFailover` for a notice +
@@ -608,7 +600,9 @@ async function _createAddress(
       });
     }
 
-    log('Create inbox result:', JSON.stringify(result));
+    // Selected fields only: a stringified result would carry the token past the
+    // logger's key redaction.
+    log('Create inbox result:', { address: result.address, id: result.id });
 
     let { address, id, token } = result;
     let timingSource = result;
@@ -701,15 +695,19 @@ async function _createAddress(
     await adoptPreparedAddress(record, createStarted, operationKey, context);
     return record;
   } catch (error: unknown) {
-    if (error instanceof AddressSessionConflictError || error instanceof BaseExtensionError)
-      throw error;
+    if (error instanceof AddressSessionConflictError) throw error;
     const errorMessage = error instanceof Error ? error.message : String(error);
-    try {
-      const { recordProviderCreate } = await import('@/features/intelligence/provider-health.js');
-      await recordProviderCreate(activeProvider, false, Date.now() - createStarted, errorMessage);
-    } catch {
-      /* health bookkeeping is non-critical */
+    // The one place a failed create is counted. A duplicate name or a site's
+    // domain policy (ValidationError) is not a provider outage.
+    if (!(error instanceof ValidationError)) {
+      try {
+        const { recordProviderCreate } = await import('@/features/intelligence/provider-health.js');
+        await recordProviderCreate(activeProvider, false, Date.now() - createStarted, errorMessage);
+      } catch {
+        /* health bookkeeping is non-critical */
+      }
     }
+    if (error instanceof BaseExtensionError) throw error;
     logError(
       'Error creating inbox:',
       { provider: activeProvider },
@@ -873,6 +871,10 @@ export async function deleteAddresses(
       // Publish before the first destructive write and while the address lock
       // is held, so a waiting undo cannot validate the preceding generation.
       undoRevision = await markAddressMutation(browser.storage.local);
+      // The replace-import undo is a full copy of mail the user is now deleting.
+      await removeWithRetry('pendingImportUndo').catch((error: unknown) =>
+        logError('Failed to drop the import undo snapshot', error)
+      );
 
       if (preserveEmails) {
         // Side tables and mailbox maps are one read-modify-write transaction:
@@ -897,8 +899,7 @@ export async function deleteAddresses(
           // Latest-OTP cleanup and archiving use the same email lock without
           // recursively acquiring it.
           for (const { record } of found) {
-            const { storedEmails: snapStored = {} } = await getEmailMaps();
-            await updateLatestOtpAfterDeletion(record.address, snapStored);
+            await forgetCodesForDeletedAddress(record.address);
             await clearStoredEmails(record.address, true);
           }
           await setAddresses(updatedAddresses);
@@ -968,10 +969,8 @@ export async function deleteAddresses(
                   ];
                 }
 
-                // Update latestOtp if it was from this deleted inbox address.
-                // Called against the pre-deletion maps - the same semantics as N
-                // sequential single deletes, minus the redundant re-reads.
-                await updateLatestOtpAfterDeletion(record.address, storedEmails);
+                // Forget the codes cached from this deleted inbox.
+                await forgetCodesForDeletedAddress(record.address);
 
                 delete storedEmails[storedKey];
                 delete archivedEmails[archivedKey];
@@ -1154,6 +1153,7 @@ export async function archiveAddresses(addressIds: string[]): Promise<AddressLif
   // `errors.*` codes, not prose: these land in the batch result payloads the
   // UI renders (see renderResultError at the consumers).
   const notFound = () => 'errors.addressNotFound';
+  let undoRevision: string | undefined;
 
   await withAddressLock(async () => {
     try {
@@ -1165,7 +1165,7 @@ export async function archiveAddresses(addressIds: string[]): Promise<AddressLif
         if (addresses.some((i) => i.id === id)) foundIds.add(id);
       }
       if (foundIds.size > 0) {
-        await markAddressMutation(browser.storage.local);
+        undoRevision = await markAddressMutation(browser.storage.local);
         const rules = await loadAddressTagRules();
         await commitAddressRuleChanges(
           (apply) => {
@@ -1212,7 +1212,7 @@ export async function archiveAddresses(addressIds: string[]): Promise<AddressLif
     }
   });
 
-  return { results };
+  return { results, ...(undoRevision ? { undoRevision } : {}) };
 }
 
 /**
@@ -1724,75 +1724,25 @@ export async function checkNewEmails(
   }
 }
 
-async function updateLatestOtpAfterDeletion(
-  deletedAddress: string,
-  remainingStored: Record<string, Email[]>
-) {
+/**
+ * Drop cached codes that came from a deleted inbox. Nothing is recomputed or
+ * re-broadcast: an older code from another inbox must not reappear on pages.
+ */
+async function forgetCodesForDeletedAddress(deletedAddress: string) {
   try {
-    // Serialize against the live-delivery writer (email-storage M5) and the
-    // rescan writer: both hold `latest_otp_lock` for their latestOtp
-    // read-modify-write, so this recompute must too - otherwise a delivery
-    // landing mid-recompute is lost (or this recompute resurrects an OTP the
-    // removal handler just cleared). Lock order everywhere is
-    // emails_storage_lock → latest_otp_lock (same as clearAllOtps), so nesting
-    // here cannot deadlock. The tab broadcast stays outside the lock.
-    const broadcast = await withLock('latest_otp_lock', async () => {
-      const currentLatestOtp = (
-        (await browser.storage.local.get('latestOtp')) as {
-          latestOtp?: { sender: string; received_at: number; recipient?: string };
-        }
-      ).latestOtp;
+    // Same lock as the latestOtp writers; order is emails → latest_otp.
+    await withLock('latest_otp_lock', async () => {
+      const { latestOtp } = (await browser.storage.local.get('latestOtp')) as {
+        latestOtp?: { recipient?: string };
+      };
+      // A record with no recipient cannot be shown to belong to a live inbox.
       if (
-        !currentLatestOtp?.recipient ||
-        currentLatestOtp.recipient.toLowerCase() === deletedAddress.toLowerCase()
-      ) {
-        let maxOtpMsg: Email | null = null;
-        let maxOtpAddress = '';
-        for (const [addr, addressEmails] of Object.entries(remainingStored)) {
-          if (addr.toLowerCase() === deletedAddress.toLowerCase()) continue;
-          for (const m of addressEmails) {
-            if (m.otp) {
-              if (!maxOtpMsg || m.received_at > maxOtpMsg.received_at) {
-                maxOtpMsg = m;
-                maxOtpAddress = addr;
-              }
-            }
-          }
-        }
-        if (maxOtpMsg) {
-          const time = typeof timeAgo === 'function' ? timeAgo(maxOtpMsg.received_at) : '';
-          const otpResult = {
-            otp: maxOtpMsg.otp,
-            sender: maxOtpMsg.from || '',
-            senderName: maxOtpMsg.from_name || '',
-            context: [maxOtpMsg.from_name ? `From: ${maxOtpMsg.from_name}` : '', time]
-              .filter(Boolean)
-              .join(' | '),
-            received_at: maxOtpMsg.received_at,
-          };
-          await safeStorageSet(browser, { latestOtp: otpResult });
-          // Broadcast to all webpage tabs so wait-OTP panels everywhere receive
-          // it. The storage bag key the message was found under IS the recipient
-          // address for recipient-matched wait panels. Returned (not awaited
-          // here) so the broadcast happens after the lock is released.
-          if (otpResult.otp) {
-            return {
-              otp: otpResult.otp,
-              sender: otpResult.sender,
-              senderName: otpResult.senderName,
-              recipient: maxOtpAddress,
-            };
-          }
-          return null;
-        } else {
-          await removeWithRetry('latestOtp');
-          return null;
-        }
-      }
+        latestOtp &&
+        (!latestOtp.recipient || latestOtp.recipient.toLowerCase() === deletedAddress.toLowerCase())
+      )
+        await removeWithRetry('latestOtp');
     });
-    if (broadcast) {
-      await broadcastOtpToTabs(broadcast);
-    }
+    await clearAiDetectionCache();
   } catch (error: unknown) {
     logError('Error updating latest OTP after inbox deletion:', error);
   }

@@ -17,6 +17,12 @@ import { CONSTANTS } from '@/utils/constants.js';
 import { providerConfigsReady } from '@/utils/email/email-service.js';
 import { log, logDebug, logError } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
+import {
+  effectivePollInterval,
+  isMailExpected,
+  MAIL_EXPECTED_KEY,
+  markMailExpected,
+} from '@/utils/storage/mail-expected.js';
 import { runStorageHygiene } from '@/utils/storage/storage-hygiene.js';
 import {
   getAddresses,
@@ -35,7 +41,26 @@ const EMAIL_POLLING_BASE_DEADLINE_KEY = 'emailPollingBaseDeadline';
 const EMAIL_POLLING_BACKOFF_KEY = 'emailPollingBackoff';
 const EMAIL_POLLING_MIN_DELAY_MS = 1000;
 
-type PollingRetry = { count: number; nextRetryAt: number };
+/** `limited` marks a provider that asked us to slow down (HTTP 429). */
+type PollingRetry = { count: number; nextRetryAt: number; limited?: boolean };
+
+/** Longest wait between retries of a failing provider while mail is expected. */
+const EXPECTED_RETRY_MAX_MS = 2 * 60_000;
+
+/**
+ * The retry state to act on now. Someone waiting for a code should not sit out
+ * a long backoff, but a rate limit is always honoured. Read-time only: the
+ * stored deadline is never rewritten with this value.
+ */
+export function retryForNow(
+  retry: PollingRetry | undefined,
+  expected: boolean
+): PollingRetry | undefined {
+  if (!retry || !expected || retry.limited) return retry;
+  const delay = Math.min(POLLING_BACKOFF_BASE_MS * 2 ** (retry.count - 1), POLLING_BACKOFF_MAX_MS);
+  const failedAt = retry.nextRetryAt - delay;
+  return { ...retry, nextRetryAt: failedAt + Math.min(delay, EXPECTED_RETRY_MAX_MS) };
+}
 
 export function pollingRetryDeadline(rule: number | undefined, retry?: PollingRetry): number {
   return Math.max(Number.isFinite(rule) ? (rule as number) : 0, retry?.nextRetryAt ?? 0);
@@ -79,7 +104,7 @@ async function readPollingBackoff(): Promise<PollingBackoffState> {
   const valid: PollingBackoffState = {};
   for (const [id, retry] of Object.entries(value as Record<string, unknown>)) {
     if (!retry || typeof retry !== 'object') continue;
-    const candidate = retry as { count?: unknown; nextRetryAt?: unknown };
+    const candidate = retry as { count?: unknown; nextRetryAt?: unknown; limited?: unknown };
     if (
       typeof candidate.count === 'number' &&
       Number.isFinite(candidate.count) &&
@@ -89,6 +114,7 @@ async function readPollingBackoff(): Promise<PollingBackoffState> {
       valid[id] = {
         count: Math.max(1, Math.floor(candidate.count)),
         nextRetryAt: candidate.nextRetryAt,
+        ...(candidate.limited === true ? { limited: true } : {}),
       };
     }
   }
@@ -109,15 +135,18 @@ export async function scheduleNextEmailPollingAlarm(): Promise<number | null> {
   }
 
   const now = Date.now();
-  const stored = (await browser.storage.local.get([EMAIL_POLLING_BASE_DEADLINE_KEY])) as {
-    emailPollingBaseDeadline?: unknown;
-  };
+  const stored = (await browser.storage.local.get([
+    EMAIL_POLLING_BASE_DEADLINE_KEY,
+    MAIL_EXPECTED_KEY,
+  ])) as { emailPollingBaseDeadline?: unknown; mailExpectedUntil?: unknown };
+  const effectiveMs = effectivePollInterval(intervalMs, stored.mailExpectedUntil, now);
+  // A new signal pulls a pending idle deadline closer; it never pushes it back.
   const baseDeadline =
     typeof stored.emailPollingBaseDeadline === 'number' &&
     Number.isFinite(stored.emailPollingBaseDeadline) &&
     stored.emailPollingBaseDeadline > now
-      ? stored.emailPollingBaseDeadline
-      : now + intervalMs;
+      ? Math.min(stored.emailPollingBaseDeadline, now + effectiveMs)
+      : now + effectiveMs;
   const { addresses = [] } = (await browser.storage.local.get(['addresses'])) as {
     addresses?: Array<{
       id?: string;
@@ -139,7 +168,8 @@ export async function scheduleNextEmailPollingAlarm(): Promise<number | null> {
   ]);
   const wakeDeadlines = addresses.flatMap((address) => {
     if (!address.id || !liveIds.has(address.id)) return [];
-    const deadline = pollingWakeDeadline(address, backoff[address.id], allowSoonerPoll);
+    const retry = retryForNow(backoff[address.id], isMailExpected(stored.mailExpectedUntil, now));
+    const deadline = pollingWakeDeadline(address, retry, allowSoonerPoll);
     return deadline > 0 ? [deadline] : [];
   });
   const wakeDeadline = wakeDeadlines.reduce<number | null>(
@@ -196,10 +226,26 @@ let registeredCheckFn: ((addressId: string, filters: EmailFilters) => Promise<Em
 // addresses/interval change). The handler only calls module functions, so one
 // registration serves all generations.
 let pollingStorageListenerRegistered = false;
-const onPollingStorageChange = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+/** A created or newly selected inbox is about to be used somewhere. */
+function isInboxSignal(
+  changes: Record<string, { oldValue?: unknown; newValue?: unknown }>
+): boolean {
+  if (changes.activeAddressId?.newValue) return true;
+  const { oldValue, newValue } = changes.addresses ?? {};
+  if (!Array.isArray(oldValue) || !Array.isArray(newValue)) return false;
+  const known = new Set((oldValue as Address[]).map((address) => address?.id));
+  return (newValue as Address[]).some((address) => !known.has(address?.id));
+}
+
+const onPollingStorageChange = (
+  changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+  area: string
+) => {
+  if (area === 'local' && isInboxSignal(changes)) void markMailExpected();
   if (
     area === 'local' &&
     (changes.addresses ||
+      changes[MAIL_EXPECTED_KEY] ||
       changes.autoRefreshInterval ||
       changes.emailPollingBackoff ||
       changes[FEATURE_MODE_KEY])
@@ -386,15 +432,17 @@ try {
         const backoff = await readPollingBackoff();
         pollingFailures.clear();
         for (const [id, retry] of Object.entries(backoff)) pollingFailures.set(id, retry);
-        const baseState = (await browser.storage.local.get([EMAIL_POLLING_BASE_DEADLINE_KEY])) as {
-          emailPollingBaseDeadline?: unknown;
-        };
+        const baseState = (await browser.storage.local.get([
+          EMAIL_POLLING_BASE_DEADLINE_KEY,
+          MAIL_EXPECTED_KEY,
+        ])) as { emailPollingBaseDeadline?: unknown; mailExpectedUntil?: unknown };
         const baseDue =
           typeof baseState.emailPollingBaseDeadline !== 'number' ||
           baseState.emailPollingBaseDeadline <= now;
         if (baseDue) {
           await writeWithRetry({
-            [EMAIL_POLLING_BASE_DEADLINE_KEY]: now + intervalMs,
+            [EMAIL_POLLING_BASE_DEADLINE_KEY]:
+              now + effectivePollInterval(intervalMs, baseState.mailExpectedUntil, now),
           });
         }
         if (CONSTANTS.DEBUG) log('=== PERIODIC EMAIL CHECK STARTED ===');
@@ -414,8 +462,9 @@ try {
 
         const allowSoonerPoll = await isFeatureEnabled('automation');
         const attempted = new Map<string, number>();
+        const expected = isMailExpected(baseState.mailExpectedUntil, now);
         const checkAddress = async (record: Address) => {
-          const retry = pollingFailures.get(record.id);
+          const retry = retryForNow(pollingFailures.get(record.id), expected);
           if (pollingRetryDeadline(record.providerPollBackoffUntil, retry) > Date.now()) return;
           try {
             if (CONSTANTS.DEBUG) log(`Checking emails for address: ${record.address}`);
@@ -439,7 +488,12 @@ try {
               POLLING_BACKOFF_BASE_MS * 2 ** (count - 1),
               POLLING_BACKOFF_MAX_MS
             );
-            pollingFailures.set(record.id, { count, nextRetryAt: Date.now() + delay });
+            const status = (error as { context?: { status?: unknown } } | null)?.context?.status;
+            pollingFailures.set(record.id, {
+              count,
+              nextRetryAt: Date.now() + delay,
+              ...(status === 429 ? { limited: true } : {}),
+            });
             logError(
               `Error checking emails for ${record.address}:`,
               undefined,
@@ -454,7 +508,7 @@ try {
         const dueAddresses = new Set(
           prioritizedAddresses
             .filter((record) => {
-              const retry = pollingFailures.get(record.id);
+              const retry = retryForNow(pollingFailures.get(record.id), expected);
               const deadline = pollingWakeDeadline(record, retry, allowSoonerPoll);
               return deadline > 0 && deadline <= now;
             })

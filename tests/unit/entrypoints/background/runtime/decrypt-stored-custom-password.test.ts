@@ -19,10 +19,11 @@ afterAll(() => {
 
 // Initialized at module scope: the background logger calls storage.local.get
 // during message-handler's import, before any beforeEach has run.
-const storageFixture: Record<string, unknown> = {
+const initialFixture = () => ({
   passwordSettings: { useCustom: true, customPassword: 'not-really-encrypted' },
   identities: [{ id: 'identity-1', useRandomPassword: false, customPassword: 'blob' }],
-};
+});
+const storageFixture: Record<string, unknown> = initialFixture();
 
 const storageGet = mock(async (key: string | string[]) => {
   if (typeof key === 'string') return { [key]: storageFixture[key] };
@@ -41,6 +42,14 @@ const mockBrowser = {
   tabs: {},
 };
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
+
+// `enc:<x>` stands for a ciphertext the unlocked vault opens to `<x>`; every
+// other value goes to the real decrypt.
+const realCrypto = { ...(await import('@/utils/security/crypto.js')) };
+const decryptSpy = mock(async (value: string) =>
+  value.startsWith('enc:') ? value.slice(4) : realCrypto.decrypt(value)
+);
+mock.module('@/utils/security/crypto.js', () => ({ ...realCrypto, decrypt: decryptSpy }));
 
 const { handlers } = await import('@/entrypoints/background/runtime/message-handler.js');
 
@@ -73,15 +82,10 @@ function messageFor(
   return { type: 'decryptStoredCustomPassword', source, domain: 'example.com', ...extra };
 }
 
-/**
- * Errors that indicate the handler bailed BEFORE attempting to load + decrypt.
- * These are the localized `errors.*` keys the payload carries (the English
- * detail now lives only in the log).
- */
-const PRE_LOAD_ERRORS = new Set<string>(['errors.validationError']);
-
 describe('decryptStoredCustomPassword storage scoping', () => {
   beforeEach(() => {
+    Object.assign(storageFixture, initialFixture());
+    decryptSpy.mockClear();
     storageGet.mockReset();
     storageGet.mockImplementation(async (key: string | string[]) => {
       if (typeof key === 'string') return { [key]: storageFixture[key] };
@@ -119,7 +123,40 @@ describe('decryptStoredCustomPassword storage scoping', () => {
     expect(resp.success).toBe(false);
     expect(resp.decrypted).toBeUndefined();
     // Failed at the decrypt step, not at a pre-load guard.
-    expect(PRE_LOAD_ERRORS.has(resp.error ?? '')).toBe(false);
+    expect(decryptSpy).toHaveBeenCalledWith('AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAh');
+    expect(resp.error).not.toBe('errors.validationError');
+  });
+
+  test('returns the decrypted stored password', async () => {
+    storageFixture.passwordSettings = { useCustom: true, customPassword: 'enc:global-secret' };
+    expect(await callHandler(messageFor('passwordSettings'))).toEqual({
+      success: true,
+      decrypted: 'global-secret',
+    });
+  });
+
+  test('a domain override applies to its own domain only', async () => {
+    storageFixture.identities = [
+      {
+        id: 'identity-1',
+        useRandomPassword: false,
+        customPassword: 'enc:base-secret',
+        domainFieldOverrides: { 'example.com': { customPassword: 'enc:example-secret' } },
+      },
+    ];
+    expect(await callHandler(messageFor('identity', { identityId: 'identity-1' }))).toEqual({
+      success: true,
+      decrypted: 'example-secret',
+    });
+
+    const other = await new Promise((resolve) => {
+      void (handlers.decryptStoredCustomPassword as unknown as (...args: unknown[]) => unknown)(
+        messageFor('identity', { identityId: 'identity-1', domain: 'other.net' }),
+        { id: 'ext-id', url: 'https://other.net/', tab: { id: 2, url: 'https://other.net/' } },
+        resolve
+      );
+    });
+    expect(other).toEqual({ success: true, decrypted: 'base-secret' });
   });
 
   test('passwordSettings source returns Custom password not set when unset', async () => {
@@ -171,7 +208,8 @@ describe('decryptStoredCustomPassword storage scoping', () => {
     expect(storageGet).toHaveBeenCalledWith('identities');
     expect(resp.success).toBe(false);
     expect(resp.decrypted).toBeUndefined();
-    expect(PRE_LOAD_ERRORS.has(resp.error ?? '')).toBe(false);
+    expect(decryptSpy).toHaveBeenCalledWith('override-blob');
+    expect(resp.error).not.toBe('errors.validationError');
   });
 
   test('identity source returns Custom password not set when the identity has none', async () => {

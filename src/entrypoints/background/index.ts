@@ -49,6 +49,7 @@ import { createBrowserNotification } from '@/utils/notifications/notification-pe
 import { perfEnd, perfMark, perfStart } from '@/utils/perf/perf-marks.js';
 import { initializeDefaultProvider } from '@/utils/provider/instance-manager.js';
 import { MASTER_KEY_ID } from '@/utils/security/crypto.js';
+import { markMailExpected } from '@/utils/storage/mail-expected.js';
 import {
   createEmailReadChecker,
   getAutofillBlocklist,
@@ -75,9 +76,10 @@ import {
 import { initializeAnalytics } from './address/analytics.js';
 import { handleCopyLatestOtpCommand } from './address/latest-otp-shortcut.js';
 import { setupOnboardingPreparation } from './address/onboarding-preparation.js';
+import { clearSessionCredentialsForTab } from './credentials/session-credentials.js';
 import { refreshAiConfig } from './parsing/ai-config-sync.js';
 import { type OtpDetectionProvider, setOtpDetectionProvider } from './parsing/ai-detection.js';
-import { setMagicLinkDetectionEnabled } from './parsing/magic-link.js';
+import { isSenderMagicLink, setMagicLinkDetectionEnabled } from './parsing/magic-link.js';
 import {
   type OtpDetectionMode,
   setOtpDetectionEnabled,
@@ -401,6 +403,7 @@ async function openExtensionView(view: View, extra?: Record<string, unknown>): P
 }
 
 let isSettingUpContextMenu = false;
+const CONTEXT_MENU_SIGNATURE_KEY = 'contextMenuSignature';
 
 /** Right-click on page + right-click on extension toolbar icon (action). */
 function setupContextMenu() {
@@ -445,62 +448,83 @@ function setupContextMenu() {
     });
   }
 
-  browser.contextMenus
-    .removeAll()
-    .then(async () => {
-      await preloadTranslations(await getStoredLocaleAsync());
-      const addr = (await getActiveAddressValue()) || tSync('contextMenu.noAddressYet');
+  // Menus outlive a worker restart, so rebuild only when what they show has
+  // changed. Session storage empties on browser start, reload and update.
+  async function buildMenusIfChanged(): Promise<void> {
+    const locale = await getStoredLocaleAsync();
+    await preloadTranslations(locale);
+    const addr = (await getActiveAddressValue()) || tSync('contextMenu.noAddressYet');
+    const { addresses } = await browser.storage.local.get(['addresses']);
+    const signature = JSON.stringify([
+      locale,
+      addr,
+      Array.isArray(addresses)
+        ? (
+            addresses as Array<{ id?: string; address?: string; accountStatus?: AddressStatus }>
+          ).map((item) => [item.id, item.address, item.accountStatus])
+        : [],
+    ]);
+    const built = await browser.storage.session
+      ?.get([CONTEXT_MENU_SIGNATURE_KEY])
+      .catch(() => undefined);
+    if (built?.[CONTEXT_MENU_SIGNATURE_KEY] === signature) return;
 
-      // -- Extension icon (toolbar) menu --
-      // Keep this list short + flat: nested menus sometimes truncate siblings on Chrome.
-      // Order: identity → primary actions → open surfaces → secondary.
-      createActionMenu('action-active-email', addr, { enabled: false });
-      sep('action-sep-1');
-      createActionMenu('action-autofill-page', tSync('contextMenu.autofillThisPage'));
-      createActionMenu('action-create-temp-email', tSync('contextMenu.createTempEmail'));
-      createActionMenu('action-exclude-autofill', tSync('contextMenu.excludeWebsite'));
-      sep('action-sep-2');
-      // Open targets early so they always appear (never after a failing submenu build)
-      createActionMenu('action-open-popup', tSync('contextMenu.openPopup'));
-      createActionMenu('action-open-sidepanel', tSync('contextMenu.openSidePanel'));
-      createActionMenu('action-open-app', tSync('contextMenu.openFullApp'));
-      sep('action-sep-3');
-      createActionMenu('action-report-issue', tSync('contextMenu.reportIssue'));
-      sep('action-sep-4');
-      // Flat address list (no nested parent - Chrome action menus drop siblings when nested)
-      try {
-        await rebuildAddressSubmenu();
-      } catch (e) {
-        logDebug('rebuildAddressSubmenu failed', e);
-      }
+    await browser.contextMenus.removeAll();
 
-      // -- Page context menu --
-      try {
-        safeCreateMenu({
-          id: 'create-temp-email',
-          title: tSync('contextMenu.createTempEmail'),
-          contexts: ['page', 'link', 'editable'],
-        });
-        safeCreateMenu({
-          id: 'separator-autofill',
-          type: 'separator',
-          contexts: ['page'],
-        });
-        safeCreateMenu({
-          id: 'page-autofill-form',
-          title: tSync('contextMenu.autofillThisPage'),
-          contexts: ['page', 'editable'],
-        });
-        safeCreateMenu({
-          id: 'autofill-toggle-blocklist',
-          title: tSync('contextMenu.excludeFromAutofill'),
-          contexts: ['page'],
-        });
-      } catch (e) {
-        logDebug('page context menus failed', e);
-      }
-    })
-    .catch((e) => logError('contextMenus.removeAll failed', e))
+    // -- Extension icon (toolbar) menu --
+    // Keep this list short + flat: nested menus sometimes truncate siblings on Chrome.
+    // Order: identity → primary actions → open surfaces → secondary.
+    createActionMenu('action-active-email', addr, { enabled: false });
+    sep('action-sep-1');
+    createActionMenu('action-autofill-page', tSync('contextMenu.autofillThisPage'));
+    createActionMenu('action-create-temp-email', tSync('contextMenu.createTempEmail'));
+    createActionMenu('action-exclude-autofill', tSync('contextMenu.excludeWebsite'));
+    sep('action-sep-2');
+    // Open targets early so they always appear (never after a failing submenu build)
+    createActionMenu('action-open-popup', tSync('contextMenu.openPopup'));
+    createActionMenu('action-open-sidepanel', tSync('contextMenu.openSidePanel'));
+    createActionMenu('action-open-app', tSync('contextMenu.openFullApp'));
+    sep('action-sep-3');
+    createActionMenu('action-report-issue', tSync('contextMenu.reportIssue'));
+    sep('action-sep-4');
+    // Flat address list (no nested parent - Chrome action menus drop siblings when nested)
+    try {
+      await rebuildAddressSubmenu();
+    } catch (e) {
+      logDebug('rebuildAddressSubmenu failed', e);
+    }
+
+    // -- Page context menu --
+    try {
+      safeCreateMenu({
+        id: 'create-temp-email',
+        title: tSync('contextMenu.createTempEmail'),
+        contexts: ['page', 'link', 'editable'],
+      });
+      safeCreateMenu({
+        id: 'separator-autofill',
+        type: 'separator',
+        contexts: ['page'],
+      });
+      safeCreateMenu({
+        id: 'page-autofill-form',
+        title: tSync('contextMenu.autofillThisPage'),
+        contexts: ['page', 'editable'],
+      });
+      safeCreateMenu({
+        id: 'autofill-toggle-blocklist',
+        title: tSync('contextMenu.excludeFromAutofill'),
+        contexts: ['page'],
+      });
+    } catch (e) {
+      logDebug('page context menus failed', e);
+    }
+    // Recorded last: a worker stopped part-way rebuilds next time.
+    await browser.storage.session?.set({ [CONTEXT_MENU_SIGNATURE_KEY]: signature }).catch(() => {});
+  }
+
+  buildMenusIfChanged()
+    .catch((e) => logError('context menu setup failed', e))
     .finally(() => {
       isSettingUpContextMenu = false;
     });
@@ -640,7 +664,9 @@ function setupContextMenu() {
           logError('Failed to clear the content reload requirement after page load', error)
         );
     }
-    if (changeInfo.status === 'complete' || changeInfo.url) {
+    // A full navigation reports its URL while loading and then completes: probe
+    // once, at the end. In-page (History API) changes arrive already complete.
+    if (changeInfo.status === 'complete' || (changeInfo.url && tab.status === 'complete')) {
       updateContextMenuForTab(tabId).catch((error) =>
         logWarn('Context-menu refresh on tab update failed', {
           tabId,
@@ -649,24 +675,16 @@ function setupContextMenu() {
       );
     }
     if (changeInfo.url) {
-      void withLock('session_credentials_lock', async () => {
-        try {
-          const res = (await browser.storage.session.get('sessionCredentials')) as {
-            sessionCredentials?: Record<string, unknown>;
-          };
-          const creds = res.sessionCredentials;
-          if (creds?.[tabId]) {
-            delete creds[tabId];
-            await browser.storage.session.set({ sessionCredentials: creds });
-          }
-        } catch (e: unknown) {
-          logError('Failed to remove session credentials on navigation', e);
-        }
-      });
+      void clearSessionCredentialsForTab(tabId, changeInfo.url).catch((error) =>
+        logError('Failed to remove session credentials on navigation', error)
+      );
     }
   });
 
   browser.tabs.onRemoved.addListener((tabId) => {
+    void clearSessionCredentialsForTab(tabId).catch((error) =>
+      logError('Failed to remove session credentials for a closed tab', error)
+    );
     void clearWebmcpOnce(tabId).catch((error) =>
       logError('Failed to revoke temporary WebMCP access for a closed tab', error)
     );
@@ -687,6 +705,8 @@ function setupContextMenu() {
     await recordVaultActivity().catch((error) =>
       logError('Failed to record context-menu vault activity', error)
     );
+    // Copying or filling from the menu means the address is about to be used.
+    void markMailExpected();
     const id = String(info.menuItemId);
 
     if (id === 'action-autofill-page' || id === 'page-autofill-form') {
@@ -1191,7 +1211,24 @@ function setupStorageSyncMirror(): void {
         if (Object.keys(pending).length === 0) return;
         await mirrorWithGuard(async () => {
           try {
-            await apply(pending);
+            // The flag cannot catch echoes (they queue behind it), so compare:
+            // send what the source holds NOW, and only where the target differs.
+            const names = Object.keys(pending);
+            const [source, target] =
+              fromArea === 'local'
+                ? [browser.storage.local, browser.storage.sync]
+                : [browser.storage.sync, browser.storage.local];
+            const [current, existing] = await Promise.all([source.get(names), target.get(names)]);
+            const changed = Object.fromEntries(
+              names
+                .filter(
+                  (key) =>
+                    current[key] !== undefined &&
+                    JSON.stringify(current[key]) !== JSON.stringify(existing[key])
+                )
+                .map((key) => [key, current[key]])
+            );
+            if (Object.keys(changed).length) await apply(changed);
           } catch (e: unknown) {
             logError(`storage.sync mirror (${directionLabel}) failed`, e);
           }
@@ -1507,7 +1544,10 @@ export default defineBackground(() => {
   );
   void import('@/utils/email/email-label-catalog.js')
     .then(({ migrateAddressTagCatalog }) => migrateAddressTagCatalog())
-    .catch((error) => logError('Could not merge the organization catalogs', error));
+    .catch((error) => logError('Could not merge the organization catalogs', error))
+    .then(() => import('@/utils/storage/decode-stored-names.js'))
+    .then(({ decodeStoredNames }) => decodeStoredNames())
+    .catch((error) => logError('Could not repair encoded names', error));
   setupReadAutomation();
   void scheduleNextArchiveAlarm().catch((error) =>
     logError('Could not restore scheduled archives', error)
@@ -1539,17 +1579,8 @@ export default defineBackground(() => {
       logDebug('loadProviderOverridesFromStorage failed - bundled providers remain', e);
     }
   })();
-  // Warm the {clientIp} template cache on every SW wake (module state is lost
-  // when the worker is killed), so inbox creation sends the real public IP
-  // instead of the 127.0.0.1 placeholder.
-  void (async () => {
-    try {
-      const { refreshClientIp } = await import('@/utils/security/client-ip.js');
-      await refreshClientIp();
-    } catch (e) {
-      logDebug('refreshClientIp failed - resolver falls back to 127.0.0.1', e);
-    }
-  })();
+  // No public-IP warm-up here: the lookup is a third-party request, so it runs
+  // only when a provider request template actually uses {clientIp}.
   // ── Register all event listeners SYNCHRONOUSLY first ───────────────
   // In MV3, the service worker can be terminated mid-await. Listeners
   // registered after an awaited operation may not be live when an event
@@ -1625,6 +1656,7 @@ export default defineBackground(() => {
       void recordVaultActivity().catch((error) =>
         logError('Failed to record command vault activity', error)
       );
+      void markMailExpected();
       if (command === 'open-autofill-manager') {
         void openExtensionView('autofill');
       } else if (command === 'quick-generate-inbox') {
@@ -1728,7 +1760,8 @@ export default defineBackground(() => {
             // string it would have bypassed the detector - removed. The
             // scheme gate is anchored: plain `http:` must not pass.
             const magicUrl = msg?.magicLinks?.[0]?.url;
-            if (/^https:\/\//.test(magicUrl || '')) {
+            // One click opens a page, so only the sender's own site qualifies.
+            if (isSenderMagicLink(magicUrl, msg?.from)) {
               await openSignupVerificationLink(magicUrl as string, addressId);
               return;
             }

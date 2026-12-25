@@ -521,3 +521,21 @@ it('ignores a transaction ID even when the message mentions a verification code'
     '482901'
   );
 });
+
+describe('extractOTP on hostile bodies', () => {
+  // Each of these took seconds to hours with the backtracking patterns.
+  it.each(['<script>', '<style>', '<', '<div', '<p', '<!--', '9', '<td>ab12</td>'])(
+    'stays fast on a long run of %s',
+    (unit) => {
+      const body = unit.repeat(Math.ceil(100_000 / unit.length));
+      const started = performance.now();
+      extractOTP('Your code', body);
+      expect(performance.now() - started).toBeLessThan(5000);
+    }
+  );
+
+  it('still finds a code behind a large style block', () => {
+    const body = `<style>${'a{}'.repeat(200_000)}</style><p>Your code is 482901</p>`;
+    expect(extractOTP('Verification', body)).toBe('482901');
+  });
+});

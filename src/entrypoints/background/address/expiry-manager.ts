@@ -36,7 +36,11 @@ import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import type { Address, NotificationSettings } from '@/utils/types.js';
 import { clearStoredEmails, restoreArchivedEmailsToStored } from './email-storage.js';
 import { registerExpiryAlarmListeners, scheduleNextExpiryAlarm } from './expiry-alarms.js';
-import { getRenewalFailureUpdates, isAmbiguousRenewalFailure } from './renewal-retry.js';
+import {
+  getRenewalFailureUpdates,
+  isAmbiguousRenewalFailure,
+  liveManualRenewals,
+} from './renewal-retry.js';
 
 type NotificationType = 'expired' | 'renewed' | 'expiring-soon';
 
@@ -171,6 +175,13 @@ export async function checkAddressExpiry(): Promise<void> {
             expiredNotified: true,
             expiryNotified: true,
           };
+          // The expiry notice supersedes the warning; leaving it "unsent"
+          // would keep the scheduler waking for a warning that never fires.
+          modifiedAddresses.set(record.id, {
+            ...modifiedAddresses.get(record.id),
+            expiringSoonNotified: true,
+          });
+          updatedAddresses[i] = { ...updatedAddresses[i], expiringSoonNotified: true };
         }
       };
 
@@ -223,6 +234,9 @@ export async function checkAddressExpiry(): Promise<void> {
       };
 
       const isExpired = !!(record.expiresAt && record.expiresAt <= now);
+      // A manual renewal still running owns this record; judging it now would
+      // announce an expiry that its result is about to undo.
+      if (record.renewalInProgressAt && liveManualRenewals.has(record.id)) continue;
       if (record.renewalInProgressAt || record.renewalOutcomeUnknown) {
         if (record.renewalInProgressAt)
           modifiedAddresses.set(record.id, {

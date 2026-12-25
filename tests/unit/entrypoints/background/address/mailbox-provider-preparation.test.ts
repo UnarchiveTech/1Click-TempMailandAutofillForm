@@ -98,4 +98,9 @@ test('the mailbox picker prepares all enabled instances and adopts only the one 
     provider: 'multi',
     address: 'other@example.test',
   } as Address);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // Results that arrive after the picker closed are never adopted.
+  expect(await adoptOnboardingAddress(sessionId, 'single', 'single')).toBeNull();
+  expect(adoptPreparedAddress).toHaveBeenCalledTimes(1);
+  expect(saved).toEqual([{ id: 'existing', address: 'existing@example.test' }, record]);
 });

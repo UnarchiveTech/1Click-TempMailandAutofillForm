@@ -9,10 +9,9 @@
  *  - getLifecycleStatus / isLive / isExpiredNotArchived / isArchived  (account-status.ts)
  *  - resolveDragLifecycleAction / providerSupportsRenew / canAutoRenew (account-status.ts)
  *  - deriveAddressTiming                                                 (provider-expiry.ts)
- *  - loadProviderConfig                                                (email-service.ts)
  *
- * No network calls are made; all provider configs are loaded from the bundled
- * providers.jsonc via loadProviderConfig() which is a pure synchronous helper.
+ * No network calls are made. Renewal capability comes from the bundled
+ * providers.jsonc: guerrilla is renewable, burner is not.
  */
 
 import { describe, expect, test } from 'bun:test';
@@ -92,12 +91,9 @@ describe('account lifecycle status predicates', () => {
 // ── providerSupportsRenew / canAutoRenew ──────────────────────────────────────
 
 describe('provider renewal capability', () => {
-  test('guerrilla provider supports unarchive (canUnarchive=true in jsonc)', () => {
-    // providerSupportsRenew checks expiry.renewable from providers.jsonc
-    // guerrilla does NOT support renewal (only manual re-registration)
-    const result = providerSupportsRenew('guerrilla');
-    // guerrilla has renewable: false → should return false
-    expect(typeof result).toBe('boolean');
+  test('renewal support follows expiry.renewable in providers.jsonc', () => {
+    expect(providerSupportsRenew('guerrilla')).toBe(true);
+    expect(providerSupportsRenew('burner')).toBe(false);
   });
 
   test('unknown provider returns false for supports-renew', () => {
@@ -132,13 +128,11 @@ describe('resolveDragLifecycleAction integration', () => {
     expect(resolveDragLifecycleAction(archived, 'inactive')).toBe('noop');
   });
 
-  test('expired-not-archived, no renewal support → error_no_renew when dragged to live', () => {
-    // Use guerrilla which does not support .renewable
-    const expired = makeAddress({ expiresAt: NOW - 1, provider: 'guerrilla' });
-    const action = resolveDragLifecycleAction(expired, 'live');
-    // If guerrilla is not renewable, should be 'error_no_renew'
-    // If guerrilla IS renewable, should be 'renew' - either is acceptable
-    expect(['error_no_renew', 'renew']).toContain(action);
+  test('expired-not-archived dragged to live renews or errors by provider support', () => {
+    const renewable = makeAddress({ expiresAt: NOW - 1, provider: 'guerrilla' });
+    const fixed = makeAddress({ expiresAt: NOW - 1, provider: 'burner' });
+    expect(resolveDragLifecycleAction(renewable, 'live')).toBe('renew');
+    expect(resolveDragLifecycleAction(fixed, 'live')).toBe('error_no_renew');
   });
 
   test('live → live = noop', () => {
@@ -174,9 +168,8 @@ describe('deriveAddressTiming integration', () => {
   test('uses createdAt field when present as seconds timestamp', () => {
     const nowSec = Math.floor(NOW / 1000);
     const result = deriveAddressTiming({ created_at: nowSec }, minConfig, NOW);
-    // should convert seconds → ms
-    expect(result.createdAt).toBeGreaterThan(1_000_000_000_000); // ms range
-    expect(result.expiresAt).toBeGreaterThan(result.createdAt);
+    // seconds are converted to ms
+    expect(result).toEqual({ createdAt: nowSec * 1000, expiresAt: nowSec * 1000 + HOUR });
   });
 
   test('falls back to fallbackNow when no timing fields are present', () => {
@@ -193,16 +186,13 @@ describe('deriveAddressTiming integration', () => {
       minConfig,
       NOW
     );
-    // expiresAt should be close to NOW + 2h
-    expect(result.expiresAt).toBeGreaterThan(NOW + HOUR);
+    expect(result.expiresAt).toBe(futureExpiry * 1000);
   });
 
   test('relative TTL (seconds) is converted to absolute expiresAt', () => {
     const ttlSeconds = 3600; // 1 hour
     const result = deriveAddressTiming({ ttl: ttlSeconds }, minConfig, NOW);
-    // expiresAt should be ≈ NOW + 1h (within 1s tolerance)
-    expect(result.expiresAt).toBeGreaterThanOrEqual(NOW + ttlSeconds * 1000 - 1000);
-    expect(result.expiresAt).toBeLessThanOrEqual(NOW + ttlSeconds * 1000 + 1000);
+    expect(result.expiresAt).toBe(NOW + ttlSeconds * 1000);
   });
 
   test('expired expiresAt still gets a valid structure (createdAt < expiresAt)', () => {
@@ -213,7 +203,11 @@ describe('deriveAddressTiming integration', () => {
       minConfig,
       NOW
     );
-    expect(result.expiresAt).toBeGreaterThan(result.createdAt);
+    // The past expiry is still after createdAt, so it is kept, not replaced.
+    expect(result).toEqual({
+      createdAt: Math.floor((NOW - 2 * HOUR) / 1000) * 1000,
+      expiresAt: past * 1000,
+    });
   });
 });
 
@@ -238,7 +232,8 @@ describe('lifecycle + timing pipeline combined', () => {
     const account = makeAddress({ expiresAt });
     expect(isTimeExpired(account, NOW)).toBe(true);
     expect(getLifecycleStatus(account, NOW)).toBe('expired');
-    expect(createdAt).toBeGreaterThan(0);
+    expect(createdAt).toBe(Math.floor((NOW - HOUR) / 1000) * 1000);
+    expect(expiresAt).toBe(expiredAt * 1000);
   });
 
   test('inbox derived as still-live is correctly identified as active', () => {

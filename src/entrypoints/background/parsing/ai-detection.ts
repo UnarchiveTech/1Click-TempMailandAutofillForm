@@ -663,20 +663,30 @@ async function detectWithAiBatch(
           ].join('\n');
         })
         .join('\n---\n');
-      const raw = await chatCompletion(getAiConfig(), [
-        { role: 'system', content: BATCH_SYSTEM_PROMPT },
-        { role: 'user', content: userContent },
-      ]);
-      const parsed = parseBatchAiReply(
-        raw,
-        chunk.length,
-        chunk.map((p) => ({ receivedAt: p.email.receivedAt, from: p.email.from }))
-      );
-      parsed.forEach((r, i) => {
-        const p = chunk[i];
-        results[p.index] = r ?? {};
-        newEntries[p.hash] = { o: r?.otp, m: r?.magicLinks, t: Date.now() };
-      });
+      // A failed chunk must not discard the chunks already answered.
+      try {
+        const raw = await chatCompletion(getAiConfig(), [
+          { role: 'system', content: BATCH_SYSTEM_PROMPT },
+          { role: 'user', content: userContent },
+        ]);
+        const parsed = parseBatchAiReply(
+          raw,
+          chunk.length,
+          chunk.map((p) => ({ receivedAt: p.email.receivedAt, from: p.email.from }))
+        );
+        parsed.forEach((r, i) => {
+          const p = chunk[i];
+          results[p.index] = r ?? {};
+          newEntries[p.hash] = { o: r?.otp, m: r?.magicLinks, t: Date.now() };
+        });
+      } catch (err) {
+        logError('AI detection chunk failed - using fallback for it', undefined, err as Error);
+        // An earlier AI verdict (manual re-scan) still beats the local engine.
+        for (const p of chunk) {
+          results[p.index] =
+            cachedResult(cache[p.hash], p.email.receivedAt) ?? detectLocal(p.email);
+        }
+      }
       // Keep the MV3 service worker alive across long sequential scans: the
       // chunk fetch itself is active work, but Chrome can idle-terminate the
       // worker between chunks; a periodic extension-API call resets the timer.

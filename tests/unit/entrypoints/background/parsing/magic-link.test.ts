@@ -112,7 +112,7 @@ describe('extractMagicLinks', () => {
       <a href="https://d.com/auth?token=dddddddddddddddddd">Sign in</a>
     `;
     const links = extractMagicLinks('Sign in', html);
-    expect(links.length).toBeLessThanOrEqual(3);
+    expect(links).toHaveLength(3);
     for (let i = 1; i < links.length; i++) {
       expect(links[i - 1].score).toBeGreaterThanOrEqual(links[i].score);
     }
@@ -137,9 +137,11 @@ describe('extractMagicLinks', () => {
   });
 
   it('does NOT double-decode a double-encoded token (single-pass decode)', () => {
-    // `%252F` decodes ONCE to `%2F`; looping until stable would corrupt it to `/`.
+    // Percent escapes belong to the link; decoding any of them corrupts tokens.
     const url = normalizeUrl('https://ex.com/a?t=abc%252Fdef');
-    expect(url).toContain('t=abc%2Fdef');
+    expect(url).toContain('t=abc%252Fdef');
+    const nested = 'https://ex.com/v?token=ab%2Bcd&next=https%3A%2F%2Fx.com%2Fp%3Fa%3D1%26b%3D2';
+    expect(normalizeUrl(nested)).toBe(nested);
     expect(url).not.toContain('t=abc/def');
   });
 
@@ -273,8 +275,8 @@ describe('extractMagicLinks', () => {
    *  - `<[^>]+>` in stripTags was QUADRATIC on `<` with no `>` - measured 2.3 s
    *    for 125 KB.
    *
-   * The 10 s guard is orders of magnitude above the fixed cost of these bodies
-   * (sub-millisecond), so it cannot be flaky, while either blowup exceeds it.
+   * The 500 ms guard is far above the fixed cost of these bodies
+   * (sub-millisecond), while either blowup exceeds it.
    */
   it('stays linear on adversarial bodies that used to block the worker', () => {
     const bodies = [

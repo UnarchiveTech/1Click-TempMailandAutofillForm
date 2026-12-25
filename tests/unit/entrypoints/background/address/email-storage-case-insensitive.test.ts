@@ -141,8 +141,10 @@ describe('case-insensitive address matching under a casing drift', () => {
     expect(notificationCalls).toBe(1); // OS notification fired
     const otpBroadcasts = sentMessages.filter((m) => m.type === 'fillOTP');
     expect(otpBroadcasts).toHaveLength(1);
-    expect(otpBroadcasts[0].otp).toBe('123456');
-    expect(otpBroadcasts[0].recipient).toBe('foo@bar.com');
+    const { claimOtpOffer } = await import('@/entrypoints/background/address/otp-broadcast.js');
+    const claimed = claimOtpOffer(String(otpBroadcasts[0].offerId), 'https://github.com/');
+    expect(claimed?.otp).toBe('123456');
+    expect(claimed?.recipient).toBe('foo@bar.com');
 
     // Activity recorded against the account's canonical casing.
     const events = store.activityEvents as {

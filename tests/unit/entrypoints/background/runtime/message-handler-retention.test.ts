@@ -82,6 +82,8 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 
 const { handlers } = await import('@/entrypoints/background/runtime/message-handler.js');
+const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
+const { readTestMailbox } = await import('../../../harness/mailbox-store.js');
 
 /** Invoke a handler directly the way the runtime dispatch would. */
 function call<T>(
@@ -211,6 +213,15 @@ describe('cleanupOldStoredEmails handler - retention 0 contract', () => {
   test('regression: a negative retention never reaches cleanup as-is', async () => {
     // A negative threshold would delete EVERYTHING; the handler must coerce it
     // to the default (30/90) and leave a logWarn trace.
+    const now = Date.now();
+    const aged = (id: string, days: number) => ({
+      id,
+      received_at: Math.floor(now / 1000) - days * 86_400,
+      stored_at: now - days * 86_400_000,
+    });
+    const bagKey = storedEmailsByAddressKey('inbox-1');
+    store.emailStorageAddressIndex = { 'inbox-1': 'a@test.com' };
+    store[bagKey] = [aged('recent', 10), aged('old', 45)];
     const res = await call(handlers.cleanupOldStoredEmails, {
       type: 'cleanupOldStoredEmails',
       activeRetentionDays: -7,
@@ -220,6 +231,13 @@ describe('cleanupOldStoredEmails handler - retention 0 contract', () => {
     expect(logWarnCalls.length).toBe(2);
     expect(logWarnCalls[0].message).toContain('negative active retention');
     expect(logWarnCalls[1].message).toContain('negative archived retention');
+    // The 30-day default was applied: only the 45-day-old message was binned.
+    expect(
+      (await readTestMailbox(store, bagKey)).map((email) => [email.id, !!email.local_deleted])
+    ).toEqual([
+      ['recent', false],
+      ['old', true],
+    ]);
   });
 
   test('mixed payload: 0 stays keep-all for its window, malformed archived falls back to 90', async () => {

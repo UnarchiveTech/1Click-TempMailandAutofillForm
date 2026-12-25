@@ -232,7 +232,10 @@ describe('inbox rules hook in processNewMessages', () => {
     // ...but the verification code is never silenced.
     const otpBroadcasts = sentMessages.filter((m) => m.type === 'fillOTP');
     expect(otpBroadcasts).toHaveLength(1);
-    expect(otpBroadcasts[0].otp).toBe('123456');
+    const { claimOtpOffer } = await import('@/entrypoints/background/address/otp-broadcast.js');
+    expect(claimOtpOffer(String(otpBroadcasts[0].offerId), 'https://github.com/')?.otp).toBe(
+      '123456'
+    );
   });
 
   test('non-matching senders still notify', async () => {

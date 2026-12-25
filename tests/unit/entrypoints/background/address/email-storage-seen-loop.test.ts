@@ -172,9 +172,7 @@ describe('seen-email dedup in storeNewMessages', () => {
     await storeNewMessages('a@test.com', [otpMsg]);
 
     // Not re-added to the bag (nothing was ever persisted).
-    expect(
-      (store.storedEmails as Record<string, Email[]> | undefined)?.['a@test.com']
-    ).toBeUndefined();
+    expect(await readTestMailbox(store, storedEmailsByAddressKey('inbox-1'))).toEqual([]);
 
     // No OS notification, no OTP broadcast, no activity, no analytics.
     expect(notificationCalls).toBe(0);
@@ -203,7 +201,10 @@ describe('seen-email dedup in storeNewMessages', () => {
     expect(notificationCalls).toBe(1);
     const otpBroadcasts = sentMessages.filter((m) => m.type === 'fillOTP');
     expect(otpBroadcasts).toHaveLength(1);
-    expect(otpBroadcasts[0].otp).toBe('654321');
+    const { claimOtpOffer } = await import('@/entrypoints/background/address/otp-broadcast.js');
+    expect(claimOtpOffer(String(otpBroadcasts[0].offerId), 'https://github.com/')?.otp).toBe(
+      '654321'
+    );
 
     const seen = store.seenEmailIds as Record<string, string[]>;
     expect(seen['a@test.com']).toContain('new-1');

@@ -419,12 +419,15 @@ describe('error paths when there is no active inbox', () => {
   });
 
   test('get_otp_from errors when no sender matches', async () => {
-    store.storedEmails = {
-      'alpha@test.com': [makeEmail({ from: 'billing@stripe.com', from_name: 'Stripe' })],
-    };
+    seedActiveAddress();
+    seedMailbox('inbox-1', 'alpha@test.com', {
+      stored: [makeEmail({ from: 'billing@stripe.com', from_name: 'Stripe' })],
+    });
     const res = await handleWebmcpTool('get_otp_from', { sender: 'github.com' });
     expect(res.success).toBe(false);
     expect(res.error).toContain('No OTP found from a sender matching "github.com"');
+    // Control: the seeded mail is readable, so the miss above is the sender filter.
+    expect((await handleWebmcpTool('get_otp_from', { sender: 'stripe.com' })).success).toBe(true);
   });
 
   test('get_email errors for an unknown id', async () => {
@@ -610,15 +613,17 @@ describe('get_otp_from', () => {
   });
 
   test('skips the "------" placeholder OTPs', async () => {
-    store.storedEmails = {
-      'alpha@test.com': [
-        makeEmail({ from: 'no-reply@github.com', otp: '------' }),
-        makeEmail({ from: 'billing@stripe.com', otp: '888888' }),
+    seedActiveAddress();
+    seedMailbox('inbox-1', 'alpha@test.com', {
+      stored: [
+        makeEmail({ id: 'gh', from: 'no-reply@github.com', otp: '------' }),
+        makeEmail({ id: 'st', from: 'billing@stripe.com', otp: '888888' }),
       ],
-    };
+    });
     const res = await handleWebmcpTool('get_otp_from', { sender: 'github.com' });
     expect(res.success).toBe(false);
     expect(res.error).toContain('No OTP found');
+    expect((await handleWebmcpTool('get_otp_from', { sender: 'stripe.com' })).success).toBe(true);
   });
 });
 
@@ -964,7 +969,7 @@ describe('create_temp_email', () => {
     expect(res.error).toContain('provider api failed');
   });
 
-  test('gates page-context creates behind a gesture token (mirrors burn_inbox)', async () => {
+  test('a page creates an inbox only after the user approves that request', async () => {
     mockCreateAddress.mockImplementation(async () =>
       makeAddress({ id: 'g1', address: 'g1@test.com' })
     );
@@ -981,12 +986,21 @@ describe('create_temp_email', () => {
     expect(denied.error).toContain('requires confirmation');
     expect(mockCreateAddress).not.toHaveBeenCalled();
 
-    // A token minted for the create-inbox purpose authorizes the same call.
-    const { generateGestureToken } = await import('@/utils/ui/gesture-token.js');
-    const token = await generateGestureToken('create-inbox', 503);
+    // Asking again (the popup has opened by now) still authorizes nothing.
+    const again = await handleWebmcpTool('create_temp_email', {}, 503, 'https://evil.example/page');
+    expect(again.success).toBe(false);
+
+    const { readWebmcpCreateRequest, resolveWebmcpCreate } = await import(
+      '@/utils/browser/webmcp-create-approval.js'
+    );
+    const request = await readWebmcpCreateRequest();
+    expect(request).toMatchObject({ tabId: 503, host: 'evil.example' });
+    expect(await resolveWebmcpCreate('stale-id', true)).toBe(false);
+    expect(await resolveWebmcpCreate(request?.id ?? '', true)).toBe(true);
+
     const allowed = await handleWebmcpTool(
       'create_temp_email',
-      { gestureToken: token.token },
+      {},
       503,
       'https://evil.example/page'
     );
@@ -995,23 +1009,38 @@ describe('create_temp_email', () => {
     expect(store.activeAddressId).toBe('g1');
   });
 
-  test('rejects a page token minted for a different purpose', async () => {
+  test('a refused request or another tab authorizes nothing', async () => {
     mockCreateAddress.mockImplementation(async () => makeAddress());
     store.webmcpAccessList = ['evil.example'];
-    const { generateGestureToken } = await import('@/utils/ui/gesture-token.js');
-    const wrong = await generateGestureToken('burn-inbox', 504);
-    const res = await handleWebmcpTool(
-      'create_temp_email',
-      { gestureToken: wrong.token },
-      504,
-      'https://evil.example/page'
-    );
-    expect(res.success).toBe(false);
+    const { readWebmcpCreateRequest, resolveWebmcpCreate, consumeWebmcpCreateApproval } =
+      await import('@/utils/browser/webmcp-create-approval.js');
+    const ask = () => handleWebmcpTool('create_temp_email', {}, 504, 'https://evil.example/page');
+
+    await ask();
+    await resolveWebmcpCreate((await readWebmcpCreateRequest())?.id ?? '', false);
+    expect((await ask()).success).toBe(false);
+
+    await resolveWebmcpCreate((await readWebmcpCreateRequest())?.id ?? '', true);
+    expect(await consumeWebmcpCreateApproval(999, 'evil.example')).toBe(false);
+    expect(await consumeWebmcpCreateApproval(504, 'other.example')).toBe(false);
     expect(mockCreateAddress).not.toHaveBeenCalled();
   });
 });
 
 describe('burn_inbox', () => {
+  test('a pending token never authorizes a page to burn the inbox', async () => {
+    seedActiveAddress(makeAddress({ id: 'b1', address: 'burn@test.com' }));
+    store.webmcpAccessList = ['evil.example'];
+    const { generateGestureToken, storePendingGestureToken } = await import(
+      '@/utils/ui/gesture-token.js'
+    );
+    const token = await generateGestureToken('burn-inbox', 505);
+    await storePendingGestureToken(token, 'burn-inbox', 505);
+    const res = await handleWebmcpTool('burn_inbox', {}, 505, 'https://evil.example/page');
+    expect(res.success).toBe(false);
+    expect(mockDeleteAddress).not.toHaveBeenCalled();
+  });
+
   test('deletes the active inbox and clears the active selection', async () => {
     seedActiveAddress(makeAddress({ id: 'b1', address: 'burn@test.com' }));
     mockDeleteAddress.mockImplementation(async () => ({ success: true }));

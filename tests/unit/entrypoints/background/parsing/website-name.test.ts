@@ -37,7 +37,9 @@ test('granted metadata is bounded, credential-free and coalesced by domain', asy
   expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
 });
 test('a domain argument cannot inject a path or credentials', async () => {
+  allowed = true;
+  const before = calls.length;
   expect(await resolveEmailWebsiteName('digitalpat.org/path')).toBeNull();
   expect(await resolveEmailWebsiteName('user@digitalpat.org')).toBeNull();
-  expect(calls).toHaveLength(1);
+  expect(calls).toHaveLength(before);
 });
