@@ -4,9 +4,8 @@
  * Playwright configuration for the 1Click extension E2E test suite.
  *
  * Key decisions:
- *  - workers: 1     - Extensions share a Chromium persistent context; running
- *                     in parallel would require multiple Chrome instances which
- *                     is both slow and flaky. Single worker keeps tests stable.
+ *  - workers        - Sized to the machine (scripts/e2e-workers.ts). Each test
+ *                     launches its own persistent context. CI stays at 1.
  *  - headless: false - Chrome extensions are NOT supported in Playwright's
  *                     headless mode (this is a Playwright/Chrome limitation).
  *  - No baseURL     - We navigate to chrome-extension://<id>/popup.html URLs
@@ -14,6 +13,7 @@
  *  - timeout: 30s   - Extension startup + Svelte hydration can be slow in CI.
  */
 import { defineConfig, devices } from '@playwright/test';
+import { e2eWorkers } from './scripts/e2e-workers';
 import { DEMO_FIXTURE_ORIGIN } from './tests/e2e/demo-origin';
 import { ignoredScreenshotSpecs, screenshotsEnabled } from './tests/e2e/screenshot-policy';
 
@@ -22,9 +22,9 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   testIgnore: ignoredScreenshotSpecs,
 
-  // Extensions cannot run in parallel - one persistent context at a time
+  // Test files run in parallel locally; tests inside one file stay in order.
   fullyParallel: false,
-  workers: 1,
+  workers: e2eWorkers(),
 
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

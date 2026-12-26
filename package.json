@@ -84,6 +84,7 @@
     "test:watch": "bun test --isolate --watch tests",
     "test:coverage": "bun test --isolate --coverage tests",
     "verify:changed": "bun scripts/verify-changed.ts",
+    "test:all": "bun scripts/test-all.ts",
     "test:e2e": "bun x --no-install playwright test",
     "test:e2e:ui": "bun x --no-install playwright test --ui",
     "test:e2e:headed": "bun x --no-install playwright test --headed",

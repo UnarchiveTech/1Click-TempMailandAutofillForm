@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { e2eWorkers } from './scripts/e2e-workers';
 import { siteBasePath } from './scripts/site-path';
 
 const baseURL = `http://127.0.0.1:${process.env.DEMO_PORT ?? 3100}`;
@@ -7,7 +8,7 @@ export default defineConfig({
   testDir: './tests/web-demo',
   testMatch: '**/*.e2e.ts',
   fullyParallel: false,
-  workers: 1,
+  workers: e2eWorkers(),
   forbidOnly: Boolean(process.env.CI),
   timeout: 60_000,
   use: {

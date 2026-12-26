@@ -1,5 +1,6 @@
 /** Same scenarios and assertions; API boundaries simulated, production bundles real. */
 import { defineConfig } from '@playwright/test';
+import { e2eWorkers } from './scripts/e2e-workers';
 import { DEMO_FIXTURE_ORIGIN } from './tests/e2e/demo-origin';
 import type { test } from './tests/e2e/fixtures';
 import { ignoredScreenshotSpecs, screenshotsEnabled } from './tests/e2e/screenshot-policy';
@@ -12,7 +13,7 @@ export default defineConfig<Parameters<typeof test.use>[0]>({
   testDir: './tests/e2e',
   testMatch: '**/*.e2e.ts',
   testIgnore: ignoredScreenshotSpecs,
-  workers: 1,
+  workers: e2eWorkers(),
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
