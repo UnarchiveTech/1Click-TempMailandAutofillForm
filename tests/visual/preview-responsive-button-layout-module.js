@@ -1,6 +1,6 @@
 // GENERATED FILE - do not edit.
 // Source: tests/visual/preview-responsive-button-layout-entry.ts (bun run generate-responsive-button-layout-module)
-// Bun: 1.5.1
+// Bun: 1.5.0
 // src/utils/i18n/locale-font-scale.ts
 function localeFontScale(lang) {
   const l = (lang || "en").toLowerCase().split("-")[0];

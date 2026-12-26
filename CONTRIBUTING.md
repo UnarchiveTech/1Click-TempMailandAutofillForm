@@ -224,7 +224,7 @@ Use clear and descriptive commit messages:
 ### Code Style
 
 - Use Biome for code formatting and linting (`bun run check` / `bun run format`)
-- Use the package's Bun 1.5.1 pin. `bun run typecheck` runs Svelte diagnostics and then `bun check --no-script --project ./tsconfig.ts-only.json`. Keep svelte-check: Bun's TypeScript checker does not check Svelte templates. The `--no-script` flag distinguishes the native checker from our Biome `check` script. Native `bun fmt` is available but is not the project's formatter; running both formatters would introduce conflicting style output.
+- Use the package's Bun 1.5.0 pin. `bun run typecheck` runs Svelte diagnostics and then `bun check --no-script --project ./tsconfig.ts-only.json`. Keep svelte-check: Bun's TypeScript checker does not check Svelte templates. The `--no-script` flag distinguishes the native checker from our Biome `check` script. Native `bun fmt` is available but is not the project's formatter; running both formatters would introduce conflicting style output.
 - Follow the existing code structure
 - Use TypeScript for type safety
 - Keep functions small and focused

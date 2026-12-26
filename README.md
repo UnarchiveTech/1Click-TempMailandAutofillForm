@@ -232,7 +232,7 @@ bun run zip:safari
 
 ### Linting and Type Checking
 
-Use the pinned Bun 1.5.1 toolchain. Type checking combines Svelte diagnostics with Bun's native TypeScript checker. Biome remains responsible for formatting, import order and lint rules.
+Use the pinned Bun 1.5.0 toolchain. Type checking combines Svelte diagnostics with Bun's native TypeScript checker. Biome remains responsible for formatting, import order and lint rules.
 
 ```bash
 # Run Biome lint and formatting checks
