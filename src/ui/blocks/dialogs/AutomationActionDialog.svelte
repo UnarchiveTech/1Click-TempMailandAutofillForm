@@ -791,6 +791,8 @@ async function submit(cancel = false) {
         {/if}
       </fieldset>
     {:else}
+      <!-- Saved rules load after mount and overwrite the form, so hold input until then. -->
+      <fieldset disabled={busy} aria-busy={busy} class="min-w-0 space-y-3">
       <p class="ui-label">{target.name}</p>
       {#if target.kind === 'tag' && (tagField === 'formType' || tagField === 'workspaceStatus' || tagField === 'signupIdentity')}
         <Dropdown label={$t('automation.conditionValue')} bind:value={terms} options={tagField === 'formType' ? formTypeChoices : tagField === 'signupIdentity' ? identityChoices : workspaceStatusChoices} zIndex={PORTAL_Z.dialogMenu} />
@@ -998,6 +1000,7 @@ async function submit(cancel = false) {
           {/if}
         {/if}
       </div>
+      </fieldset>
     {/if}
     <div class="flex flex-wrap justify-end gap-2">
       {#if target.kind !== 'schedule'}<Btn type="button" variant="secondary" disabled={busy || testing || (target.kind === 'tag' && tagField === 'metric' ? metricCount === undefined : !terms.trim() && !(target.kind === 'tag' && addressConditionTree))} onclick={() => void testRule()}>{$t('automation.rulePreview')}</Btn>{/if}

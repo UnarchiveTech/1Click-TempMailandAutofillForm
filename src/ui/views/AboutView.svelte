@@ -529,7 +529,7 @@ let store = $derived(storeUrl());
         <h3 class="text-sm font-bold text-md-on-surface">{$t('about.faqTitle')}</h3>
         <button
           type="button"
-          class="text-xs font-semibold text-md-primary hover:underline shrink-0"
+          class="text-xs font-semibold text-md-primary hover:underline shrink-0 py-1 -my-1"
           onclick={() => setExpandAllFaqs(!faqExpandAll)}
         >
           {faqExpandAll ? $t('about.faqCollapseAll') : $t('about.faqExpandAll')}

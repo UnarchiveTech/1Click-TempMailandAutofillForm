@@ -347,6 +347,13 @@ function ensureTableControls(scroller: HTMLElement): HTMLElement | null {
   if (!container) return null;
   const existing = container.querySelector<HTMLElement>('.email-table-controls');
   if (existing) return existing;
+  // Not every engine scrolls a focused region with the arrow keys (WebKit does not).
+  scroller.addEventListener('keydown', (event) => {
+    if (event.target !== scroller || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    scroller.scrollBy({ left: event.key === 'ArrowLeft' ? -40 : 40, behavior: 'auto' });
+  });
   const controls = document.createElement('div');
   controls.className = 'email-table-controls';
   controls.dir = 'ltr';

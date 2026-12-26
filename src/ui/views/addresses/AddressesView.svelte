@@ -1608,7 +1608,7 @@ async function confirmAddressRule() {
           }}
         >
           <div class="flex items-center justify-between gap-1 mb-0.5 min-w-0">
-            <button type="button" data-row-primary class="font-medium text-start text-sm truncate leading-tight flex-1 min-w-0 cursor-pointer {ink('primary')}" style="direction:ltr;unicode-bidi:isolate;" title={account.address}>{account.address}</button>
+            <button type="button" data-row-primary class="py-1 -my-1 font-medium text-start text-sm truncate leading-tight flex-1 min-w-0 cursor-pointer {ink('primary')}" style="direction:ltr;unicode-bidi:isolate;" title={account.address}>{account.address}</button>
             {#if expiryText && expiryCap}
               <span class="text-xs font-medium cursor-help {ink('meta')} shrink-0 tabular-nums" title={$t(expiryCap.key, { values: expiryCap.values })}>{expiryText}</span>
             {/if}
@@ -1641,7 +1641,7 @@ async function confirmAddressRule() {
               {/if}
               <button
                 type="button"
-                class="flex items-center shrink-0 cursor-pointer {controlSurface(false)} focus:outline-none focus:ring-2 focus:ring-md-primary/30 rounded-full"
+                class="flex items-center shrink-0 p-0.5 -m-0.5 cursor-pointer {controlSurface(false)} focus:outline-none focus:ring-2 focus:ring-md-primary/30 rounded-full"
                 aria-label={$t('selection.select')}
                 onclick={(e) => {
                   e.stopPropagation();

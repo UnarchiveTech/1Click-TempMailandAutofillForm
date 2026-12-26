@@ -72,7 +72,7 @@ async function copyServeCommand() {
       </code>
       <button
         type="button"
-        class="text-xs font-semibold text-md-primary hover:underline"
+        class="text-xs font-semibold text-md-primary hover:underline py-1 -my-1"
         onclick={() => void copyServeCommand()}
       >
         {$t('playground.copyCommand')}

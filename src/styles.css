@@ -428,8 +428,8 @@ details[open] > summary:not(.list-none)::before {
   }
 
   html {
-    /* 16px root keeps rem = MD3 sp mapping stable */
-    font-size: 16px;
+    /* Follow the browser's font size setting; 16px at its default. */
+    font-size: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;

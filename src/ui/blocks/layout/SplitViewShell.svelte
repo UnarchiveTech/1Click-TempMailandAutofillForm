@@ -305,7 +305,7 @@ $effect(() => () => stopDrag());
         <button
           type="button"
           class="split-collapse-btn absolute top-1/2 -translate-y-1/2 z-20 flex items-center justify-center
-            w-5 h-10 rounded-full bg-md-surface-container border border-md-outline-variant/40
+            w-6 h-10 rounded-full bg-md-surface-container border border-md-outline-variant/40
             text-md-on-surface-variant hover:bg-md-secondary-container active:bg-md-secondary-container-pressed hover:text-md-on-secondary-container
             hover:border-md-secondary transition-all {ELEVATION.level1}"
           aria-label={splitPaneCollapsed ? $t('common.expandDetailPane') : $t('common.collapseDetailPane')}
@@ -343,7 +343,7 @@ $effect(() => () => stopDrag());
         ></div>
         <button
           type="button"
-          class="split-collapse-btn absolute z-20 flex h-5 w-10 items-center justify-center rounded-full border border-md-outline-variant/40 bg-md-surface-container text-md-on-surface-variant hover:border-md-secondary hover:bg-md-secondary-container hover:text-md-on-secondary-container active:bg-md-secondary-container-pressed transition-all {ELEVATION.level1}"
+          class="split-collapse-btn absolute z-20 flex h-6 w-10 items-center justify-center rounded-full border border-md-outline-variant/40 bg-md-surface-container text-md-on-surface-variant hover:border-md-secondary hover:bg-md-secondary-container hover:text-md-on-secondary-container active:bg-md-secondary-container-pressed transition-all {ELEVATION.level1}"
           aria-label={$t('common.collapseDetailPane')}
           onclick={onToggleSplitPane}
         >
@@ -365,7 +365,7 @@ $effect(() => () => stopDrag());
     <div class="split-divider-row relative z-10 flex h-3 shrink-0 items-center justify-center">
       <button
         type="button"
-        class="absolute z-20 flex h-5 w-10 items-center justify-center rounded-full border border-md-outline-variant/40 bg-md-surface-container text-md-on-surface-variant hover:border-md-secondary hover:bg-md-secondary-container hover:text-md-on-secondary-container active:bg-md-secondary-container-pressed transition-all {ELEVATION.level1}"
+        class="absolute z-20 flex h-6 w-10 items-center justify-center rounded-full border border-md-outline-variant/40 bg-md-surface-container text-md-on-surface-variant hover:border-md-secondary hover:bg-md-secondary-container hover:text-md-on-secondary-container active:bg-md-secondary-container-pressed transition-all {ELEVATION.level1}"
         aria-label={$t('common.expandDetailPane')}
         title={$t('common.expandDetailPane')}
         onclick={() => (selectionDetailExpanded = true)}

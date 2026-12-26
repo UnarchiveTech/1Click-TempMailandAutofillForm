@@ -1336,9 +1336,9 @@ let addressesExpanded = $state(false);
                 }}
               >
                 <rect
-                  x={xPos - 4}
+                  x={xPos - 5}
                   y="0"
-                  width="24"
+                  width="26"
                   height="90"
                   fill="var(--md-primary-container)"
                   class="opacity-0 group-hover:opacity-15 transition-opacity duration-150"
@@ -1621,7 +1621,7 @@ let addressesExpanded = $state(false);
           <span class="text-xs text-md-on-surface/50 font-mono">{$t('activity.heatmapSubtitle')}</span>
         </div>
 
-        <div class="grid grid-cols-12 @md:grid-cols-24 gap-1 items-end h-24 pt-2">
+        <div class="grid grid-cols-12 @md:grid-cols-24 gap-x-0.5 gap-y-1 items-end h-24 pt-2">
           {#each hourlyHeatmap.buckets as bucket}
             {@const intensity = bucket.count > 0 ? Math.max(0.25, bucket.count / hourlyHeatmap.maxCount) : 0.08}
             {@const formattedHour = `${bucket.hour.toString().padStart(2, '0')}:00`}
@@ -1805,7 +1805,7 @@ let addressesExpanded = $state(false);
           {#if topAddressesByMail.length > 5}
             <button
               type="button"
-              class="mt-2 text-xs font-semibold text-md-primary hover:underline bg-transparent border-0 p-0"
+              class="mt-1 -mb-1 text-xs font-semibold text-md-primary hover:underline bg-transparent border-0 px-0 py-1"
               onclick={() => (addressesExpanded = !addressesExpanded)}
             >
               {addressesExpanded ? $t('activity.showLess') : $t('activity.showMore')}

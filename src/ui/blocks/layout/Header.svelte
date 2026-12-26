@@ -122,7 +122,7 @@ let effectivePageIcon = $derived(dynamicHeader?.icon ?? pageIcon);
     <div class="flex items-center w-full {showBack ? 'justify-start ps-9' : 'justify-start'}">
       <button
         type="button"
-        class="flex items-center rounded-lg hover:opacity-90 active:scale-[0.98] transition-all focus-visible:outline-2 focus-visible:outline-md-primary"
+        class="flex min-h-6 items-center rounded-lg hover:opacity-90 active:scale-[0.98] transition-all focus-visible:outline-2 focus-visible:outline-md-primary"
         aria-label={$t('nav.about')}
         title={$t('nav.about')}
         onclick={(e) => {

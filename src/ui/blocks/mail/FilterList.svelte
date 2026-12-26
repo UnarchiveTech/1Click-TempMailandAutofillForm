@@ -94,8 +94,6 @@ let {
   onSearchDismiss = () => {},
   inHeader = false,
   compactActions = undefined as Snippet | undefined,
-  /** Wide layouts already have a header search, so the dock omits its own. */
-  hideSearchTrigger = false,
   /** When true, parent shows “filters applied” strip; chips stay available */
   showFilterMenuExternal = false,
 }: FilterQueryProps & {
@@ -111,7 +109,6 @@ let {
   onSearchDismiss?: () => void;
   inHeader?: boolean;
   compactActions?: Snippet;
-  hideSearchTrigger?: boolean;
   /** When true, parent shows “filters applied” strip; chips stay available */
   showFilterMenuExternal?: boolean;
 } = $props();
@@ -674,13 +671,11 @@ let dateChipLabel = $derived.by(() => {
 
 <div class="flex items-center gap-1 relative {compactActions ? 'pointer-events-auto rounded-full border border-md-outline-variant/60 bg-md-surface-container-high px-1.5 py-0.5' : inHeader ? 'min-h-10' : 'pb-1'}" bind:this={searchRowRef}>
   {#if compactActions}
-    {#if !hideSearchTrigger}
-      <button type="button" data-mailbox-open-search class="md-action flex size-10 items-center justify-center rounded-full text-md-on-surface-variant"
-        aria-label={$t('inbox.focusSearch')} title={$t('inbox.focusSearch')}
-        onclick={(event) => { event.stopPropagation(); onSearchActivate(); }}>
-        <Icon name="search" class="w-4 h-4" />
-      </button>
-    {/if}
+    <button type="button" data-mailbox-open-search class="md-action flex size-10 items-center justify-center rounded-full text-md-on-surface-variant"
+      aria-label={$t('inbox.focusSearch')} title={$t('inbox.focusSearch')}
+      onclick={(event) => { event.stopPropagation(); onSearchActivate(); }}>
+      <Icon name="search" class="w-4 h-4" />
+    </button>
     {@render filterTrigger()}
     {@render compactActions()}
   {:else}

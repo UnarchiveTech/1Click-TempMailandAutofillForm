@@ -823,7 +823,7 @@ async function reauthenticateAll() {
           </div>
 
           {#if parseError}
-            <div class="text-xs text-md-error bg-md-error/10 rounded-xl px-3 py-2">{parseError}</div>
+            <div role="alert" class="text-xs text-md-error bg-md-error/10 rounded-xl px-3 py-2">{parseError}</div>
           {/if}
 
           {#if fileName}

@@ -53,7 +53,8 @@ export function createWebDemoSeed(
     smartAutofillSettings: {
       humanLikeFilling: false,
       humanLikeTiming: false,
-      dryRunPreview: true,
+      // The sample's Fill button shows one-click filling, without the review step.
+      dryRunPreview: false,
       smartOtpAttach: true,
       localeAwareData: true,
       autoClickSubmitButtons: false,

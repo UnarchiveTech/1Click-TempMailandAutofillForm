@@ -1909,8 +1909,10 @@ addressColorThemeEnabled=  {settingsState.addressColorThemeEnabled}
       onDeleteLogin={onDeleteLogin}
       onReorderLogin={onReorderLogin}
       onOpenInbox={async (address) => {
-        await selectAddress(address);
+        // Saved mail paints first; don't hold the screen while the provider is checked.
+        const selecting = selectAddress(address);
         currentView = 'mailbox';
+        await selecting;
       }}
       onShowToast={(message) => showToast(message)}
       onShowConfirm={(message, onConfirm, options) => showConfirm(message, onConfirm, options)}

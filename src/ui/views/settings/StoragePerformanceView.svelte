@@ -380,7 +380,7 @@ $effect(() => {
             {$t('storagePerformance.faviconsCached', { values: { n: faviconCacheCount, size: formatBytes(totalCacheSize) } })}
           </span>
           <button
-            class="text-xs text-md-error hover:underline disabled:opacity-50"
+            class="text-xs text-md-error hover:underline disabled:opacity-50 py-1 -my-1"
             onclick={handleClearFaviconCache}
             disabled={clearingFaviconCache || faviconCacheCount === 0}
           >

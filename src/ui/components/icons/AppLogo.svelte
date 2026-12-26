@@ -61,11 +61,11 @@ const showSubtitle = $derived(!compact && !showTitle);
   {/if}
   {#if showSubtitle}
     <span
-      class="w-px self-stretch min-h-[1.25rem] bg-md-outline-variant mx-1.5"
+      class="w-px self-stretch min-h-[1.25rem] bg-md-outline-variant mx-1.5 max-[19rem]:hidden"
       aria-hidden="true"
     ></span>
     <span
-      class="text-md-on-surface-variant font-[system-ui,sans-serif] text-label-sm leading-tight font-semibold"
+      class="text-md-on-surface-variant font-[system-ui,sans-serif] text-label-sm leading-tight font-semibold max-[19rem]:hidden"
       ><span class="block">{$t('actionTitle.logoTempMail')}</span><span class="block">{$t('actionTitle.logoFormAutofill')}</span></span
     >
   {/if}

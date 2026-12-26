@@ -3681,7 +3681,8 @@ onDestroy(() => {
   }} />
 
 <div class="relative flex flex-col flex-1 min-h-0 h-full w-full {searchMode ? 'max-w-[720px] mx-auto' : ''}" style="--strips-reserve: {stripReservePx}px;" role="none" onkeydowncapture={(event) => {
-  if (searchMode && event.key === 'Escape') {
+  // A dialog may not have taken focus yet; Escape belongs to it, not to search.
+  if (searchMode && event.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) {
     event.preventDefault(); event.stopPropagation();
     if (searchAddressMenuOpen) searchAddressMenuOpen = false;
     else void closeMailboxSearch(true);
@@ -4032,7 +4033,6 @@ onDestroy(() => {
 {#snippet mailboxFilters(compactActions?: Snippet)}
 <FilterList
   {compactActions}
-  hideSearchTrigger={workspaceSearch}
   expanded={searchMode}
   clearGeneration={searchClearGeneration}
   searchQuery={searchQuery}
@@ -4650,7 +4650,7 @@ onDestroy(() => {
                         <MailTimestamp {mail} showUnread provider={mailProviders.get(group.address.toLowerCase())} class="text-xs {isSelected ? SELECTED_ROW_INK.meta : 'text-md-on-surface/50'}" />
                       </div>
                     <div class="mail-row-content">
-                      <button type="button" data-row-primary data-mail-subject class="flex-1 min-w-0 text-start cursor-pointer text-xs {isSelected ? SELECTED_ROW_INK.subject : 'text-md-on-surface'} truncate" aria-label={$t('common.emailFromSubject', { values: { from: mail.from, subject: mail.subject } })}><MailSubject {mail} terms={highlightTerms} showBrandPrefix={false} fallback={$t('addressView.noSubject')} /></button>
+                      <button type="button" data-row-primary data-mail-subject class="pt-0.5 -mt-0.5 pb-1.5 -mb-1.5 flex-1 min-w-0 text-start cursor-pointer text-xs {isSelected ? SELECTED_ROW_INK.subject : 'text-md-on-surface'} truncate" aria-label={$t('common.emailFromSubject', { values: { from: mail.from, subject: mail.subject } })}><MailSubject {mail} terms={highlightTerms} showBrandPrefix={false} fallback={$t('addressView.noSubject')} /></button>
                     <!-- Star button: identical geometry to the main row star -
                          20px glyph + p-0.5 = 24px box; spacing comes from the row gap. -->
                     <button
@@ -5037,7 +5037,7 @@ onDestroy(() => {
                     <MailTimestamp {mail} showUnread provider={mailProviders.get((mail.original_inbox || selectedEmail).toLowerCase())} class="text-xs font-medium {rowInk.meta}" />
                   </div>
                   <div class="contents">
-                    <button type="button" data-row-primary data-mail-subject class="block w-full text-start cursor-pointer text-sm {rowInk.subject} truncate leading-tight" aria-label={$t('common.emailFromSubject', { values: { from: mail.from, subject: mail.subject } })}><MailSubject {mail} terms={highlightTerms} showBrandPrefix={false} fallback={$t('addressView.noSubject')} /></button>
+                    <button type="button" data-row-primary data-mail-subject class="pt-0.5 -mt-0.5 pb-1.5 -mb-1.5 block w-full text-start cursor-pointer text-sm {rowInk.subject} truncate leading-tight" aria-label={$t('common.emailFromSubject', { values: { from: mail.from, subject: mail.subject } })}><MailSubject {mail} terms={highlightTerms} showBrandPrefix={false} fallback={$t('addressView.noSubject')} /></button>
                   {#if true}
                     {@const bodyPreview = emailBodyPreview(mail)}
                     {@const showOtpPill = !hideOtpLabels && !!(mail.otp || mail.otpCandidate)}
@@ -5476,12 +5476,13 @@ onDestroy(() => {
 {/if}
 {#if frontStrip === 'verification' && hasVerificationContent && !preferHideVerificationStrip}
 <div id="verification-strip" class="bottom-strip-item bottom-strip-verification bg-md-surface-container overflow-hidden" role="region" aria-label={$t('inbox.verificationTitle')}>
-  <div class="grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-1 px-2 pt-2" data-verification-summary>
+  <!-- At large browser font sizes the action takes its own row instead of covering the site name. -->
+  <div class="grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] max-[19rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-1 px-2 pt-2" data-verification-summary>
     <IconButton icon="chevronLeft" class="rtl-flip" size="sm" ariaLabel={$t('stripDock.previous')} disabled={verificationIndex <= 0} onclick={() => moveVerification(-1)} />
     {#if selectedVerification}
       <FaviconImage domain={selectedVerification.website || undefined} email={selectedVerification.email.from} size="sm" fallbackLetter={avatarInitial(selectedVerification.email.from_name || selectedVerification.website)} />
       <div class="min-w-0">
-        <button type="button" class="block max-w-full truncate text-start ui-label text-md-on-surface rounded {controlSurface(false)}" aria-label={$t('inbox.openOtpMessage')} title={verificationSiteName || selectedVerification.website} onclick={() => { if (selectedVerification) void openVerificationMessage(selectedVerification.email); }}>{verificationSiteName || selectedVerification.website || $t('verification.unknownWebsite')}</button>
+        <button type="button" class="py-0.5 -my-0.5 block max-w-full truncate text-start ui-label text-md-on-surface rounded {controlSurface(false)}" aria-label={$t('inbox.openOtpMessage')} title={verificationSiteName || selectedVerification.website} onclick={() => { if (selectedVerification) void openVerificationMessage(selectedVerification.email); }}>{verificationSiteName || selectedVerification.website || $t('verification.unknownWebsite')}</button>
         <div class="ui-support leading-tight text-md-on-surface-variant" data-verification-status={selectedVerification.expiresAt <= stripClockTick ? 'expired' : selectedVerification.status} title={selectedVerification.status === 'earlier' ? $t('verification.earlier') : undefined}>
           {#if selectedVerification.expiresAt <= stripClockTick}{$t('verification.timeLimitReached')}
           {:else if selectedVerification.detectedExpiresAt}{$t('inbox.verificationExpiryRemaining', { values: { time: formatVerificationCountdown(selectedVerification.expiresAt - stripClockTick) } })}
@@ -5489,9 +5490,9 @@ onDestroy(() => {
         </div>
       </div>
       {#if selectedVerification.kind === 'otp'}
-        <Btn id={selectedVerification.status === 'current' && selectedVerification.expiresAt > stripClockTick ? 'button-copy-current-otp' : 'button-copy-verification'} size="sm" variant="primary" class="tabular-nums" icon={copiedVerificationId === selectedVerification.id ? 'check' : 'contentCopy'} aria-label={copiedVerificationId === selectedVerification.id ? $t('common.copied') : $t('inbox.copyOtpAria')} onclick={() => void copySelectedVerification()}>{selectedVerification.value.replace(/\s/g, '')}</Btn>
+        <Btn id={selectedVerification.status === 'current' && selectedVerification.expiresAt > stripClockTick ? 'button-copy-current-otp' : 'button-copy-verification'} size="sm" variant="primary" class="tabular-nums max-[19rem]:col-span-full max-[19rem]:row-start-2 max-[19rem]:justify-self-center" icon={copiedVerificationId === selectedVerification.id ? 'check' : 'contentCopy'} aria-label={copiedVerificationId === selectedVerification.id ? $t('common.copied') : $t('inbox.copyOtpAria')} onclick={() => void copySelectedVerification()}>{selectedVerification.value.replace(/\s/g, '')}</Btn>
       {:else}
-        <Btn size="sm" variant="tonal" icon="link" class="max-w-32" onclick={() => { if (selectedVerification) onOpenMagicLink(selectedVerification.value, selectedVerification.address); }}>{magicLinkActionLabel({ url: selectedVerification.value, label: selectedVerification.label }, $t('inbox.openMagicLink'))}</Btn>
+        <Btn size="sm" variant="tonal" icon="link" class="max-w-32 max-[19rem]:col-span-full max-[19rem]:row-start-2 max-[19rem]:justify-self-center" onclick={() => { if (selectedVerification) onOpenMagicLink(selectedVerification.value, selectedVerification.address); }}>{magicLinkActionLabel({ url: selectedVerification.value, label: selectedVerification.label }, $t('inbox.openMagicLink'))}</Btn>
       {/if}
     {:else}<span class="col-span-3 min-w-0 ui-support text-md-on-surface-variant">{$t('verification.noCurrentItems')}</span>{/if}
     <IconButton icon="chevronRight" class="rtl-flip" size="sm" ariaLabel={$t('stripDock.next')} disabled={currentVerificationItems.length === 0 || verificationIndex >= currentVerificationItems.length - 1} onclick={() => moveVerification(1)} />

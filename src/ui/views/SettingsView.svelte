@@ -2355,7 +2355,7 @@ function focusSettingsSearch() {
       {#snippet action()}
         <button
           type="button"
-          class="text-xs font-semibold text-md-primary hover:underline flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+          class="text-xs font-semibold text-md-primary hover:underline flex items-center gap-1 cursor-pointer bg-transparent border-0 px-0 py-1 -my-1"
           onclick={onNavigateToAutomation}
         >
           <span>{$t('nav.automation')}</span>

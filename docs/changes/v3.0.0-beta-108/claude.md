@@ -101,3 +101,21 @@ Supersedes "Polling interval unchanged" above.
 - A failing provider is retried within 2 minutes while mail is expected. A rate limit (HTTP 429) is always honoured.
 - The 4 s form watch runs every 16 s while the page is unchanged and no field has focus changes.
 - Right-click menus are rebuilt only when the language or addresses differ, or after a browser start, reload or update.
+
+## Browser test fixes
+
+- Automation rule dialog: the form is locked while saved rules load, so early typing is no longer overwritten.
+- Restored the mailbox dock search button on wide layouts.
+- Controls below the 24 px minimum target now meet it.
+- Backup unlock errors are announced (`role="alert"`).
+- Web demo: preview-before-filling is off in the seed, so the sample fills in one click.
+- Test fixes: renamed Identity label, select-all on macOS, waiting for the unlock error and header animation, screenshot script navigation, clipboard lookup in the web demo.
+- Text now follows the browser's font size setting (unchanged at the default). The header tagline hides when larger text leaves no room for it.
+- "Open inbox" on a site switches to the mailbox at once instead of waiting for the provider check.
+- The Tab-key test accepts focusable `role="button"` elements, which WebKit can reach first.
+- Escape no longer closes mailbox search (and the dialog inside it) when a dialog has just opened.
+- Wide email tables scroll with the arrow keys in WebKit too.
+- Mirror-suite test fixes: Option+Tab on WebKit, rounded rail width on Firefox.
+- The Chrome extension suite runs 4 workers locally (1 on CI). Two runs with `--workers=4` passed 410, 2 skipped. The config default itself was checked only by loading the test list.
+- The mirror and web demo suites also run 4 workers locally (1 on CI). The mirror run with 4 workers was stopped near the end with 1086 passed and 2 Safari icon-render failures, not investigated. The web demo suite was not run with 4 workers. WebKit (one file) and the Firefox Selenium suite (one session) stay sequential.
+- Playwright worker count now follows the machine (60% of logical cores, one per 2 GiB RAM at most, 1 on CI, `E2E_WORKERS` overrides). `bun run test:all` builds every target and runs all browser suites at once, headless, without the clipboard-isolation spec.

@@ -31,6 +31,7 @@ const controlLabel = $derived(label ?? $t('address.autoRenew'));
     align-items: center;
     justify-content: center;
     padding: 0.2rem 0.6rem;
+    min-height: 1.5rem;
     /* MD3 label-medium */
     font-size: var(--md-type-label-medium-size, 0.75rem);
     line-height: var(--md-type-label-medium-line, 1rem);

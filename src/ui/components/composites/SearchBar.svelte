@@ -629,7 +629,7 @@ $effect(() => {
           {#if value}
             <button
               type="button"
-              class="p-1 text-md-on-surface-variant/60 hover:text-md-on-surface rounded-full hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors"
+              class="flex min-h-6 min-w-6 items-center justify-center p-1 text-md-on-surface-variant/60 hover:text-md-on-surface rounded-full hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors"
               aria-label={$t('common.clearSearch')}
               onclick={() => {
                 value = '';
@@ -643,7 +643,7 @@ $effect(() => {
           {#if showSlashUi}
             <button
               type="button"
-              class="px-1.5 py-0.5 text-label-sm font-mono font-bold rounded bg-transparent text-md-on-surface-variant/80 hover:text-md-primary transition-colors cursor-pointer"
+              class="flex min-h-6 min-w-6 items-center justify-center px-1.5 py-0.5 text-label-sm font-mono font-bold rounded bg-transparent text-md-on-surface-variant/80 hover:text-md-primary transition-colors cursor-pointer"
               title={$t('inbox.searchFilterShortcutsTooltip')}
               aria-label={$t('inbox.searchFilterShortcuts')}
               onclick={(e) => {
@@ -662,7 +662,7 @@ $effect(() => {
           {#if showMic}
             <button
               type="button"
-              class="p-1 rounded-full transition-colors cursor-pointer {listening
+              class="flex min-h-6 min-w-6 items-center justify-center p-1 rounded-full transition-colors cursor-pointer {listening
                 ? 'text-md-error bg-md-error-container/60 animate-pulse'
                 : 'text-md-on-surface-variant/60 hover:text-md-primary hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60'}"
               title={listening

@@ -2507,7 +2507,7 @@ loadIdentitiesData();
                 />
                 <button
                   type="button"
-                  class="mt-1 text-xs font-semibold text-md-primary hover:underline"
+                  class="-mb-1 py-1 text-xs font-semibold text-md-primary hover:underline"
                   onclick={applyRandomAdultDob}
                 >{$t('identities.dobRandomAdult')}</button>
               {:else}
