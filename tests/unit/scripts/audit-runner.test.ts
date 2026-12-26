@@ -334,10 +334,17 @@ describe('audit runner - the parallel chain', () => {
 
 describe('audit runner - concurrency configuration', () => {
   it('defaults to the measured width, capped by the machine cores', () => {
-    expect(DEFAULT_AUDIT_CONCURRENCY).toBe(4);
-    expect(resolveAuditConcurrency(undefined, 8)).toBe(4);
-    expect(resolveAuditConcurrency('', 2)).toBe(2);
-    expect(resolveAuditConcurrency(undefined, 1)).toBe(1);
+    // CI exports AUDIT_CONCURRENCY, which `undefined` would fall back to.
+    const configured = process.env.AUDIT_CONCURRENCY;
+    delete process.env.AUDIT_CONCURRENCY;
+    try {
+      expect(DEFAULT_AUDIT_CONCURRENCY).toBe(4);
+      expect(resolveAuditConcurrency(undefined, 8)).toBe(4);
+      expect(resolveAuditConcurrency('', 2)).toBe(2);
+      expect(resolveAuditConcurrency(undefined, 1)).toBe(1);
+    } finally {
+      if (configured !== undefined) process.env.AUDIT_CONCURRENCY = configured;
+    }
   });
 
   it('honours an explicit value and refuses absurd or zero widths', () => {

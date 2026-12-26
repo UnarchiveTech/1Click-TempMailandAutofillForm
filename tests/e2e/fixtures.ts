@@ -252,7 +252,9 @@ export const test = base.extend<
             // headless mode. Keep headed runs available for focus diagnostics.
             headless,
             ...(headless ? { channel: 'chromium' as const } : {}),
-            chromiumSandbox: true,
+            // GitHub's Linux runners block the user namespaces the sandbox needs
+            // ("No usable sandbox!"), so it is off there only.
+            chromiumSandbox: !(process.env.CI && process.platform === 'linux'),
             ...(isolatedDisplay
               ? { env: { ...process.env, DISPLAY: isolatedDisplay, WAYLAND_DISPLAY: '' } }
               : {}),
