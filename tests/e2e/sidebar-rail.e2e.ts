@@ -82,7 +82,8 @@ test('regression: a minimised + manually-collapsed rail expands in ONE click', a
   // Both states independently force the rail, so it must start collapsed…
   await expect(aside).toHaveAttribute('data-density', 'minimised');
   const railWidth = await sidebarWidth(sidepanelPage);
-  expect(railWidth).toBeGreaterThanOrEqual(60);
+  // Firefox reports fractional layout widths such as 59.999998.
+  expect(Math.round(railWidth)).toBeGreaterThanOrEqual(60);
   expect(railWidth).toBeLessThan(RAIL_MAX_WIDTH);
   await expect(sidepanelPage.locator(NAV_LABEL_SELECTOR)).toHaveCount(0);
   await expect(sidepanelPage.getByRole('button', { name: EXPAND_LABEL })).toBeVisible();

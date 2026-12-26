@@ -325,6 +325,15 @@ async function openNavItem(page: Page, label: string): Promise<void> {
   await menuItem.click();
 }
 
+/** Load a view by its deep link, for surfaces that have no navbar entry. */
+async function openView(page: Page, view: string): Promise<void> {
+  const url = new URL(page.url());
+  url.search = `?view=${view}`;
+  await page.goto(url.href);
+  await page.waitForSelector('#app > *', { timeout: 10_000 });
+  await page.waitForTimeout(SETTLE_MS);
+}
+
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await page.evaluate((themeName) => {
     return new Promise<void>((resolve) => {
@@ -443,8 +452,9 @@ test.describe('Documentation screenshots', () => {
       await shot(`mailbox-overview (${theme})`, `mailbox-overview-${theme}`);
 
       // 2. Mailbox detail (open first seeded mail, then back)
-      const verificationEmail = extensionPage.locator('text=Your verification code').first();
-      const emailRow = verificationEmail.locator('xpath=ancestor::*[@role="button"][1]');
+      const emailRow = extensionPage
+        .getByRole('button', { name: /^Email from .*Your verification code/ })
+        .first();
       await expect(emailRow).toBeVisible();
       await emailRow.focus();
       await emailRow.press('Enter');
@@ -479,8 +489,7 @@ test.describe('Documentation screenshots', () => {
       await shot(`autofill-credentials (${theme})`, `autofill-credentials-${theme}`);
 
       // 6. Organize hub (Tags default + Labels + Saved Searches tabs)
-      await openNavItem(extensionPage, 'Organize');
-      await extensionPage.waitForTimeout(SETTLE_MS);
+      await openView(extensionPage, 'organize');
       await shot(`organize (${theme})`, `organize-${theme}`);
       await clickTab(extensionPage, 'Labels');
       await shot(`organize-labels (${theme})`, `organize-labels-${theme}`);
@@ -488,15 +497,13 @@ test.describe('Documentation screenshots', () => {
       await shot(`organize-filters (${theme})`, `organize-filters-${theme}`);
 
       // 7. Automation rules hub (Mailbox rules default + Site rules tab)
-      await openNavItem(extensionPage, 'Automation');
-      await extensionPage.waitForTimeout(SETTLE_MS);
+      await openView(extensionPage, 'automation');
       await shot(`automation (${theme})`, `automation-${theme}`);
       await clickTab(extensionPage, 'Site rules');
       await shot(`automation-sites (${theme})`, `automation-sites-${theme}`);
 
       // 8. Activity (Visual default + Performance + Recent feed via ScrollSpy)
-      await openNavItem(extensionPage, 'Activity');
-      await extensionPage.waitForTimeout(SETTLE_MS);
+      await openView(extensionPage, 'analytics');
       await shot(`activity (${theme})`, `activity-${theme}`);
       await spyTo(extensionPage, 'performance');
       await shot(`activity-performance (${theme})`, `activity-performance-${theme}`);
@@ -506,7 +513,7 @@ test.describe('Documentation screenshots', () => {
       await shot(`activity-recent (${theme})`, `activity-recent-${theme}`);
 
       // 9. Settings (General top + Appearance / Autofill / Data sections)
-      await openNavItem(extensionPage, 'Settings');
+      await openView(extensionPage, 'settings');
       await extensionPage.waitForSelector('.settings-scroll', { timeout: 10_000 });
       await extensionPage.waitForTimeout(SETTLE_MS);
       await shot(`settings (${theme})`, `settings-${theme}`);
@@ -518,9 +525,10 @@ test.describe('Documentation screenshots', () => {
       await shot(`settings-data (${theme})`, `settings-data-${theme}`);
 
       // 10. About
-      await openNavItem(extensionPage, 'About');
-      await extensionPage.waitForTimeout(SETTLE_MS);
+      await openView(extensionPage, 'about');
       await shot(`about (${theme})`, `about-${theme}`);
+      // The next theme pass starts from the mailbox again.
+      await openView(extensionPage, 'mailbox');
     }
 
     expect(crashedViews).toEqual([]);

@@ -28,7 +28,7 @@ test.describe('Identity editor actions', () => {
     await openExtensionView(page, 'autofill');
     await expect(page.getByRole('tab', { name: 'Identities' })).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole('button', { name: 'Edit Profile' }).first().click();
+    await page.getByRole('button', { name: 'Edit Identity' }).first().click();
     await expect(page.locator('#edit-identity-name')).toBeVisible();
 
     await page.locator('#edit-identity-name').fill('Changed Profile');

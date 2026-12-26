@@ -1,4 +1,5 @@
 import { expect, readStoredTestMail, test } from './fixtures';
+import { tabKey } from './preview-harness';
 
 test('currency and calendar prose are rejected, all coupons and original link labels survive rescan', async ({
   extensionPage: page,
@@ -161,7 +162,7 @@ test('cleanup choices and independent Bin retention persist through keyboard int
   await retentionMenu.press('Enter');
   const age = page.getByRole('spinbutton', { name: 'Old Inbox mail age (days)', exact: true });
   await age.fill('21');
-  await age.press('Tab');
+  await age.press(tabKey(page));
   await expect
     .poll(() =>
       page.evaluate(

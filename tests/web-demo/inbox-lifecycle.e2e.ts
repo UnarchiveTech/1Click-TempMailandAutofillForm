@@ -79,5 +79,7 @@ test('creates an inbox from the account drawer, copies it, and reads its deliver
     .first();
   await expect(badge).toBeVisible();
   await badge.click();
-  await expect.poll(() => active.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  // The header holding `active` is not on screen while a message is open.
+  const panel = extension.locator('body');
+  await expect.poll(() => panel.evaluate(() => navigator.clipboard.readText())).toBe(code);
 });

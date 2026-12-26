@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { tabKey } from './preview-harness';
 
 for (const rtl of [false, true]) {
   for (const grouped of [false, true]) {
@@ -60,7 +61,7 @@ for (const rtl of [false, true]) {
 
       // Real keyboard traversal reaches the collapsed control and reveals it.
       await subject.focus();
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(tabKey(page));
       await expect(star).toBeFocused();
       await expect.poll(width).toBe(24);
       await page.keyboard.press('Space');

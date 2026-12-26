@@ -35,7 +35,8 @@ test('workspace header spans the sidebar and keeps search and notifications usab
   const [top, rail] = await Promise.all([header.boundingBox(), sidebar.boundingBox()]);
   if (!top || !rail) throw new Error('Workspace header and sidebar must have bounds');
   const shellWidth = await header.evaluate((node) => node.parentElement?.clientWidth);
-  expect(top.width).toBe(shellWidth);
+  // The shell scales in on load, so the first measurement can be mid-animation.
+  await expect.poll(async () => (await header.boundingBox())?.width).toBe(shellWidth);
   expect(rail.y).toBeGreaterThanOrEqual(top.y + top.height);
   const controls = await Promise.all(
     [search, filter, language, theme, bell].map((node) => node.boundingBox())

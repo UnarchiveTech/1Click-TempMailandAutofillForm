@@ -18,6 +18,13 @@ export function extensionUrl(idOrBase: string, file = ''): string {
     : `chrome-extension://${idOrBase}/${file.replace(/^\//, '')}`;
 }
 
+/** WebKit on macOS skips buttons on plain Tab; Option+Tab visits every control. */
+export function tabKey(page: Page, backwards = false): string {
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
+  const prefix = webkit && process.platform === 'darwin' ? 'Alt+' : '';
+  return `${prefix}${backwards ? 'Shift+' : ''}Tab`;
+}
+
 export function buildPath(target: BuildTarget): string {
   return resolve(process.env.E2E_BUILD_ROOT || '.output', `${target}-mv3`);
 }

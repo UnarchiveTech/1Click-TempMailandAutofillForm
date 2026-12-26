@@ -115,6 +115,8 @@ test.describe('Safari content scripts on a WebKit engine', () => {
     const contentJs = readContentScript('content.js');
     const uaSpoofJs = readContentScript('ua-spoof.js');
     await page.addScriptTag({ content: contentJs });
+    // The gate asks the background to inject the runtime; stand in for it.
+    await page.addScriptTag({ path: join(BUILD_DIR, '..', 'content-runtime.js') });
     await page.addScriptTag({ content: uaSpoofJs });
 
     // Let idle/scan listeners settle, then interact like a user would with a

@@ -215,7 +215,8 @@ test('password-protected ZIP export imports through the password and restore pre
   await expect(password).toBeVisible();
   await password.fill('Wrong-password-712');
   await page.getByRole('button', { name: en.backup.unlockBackup, exact: true }).click();
-  await expect(password).toBeVisible();
+  // Wait for the rejection: the password field stays visible while it is checked.
+  await expect(page.getByRole('alert')).toBeVisible();
   await password.fill('Fixture-Archive-712');
   await page.getByRole('button', { name: en.backup.unlockBackup, exact: true }).click();
   await expect(password).toHaveCount(0);

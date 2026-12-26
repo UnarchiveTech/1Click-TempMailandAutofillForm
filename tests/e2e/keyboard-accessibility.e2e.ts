@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { extensionUrl } from './preview-harness';
+import { extensionUrl, tabKey } from './preview-harness';
 
 /** Reach controls through the real tab order, never locator.focus()/click(). */
 async function tabTo(page: Page, target: Locator) {
@@ -17,7 +17,7 @@ async function tabTo(page: Page, target: Locator) {
       await page.evaluate(() => `${document.activeElement?.tagName}#${document.activeElement?.id}`)
     );
     const before = await page.evaluateHandle(() => document.activeElement);
-    await page.keyboard.press(backwards ? 'Shift+Tab' : 'Tab');
+    await page.keyboard.press(tabKey(page, backwards));
     unchanged = (await page.evaluate((element) => document.activeElement === element, before))
       ? unchanged + 1
       : 0;
@@ -262,7 +262,8 @@ test('search history survives Tab and can be removed from the keyboard', async (
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   await tabTo(page, search);
-  await page.keyboard.press('Control+a');
+  // Control+A only moves the caret on macOS.
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Backspace');
   await tabTo(page, page.getByRole('button', { name: 'github', exact: true }));
   // Poll beyond the former blur timeout rather than relying on a blind sleep.

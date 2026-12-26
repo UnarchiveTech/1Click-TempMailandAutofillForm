@@ -516,9 +516,11 @@ test.describe('Keyboard navigation', () => {
     await extensionPage.keyboard.press('Tab');
     await extensionPage.keyboard.press('Tab');
 
-    const focusedTag = await extensionPage.evaluate(() => document.activeElement?.tagName ?? '');
-    const interactiveTags = ['BUTTON', 'INPUT', 'A', 'SELECT', 'TEXTAREA'];
-    expect(interactiveTags).toContain(focusedTag.toUpperCase());
+    // WebKit skips native buttons on Tab, so it can land on a focusable role="button".
+    const isInteractive = await extensionPage.evaluate(() =>
+      document.activeElement?.matches('button, input, a, select, textarea, [role="button"]')
+    );
+    expect(isInteractive).toBe(true);
   });
 });
 
