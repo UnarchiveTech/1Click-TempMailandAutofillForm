@@ -1621,7 +1621,8 @@ let addressesExpanded = $state(false);
           <span class="text-xs text-md-on-surface/50 font-mono">{$t('activity.heatmapSubtitle')}</span>
         </div>
 
-        <div class="grid grid-cols-12 @md:grid-cols-24 gap-x-0.5 gap-y-1 items-end h-24 pt-2">
+        <!-- Each hour is a button: the column counts keep it at least 24px wide, scrollbar included. -->
+        <div class="grid grid-cols-8 h-36 @md:grid-cols-12 @md:h-24 @2xl:grid-cols-24 gap-x-0.5 gap-y-1 items-end pt-2">
           {#each hourlyHeatmap.buckets as bucket}
             {@const intensity = bucket.count > 0 ? Math.max(0.25, bucket.count / hourlyHeatmap.maxCount) : 0.08}
             {@const formattedHour = `${bucket.hour.toString().padStart(2, '0')}:00`}
