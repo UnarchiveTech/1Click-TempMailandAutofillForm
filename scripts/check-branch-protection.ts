@@ -6,7 +6,7 @@
  *
  * ── What it verifies ────────────────────────────────────────────────────────
  * The branch must be protected by AT LEAST ONE verifiable mechanism carrying
- * the required status-check contexts (default: "PR Validation / validate"):
+ * the required status-check contexts (default: "validate"):
  *   1. A repository/org RULESET with an active `required_status_checks` rule
  *      (via GET /repos/{owner}/{repo}/rules/branches/{branch} - needs only
  *      Metadata:read, so the CI GITHUB_TOKEN can read it), and/or
@@ -37,7 +37,7 @@
  *   bun scripts/check-branch-protection.ts
  *   bun scripts/check-branch-protection.ts --repo owner/name --branch main
  *   bun scripts/check-branch-protection.ts --workflow .github/workflows/pr-validation.yml
- *   bun scripts/check-branch-protection.ts --context "PR Validation / e2e-chrome"
+ *   bun scripts/check-branch-protection.ts --context typecheck
  *
  * Runs inside `bun run audit`; skips with a warning when no token is
  * available so tokenless pre-commit runs stay green, and likewise skips when

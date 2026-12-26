@@ -139,7 +139,7 @@ describe('buildProtectionBody', () => {
       strict: false,
       checks: [
         { context: 'ci/app', app_id: 7 },
-        { context: 'PR Validation / validate', app_id: -1 },
+        { context: 'validate', app_id: -1 },
       ],
     });
     expect(body.lock_branch).toBe(true);
@@ -152,20 +152,16 @@ describe('buildProtectionBody', () => {
   });
 
   test('the required check is pinned so a rename breaks CI', () => {
-    expect(DEFAULT_REQUIRED_CONTEXTS).toEqual(['PR Validation / validate']);
+    expect(DEFAULT_REQUIRED_CONTEXTS).toEqual(['validate']);
   });
 
   test('merges existing contexts with the defaults and extra checks, deduped', () => {
     const current = { required_status_checks: { strict: true, contexts: ['old/check'] } };
     const body = buildProtectionBody(current, {
       ...baseOptions,
-      extraChecks: ['new/check', 'PR Validation / validate'],
+      extraChecks: ['new/check', 'validate'],
     });
-    expect(body.required_status_checks?.contexts).toEqual([
-      'old/check',
-      'PR Validation / validate',
-      'new/check',
-    ]);
+    expect(body.required_status_checks?.contexts).toEqual(['old/check', 'validate', 'new/check']);
     // Existing strict setting is preserved unless --strict forces it.
     expect(body.required_status_checks?.strict).toBe(true);
   });
@@ -311,7 +307,7 @@ describe('buildRulesetBody', () => {
       {
         type: 'required_status_checks',
         parameters: {
-          required_status_checks: [{ context: 'PR Validation / validate' }],
+          required_status_checks: [{ context: 'validate' }],
           strict_required_status_checks_policy: false,
         },
       },
@@ -350,7 +346,7 @@ describe('buildRulesetBody', () => {
     expect(checks).toBeDefined();
     if (checks?.type === 'required_status_checks') {
       expect(checks.parameters.required_status_checks.map((c) => c.context)).toEqual([
-        'PR Validation / validate',
+        'validate',
         'PR Validation / e2e-chrome',
       ]);
       expect(checks.parameters.strict_required_status_checks_policy).toBe(true);

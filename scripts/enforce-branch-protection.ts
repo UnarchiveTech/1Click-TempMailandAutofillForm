@@ -13,20 +13,21 @@
  * must either be pushed to another branch and then merged or pushed directly
  * to the protected branch").
  *
- * ── Why the required check is "PR Validation / validate" ────────────────────
- * The natural first guess is the workflow this script pairs with - but
- * "Main Push Validation / validate" triggers ONLY on pushes to main, so it
- * never reports on pull-request head commits. Requiring it would leave every
- * PR permanently stuck at "Expected - waiting for status to be reported"
- * (a required check with no reported status blocks merges), deadlocking the
- * merge button. "PR Validation / validate" reports on every PR head, so it:
+ * ── Why the required check is "validate" ────────────────────────────────────
+ * GitHub names an Actions check after its job ("validate"), not
+ * "Workflow / job". The longer form is only how the web UI labels it, and
+ * requiring that string leaves every PR stuck at "Expected - waiting for status
+ * to be reported". The `validate` job of PR Validation reports on every PR
+ * head. Main Push Validation has a job of the same name: it runs after a push,
+ * so it cannot let a direct push through, but a manual run of it on a branch
+ * also satisfies the check. So the check:
  *   • keeps PR merges working - the check is green on the head, and the
  *     push-triggered Main Push Validation workflow then re-verifies the merge
  *     commit on main as a backstop, and
  *   • blocks exactly the hole - a fresh direct push to main has no reported
  *     status for the required check, so GitHub rejects it with:
  *       GH006: Protected branch update failed for refs/heads/main.
- *       Required status check "PR Validation / validate" is expected.
+ *       Required status check "validate" is expected.
  * If you later want the literal main-push workflow as a required check, give
  * it a `pull_request` trigger first, then add it with --check.
  *
@@ -36,7 +37,7 @@
  * with org-scoped bypass lists. The ruleset is identified by NAME (default
  * "Main validation gate" - pass the same --ruleset-name when re-running or
  * removing), and contains:
- *   • required_status_checks - the same PR Validation / validate gate as
+ *   • required_status_checks - the same validate gate as
  *     classic mode (strict via --strict),
  *   • workflows - requires a workflow to pass (default: pr-validation.yml).
  *     The rule demands a pull_request and/or merge_group trigger, so the
@@ -72,8 +73,7 @@
  *   bun scripts/enforce-branch-protection.ts --dry-run      # show, don't touch
  *   bun scripts/enforce-branch-protection.ts --strict       # require up-to-date
  *   bun scripts/enforce-branch-protection.ts --require-pr   # + 1-review PR rule
- *   bun scripts/enforce-branch-protection.ts --check "PR Validation / validate" \
- *        --check "PR Validation / e2e-chrome"               # extra required checks
+ *   bun scripts/enforce-branch-protection.ts --check typecheck  # extra required check
  *   bun scripts/enforce-branch-protection.ts --remove --yes # undo everything
  *   bun scripts/enforce-branch-protection.ts --ruleset --dry-run
  *   bun scripts/enforce-branch-protection.ts --ruleset \
@@ -86,7 +86,7 @@
 import { execFileSync } from 'node:child_process';
 
 /** The check contexts this policy requires by default (see header for why). */
-export const DEFAULT_REQUIRED_CONTEXTS: readonly string[] = ['PR Validation / validate'];
+export const DEFAULT_REQUIRED_CONTEXTS: readonly string[] = ['validate'];
 
 /** Default name used to identify the ruleset created by --ruleset mode. */
 export const DEFAULT_RULESET_NAME = 'Main validation gate';
@@ -834,7 +834,7 @@ function printSummary(repo: string, branch: string, body: ProtectionBody): void 
   console.log('');
   console.log(
     'Direct pushes of commits without a passing required check are now rejected by\n' +
-      'the server (GH006: ... "PR Validation / validate" is expected). PR merges keep\n' +
+      'the server (GH006: ... "validate" is expected). PR merges keep\n' +
       'working because that check reports on every PR head. To undo, run:\n' +
       '  bun scripts/enforce-branch-protection.ts --remove --yes'
   );

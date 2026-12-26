@@ -38,21 +38,18 @@ describe('contextsFromRules', () => {
       {
         type: 'required_status_checks',
         ruleset_source_type: 'Repository',
-        parameters: { required_status_checks: [{ context: 'PR Validation / validate' }] },
+        parameters: { required_status_checks: [{ context: 'validate' }] },
       },
       {
         type: 'required_status_checks',
         ruleset_source_type: 'Organization',
         parameters: {
-          required_status_checks: [
-            { context: 'PR Validation / validate' },
-            { context: 'org/mandatory' },
-          ],
+          required_status_checks: [{ context: 'validate' }, { context: 'org/mandatory' }],
         },
       },
       { type: 'non_fast_forward', ruleset_source_type: 'Repository' },
     ];
-    expect(contextsFromRules(rules)).toEqual(['PR Validation / validate', 'org/mandatory']);
+    expect(contextsFromRules(rules)).toEqual(['validate', 'org/mandatory']);
   });
 
   test('returns [] for empty or non-array input', () => {
@@ -110,7 +107,7 @@ describe('evaluateGate', () => {
       rules: [
         {
           type: 'required_status_checks',
-          parameters: { required_status_checks: [{ context: 'PR Validation / validate' }] },
+          parameters: { required_status_checks: [{ context: 'validate' }] },
         },
       ],
     });
@@ -122,7 +119,7 @@ describe('evaluateGate', () => {
       ...baseGate,
       protectionStatus: 200,
       protection: {
-        required_status_checks: { strict: false, contexts: ['PR Validation / validate'] },
+        required_status_checks: { strict: false, contexts: ['validate'] },
       },
     });
     expect(verdict.pass).toBe(true);
@@ -136,7 +133,7 @@ describe('evaluateGate', () => {
       rules: [
         {
           type: 'required_status_checks',
-          parameters: { required_status_checks: [{ context: 'PR Validation / validate' }] },
+          parameters: { required_status_checks: [{ context: 'validate' }] },
         },
         {
           type: 'workflows',
@@ -163,7 +160,7 @@ describe('evaluateGate', () => {
       ],
     });
     expect(verdict.pass).toBe(false);
-    expect(verdict.messages.join(' ')).toContain('PR Validation / validate');
+    expect(verdict.messages.join(' ')).toContain('validate');
   });
 
   test('fails when a ruleset gate is missing one required context (drift)', () => {
@@ -178,7 +175,7 @@ describe('evaluateGate', () => {
     });
     expect(verdict.pass).toBe(false);
     expect(verdict.skip).toBe(false);
-    expect(verdict.messages.join(' ')).toContain('PR Validation / validate');
+    expect(verdict.messages.join(' ')).toContain('validate');
   });
 
   test('fails when classic protection exists but status checks are disabled', () => {
@@ -197,7 +194,7 @@ describe('evaluateGate', () => {
       requiredWorkflows: ['.github/workflows/pr-validation.yml'],
       protectionStatus: 200,
       protection: {
-        required_status_checks: { strict: false, contexts: ['PR Validation / validate'] },
+        required_status_checks: { strict: false, contexts: ['validate'] },
       },
     });
     expect(verdict.pass).toBe(false);

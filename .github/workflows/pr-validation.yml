@@ -260,7 +260,7 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  # Keep the required "PR Validation / validate" check and make it fail when
+  # Keep this job's name: "validate" is the required check. Make it fail when
   # a check, any browser build or any E2E suite fails or is skipped.
   validate:
     runs-on: ubuntu-latest
