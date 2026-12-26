@@ -78,7 +78,10 @@ test('message badges distinguish verification, uncertain codes, coupons and remi
       animations: 'disabled',
     });
     await page.locator('#email-button-coupon').click();
-    await expect(page.locator('[data-coupon-badge]')).toContainText('Coupon: SAVE20');
+    // Scoped to the detail: the list row can still be in the DOM during the transition.
+    await expect(page.locator('[data-message-header] [data-coupon-badge]')).toContainText(
+      'Coupon: SAVE20'
+    );
     await page.screenshot({
       path: info.outputPath('message-coupon-detail.png'),
       fullPage: true,

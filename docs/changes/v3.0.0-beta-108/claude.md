@@ -123,3 +123,4 @@ Supersedes "Polling interval unchanged" above.
 - CI pins Bun 1.5.0 (`packageManager`, README, CONTRIBUTING). 1.5.1 has no published release, so "Setup Bun" failed with a 404. The responsive preview module was regenerated, and audit, typecheck and unit tests ran, on the official 1.5.0 build.
 - CI fixes: the audit concurrency test ignores an exported `AUDIT_CONCURRENCY`; the missing-Xvfb test uses a non-existent `PATH`; test Chrome runs without its sandbox on Linux CI only, where it cannot start with it.
 - Activity hourly chart: 8 columns in narrow panels, 12 at medium, 24 from 42rem, so each hour stays at least 24px wide when a scrollbar takes space.
+- CI test fixes: the coupon badge check is scoped to the message header, and avatar centring allows 1px horizontally on Linux only (a looser check there).
