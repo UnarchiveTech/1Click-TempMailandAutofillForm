@@ -10,7 +10,7 @@ on:
     # package.json, or .github must still trigger the full validation.
     paths-ignore:
       - "docs/**"
-      - "docs-site/**"
+      - "engineering/**"
       - "**/*.md"
   workflow_dispatch:
 
@@ -22,6 +22,10 @@ permissions:
 concurrency:
   group: pr-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: extension
 
 jobs:
   browser-shard-plan:
@@ -36,17 +40,17 @@ jobs:
       - name: Restore the last complete timing history
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: .wxt/e2e-history
+          path: extension/.wxt/e2e-history
           key: e2e-timing-history-${{ github.run_id }}
           restore-keys: e2e-timing-history-
       - name: Plan all browser shards together
-        run: bun scripts/e2e-shard-plan.ts
+        run: bun ../scripts/e2e/e2e-shard-plan.ts
         env:
           E2E_SKIP_DOCS_SCREENSHOTS: "1"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-shard-plan
-          path: .wxt/e2e-plan/
+          path: extension/.wxt/e2e-plan/
           include-hidden-files: true
           retention-days: 7
 
@@ -76,7 +80,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -90,7 +94,7 @@ jobs:
         # runner, so even a restored stale cache is a miss, never a skipped gate.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: .cache/audit
+          path: extension/.cache/audit
           key: audit-${{ runner.os }}-${{ github.sha }}
 
       - name: Size the audit pool to the runner
@@ -122,7 +126,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -144,7 +148,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -170,7 +174,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -181,12 +185,12 @@ jobs:
       - name: Check navigation flags
         run: bun run check-nav-flags
       - name: Check build freshness
-        run: bun scripts/check-stale-builds.ts --browser chrome
+        run: bun ../scripts/checks/check-stale-builds.ts --browser chrome
       - name: Upload target extension
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: extension-chrome
-          path: .output/chrome-mv3/
+          path: extension/.output/chrome-mv3/
           include-hidden-files: true
           if-no-files-found: error
           overwrite: true
@@ -206,7 +210,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -215,12 +219,12 @@ jobs:
       - name: Build target extension
         run: bun run build:firefox
       - name: Check build freshness
-        run: bun scripts/check-stale-builds.ts --browser firefox
+        run: bun ../scripts/checks/check-stale-builds.ts --browser firefox
       - name: Upload target extension
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: extension-firefox
-          path: .output/firefox-mv3/
+          path: extension/.output/firefox-mv3/
           include-hidden-files: true
           if-no-files-found: error
           overwrite: true
@@ -240,7 +244,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -249,12 +253,12 @@ jobs:
       - name: Build target extension
         run: bun run build:safari
       - name: Check build freshness
-        run: bun scripts/check-stale-builds.ts --browser safari
+        run: bun ../scripts/checks/check-stale-builds.ts --browser safari
       - name: Upload target extension
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: extension-safari
-          path: .output/safari-mv3/
+          path: extension/.output/safari-mv3/
           include-hidden-files: true
           if-no-files-found: error
           overwrite: true
@@ -281,6 +285,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Require successful checks, browser builds and E2E suites
+        # This job has no checkout, so `extension/` does not exist here.
+        working-directory: .
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
@@ -313,7 +319,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -325,7 +331,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-firefox
-          path: .output/firefox-mv3
+          path: extension/.output/firefox-mv3
 
       - name: Run Firefox E2E (Selenium + geckodriver)
         run: xvfb-run --auto-servernum bun run test:e2e:firefox
@@ -337,7 +343,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-native-firefox
-          path: .wxt/e2e-firefox/
+          path: extension/.wxt/e2e-firefox/
           include-hidden-files: true
           retention-days: 7
 
@@ -364,7 +370,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -376,7 +382,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-chrome
-          path: .output/chrome-mv3
+          path: extension/.output/chrome-mv3
 
       - name: Install Playwright Chromium
         run: bun x playwright install --with-deps chromium
@@ -384,7 +390,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: e2e-shard-plan
-          path: .wxt/e2e-plan
+          path: extension/.wxt/e2e-plan
 
       - name: Verify native clipboard isolation
         run: xvfb-run --auto-servernum bun x playwright test tests/e2e/clipboard-isolation.e2e.ts --project=extension-chrome --workers=1 --retries=0
@@ -393,7 +399,7 @@ jobs:
           E2E_SKIP_DOCS_SCREENSHOTS: "1"
 
       - name: Run Chrome E2E (Playwright + CDP)
-        run: xvfb-run --auto-servernum bun scripts/e2e-shard-run.ts extension-chrome ${{ matrix.shard }}
+        run: xvfb-run --auto-servernum bun ../scripts/e2e/e2e-shard-run.ts extension-chrome ${{ matrix.shard }}
         env:
           E2E_NATIVE_WORKERS: "2"
           E2E_ISOLATE_CLIPBOARD: "1"
@@ -405,7 +411,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-timing-chrome-${{ matrix.shard }}
-          path: .wxt/e2e-timing/
+          path: extension/.wxt/e2e-timing/
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
@@ -416,8 +422,7 @@ jobs:
         with:
           name: playwright-report-chrome-shard-${{ matrix.shard }}
           path: |
-            playwright-report/
-            test-results/
+            extension/test-output/
           overwrite: true
           retention-days: 7
           if-no-files-found: ignore
@@ -442,15 +447,15 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-chrome
-          path: .output/chrome-mv3
+          path: extension/.output/chrome-mv3
       - name: Install browser engine
         run: bun x playwright install --with-deps chromium
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: e2e-shard-plan
-          path: .wxt/e2e-plan
+          path: extension/.wxt/e2e-plan
       - name: Run shared scenario shard
-        run: bun scripts/e2e-shard-run.ts mirror-chrome ${{ matrix.shard }}
+        run: bun ../scripts/e2e/e2e-shard-run.ts mirror-chrome ${{ matrix.shard }}
         env:
           E2E_MIRROR_RUN: chrome-shard-${{ matrix.shard }}
           E2E_SKIP_DOCS_SCREENSHOTS: "1"
@@ -460,7 +465,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-timing-preview-chrome-${{ matrix.shard }}
-          path: .wxt/e2e-mirror/chrome-shard-${{ matrix.shard }}/timing.json
+          path: extension/.wxt/e2e-mirror/chrome-shard-${{ matrix.shard }}/timing.json
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
@@ -469,7 +474,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-mirror-chrome-shard-${{ matrix.shard }}
-          path: .wxt/e2e-mirror/
+          path: extension/.wxt/e2e-mirror/
           include-hidden-files: true
           overwrite: true
           retention-days: 7
@@ -494,15 +499,15 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-firefox
-          path: .output/firefox-mv3
+          path: extension/.output/firefox-mv3
       - name: Install browser engine
         run: bun x playwright install --with-deps firefox
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: e2e-shard-plan
-          path: .wxt/e2e-plan
+          path: extension/.wxt/e2e-plan
       - name: Run shared scenario shard
-        run: bun scripts/e2e-shard-run.ts mirror-firefox ${{ matrix.shard }}
+        run: bun ../scripts/e2e/e2e-shard-run.ts mirror-firefox ${{ matrix.shard }}
         env:
           E2E_MIRROR_RUN: firefox-shard-${{ matrix.shard }}
           E2E_SKIP_DOCS_SCREENSHOTS: "1"
@@ -512,7 +517,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-timing-preview-firefox-${{ matrix.shard }}
-          path: .wxt/e2e-mirror/firefox-shard-${{ matrix.shard }}/timing.json
+          path: extension/.wxt/e2e-mirror/firefox-shard-${{ matrix.shard }}/timing.json
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
@@ -521,7 +526,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-mirror-firefox-shard-${{ matrix.shard }}
-          path: .wxt/e2e-mirror/
+          path: extension/.wxt/e2e-mirror/
           include-hidden-files: true
           overwrite: true
           retention-days: 7
@@ -546,15 +551,15 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-safari
-          path: .output/safari-mv3
+          path: extension/.output/safari-mv3
       - name: Install browser engine
         run: bun x playwright install --with-deps webkit
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: e2e-shard-plan
-          path: .wxt/e2e-plan
+          path: extension/.wxt/e2e-plan
       - name: Run shared scenario shard
-        run: bun scripts/e2e-shard-run.ts mirror-safari-webkit ${{ matrix.shard }}
+        run: bun ../scripts/e2e/e2e-shard-run.ts mirror-safari-webkit ${{ matrix.shard }}
         env:
           E2E_MIRROR_RUN: safari-shard-${{ matrix.shard }}
           E2E_SKIP_DOCS_SCREENSHOTS: "1"
@@ -564,7 +569,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-timing-preview-safari-${{ matrix.shard }}
-          path: .wxt/e2e-mirror/safari-shard-${{ matrix.shard }}/timing.json
+          path: extension/.wxt/e2e-mirror/safari-shard-${{ matrix.shard }}/timing.json
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
@@ -573,7 +578,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-mirror-safari-shard-${{ matrix.shard }}
-          path: .wxt/e2e-mirror/
+          path: extension/.wxt/e2e-mirror/
           include-hidden-files: true
           overwrite: true
           retention-days: 7
@@ -586,10 +591,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: e2e-timing-*
-          path: .wxt/e2e-history
+          path: extension/.wxt/e2e-history
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: .wxt/e2e-history
+          path: extension/.wxt/e2e-history
           key: e2e-timing-history-${{ github.run_id }}
 
   e2e-webkit:
@@ -611,7 +616,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -623,7 +628,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-safari
-          path: .output/safari-mv3
+          path: extension/.output/safari-mv3
 
       - name: Install Playwright WebKit
         run: bun x playwright install --with-deps webkit

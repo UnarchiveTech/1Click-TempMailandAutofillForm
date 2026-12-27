@@ -30,4 +30,4 @@ jobs:
           MIRROR_TARGET_USER: x-access-token
           MIRROR_TARGET_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
           MIRROR_MODE: ${{ vars.GH_SYNC_MODE }}
-        run: node scripts/mirror-repository.mjs "$MIRROR_MODE" "$FORGEJO_REF" "$FORGEJO_SHA"
+        run: node scripts/generate/mirror-repository.mjs "$MIRROR_MODE" "$FORGEJO_REF" "$FORGEJO_SHA"

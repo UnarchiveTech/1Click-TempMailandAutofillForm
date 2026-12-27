@@ -6,7 +6,23 @@ This document contains information about AI agents used in this project.
 
 Documentation about agent configurations, behaviors, and integration patterns.
 
-Before changing product behavior or adding a feature, read [Product Context](docs/PRODUCT_CONTEXT.md) for the extension's purpose, core concepts, and product boundaries.
+Before changing product behavior or adding a feature, read [Product Context](engineering/docs/PRODUCT_CONTEXT.md) for the extension's purpose, core concepts, and product boundaries.
+
+## Repository layout
+
+- `extension/` - the extension: source, tests, configs and `package.json`.
+  Paths such as `src/`, `tests/`, `.output/` and `.wxt/` in this file are relative
+  to it, and `bun run` commands run from inside it.
+- `scripts/` - tooling, grouped into `checks/`, `generate/`, `docs/`, `e2e/`, `tools/`
+  and shared `lib/`. A `scripts/<name>.ts` mentioned below is in one of these
+  folders. Run them from `extension/`, usually through `bun run`.
+- `demo/` - the web demo site, built from the extension's source by
+  `scripts/generate/`.
+- `docs/` - the published user documentation site.
+- `engineering/` - contributor and technical references, including change notes.
+- `extension/`, `scripts/` and `docs/` each have their own `package.json`,
+  `bun.lock` and `node_modules`. The root holds only CI and repository files.
+  `bun install` in `extension/` also installs `scripts/`.
 
 ## Modern Web Guidance (optional reference)
 
@@ -32,19 +48,19 @@ prompt instead of accepting the widely-available default silently.
 ## Change notes
 
 Every code change that ships in a release writes a note at
-`docs/changes/<release>/<agent>.md` in the same commit. `<release>` is the version
+`engineering/docs/changes/<release>/<agent>.md` in the same commit. `<release>` is the version
 tag the change ships under (reuse the directory for the release's other changes);
 `<agent>` is the harness that made it (`freebuff.md`, `codex.md`). Append a section
 rather than rewriting the file, and never edit another agent's file. Record the
 behavior and why, the checks actually run (and what was not verified), known
 limits, and before/after measurements for performance work. Do not restate the
-commit log. See [docs/changes/README.md](docs/changes/README.md).
+commit log. See [engineering/docs/changes/README.md](engineering/docs/changes/README.md).
 
 `bun run check-change-notes` (part of `bun run audit` and the pre-commit hook)
 enforces this: a changed `src/`, `scripts/` or root build-config path
 (`tsconfig*.json`, `vite.config.*`, `wxt.config.*`, `biome.json(c)`,
 `bunfig.toml`, `playwright*.config.*`, `lefthook.yml`) with no changed
-`docs/changes/<release>/<agent>.md` in the same change set fails the gate. Tests
+`engineering/docs/changes/<release>/<agent>.md` in the same change set fails the gate. Tests
 and docs alone do not owe a note; the manifest and lockfile are out of scope.
 
 ## Development Guidelines
@@ -1110,7 +1126,7 @@ surfaces arrive. The scan's mechanism and the theme arithmetic are pinned by
 
 ### 8. UI Design Reference
 
-Follow [Design.md](docs/Design.md) for Material Design 3 guidance and the complete responsive action-button layout rules. Preserve established product choices documented there, including the existing tab design.
+Follow [Design.md](engineering/docs/Design.md) for Material Design 3 guidance and the complete responsive action-button layout rules. Preserve established product choices documented there, including the existing tab design.
 
 **Inter-button gap must track the current button padding**: XS = 8px, S = 12px, M/L/XL = 8px are baseline ceilings. In every fit state use `gap = min(authoredGap, tierGap, max(4px, 0.75 × currentSidePadding))`; preserve smaller authored gaps and the 8px dialog-footer baseline. Shrink the gap as soon as the padding cap requires it, without the former 75%-budget delay. Prevent distributed alignment (`space-between`, `space-around`, `space-evenly`) from enlarging the visual gap. At 4px side padding the 4px gap floor wins. This is separate from the 1.75:1 side-padding-to-icon/label-gap rule inside each button. Follow `docs/Design.md` §8.3 for fitting, restoration and measurement details.
 

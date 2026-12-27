@@ -45,7 +45,7 @@ jobs:
           MIRROR_TARGET_TOKEN: ${{ secrets[matrix.target.token_secret] }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            node scripts/mirror-repository.mjs outbound --reconcile
+            node scripts/generate/mirror-repository.mjs outbound --reconcile
           else
-            node scripts/mirror-repository.mjs outbound "$GITHUB_REF" "$GITHUB_SHA"
+            node scripts/generate/mirror-repository.mjs outbound "$GITHUB_REF" "$GITHUB_SHA"
           fi

@@ -22,17 +22,18 @@ i18n-fit-report.json
 .freebuff/
 scratch/
 
-docs/BUNDLE_OPTIMIZATION.md
-docs/OTP_EXTRACTION.md
+engineering/docs/BUNDLE_OPTIMIZATION.md
+engineering/docs/OTP_EXTRACTION.md
 
-docs/audit
+engineering/docs/audit
 
-scripts/gen-icons.py
+scripts/**/gen-icons.py
+test-output/
 playwright-report/
 test-results/
 # Playwright's downloaded browser bundles (Chromium/WebKit). Not ignored, biome
 # with vcs.useIgnoreFile scans the whole browser distribution and fails on its
-# own bundled helper scripts - and the shared file lister (scripts/source-files.ts)
+# own bundled helper scripts - and the shared file lister (scripts/lib/source-files.ts)
 # hands every gate a browser bundle to walk. Ignored ⇒ invisible, as intended.
 .playwright-browsers/
 # Scratch audit output. A handful of curated docs under audit/ (AUDIT.md,
@@ -43,24 +44,24 @@ test-results/
 # useIgnoreFile skips it. Put new scratch reports here, never a curated doc.
 audit/
 playwright-report.zip
-docs/TEST_COVERAGE_PLAN.md
-scripts/patch-locale-batch2.ts
-scripts/patch-locale-batch3.ts
+engineering/docs/TEST_COVERAGE_PLAN.md
+scripts/**/patch-locale-batch2.ts
+scripts/**/patch-locale-batch3.ts
 toggle.png
 compare-talis.cjs
 demo/logo-padding-compare.html
 artifacts/
-docs-site/dist/
-docs-site/.astro/
-docs-site/.generated/
+docs/dist/
+docs/.astro/
+docs/.generated/
 
 CHANGELOG.md
 .mcp.json
-docs/AUTO_RENEW_DIAGNOSIS.md
+engineering/docs/AUTO_RENEW_DIAGNOSIS.md
 plans
 audit-report-full.html
 
-# Local screenshots from scripts/nav-shot.ts (throwaway dev output)
+# Local screenshots from scripts/tools/nav-shot.ts (throwaway dev output)
 .nav-shot/
 
 # Windows PowerShell module cache (machine noise, never project content)
@@ -75,7 +76,7 @@ Microsoft/
 _old_flat.json
 bunext-*.tgz
 
-# Audit verdict cache (scripts/audit-cache.ts) - regenerable, never source
+# Audit verdict cache (scripts/checks/audit-cache.ts) - regenerable, never source
 .cache/
 
 # Agent attachment drops (Codex writes screenshots and GIFs here). Eight of them

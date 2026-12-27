@@ -4,8 +4,8 @@ This guide is the entry point for human contributors and coding agents. It expla
 
 Before changing behavior, read:
 
-- [Product Context](docs/PRODUCT_CONTEXT.md) for the extension's purpose, capabilities, and domain rules.
-- [Architecture](docs/ARCHITECTURE.md) for the codebase's technical structure.
+- [Product Context](engineering/docs/PRODUCT_CONTEXT.md) for the extension's purpose, capabilities, and domain rules.
+- [Architecture](engineering/docs/ARCHITECTURE.md) for the codebase's technical structure.
 - [Agent instructions](AGENTS.md) for repository-specific implementation requirements.
 
 The implementation is the final source of truth when a document is stale. Update the relevant document when a product capability, browser behavior, or architecture changes.
@@ -24,7 +24,7 @@ Be respectful, inclusive, and constructive. We welcome contributions from everyo
 
 ### Product, UI, and Dependency Principles
 
-- Preserve the existing product model in [Product Context](docs/PRODUCT_CONTEXT.md); in particular, do not conflate addresses, identities, sites, credentials, mailbox rules, and site rules.
+- Preserve the existing product model in [Product Context](engineering/docs/PRODUCT_CONTEXT.md); in particular, do not conflate addresses, identities, sites, credentials, mailbox rules, and site rules.
 - Follow the existing UI components and interaction patterns. The project uses Material color foundations and custom interface patterns; this does **not** mean every component follows Material Design 3. Preserve the established tab design. Check the component and the UI references before changing presentation.
 - Use shared tokens and primitives where they already cover the behavior. Follow the overlay z-index policy in `AGENTS.md` and `src/utils/ui/portal-layers.ts` rather than adding local layer values.
 - Keep dependencies intentional because they ship in browser bundles. Before adding one, check whether existing platform APIs or project utilities suffice, review its license and maintenance, and measure the production build impact. Do not vendor a library solely to avoid adding a dependency.
@@ -41,8 +41,12 @@ Be respectful, inclusive, and constructive. We welcome contributions from everyo
 3. Install dependencies (Bun):
 
    ```bash
+   cd extension
    bun install
    ```
+   The extension lives in `extension/`. Run the commands below from that folder;
+   paths such as `src/`, `tests/` and `.output/` in this guide are relative to it.
+
 4. Install git hooks:
 
    ```bash
@@ -130,7 +134,7 @@ Add this entry to the local MCP configuration:
 Use the dedicated `.wxt/firefox-mcp-profile` only; never point MCP at a normal
 Firefox profile containing cookies, sessions, or saved credentials. For
 repeatable extension validation, run `bun run test:e2e:firefox` separately.
-See [docs/firefox-devtools-mcp.md](docs/firefox-devtools-mcp.md) for
+See [docs/firefox-devtools-mcp.md](engineering/docs/firefox-devtools-mcp.md) for
 `--connect-existing` and extension-debugging limitations.
 
 #### Safari
@@ -159,7 +163,7 @@ For Safari Technology Preview, replace the command with
 `/Applications/Safari Technology Preview.app/Contents/MacOS/safaridriver`.
 Build the Safari bundle with `bun run build:safari` when validating the
 extension, and use `bun run test:e2e:webkit` for the separate Playwright WebKit
-engine smoke test. See [docs/safari-devtools-mcp.md](docs/safari-devtools-mcp.md)
+engine smoke test. See [docs/safari-devtools-mcp.md](engineering/docs/safari-devtools-mcp.md)
 for the full setup and official Apple/WebKit references.
 
 ## Development Workflow
@@ -224,7 +228,7 @@ Use clear and descriptive commit messages:
 ### Code Style
 
 - Use Biome for code formatting and linting (`bun run check` / `bun run format`)
-- Use the package's Bun 1.5.0 pin. `bun run typecheck` runs Svelte diagnostics and then `bun check --no-script --project ./tsconfig.ts-only.json`. Keep svelte-check: Bun's TypeScript checker does not check Svelte templates. The `--no-script` flag distinguishes the native checker from our Biome `check` script. Native `bun fmt` is available but is not the project's formatter; running both formatters would introduce conflicting style output.
+- Use the package's Bun 1.5.0 pin. `bun run typecheck` runs Svelte diagnostics and then `bun check --no-script --project ./tsconfig.ts-only.json`. Keep svelte-check: Bun's TypeScript checker does not check Svelte templates. The `--no-script` flag distinguishes the native checker from our Biome `check` script. Native `bun fmt` is available but is not the project's formatter; running both formatters would introduce conflicting style output.- Follow the existing code structure
 - Follow the existing code structure
 - Use TypeScript for type safety
 - Keep functions small and focused
@@ -275,9 +279,9 @@ The entrypoint bootstraps currently assign the same native API object to both `w
 - `src/locales/` - translation sources; `en.json` defines the canonical key structure.
 - `tests/` - unit, integration, browser E2E, and visual checks.
 - `scripts/` - repository checks, generators, packaging, and browser tooling.
-- `docs/` - contributor and technical references; `docs-site/` is the separate user-facing documentation site. `audit/` contains audit material, not the contributor documentation index.
+- At the repository root: `engineering/docs/` holds contributor and technical references; `docs/` is the separate user-facing documentation site. `audit/` contains audit material, not the contributor documentation index.
 
-See [Architecture](docs/ARCHITECTURE.md) for the domain-by-domain code map rather than relying on this short directory index.
+See [Architecture](engineering/docs/ARCHITECTURE.md) for the domain-by-domain code map rather than relying on this short directory index.
 
 ### Svelte Best Practices
 
@@ -315,7 +319,7 @@ For feature requests:
 
 - Describe the feature clearly
 - Explain the use case
-- Consider how it fits the product model in [Product Context](docs/PRODUCT_CONTEXT.md)
+- Consider how it fits the product model in [Product Context](engineering/docs/PRODUCT_CONTEXT.md)
 - Label proposed behavior as **Proposed**; describe it without a delivery timeline unless one is requested.
 - Be open to discussion
 

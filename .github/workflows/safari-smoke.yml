@@ -24,7 +24,7 @@
 # boot) is implemented and fails closed, so the first dispatched run validates
 # the toolchain on a hosted runner for free. The assertion half (driving the
 # extension in Safari) still needs `scripts/safari-smoke.ts` - see the
-# placeholder step at the bottom and docs/TEST_COVERAGE_PLAN.md.
+# placeholder step at the bottom and engineering/docs/TEST_COVERAGE_PLAN.md.
 #
 # Run: gh workflow run safari-smoke.yml   (or GitHub UI -> Actions -> Safari smoke)
 # Schedule: weekly Monday 06:00 UTC.
@@ -43,6 +43,10 @@ concurrency:
 permissions:
   # Read-only: this workflow never writes to the repo or uploads artifacts.
   contents: read
+
+defaults:
+  run:
+    working-directory: extension
 
 jobs:
   safari-smoke:
@@ -63,7 +67,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -162,7 +166,7 @@ jobs:
       #   - the extension is enabled and its background event page boots
       #   - content scripts inject into a real page (host element + form padding)
       #   - the Alt+Shift+F autofill pipeline runs without errors
-      # docs/TEST_COVERAGE_PLAN.md tracks this as the remaining gap.
+      # engineering/docs/TEST_COVERAGE_PLAN.md tracks this as the remaining gap.
       - name: Extension enable + smoke suite (manual / not yet implemented)
         run: |
           echo "::notice::Toolchain verified (packaging, xcodebuild, app boot)."

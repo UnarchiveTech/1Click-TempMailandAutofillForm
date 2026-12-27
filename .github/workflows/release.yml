@@ -40,6 +40,10 @@ permissions:
   # actions:/contents: scope is too narrow - widen that job only.
   contents: read
 
+defaults:
+  run:
+    working-directory: extension
+
 jobs:
   # ─── Validate version before doing any work ────────────────────────────
   # Single source of truth: package.json's "version" field. Tags and manual
@@ -182,7 +186,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -237,7 +241,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.browser }}-extension
-          path: ${{ matrix.browser }}-extension-${{ needs.version.outputs.version }}.zip
+          path: extension/${{ matrix.browser }}-extension-${{ needs.version.outputs.version }}.zip
 
       # AMO review requires a source archive (rebuildable code), not just the
       # built extension. `wxt zip --browser firefox` emits both the extension
@@ -259,7 +263,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: firefox-sources
-          path: firefox-sources-${{ needs.version.outputs.version }}.zip
+          path: extension/firefox-sources-${{ needs.version.outputs.version }}.zip
 
   release:
     needs: [version, build]
@@ -299,6 +303,8 @@ jobs:
       # either create it (first time) or refresh its assets (re-run).
       - name: Check if release already exists
         id: release_exists
+        # No checkout in this job: the artifacts sit in the workspace root.
+        working-directory: .
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # This job has no checkout, so gh needs to be told the repository.
@@ -334,6 +340,7 @@ jobs:
       # Re-run path: release exists -> refresh the zips (--clobber overwrites).
       - name: Upload artifacts to existing release
         if: steps.release_exists.outputs.exists == 'true'
+        working-directory: .
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

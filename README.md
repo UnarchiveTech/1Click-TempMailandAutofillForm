@@ -2,7 +2,7 @@
 
 Generate temporary email addresses and auto-fill OTPs and login forms with one click.
 
-For the shared product model used by contributors and coding agents, see [Product Context](docs/PRODUCT_CONTEXT.md).
+For the shared product model used by contributors and coding agents, see [Product Context](engineering/docs/PRODUCT_CONTEXT.md).
 
 ## Features
 
@@ -110,7 +110,7 @@ AES-compatible archive app. Import either format through the backup dialog.
 | **Safari**  | 🔜 Coming soon | [App Store](https://apps.apple.com/app/1click-temp-mail)                                                                |
 | **Edge**    | 🔜 Coming soon | [Edge Add-ons](https://microsoftedge.microsoft.com/addons/)                                                             |
 
-Firefox, Safari, and Edge links above are **store pages that are not live yet** - they will light up as each listing is submitted and approved (see [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md) for the rollout plan). Until then, install from a GitHub Release zip via the developer/sideload steps below, or load it from a local build.
+Firefox, Safari, and Edge links above are **store pages that are not live yet** - they will light up as each listing is submitted and approved (see [docs/RELEASE_PLAN.md](engineering/docs/RELEASE_PLAN.md) for the rollout plan). Until then, install from a GitHub Release zip via the developer/sideload steps below, or load it from a local build.
 
 ## Installation (developer / sideload)
 
@@ -138,7 +138,7 @@ WXT builds a Safari-compatible MV3 web-extension bundle at `.output/safari-mv3/`
 **Option A - upload a zip to App Store Connect (any OS, no Xcode):**
 
 ```bash
-# One command: builds the Safari MV3 bundle and zips its CONTENTS so
+# Run from extension/. One command: builds the Safari MV3 bundle and zips its CONTENTS so
 # manifest.json lands at the archive root - the layout Apple's packager requires:
 bun run package:safari
 # -> safari-extension-<version>.zip   (verify: unzip -l safari-extension-<version>.zip)
@@ -153,6 +153,7 @@ GitHub Releases (from `release.yml`) attach this `safari-extension-<version>.zip
 **Option B - local Xcode wrapper (macOS, for development or Xcode Cloud):**
 
 ```bash
+cd extension
 bun run build:safari
 xcrun safari-web-extension-packager .output/safari-mv3 \
   --app-name "1Click Temp Mail" \
@@ -166,7 +167,7 @@ Notes:
 - `bun run zip:safari` produces a plain WXT archive; for store uploads use the zip layout above (contents at root, `manifest.json` top-level).
 - Enable a locally built wrapper in Safari → Settings → Extensions during development.
 
-Firefox, Safari, and Edge store pages above are placeholders until listings go live (see [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md)); Chrome uses the real Web Store URL. Firefox and Safari releases on GitHub are sideload/developer packages - end users install them from the stores.
+Firefox, Safari, and Edge store pages above are placeholders until listings go live (see [docs/RELEASE_PLAN.md](engineering/docs/RELEASE_PLAN.md)); Chrome uses the real Web Store URL. Firefox and Safari releases on GitHub are sideload/developer packages - end users install them from the stores.
 
 ## Browser DevTools MCP
 
@@ -176,12 +177,12 @@ browser you are testing:
 - **Chrome / Chromium**: use the local MCP configuration described in
   [AGENTS.md](AGENTS.md#debugging-the-live-extension-with-chrome-firefox-and-safari-devtools-mcp).
 - **Firefox**: Mozilla's official server and project workflow are documented in
-  [docs/firefox-devtools-mcp.md](docs/firefox-devtools-mcp.md).
+  [docs/firefox-devtools-mcp.md](engineering/docs/firefox-devtools-mcp.md).
 - **Safari**: Apple ships the official server inside Safari 27+ and Safari
   Technology Preview 247+; it is started with `safaridriver --mcp`, not
   installed as an npm package. See
-  [docs/safari-devtools-mcp.md](docs/safari-devtools-mcp.md) and the copyable
-  [Safari MCP config](docs/safari-devtools-mcp.json).
+  [docs/safari-devtools-mcp.md](engineering/docs/safari-devtools-mcp.md) and the copyable
+  [Safari MCP config](engineering/docs/safari-devtools-mcp.json).
 
 The Safari integration requires macOS and **Allow remote automation and
 external agents** in Safari's Developer settings.
@@ -200,7 +201,10 @@ external agents** in Safari's Developer settings.
 git clone https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm.git
 cd 1Click-TempMailandAutofillForm
 
-# Install dependencies
+# The extension lives in extension/; run the commands below from there
+cd extension
+
+# Install dependencies (also installs those in scripts/)
 bun install
 
 # Run development server (Chrome)

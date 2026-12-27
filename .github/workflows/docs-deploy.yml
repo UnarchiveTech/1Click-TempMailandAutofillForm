@@ -4,16 +4,16 @@ on:
   push:
     branches: [main]
     paths:
-      - "docs-site/**"
-      - "scripts/docs-*.ts"
-      - "scripts/site-path.ts"
-      - "scripts/package-docs.ts"
-      - "tests/e2e/docs-screenshots.e2e.ts"
-      - "src/**"
-      - "public/**"
+      - "docs/**"
+      - "scripts/docs/**"
+      - "scripts/lib/**"
+      - "extension/tests/e2e/docs-screenshots.e2e.ts"
+      - "extension/src/**"
+      - "extension/public/**"
+      - "extension/package.json"
       - "package.json"
-      - "bun.lock"
-      - "wxt.config.ts"
+      - "*/bun.lock"
+      - "extension/wxt.config.ts"
       - ".github/workflows/docs-deploy.yml"
   workflow_dispatch:
 
@@ -23,6 +23,10 @@ permissions:
 concurrency:
   group: docs-deploy-main
   cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: extension
 
 jobs:
   build:
@@ -46,7 +50,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -70,13 +74,13 @@ jobs:
         run: bun run docs:check-links
 
       - name: Place documentation under its deployment path
-        run: bun scripts/package-docs.ts
+        run: bun ../scripts/docs/package-docs.ts
 
       - name: Upload deployment tree
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: docs-deploy
-          path: .output/docs-deploy
+          path: extension/.output/docs-deploy
           include-hidden-files: true
           if-no-files-found: error
 
@@ -94,13 +98,13 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: docs-deploy
-          path: .output/docs-deploy
+          path: extension/.output/docs-deploy
 
       - name: Deploy documentation to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: .output/docs-deploy
+          folder: extension/.output/docs-deploy
           clean: true
           clean-exclude: |
             pr-preview/

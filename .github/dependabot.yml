@@ -16,7 +16,10 @@ updates:
     labels:
       - "ci"
   - package-ecosystem: "bun"
-    directory: "/"
+    directories:
+      - "/extension"
+      - "/docs"
+      - "/scripts"
     schedule:
       interval: "weekly"
       day: "sunday"

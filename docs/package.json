@@ -1,0 +1,16 @@
+{
+  "name": "1click-temp-mail-docs",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/starlight": "0.43.1",
+    "@astrojs/svelte": "9.1.6",
+    "astro": "7.4.12",
+    "svelte": "^5.63.0"
+  },
+  "overrides": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.0",
+    "esbuild": "0.28.1"
+  }
+}

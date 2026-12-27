@@ -23,4 +23,4 @@ sync_github:
       export MIRROR_TARGET_REPO="$GITHUB_REPO"
       export MIRROR_TARGET_USER=x-access-token
       export MIRROR_TARGET_TOKEN="$GITHUB_TOKEN"
-      node scripts/mirror-repository.mjs "${MIRROR_RETURN_MODE:-off}" "$ref" "$CI_COMMIT_SHA"
+      node scripts/generate/mirror-repository.mjs "${MIRROR_RETURN_MODE:-off}" "$ref" "$CI_COMMIT_SHA"

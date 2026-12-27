@@ -15,7 +15,7 @@ on:
     # package.json, or .github must still trigger full validation.
     paths-ignore:
       - "docs/**"
-      - "docs-site/**"
+      - "engineering/**"
       - "**/*.md"
   workflow_dispatch:
 
@@ -29,6 +29,10 @@ permissions:
   # Validation and the reusable demo use a read-only GitHub token.
   # Cloudflare deployment uses the web-demo environment's token.
   contents: read
+
+defaults:
+  run:
+    working-directory: extension
 
 jobs:
   validate:
@@ -57,7 +61,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -71,7 +75,7 @@ jobs:
         # runner, so even a restored stale cache is a miss, never a skipped gate.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: .cache/audit
+          path: extension/.cache/audit
           key: audit-${{ runner.os }}-${{ github.sha }}
 
       - name: Size the audit pool to the runner

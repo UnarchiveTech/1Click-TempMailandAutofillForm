@@ -13,6 +13,7 @@ pre-commit:
       # the `check` npm script, which `bun run audit` runs as its final step.
       # `stage_fixed` (not `git add`) keeps unstaged hunks out of the commit.
       glob: "*.{js,ts,jsx,tsx,svelte,json,jsonc,css}"
+      root: "extension/"
       run: bun x --no-install biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
     - group:
@@ -22,12 +23,12 @@ pre-commit:
             # THE commit-time gate. Runs exactly what CI runs (`bun run audit`):
             # every gate listed in AUDIT_GATES in scripts/audit.ts, so
             # commit-time enforcement cannot drift from the CI gate.
-            run: bun run audit
+            run: cd extension && bun run audit
           - name: typecheck
-            run: bun run typecheck
+            run: cd extension && bun run typecheck
           - name: test
             # `--isolate` is REQUIRED, not decorative: Bun does not honour the
             # `[test] isolate` bunfig key, so without the flag every file shares
             # one global object and module registry and a dozen order-dependent
             # tests in the expiry/email-storage suites fail.
-            run: bun test --isolate tests
+            run: cd extension && bun test --isolate tests

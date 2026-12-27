@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "lib": ["ES2020", "ES2021.Intl", "DOM", "DOM.Iterable"],
+    "moduleResolution": "bundler",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@/ui/*": ["./src/ui/*"],
+      "@/primitives": ["./src/ui/components/primitives/index.ts"],
+      "@/primitives/*": ["./src/ui/components/primitives/*"],
+      "@/composites/*": ["./src/ui/components/composites/*"],
+      "@/blocks/*": ["./src/ui/blocks/*"],
+      "@/views/*": ["./src/ui/views/*"]
+    },
+    "resolveJsonModule": true,
+    "allowJs": true,
+    "checkJs": false,
+    "isolatedModules": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": true,
+    // Unused imports and locals fail `bun run typecheck`, in .svelte files too
+    // (through svelte-check). Unused parameters are enforced for plain .ts only,
+    // by tsconfig.ts-only.json.
+    "noUnusedLocals": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "strictPropertyInitialization": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["bun-types"]
+  },
+  "include": ["src/**/*", "../demo/**/*", "tests/**/*", "*.config.ts", "../scripts/**/*"],
+  "exclude": ["node_modules", ".output"]
+}

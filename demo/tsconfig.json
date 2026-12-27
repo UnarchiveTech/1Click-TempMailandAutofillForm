@@ -1,0 +1,5 @@
+{
+  // The demo is built from the extension's source: inherit its `@/` aliases.
+  "extends": "../extension/tsconfig.json",
+  "include": ["**/*.ts"]
+}

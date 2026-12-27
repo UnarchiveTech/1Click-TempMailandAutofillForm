@@ -19,6 +19,10 @@ concurrency:
   group: docs-preview-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    working-directory: extension
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -61,8 +65,8 @@ jobs:
             fi
           }
 
-          if changed docs-site/ ':(glob)scripts/docs-*.ts' scripts/site-path.ts \
-              package.json bun.lock .github/workflows/docs-preview.yml \
+          if changed ../docs/ ../scripts/docs/ ../scripts/lib/ \
+              package.json bun.lock ../.github/workflows/docs-preview.yml \
               tests/e2e/docs-screenshots.e2e.ts; then
             echo "preview=true" >> "$GITHUB_OUTPUT"
           fi
@@ -82,7 +86,7 @@ jobs:
         with:
           path: |
             ~/.bun/install/cache
-            node_modules
+            */node_modules
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
@@ -116,7 +120,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: 1click-docs-preview
-          path: docs-site/dist
+          path: docs/dist
           include-hidden-files: true
           if-no-files-found: error
 
@@ -141,14 +145,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: 1click-docs-preview
-          path: docs-site/dist
+          path: docs/dist
 
       # Requires GitHub Pages to be enabled for the repository. The action
       # publishes a temporary /pr-preview/pr-${{ github.event.number }}/ URL.
       - name: Publish PR preview
         uses: rossjrw/pr-preview-action@v1
         with:
-          source-dir: docs-site/dist/
+          source-dir: docs/dist/
           preview-branch: gh-pages
           umbrella-dir: pr-preview
           action: auto

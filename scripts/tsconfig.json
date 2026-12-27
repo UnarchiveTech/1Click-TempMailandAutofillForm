@@ -1,0 +1,5 @@
+{
+  // Scripts run against the extension: inherit its `@/` aliases and types.
+  "extends": "../extension/tsconfig.json",
+  "include": ["**/*.ts"]
+}
