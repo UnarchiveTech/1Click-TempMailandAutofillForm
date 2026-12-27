@@ -10,8 +10,8 @@
  *   WebDriver path: geckodriver + driver.installAddon().
  *
  * What this covers in a native Firefox session:
- *   1. Add-on installs and its content script injects into a real web page -
- *      the XPI packaging, MV3 manifest, background script, and content-script
+ *   1. The unmodified build installs and its content script injects into a real web page -
+ *      the MV3 manifest, background script, optional website access and content-script
  *      injection work in Firefox (asserted via the real in-field control's
  *      data-oc-pad-end padding reservation; host identifiers are randomized).
  *   2. The "autofill-form" command (the built manifest's shortcut) runs the full background ->
@@ -24,12 +24,10 @@
  *       navigating to moz-extension:// URLs ("Navigation ... is not allowed
  *       in this context") through the ordinary content WebDriver session;
  *       this dedicated runner enables UI automation in its temporary profile.
- *       This runner seeds actual storage using a test-only background bootstrap
- *       in the temporary XPI, then loads unchanged production background.js.
- *       The XPI grants localhost injection only for the local fixture; the
- *       release manifest and build are never modified. Deep shared workflows
- *       run in the engine-preview matrix, with native UI/permission coverage
- *       still a separate remaining milestone.
+ *       The build is installed as it is. Website access is requested by a real
+ *       click with Firefox's prompt switched off, so the prompt itself is not
+ *       covered, and storage is seeded from an extension page after install.
+ *       Deep shared workflows run in the engine-preview matrix.
  *
  * Prerequisites:
  *   - network for Selenium Manager (auto-downloads geckodriver AND Firefox
@@ -48,7 +46,7 @@
  */
 
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { firefox as playwrightFirefox } from '@playwright/test';
@@ -67,7 +65,6 @@ const EVIDENCE_DIR = path.resolve(
   ROOT_DIR,
   process.env.FIREFOX_E2E_OUTPUT_DIR || '.wxt/e2e-firefox'
 );
-const XPI_PATH = path.join(tmpdir(), '1click-temp-mail-e2e.xpi');
 const DEMO_PORT = Number(process.env.FIREFOX_E2E_PORT || '5174');
 if (!Number.isInteger(DEMO_PORT) || DEMO_PORT < 1 || DEMO_PORT > 65535) {
   throw new Error('FIREFOX_E2E_PORT must be an integer between 1 and 65535');
@@ -141,53 +138,64 @@ async function ensureFirefoxBuild(): Promise<void> {
   }
 }
 
-/** Pack the built add-on directory into an XPI (zip with manifest at root). */
-async function buildXpi(): Promise<void> {
-  const files: Record<string, Uint8Array> = {};
-  const glob = new Bun.Glob('**/*');
-  for await (const abs of glob.scan({ cwd: FIREFOX_BUILD_DIR, absolute: true })) {
-    // Glob returns only files; guard against directories just in case
-    const rel = path.relative(FIREFOX_BUILD_DIR, abs).split(path.sep).join('/');
-    files[rel] = await Bun.file(abs).bytes();
+/** Opens an extension page through Firefox's privileged UI, using this profile's address for it. */
+async function openExtensionPage(driver: WebDriver, page: string): Promise<void> {
+  const firefox = driver as FirefoxDriver;
+  await firefox.setContext('chrome');
+  try {
+    await driver.executeScript(`
+        const ids = JSON.parse(Services.prefs.getStringPref('extensions.webextensions.uuids'));
+        const uuid = ids['1click-temp-mail@unarchive.tech'];
+        if (!uuid) throw new Error('Installed Firefox extension UUID missing');
+        gBrowser.selectedBrowser.loadURI(Services.io.newURI('moz-extension://' + uuid + ${JSON.stringify(`/${page}`)}), {
+          triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+        });
+      `);
+  } finally {
+    await firefox.setContext('content');
   }
-  // Change only the temporary test XPI. The release manifest stays untouched.
-  const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  manifest.host_permissions = [
-    ...new Set([...(manifest.host_permissions ?? []), 'http://localhost/*']),
-  ];
-  assert(
-    manifest.background?.scripts?.includes('background.js'),
-    'Expected Firefox event-page background build'
+}
+
+/**
+ * Sets up the installed, unmodified build the way a user would reach it: website access is
+ * granted by a real click (Firefox's prompt is switched off in this profile), then the demo
+ * data is written to the extension's storage.
+ */
+async function prepareExtension(driver: WebDriver): Promise<void> {
+  await openExtensionPage(driver, 'popup.html');
+  await waitFor(
+    () =>
+      driver.executeScript(
+        "return location.protocol === 'moz-extension:' && !!document.querySelector('#app')"
+      ),
+    'popup for test setup'
   );
-  // Firefox WebDriver cannot seed via a popup fixture. Seed actual browser
-  // storage before loading the unchanged production background event page.
-  manifest.background.scripts = ['e2e-bootstrap.js'];
-  const seed = {
+  await driver.executeScript(
+    `const button = document.createElement('button');
+     button.id = 'e2e-grant-access';
+     button.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647;width:80px;height:30px';
+     button.onclick = () => browser.permissions.request({ origins: ['<all_urls>'] });
+     document.body.append(button);`
+  );
+  // A real click: permissions.request is refused without one. The types omit findElement.
+  const page = driver as unknown as {
+    findElement(locator: { css: string }): Promise<{ click(): Promise<void> }>;
+  };
+  await (await page.findElement({ css: '#e2e-grant-access' })).click();
+  await waitFor(
+    () => driver.executeScript("return browser.permissions.contains({ origins: ['<all_urls>'] })"),
+    'website access granted'
+  );
+  await driver.executeScript('return browser.storage.local.set(arguments[0])', {
     ...demoSeedStorage(),
     smartAutofillSettings: {
       dryRunPreview: false,
       humanLikeFilling: false,
       humanLikeTiming: false,
     },
-  };
-  files['e2e-bootstrap.js'] = new TextEncoder().encode(
-    `browser.commands.onCommand.addListener(async (command) => {
-      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-      if (!tab?.url?.startsWith('http://localhost:${DEMO_PORT}/demo/')) return;
-      await browser.scripting.executeScript({
-        target: { tabId: tab.id },
-        func: (name) => document.documentElement.setAttribute('data-e2e-native-command', name),
-        args: [command],
-      });
-    });
-    browser.storage.local.set(${JSON.stringify(seed)}).then(() => {
-      const script = document.createElement('script');
-      script.src = browser.runtime.getURL('background.js');
-      document.documentElement.appendChild(script);
-    }).catch((error) => console.error('E2E storage bootstrap failed', error));`
-  );
-  files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
-  await Bun.write(XPI_PATH, new Bun.Archive(files, { format: 'zip', compress: 'store' }));
+  });
+  // Leave the page, so the first check cannot read this copy while it is being replaced.
+  await driver.get('about:blank');
 }
 
 /** Skip interrupted or in-place updates that left a Firefox executable without its resources. */
@@ -271,21 +279,8 @@ async function testNativeShell(
   shell: 'popup' | 'app' | 'sidepanel',
   search = ''
 ): Promise<void> {
-  const firefox = driver as FirefoxDriver;
   console.log(`  • native ${shell} document mounts and reads seeded storage…`);
-  await firefox.setContext('chrome');
-  try {
-    await driver.executeScript(`
-        const ids = JSON.parse(Services.prefs.getStringPref('extensions.webextensions.uuids'));
-        const uuid = ids['1click-temp-mail@unarchive.tech'];
-        if (!uuid) throw new Error('Installed Firefox extension UUID missing');
-        gBrowser.selectedBrowser.loadURI(Services.io.newURI('moz-extension://' + uuid + ${JSON.stringify(`/${shell}.html${search}`)}), {
-          triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-        });
-      `);
-  } finally {
-    await firefox.setContext('content');
-  }
+  await openExtensionPage(driver, `${shell}.html${search}`);
   await waitFor(
     () =>
       driver.executeScript(
@@ -399,14 +394,6 @@ async function testAutofillCommandPipeline(driver: WebDriver): Promise<void> {
     await firefox.setContext('content');
   }
 
-  await waitFor(
-    () =>
-      driver.executeScript(
-        "return document.documentElement.getAttribute('data-e2e-native-command') === 'autofill-form'"
-      ),
-    'Firefox dispatched the native autofill-form command'
-  );
-
   // Assert actual form output. An unchanged page after a failed command cannot pass.
   await waitFor(
     () =>
@@ -421,14 +408,82 @@ async function testAutofillCommandPipeline(driver: WebDriver): Promise<void> {
   assert(filled, 'Autofill command did not fill names and matching password fields');
 }
 
+const FIND_CONTENT_HOST =
+  "return Array.from(document.body.children).find(element => element.style.position === 'fixed' && element.style.width === '0px' && element.style.height === '0px')";
+
+/**
+ * Says what was on screen when the Autofill All click did not fill the form: whether the click
+ * arrived, what is at that point now, where the controls are and which fields are still empty.
+ * Field values are reported as present or missing only. It never throws, so it cannot hide the
+ * failure it describes.
+ */
+async function reportAutofillControlFailure(
+  driver: WebDriver,
+  point: { x: number; y: number }
+): Promise<void> {
+  try {
+    console.error(
+      'Autofill All page state:',
+      await driver.executeScript(
+        `const [x, y] = arguments;
+         const at = document.elementFromPoint(x, y);
+         return JSON.stringify({
+           clickedAt: [x, y],
+           clicksSeen: window.__e2eClicks,
+           nowAtPoint: at ? at.tagName + (at.id ? '#' + at.id : '') + ' ' + (at.getAttribute('style') || '').slice(0, 80) : null,
+           viewport: [innerWidth, innerHeight, scrollX, scrollY],
+           filled: Object.fromEntries(['email', 'fn', 'ln', 'pw', 'pw2'].map(id => [id, !!document.getElementById(id)?.value])),
+         });`,
+        point.x,
+        point.y
+      )
+    );
+    const host = (await driver.executeScript(FIND_CONTENT_HOST)) as WebElement | null;
+    if (!host) {
+      console.error('Autofill All controls: the extension host is no longer on the page');
+      return;
+    }
+    // Shadow roots have findElements at run time; selenium-webdriver's types omit it.
+    const root = (await host.getShadowRoot()) as unknown as {
+      findElements(locator: { css: string }): Promise<WebElement[]>;
+    };
+    for (const element of await root.findElements({
+      css: 'button, [role="tooltip"], [class*="tooltip"], [class*="chip"], [class*="popup"]',
+    })) {
+      console.error(
+        'Autofill All control:',
+        await driver.executeScript(
+          `const element = arguments[0];
+           const { x, y, width, height } = element.getBoundingClientRect();
+           return JSON.stringify({
+             name: element.title || element.className,
+             text: (element.textContent || '').trim().slice(0, 80),
+             rect: [Math.round(x), Math.round(y), Math.round(width), Math.round(height)],
+             disabled: !!element.disabled,
+           });`,
+          element
+        )
+      );
+    }
+  } catch (error) {
+    console.error('Autofill All diagnostics failed:', error);
+  }
+}
+
 async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
   console.log('  • native closed-root Autofill All control fills the real signup page…');
   await testAddonLoadsAndInjects(driver);
+  // Recorded before the button is measured, so nothing is added between measuring and clicking.
+  await driver.executeScript(
+    `window.__e2eClicks = [];
+     window.addEventListener('click', event => window.__e2eClicks.push({ target: event.target.tagName, trusted: event.isTrusted, x: event.clientX, y: event.clientY }), true);`
+  );
   let rect: Awaited<ReturnType<WebElement['getRect']>> | undefined;
+  // The button exists at the page's top-left corner before it is moved beside the form, so a
+  // position counts only once it is away from that corner and the same on two readings.
+  let previous = '';
   await waitFor(async () => {
-    const host = (await driver.executeScript(
-      "return Array.from(document.body.children).find(element => element.style.position === 'fixed' && element.style.width === '0px' && element.style.height === '0px')"
-    )) as WebElement | null;
+    const host = (await driver.executeScript(FIND_CONTENT_HOST)) as WebElement | null;
     if (!host) return false;
     // The startup scan can replace the control between two WebDriver calls.
     const root = await host.getShadowRoot();
@@ -438,28 +493,36 @@ async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
        return { x, y, width, height };`,
       button
     )) as Awaited<ReturnType<WebElement['getRect']>>;
-    return rect.width > 0 && rect.height > 0;
+    const position = `${rect.x},${rect.y},${rect.width},${rect.height}`;
+    const settled = position === previous;
+    previous = position;
+    return settled && rect.width > 0 && rect.height > 0 && (rect.x > 0 || rect.y > 0);
   }, 'native Autofill All control');
   assert(rect, 'Native Autofill All control was not found');
   // Firefox's element-click precheck retargets closed-root hit tests to the
   // host and calls it an obstruction. Use real viewport pointer input instead;
   // the filled-field assertions still fail if anything actually covers it.
+  const point = {
+    x: Math.round(rect.x + rect.width / 2),
+    y: Math.round(rect.y + rect.height / 2),
+  };
   await driver
     .actions()
-    .move({
-      origin: 'viewport',
-      x: Math.round(rect.x + rect.width / 2),
-      y: Math.round(rect.y + rect.height / 2),
-    })
+    .move({ origin: 'viewport', ...point })
     .click()
     .perform();
-  await waitFor(
-    () =>
-      driver.executeScript(
-        "return document.querySelector('#email')?.value === 'demo.user@example.com' && !!document.querySelector('#fn')?.value && !!document.querySelector('#ln')?.value && !!document.querySelector('#pw')?.value && document.querySelector('#pw')?.value === document.querySelector('#pw2')?.value"
-      ),
-    'native Autofill All filled the seeded email, names and matching passwords'
-  );
+  try {
+    await waitFor(
+      () =>
+        driver.executeScript(
+          "return document.querySelector('#email')?.value === 'demo.user@example.com' && !!document.querySelector('#fn')?.value && !!document.querySelector('#ln')?.value && !!document.querySelector('#pw')?.value && document.querySelector('#pw')?.value === document.querySelector('#pw2')?.value"
+        ),
+      'native Autofill All filled the seeded email, names and matching passwords'
+    );
+  } catch (error) {
+    await reportAutofillControlFailure(driver, point);
+    throw error;
+  }
 }
 
 // ── main ────────────────────────────────────────────────────────────────────
@@ -467,7 +530,6 @@ async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
 async function main(): Promise<void> {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   await ensureFirefoxBuild();
-  await buildXpi();
 
   const demoServer = await ensureDemoServer();
   let driver: Awaited<ReturnType<Builder['build']>> | null = null;
@@ -494,12 +556,21 @@ async function main(): Promise<void> {
       profileRoot
     );
     const builder = new Builder().forBrowser('firefox').setFirefoxService(service);
-    if (binary) builder.setFirefoxOptions(new Options().setBinary(binary));
+    const options = new Options();
+    // A test cannot answer the permission prompt; prepareExtension still clicks to request.
+    // selenium-webdriver's types omit setPreference.
+    (options as unknown as { setPreference(name: string, value: boolean): void }).setPreference(
+      'extensions.webextOptionalPermissionPrompts',
+      false
+    );
+    if (binary) options.setBinary(binary);
+    builder.setFirefoxOptions(options);
     driver = await builder.build();
     browserVersion = String((await driver.getCapabilities()).get('browserVersion'));
     console.log(`Native Firefox version: ${browserVersion}`);
-    await (driver as unknown as FirefoxDriver).installAddon(XPI_PATH, true);
-    console.log('Add-on installed (temporary)');
+    await (driver as unknown as FirefoxDriver).installAddon(FIREFOX_BUILD_DIR, true);
+    console.log('Add-on installed (temporary, unmodified build)');
+    await prepareExtension(driver);
 
     const activeDriver = driver;
     const check = async (name: string, run: () => Promise<void>) => {

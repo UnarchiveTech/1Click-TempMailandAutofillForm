@@ -236,3 +236,5 @@ Supersedes the workspace and `scripts/build/` entries above.
 - Page 2 is headed "Pick your default provider" with the first provider preselected. The comparison table tints the selected column and shows "-" for unsupported features.
 - Both pages share one footer, so the filled button does not move; the second action is a text button under it.
 - Strings changed in all eight locales; non-English wording needs review.
+
+Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
