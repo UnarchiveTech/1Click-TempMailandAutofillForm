@@ -154,7 +154,7 @@ test('shortcut help starts on its static container and settings has no duplicate
 });
 
 for (const language of ['en', 'de', 'ar']) {
-  test(`onboarding two-button rows preserve icon-label gaps: ${language}`, async ({
+  test(`onboarding keeps its main button in place across both pages: ${language}`, async ({
     extensionPage: page,
   }, info) => {
     await page.setViewportSize({ width: 360, height: 600 });
@@ -172,40 +172,16 @@ for (const language of ['en', 'de', 'ar']) {
       language
     );
     await page.reload();
-    const group = page.locator('[role="dialog"] .button-group').last();
-    await expect(group.locator('button')).toHaveCount(2);
-    async function verifySpacing() {
-      await expect
-        .poll(() =>
-          group.evaluate((node) => {
-            const buttons = [...node.querySelectorAll<HTMLButtonElement>('button')];
-            const pair = buttons.map((button) => button.getBoundingClientRect());
-            const padding = buttons.map((button) =>
-              parseFloat(getComputedStyle(button).paddingInlineStart)
-            );
-            const facing = Math.max(pair[1].left - pair[0].right, pair[0].left - pair[1].right);
-            return (
-              facing <= Math.max(4, 0.75 * Math.min(...padding)) + 0.6 &&
-              buttons.every((button) => {
-                const icon = button.querySelector('svg');
-                const label = button.querySelector('.btn-label');
-                if (!icon || !label) return true;
-                const a = icon.getBoundingClientRect(),
-                  b = label.getBoundingClientRect();
-                const gap = Math.max(a.left - b.right, b.left - a.right);
-                return Math.abs(gap - parseFloat(getComputedStyle(button).gap)) < 0.6;
-              })
-            );
-          })
-        )
-        .toBe(true);
-    }
-    await verifySpacing();
+    const primary = page.locator('[role="dialog"] button.bg-md-primary');
+    await expect(primary).toHaveCount(1);
+    // Waits out the intro animation before measuring.
+    await primary.click({ trial: true });
+    const onWelcome = await primary.boundingBox();
     await page.screenshot({
       path: info.outputPath(`onboarding-welcome-${language}-360x600.png`),
       animations: 'disabled',
     });
-    await group.locator('button').last().click();
+    await primary.click();
     await expect(page.locator('.provider-comparison')).toBeVisible();
     const scroller = page.locator('.provider-comparison').locator('..');
     const label = page.locator('.provider-comparison tbody th').first();
@@ -220,7 +196,9 @@ for (const language of ['en', 'de', 'ar']) {
     expect(Math.abs(await scroller.evaluate((node) => node.scrollLeft))).toBeGreaterThan(0);
     const after = await label.boundingBox();
     expect(Math.abs((after?.x ?? 0) - (before?.x ?? 0))).toBeLessThanOrEqual(1);
-    await verifySpacing();
+    const onProviders = await primary.boundingBox();
+    for (const edge of ['x', 'y', 'width', 'height'] as const)
+      expect(Math.abs((onProviders?.[edge] ?? 0) - (onWelcome?.[edge] ?? -99))).toBeLessThan(1);
     await page.screenshot({
       path: info.outputPath(`onboarding-providers-${language}-360x600.png`),
       animations: 'disabled',

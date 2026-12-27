@@ -1,17 +1,18 @@
 <script lang="ts">
-import { onMount, tick } from 'svelte';
+import { onMount, type Snippet, tick } from 'svelte';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import { handleCreateAddress } from '@/features/onboarding/onboarding-actions.js';
 import { setPendingProductTour } from '@/features/product-tour/tour-storage.js';
 import LanguageSwitcher from '@/ui/blocks/widgets/LanguageSwitcher.svelte';
-import ButtonGroup from '@/ui/components/composites/ButtonGroup.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
+import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
+import Mascot from '@/ui/components/icons/Mascot.svelte';
 import Btn from '@/ui/components/primitives/Btn.svelte';
 import Radio from '@/ui/components/primitives/Radio.svelte';
 import { getAllProviderConfigs, type ProviderConfig } from '@/utils/email/email-service.js';
 import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
-import { locale, setLanguage } from '@/utils/i18n/i18n';
+import { setLanguage } from '@/utils/i18n/i18n';
 import { mapToSupportedLocale } from '@/utils/i18n/i18n-utils.js';
 import { logError } from '@/utils/logger.js';
 import { getProviderInstancesWithCustom } from '@/utils/provider/instance-manager.js';
@@ -21,14 +22,6 @@ import { beginDialogLifecycle } from '@/utils/ui/dialog-lifecycle.js';
 import { PORTAL_Z_CLASS, portalDialogAction } from '@/utils/ui/portal-layers.js';
 import { useReducedMotion } from '@/utils/ui/reduced-motion.svelte.js';
 import { controlSurface } from '@/utils/ui/row-surface.js';
-
-/** Brand mark for the welcome intro, copied verbatim from `public/welcome-icon.webp`. */
-const welcomeIcon = (() => {
-  const runtime = browser.runtime as { getURL?: (path: string) => string };
-  return typeof runtime.getURL === 'function'
-    ? runtime.getURL('/welcome-icon.webp')
-    : '/welcome-icon.webp';
-})();
 
 let {
   onCreateAddress,
@@ -47,7 +40,7 @@ let {
   introBoundsEl?: HTMLElement | null;
 } = $props();
 
-let selectedProvider = $state<string>('');
+let chosenProvider = $state('');
 let step = $state<1 | 2>(1);
 let creating = $state(false);
 let createError = $state('');
@@ -166,7 +159,7 @@ onMount(() => {
       logError('Onboarding welcome animation failed', error);
       finishIntro();
     }
-  }, 1500);
+  }, 2500);
 
   return () => {
     resize.disconnect();
@@ -226,11 +219,8 @@ let providers = $derived.by((): ProviderConfig[] => {
   }
 });
 
-const providerNames = $derived(
-  new Intl.ListFormat($locale || 'en', { style: 'long', type: 'conjunction' }).format(
-    providers.map((provider) => provider.displayName)
-  )
-);
+/** The first provider is preselected, so one tap finishes setup. */
+const selectedProvider = $derived(chosenProvider || providers[0]?.id || '');
 
 // Ping each provider (best instance) when step 2 is shown.
 // Never read+write providerPings in the same reactive effect (causes effect_update_depth_exceeded).
@@ -343,37 +333,81 @@ async function createFirstAddress(provider: string) {
 
 {#snippet supportIndicator(supported: boolean)}
   <span
-    class="inline-flex items-center justify-center {supported
-      ? 'text-md-success'
-      : 'text-md-error'}"
+    class="inline-flex items-center justify-center {supported ? '' : 'text-md-on-surface-variant'}"
     role="img"
     aria-label={supported ? $t('common.yes') : $t('common.no')}
   >
-    <Icon name={supported ? 'check' : 'close'} class="w-5 h-5" />
+    {#if supported}
+      <Icon name="check" class="w-5 h-5" />
+    {:else}
+      <span aria-hidden="true">-</span>
+    {/if}
   </span>
 {/snippet}
 
-{#snippet pageInformation()}
-  <div class="flex flex-col gap-2">
-    <div
-      class="flex items-center justify-center gap-2"
-      role="img"
-      aria-label={$t('onboarding.pageIndicator', { values: { n: step, total: 2 } })}
-    >
-      {#each [1, 2] as page (page)}
-        <span
-          class="w-1.5 h-1.5 rounded-full {step === page
-            ? 'bg-md-primary'
-            : 'bg-md-outline-variant'}"
-          aria-hidden="true"
-        ></span>
-      {/each}
-    </div>
-    <div class="flex items-start gap-2 text-start text-md-on-surface-variant">
-      <Icon name="shield" class="w-4 h-4 shrink-0 mt-0.5" />
-      <p class="text-xs min-w-0">{$t('onboarding.developerNote')}</p>
-    </div>
+<!-- Both steps end in this footer, so the filled button never moves between them. -->
+{#snippet footer(primary: Snippet, secondary: Snippet, extraClass: string)}
+  <div class="scroll-edge shrink-0 flex flex-col gap-2 w-full max-w-md mx-auto {extraClass}">
+    {@render primary()}
+    {@render secondary()}
   </div>
+{/snippet}
+
+{#snippet feature(icon: KnownIconName, title: string, description: string)}
+  <li class="flex items-start gap-3">
+    <span class="text-md-primary shrink-0" aria-hidden="true">
+      <Icon name={icon} class="w-5 h-5" />
+    </span>
+    <div class="text-start min-w-0 flex flex-col gap-1">
+      <h3 class="text-sm font-semibold {LABEL_CLASS}">{title}</h3>
+      <p class="text-sm text-md-on-surface-variant">{description}</p>
+    </div>
+  </li>
+{/snippet}
+
+{#snippet getStartedButton()}
+  <Btn
+    variant="primary"
+    size="lg"
+    class="w-full h-10"
+    label={$t('onboarding.continue')}
+    onclick={() => (step = 2)}
+  />
+{/snippet}
+
+{#snippet importBackupButton()}
+  <Btn
+    variant="ghost"
+    class="w-full h-10 text-md-primary"
+    icon="upload"
+    label={$t('onboarding.importBackup')}
+    title={$t('onboarding.importBackupHint')}
+    onclick={() => {
+      stopPreparation();
+      onImportBackup();
+    }}
+  />
+{/snippet}
+
+{#snippet createButton()}
+  <Btn
+    variant="primary"
+    size="lg"
+    class="w-full h-10"
+    label={creating ? $t('common.loading') : $t('onboarding.createFirstAddress')}
+    disabled={creating || !selectedProvider}
+    onclick={() => void createFirstAddress(selectedProvider)}
+  />
+{/snippet}
+
+{#snippet backButton()}
+  <Btn
+    variant="ghost"
+    class="w-full h-10 text-md-primary"
+    label={$t('onboarding.back')}
+    disabled={creating}
+    onclick={() => (step = 1)}
+  />
 {/snippet}
 
 {#if step === 1}
@@ -385,22 +419,44 @@ async function createFirstAddress(provider: string) {
       aria-modal="true"
       aria-labelledby="onboarding-intro-title"
       tabindex="-1"
+      onclick={finishIntro}
+      onkeydown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        finishIntro();
+      }}
       class="welcome-intro fixed flex items-center justify-center page-inset {PORTAL_Z_CLASS.dialog} focus:outline-none"
       style={introStyle}
       style:background-color={introRevealing ? 'transparent' : 'var(--md-surface)'}
     >
       <div bind:this={introBrandEl} class="flex flex-col items-center gap-3">
-        <img src={welcomeIcon} alt="" class="w-16 h-16 object-contain rounded-xl" />
+        <div class="relative">
+          <Mascot class="h-40 w-40" />
+          <p
+            class="welcome-bubble absolute whitespace-nowrap rounded-full bg-md-primary-container px-3 py-1.5 text-sm text-md-on-primary-container {LABEL_CLASS}"
+          >
+            {$t('onboarding.hello')}
+          </p>
+        </div>
         <h2
           id="onboarding-intro-title"
-          class="text-title-lg text-center whitespace-nowrap {LABEL_CLASS}"
+          class="welcome-start text-title-lg text-center {LABEL_CLASS}"
         >
-          {$t('onboarding.welcome')}
+          {$t('onboarding.getStarted')}
         </h2>
       </div>
+      <p
+        class="welcome-signature absolute inset-x-0 bottom-6 px-4 text-center text-xs text-md-on-surface-variant {introRevealing
+          ? 'opacity-0'
+          : ''}"
+      >
+        <span class="block">{$t('onboarding.welcomeProduct')}</span>
+        <span class="block">{$t('onboarding.byline')}</span>
+      </p>
     </div>
   {/if}
-  <!-- Welcome Step: the icon and visible welcome title belong only to the intro. -->
+  <!-- Welcome Step: the mascot belongs only to the intro. -->
   <div
     bind:this={rootEl}
     role="dialog"
@@ -414,15 +470,11 @@ async function createFirstAddress(provider: string) {
       ? 'welcome-pending'
       : 'welcome-revealed'}"
   >
-    <h2 id="onboarding-title" class="sr-only">{$t('onboarding.welcome')}</h2>
     <div
-      class="welcome-details scroll-edge flex items-center justify-center gap-2 shrink-0"
+      class="welcome-details scroll-edge flex items-center gap-2 shrink-0"
       role="group"
-      aria-labelledby="onboarding-language-label"
+      aria-label={$t('onboarding.chooseLanguage')}
     >
-      <span id="onboarding-language-label" class="text-sm text-start {LABEL_CLASS}"
-        >{$t('onboarding.chooseLanguage')}</span
-      >
       <div class="shrink-0"><LanguageSwitcher /></div>
       <button
         type="button"
@@ -442,83 +494,31 @@ async function createFirstAddress(provider: string) {
       bind:this={welcomeBodyEl}
       class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto"
     >
-      <div class="w-full flex flex-col gap-4">
-        <ul class="welcome-details w-full flex flex-col gap-2 list-none">
-          <li class="flex items-start gap-3 bg-md-surface-container-low rounded-xl p-3">
-            <div
-              class="w-8 h-8 rounded-lg bg-md-primary-container text-md-on-primary-container flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <Icon name="mail" class="w-5 h-5" />
-            </div>
-            <div class="text-start min-w-0 flex flex-col gap-1">
-              <h3 class="text-sm font-semibold {LABEL_CLASS}">{$t('onboarding.feature1Title')}</h3>
-              <p class="text-sm text-md-on-surface-variant">
-                {$t('onboarding.feature1Description')}
-              </p>
-              {#if providers.length > 0}
-                <p class="text-xs text-md-on-surface-variant">
-                  {$t('onboarding.serviceProviders', { values: { providers: providerNames } })}
-                </p>
-              {/if}
-            </div>
-          </li>
-
-          <li class="flex items-start gap-3 bg-md-surface-container-low rounded-xl p-3">
-            <div
-              class="w-8 h-8 rounded-lg bg-md-primary-container text-md-on-primary-container flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <Icon name="person" class="w-5 h-5" />
-            </div>
-            <div class="text-start min-w-0 flex flex-col gap-1">
-              <h3 class="text-sm font-semibold {LABEL_CLASS}">{$t('onboarding.feature2Title')}</h3>
-              <p class="text-sm text-md-on-surface-variant">
-                {$t('onboarding.feature2Description')}
-              </p>
-            </div>
-          </li>
-
-          <li class="flex items-start gap-3 bg-md-surface-container-low rounded-xl p-3">
-            <div
-              class="w-8 h-8 rounded-lg bg-md-primary-container text-md-on-primary-container flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <Icon name="key" class="w-5 h-5" />
-            </div>
-            <div class="text-start min-w-0 flex flex-col gap-1">
-              <h3 class="text-sm font-semibold {LABEL_CLASS}">{$t('onboarding.feature3Title')}</h3>
-              <p class="text-sm text-md-on-surface-variant">
-                {$t('onboarding.feature3Description')}
-              </p>
-              <p class="text-xs text-md-on-surface-variant">{$t('onboarding.aiDetectionNote')}</p>
-            </div>
-          </li>
+      <div class="welcome-details w-full flex flex-col gap-6 pt-2">
+        <h2 id="onboarding-title" class="text-title-lg text-start {LABEL_CLASS}">
+          {$t('onboarding.headline')}
+        </h2>
+        <ul class="w-full flex flex-col gap-5 list-none">
+          {@render feature(
+            'mail',
+            $t('onboarding.feature1Title'),
+            $t('onboarding.feature1Description')
+          )}
+          {@render feature(
+            'person',
+            $t('onboarding.feature2Title'),
+            $t('onboarding.feature2Description')
+          )}
+          {@render feature(
+            'key',
+            $t('onboarding.feature3Title'),
+            $t('onboarding.feature3Description')
+          )}
         </ul>
       </div>
     </div>
 
-    <div class="welcome-details scroll-edge shrink-0 flex flex-col gap-3">
-      {@render pageInformation()}
-      <ButtonGroup tier="S">
-        <Btn
-          variant="primaryOutline"
-          icon="upload"
-          label={$t('onboarding.importBackup')}
-          title={$t('onboarding.importBackupHint')}
-          onclick={() => {
-            stopPreparation();
-            onImportBackup();
-          }}
-        />
-        <Btn
-          variant="primary"
-          icon="mail"
-          label={$t('onboarding.continue')}
-          onclick={() => (step = 2)}
-        />
-      </ButtonGroup>
-    </div>
+    {@render footer(getStartedButton, importBackupButton, 'welcome-details')}
   </div>
 {:else}
   <!-- Create First Inbox Step -->
@@ -529,10 +529,11 @@ async function createFirstAddress(provider: string) {
     aria-labelledby="onboarding-title"
     class="scroll-frame flex flex-col w-full max-w-3xl mx-auto h-full min-h-0 pt-3 gap-3"
   >
-    <div class="scroll-edge shrink-0 text-center">
+    <div class="scroll-edge shrink-0 text-center flex flex-col gap-1">
       <h2 id="onboarding-title" class="text-title-lg {LABEL_CLASS}">
         {$t('onboarding.chooseProvider')}
       </h2>
+      <p class="text-sm text-md-on-surface-variant">{$t('onboarding.providerChangeNote')}</p>
     </div>
 
     <div class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto">
@@ -550,12 +551,17 @@ async function createFirstAddress(provider: string) {
             {/each}
           </colgroup>
           <thead>
-            <tr class="bg-md-surface-container-low">
-              <th scope="col" class="px-2 py-2 text-start font-semibold"
-                >{$t('onboarding.tempProviderFallback')}</th
-              >
+            <tr>
+              <th scope="col" class="p-0">
+                <span class="sr-only">{$t('onboarding.tempProviderFallback')}</span>
+              </th>
               {#each providers as provider (provider.id)}
-                <th scope="col" class="p-1 align-top font-semibold">
+                <th
+                  scope="col"
+                  class="p-1 align-top font-semibold rounded-t-xl {selectedProvider === provider.id
+                    ? 'bg-md-surface-container-low'
+                    : ''}"
+                >
                   <label
                     for={`onboarding-provider-${provider.id}`}
                     class="flex flex-col items-center justify-center gap-1 h-full rounded-lg p-1 border-2 border-transparent cursor-pointer text-md-on-surface {controlSurface(
@@ -571,7 +577,7 @@ async function createFirstAddress(provider: string) {
                       disabled={creating}
                       ariaLabel={provider.displayName}
                       onchange={() => {
-                        selectedProvider = provider.id;
+                        chosenProvider = provider.id;
                         createError = '';
                       }}
                     />
@@ -585,7 +591,7 @@ async function createFirstAddress(provider: string) {
             <tr>
               <th scope="row" class="text-start font-medium">{$t('onboarding.compareCustom')}</th>
               {#each providers as provider (provider.id)}
-                <td
+                <td class:selected={selectedProvider === provider.id}
                   >{@render supportIndicator(
                     !!(provider.customEmail?.supported || provider.ui?.supportsCustomEmail)
                   )}</td
@@ -595,26 +601,32 @@ async function createFirstAddress(provider: string) {
             <tr>
               <th scope="row" class="text-start font-medium">{$t('onboarding.compareRenew')}</th>
               {#each providers as provider (provider.id)}
-                <td>{@render supportIndicator(!!provider.expiry?.renewable)}</td>
+                <td class:selected={selectedProvider === provider.id}
+                  >{@render supportIndicator(!!provider.expiry?.renewable)}</td
+                >
               {/each}
             </tr>
             <tr>
               <th scope="row" class="text-start font-medium">{$t('onboarding.compareExpiryIn')}</th>
               {#each providers as provider (provider.id)}
-                <td class="tabular-nums">{formatExpiryDuration(provider.expiry?.duration)}</td>
+                <td class="tabular-nums" class:selected={selectedProvider === provider.id}
+                  >{formatExpiryDuration(provider.expiry?.duration)}</td
+                >
               {/each}
             </tr>
             <tr>
               <th scope="row" class="text-start font-medium">{$t('onboarding.compareMultiInst')}</th
               >
               {#each providers as provider (provider.id)}
-                <td>{@render supportIndicator(!!provider.multiInstance?.enabled)}</td>
+                <td class:selected={selectedProvider === provider.id}
+                  >{@render supportIndicator(!!provider.multiInstance?.enabled)}</td
+                >
               {/each}
             </tr>
             <tr>
               <th scope="row" class="text-start font-medium">{$t('onboarding.compareDomains')}</th>
               {#each providers as provider (provider.id)}
-                <td
+                <td class:selected={selectedProvider === provider.id}
                   >{provider.multiDomain?.domains?.length
                     ? String(provider.multiDomain.domains.length)
                     : '-'}</td
@@ -624,7 +636,7 @@ async function createFirstAddress(provider: string) {
             <tr>
               <th scope="row" class="text-start font-medium">{$t('onboarding.comparePing')}</th>
               {#each providers as provider (provider.id)}
-                <td class="tabular-nums"
+                <td class="tabular-nums" class:selected={selectedProvider === provider.id}
                   >{providerPings[provider.id] === 'timeout' && providerPingErrors[provider.id]
                     ? formatPingFailure(providerPingErrors[provider.id])
                     : formatPing(providerPings[provider.id])}</td
@@ -634,7 +646,6 @@ async function createFirstAddress(provider: string) {
           </tbody>
         </table>
       </div>
-      <p class="mt-3 text-xs text-md-on-surface-variant">{$t('onboarding.providerChangeNote')}</p>
     </div>
 
     {#if createError}
@@ -644,25 +655,7 @@ async function createFirstAddress(provider: string) {
       </p>
     {/if}
 
-    <!-- Back + Create First Address (same row) -->
-    <div class="scroll-edge shrink-0 flex flex-col gap-3">
-      {@render pageInformation()}
-      <ButtonGroup tier="S">
-        <Btn
-          variant="primaryOutline"
-          label={$t('onboarding.back')}
-          disabled={creating}
-          onclick={() => (step = 1)}
-        />
-        <Btn
-          variant="primary"
-          icon="mail"
-          label={creating ? $t('common.loading') : $t('onboarding.createFirstAddress')}
-          disabled={creating || !selectedProvider}
-          onclick={() => void createFirstAddress(selectedProvider)}
-        />
-      </ButtonGroup>
-    </div>
+    {@render footer(createButton, backButton, '')}
   </div>
 {/if}
 
@@ -676,15 +669,60 @@ async function createFirstAddress(provider: string) {
 
 .provider-comparison tbody th,
 .provider-comparison tbody td {
-  padding: 10px 8px;
+  padding: 6px 8px;
   border-top: 1px solid var(--md-outline-variant);
   overflow-wrap: anywhere;
 }
 .provider-comparison tbody td {
   text-align: center;
 }
+.provider-comparison tbody td.selected {
+  background: var(--md-surface-container-low);
+}
+.provider-comparison tbody tr:last-child td.selected {
+  border-end-start-radius: 0.75rem;
+  border-end-end-radius: 0.75rem;
+}
 .welcome-intro {
   transition: background-color 420ms cubic-bezier(0.2, 0, 0, 1);
+}
+.welcome-signature {
+  transition: opacity 220ms ease-out;
+}
+/* The bubble sits by the raised hand. The picture is not mirrored for right-to-left. */
+.welcome-bubble {
+  left: 82%;
+  top: 4px;
+  transform-origin: left bottom;
+  animation: welcome-pop 700ms ease-out;
+}
+/* Held hidden by their first keyframes, so no animation fill mode is needed. */
+.welcome-start {
+  animation: welcome-follow 1200ms ease-out;
+}
+@keyframes welcome-pop {
+  0%,
+  50% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  85% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes welcome-follow {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 .welcome-pending {
   opacity: 0;
@@ -701,8 +739,13 @@ async function createFirstAddress(provider: string) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .welcome-intro {
+  .welcome-intro,
+  .welcome-signature {
     transition: none;
+  }
+  .welcome-bubble,
+  .welcome-start {
+    animation: none;
   }
   .welcome-revealed .welcome-details {
     animation: none;

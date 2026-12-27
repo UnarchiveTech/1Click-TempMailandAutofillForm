@@ -529,7 +529,7 @@ let dependenciesOpen = $state(false);
       dependenciesOpen = false;
     }}
   >
-    <AddressDependencies addressIds={[currentEmailDetail.id]} />
+    <AddressDependencies addressIds={[currentEmailDetail.id]} heading={false} />
   </ModalDialog>
 {/if}
 

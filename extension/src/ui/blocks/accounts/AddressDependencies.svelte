@@ -10,6 +10,9 @@ import {
 import type { MailboxRule } from '@/features/address/mailbox-rules.js';
 import type { SiteRule } from '@/features/intelligence/site-rules.js';
 import type { SiteProfile } from '@/features/intelligence/types.js';
+import Icon from '@/ui/components/icons/Icon.svelte';
+import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
+import Badge from '@/ui/components/primitives/Badge.svelte';
 import Btn from '@/ui/components/primitives/Btn.svelte';
 import { isEmailStarred } from '@/utils/email/email-star-key.js';
 import { logError } from '@/utils/logger.js';
@@ -20,10 +23,62 @@ import type { Address, CredentialsHistoryItem, Email, Identity } from '@/utils/t
 let {
   addressIds,
   onReady = (_ready: boolean) => {},
-}: { addressIds: string[]; onReady?: (ready: boolean) => void } = $props();
+  /** Off where the surrounding dialog already carries the title. */
+  heading = true,
+}: { addressIds: string[]; onReady?: (ready: boolean) => void; heading?: boolean } = $props();
+
+interface LinkedRow {
+  title: string;
+  detail?: string;
+  pending?: boolean;
+}
+
+/** Only the kinds of record that exist, each under its own name. */
+function linkedGroups(address: Address, dependencies: AddressDependencies) {
+  const { logins, pending, sites, identities, mailboxRules, siteRules, changes } = dependencies;
+  const host = (domain: string) => domain.toLowerCase().replace(/^www\./, '');
+  const loginHosts = new Set(logins.map((login) => host(login.domain)));
+  const groups: Array<{ label: string; icon: KnownIconName; rows: LinkedRow[] }> = [
+    {
+      label: 'nav.credentials',
+      icon: 'key',
+      rows: logins.map((login) => ({
+        title: login.domain,
+        detail:
+          login.email?.toLowerCase() === address.address.toLowerCase()
+            ? undefined
+            : (login.email ?? undefined),
+        pending: pending.includes(login),
+      })),
+    },
+    {
+      // A site with a saved login is already listed above.
+      label: 'nav.sites',
+      icon: 'globe',
+      rows: sites.filter((site) => !loginHosts.has(host(site))).map((title) => ({ title })),
+    },
+    {
+      label: 'nav.profiles',
+      icon: 'person',
+      rows: identities.map((identity) => ({ title: identity.name })),
+    },
+    {
+      label: 'accountWorkspace.rules',
+      icon: 'automation',
+      rows: [...mailboxRules, ...siteRules].map((rule) => ({ title: rule.name || rule.id })),
+    },
+    {
+      label: 'accountWorkspace.changeEmail',
+      icon: 'mail',
+      rows: changes.map((change) => ({ title: `${change.fromEmail} → ${change.toEmail}` })),
+    },
+  ];
+  return groups.filter((group) => group.rows.length > 0);
+}
 let loading = $state(true);
 let failed = $state(false);
-let entries = $state<
+// Raw: replaced whole, and `pending` must hold the same objects as `logins`.
+let entries = $state.raw<
   Array<{
     address: Address;
     dependencies: AddressDependencies;
@@ -142,54 +197,57 @@ onMount(() => {
 </script>
 
 <section class="space-y-3" data-address-dependencies aria-busy={loading}>
-  <h3 class="ui-section-title">{$t('accountWorkspace.dependencies')}</h3>
+  {#if heading}<h3 class="ui-section-title">{$t('accountWorkspace.dependencies')}</h3>{/if}
   {#if loading}<p class="ui-support" role="status">{$t('common.loading')}</p>
   {:else if failed}<p class="text-sm text-md-error" role="alert">{$t('toasts.operationFailed')}</p>
     <Btn variant="tonal" label={$t('common.retry')} onclick={() => void load()} />
   {:else}
     {#each entries as entry (entry.address.id)}
+      {@const groups = linkedGroups(entry.address, entry.dependencies)}
       <div class="space-y-2 border-b border-md-outline-variant/30 pb-3">
         <p class="ui-row-primary break-all">{entry.address.address}</p>
-        <dl class="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-          <dt>{$t('nav.credentials')}</dt>
-          <dd>{entry.dependencies.logins.length}</dd>
-          <dt>{$t('accountWorkspace.recovery')}</dt>
-          <dd>{entry.dependencies.pending.length}</dd>
-          <dt>{$t('nav.profiles')}</dt>
-          <dd>{entry.dependencies.identities.length}</dd>
-          <dt>{$t('accountWorkspace.rules')}</dt>
-          <dd>{entry.dependencies.siteRules.length + entry.dependencies.mailboxRules.length}</dd>
-          <dt>{$t('nav.mailbox')}</dt>
-          <dd>{entry.messages}</dd>
-          <dt>{$t('inbox.emailActions.star')}</dt>
-          <dd>{entry.starred}</dd>
-          <dt>{$t('inbox.attachments')}</dt>
-          <dd>{entry.attachments}</dd>
+        <dl class="grid grid-cols-3 gap-2">
+          {#each [['accountWorkspace.messages', entry.messages], ['automation.factStarred', entry.starred], ['inbox.attachments', entry.attachments]] as const as [label, count] (label)}
+            <div
+              class="flex flex-col-reverse items-center rounded-xl bg-md-surface-container px-1 py-2 text-center"
+            >
+              <dt class="ui-support text-md-on-surface-variant">{$t(label)}</dt>
+              <dd class="text-lg font-semibold text-md-on-surface">{count}</dd>
+            </div>
+          {/each}
         </dl>
-        {#each entry.dependencies.logins.slice(0, limit) as login, index (login.id || index)}<p
-            class="ui-support break-all"
-          >
-            {login.domain} · {login.email}
-          </p>{/each}
-        {#each entry.dependencies.sites.slice(0, limit) as domain (domain)}<p
-            class="ui-support break-all"
-          >
-            {domain}
-          </p>{/each}
-        {#each entry.dependencies.identities.slice(0, limit) as identity (identity.id)}<p
-            class="ui-support"
-          >
-            {identity.name}
-          </p>{/each}
-        {#each [...entry.dependencies.mailboxRules, ...entry.dependencies.siteRules].slice(0, limit) as rule, index (rule.id + index)}<p
-            class="ui-support"
-          >
-            {rule.name || rule.id}
-          </p>{/each}
-        {#each entry.dependencies.changes as change (change.id)}<p class="ui-support break-all">
-            {change.fromEmail} → {change.toEmail}
-          </p>{/each}
-        {#if Math.max(entry.dependencies.logins.length, entry.dependencies.sites.length, entry.dependencies.identities.length, entry.dependencies.mailboxRules.length + entry.dependencies.siteRules.length) > limit}<Btn
+        {#each groups as group (group.label)}
+          <div class="space-y-1">
+            <h4 class="flex items-center gap-1.5 ui-label text-md-on-surface">
+              <Icon name={group.icon} class="w-4 h-4 text-md-primary" />
+              <span>{$t(group.label)}</span>
+              <span class="text-md-on-surface-variant">{group.rows.length}</span>
+            </h4>
+            <ul
+              class="divide-y divide-md-outline-variant/20 rounded-xl bg-md-surface-container px-3"
+            >
+              {#each group.rows.slice(0, limit) as row, index (index)}
+                <li class="flex items-center gap-2 py-2">
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm text-md-on-surface break-all">{row.title}</p>
+                    {#if row.detail}<p class="ui-support text-md-on-surface-variant break-all">
+                        {row.detail}
+                      </p>{/if}
+                  </div>
+                  {#if row.pending}<Badge
+                      variant="outline"
+                      label={$t('accountWorkspace.notConfirmed')}
+                    />{/if}
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {:else}
+          <p class="ui-support text-md-on-surface-variant">
+            {$t('accountWorkspace.nothingLinked')}
+          </p>
+        {/each}
+        {#if groups.some((group) => group.rows.length > limit)}<Btn
             variant="ghost"
             label={$t('accountWorkspace.more')}
             onclick={() => {

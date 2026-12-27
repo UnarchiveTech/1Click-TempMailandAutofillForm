@@ -1,5 +1,6 @@
 {
   "extName": { "message": "Wegwerfmail & Formular-Autofill von 1Click" },
+  "extNameSafari": { "message": "Wegwerfmail & Formular-Autofill von 1Click" },
   "extDescription": {
     "message": "Temporäre E-Mail-Adressen erzeugen und OTPs sowie Anmeldeformulare mit einem Klick automatisch ausfüllen."
   },

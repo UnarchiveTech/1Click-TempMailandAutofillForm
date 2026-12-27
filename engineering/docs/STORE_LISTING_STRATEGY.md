@@ -13,11 +13,13 @@ Safari extensions are distributed within apps. Apple's 30-character limit above 
 
 ## Name decision
 
-**Official title: Temp Mail & Autofill Form by 1Click** (34 characters). It fits the documented Chrome, Edge and Firefox limits. It leads with the category and keeps 1Click visible as the brand.
+**Official title: Temp Mail, Auto Signup/Login by 1Click** (38 characters). It fits the documented Chrome, Edge and Firefox limits.
 
-**Provisional Apple app name: Temp Mail & Autofill by 1Click** (29 characters). Apple's app-name limit is 30 characters, so the full title exceeds it by four. Confirm availability before submission.
+**Apple app name: Temp Mail, Auto Signup/Login** (28 characters; Apple's limit is 30). "by 1Click" is dropped on Apple only. Confirm availability before submission.
 
-Avoid claiming automatic login, universal autofill, or OTP security properties without confirming the actual feature. A concise first sentence and screenshots can explain temporary inboxes, signup form autofill and verification more accurately than a crowded title. Do not repeat keywords unnaturally or use competitors' names as keywords.
+If a store or the Safari packaging step rejects "/", use "&" instead (40 and 30 characters).
+
+The title was chosen by the owner and implies automatic signup and login, while auto-submit is off by default; the description must say so. Otherwise, avoid claiming automatic login, universal autofill, or OTP security properties without confirming the actual feature. A concise first sentence and screenshots can explain temporary inboxes, signup form autofill and verification more accurately than a crowded title. Do not repeat keywords unnaturally or use competitors' names as keywords.
 
 ## Discovery and measurement
 

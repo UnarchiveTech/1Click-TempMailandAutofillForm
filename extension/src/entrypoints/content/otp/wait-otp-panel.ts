@@ -166,6 +166,16 @@ export async function showWaitOtpPanel(opts?: {
 
   panel.setAttribute('aria-label', title.textContent || '');
 
+  // Decorative and still; removed once a code arrives so the code has the room.
+  const mascot = document.createElement('img');
+  mascot.src = (browser.runtime as unknown as { getURL: (path: string) => string }).getURL(
+    '/welcome-icon.webp'
+  );
+  mascot.alt = '';
+  mascot.dataset.mascot = '';
+  mascot.style.cssText = 'display: block; width: 72px; height: 72px; margin: 0 auto 4px;';
+  mascot.addEventListener('error', () => mascot.remove());
+
   const status = document.createElement('div');
   status.setAttribute('role', 'status');
   status.style.cssText =
@@ -243,6 +253,7 @@ export async function showWaitOtpPanel(opts?: {
   actions.appendChild(fillBtn);
   actions.appendChild(closeBtn);
   let actionsLayout: ReturnType<typeof responsiveButtonLayout> | null = null;
+  panel.appendChild(mascot);
   panel.appendChild(title);
   panel.appendChild(emailLine);
   panel.appendChild(status);
@@ -370,6 +381,7 @@ export async function showWaitOtpPanel(opts?: {
       tickTimer = null;
     }
     countdown.style.display = 'none';
+    mascot.remove();
     otpDisplay.style.display = 'block';
     otpDisplay.textContent = normalizedOtp;
     copyBtn.style.display = 'block';

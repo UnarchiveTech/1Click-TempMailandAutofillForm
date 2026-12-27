@@ -1479,10 +1479,6 @@ const providerProps = $derived.by(() => ({
           <!-- Header title + More chrome are driven by the shared nav layout
            (computeNavLayout), so they always mirror the real More menu. -->
           <Header
-            {contrastLevel}
-            onContrastChange={(level) => void setContrastLevel(level)}
-            themeMode={themeMode === 'system' ? 'auto' : themeMode}
-            onThemeChange={(mode) => setThemeMode(mode === 'auto' ? 'system' : mode)}
             onExpand={expandCurrentView}
             showBack={showHeaderBack}
             morePageChrome={isMoreOnlyPage && !showHeaderBack}
@@ -1759,6 +1755,8 @@ const providerProps = $derived.by(() => ({
                         addressColorThemeEnabled: settingsState.addressColorThemeEnabled,
                       });
                     }}
+                    themeMode={themeMode === 'system' ? 'auto' : themeMode}
+                    onThemeChange={(mode) => setThemeMode(mode === 'auto' ? 'system' : mode)}
                     {contrastLevel}
                     onContrastLevelChange={setContrastLevel}
                     showDeveloperSettings={settingsState.showDeveloperSettings}

@@ -124,7 +124,7 @@
   },
   "actionTitle": {
     "signupFormDetected": "1Click · Signup form detected - open popup or Autofill this page",
-    "tempMailAndAutofill": "Temp Mail & Autofill Form by 1Click",
+    "tempMailAndAutofill": "Temp Mail, Auto Signup/Login by 1Click",
     "contentReloadRequired": "Reload this page to reconnect 1Click"
   },
   "omnibox": {

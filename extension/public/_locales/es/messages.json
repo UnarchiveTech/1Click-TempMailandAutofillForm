@@ -1,5 +1,6 @@
 {
   "extName": { "message": "Correo temporal y autorrelleno de 1Click" },
+  "extNameSafari": { "message": "Correo temporal y autorrelleno de 1Click" },
   "extDescription": {
     "message": "Genera direcciones de correo temporales y autorrellena códigos OTP y formularios de inicio de sesión con un solo clic."
   },

@@ -241,6 +241,7 @@ async function download(entry: LibraryAttachment) {
         <EmptyState
           compact
           icon="description"
+          mascot={entries.length > 0}
           title={entries.length
             ? $t('attachmentLibrary.empty')
             : $t('attachmentLibrary.noAttachments')}

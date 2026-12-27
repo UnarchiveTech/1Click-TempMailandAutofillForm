@@ -358,6 +358,7 @@ async function clearRejectedDomains(domain: string) {
     <EmptyState
       compact
       icon="search"
+      mascot
       title={$t('savedLoginInfo.sitesNoMatches')}
       description={$t('common.noMatchesHint')}
       actionLabel={$t('common.clearSearch')}

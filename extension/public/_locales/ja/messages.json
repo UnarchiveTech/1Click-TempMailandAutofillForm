@@ -1,5 +1,6 @@
 {
   "extName": { "message": "1Click 一時メールとフォーム自動入力" },
+  "extNameSafari": { "message": "1Click 一時メールとフォーム自動入力" },
   "extDescription": {
     "message": "一時的なメールアドレスを生成し、ワンクリックでOTPとログインフォームを自動入力します。"
   },

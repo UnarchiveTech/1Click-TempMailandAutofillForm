@@ -10,15 +10,21 @@ let {
 }: { compact?: boolean; showTitle?: boolean; iconSize?: number } = $props();
 
 /** MD3 density: header uses 24dp icon; compact 20dp */
-const iconSizeClass = $derived(compact ? 'h-5 w-5' : 'h-6 w-6');
 const showText = $derived(!compact || showTitle);
 const showSubtitle = $derived(!compact && !showTitle);
+/** The full lockup tightens on narrow surfaces to fit the header's 40% share. */
+const iconSizeClass = $derived(
+  compact ? 'h-5 w-5' : showSubtitle ? 'h-6 w-6 max-[30rem]:h-5 max-[30rem]:w-5' : 'h-6 w-6'
+);
+const textSizeClass = $derived(
+  compact ? 'text-sm' : showSubtitle ? 'text-base max-[30rem]:text-sm' : 'text-base'
+);
 </script>
 
 <!-- Horizontal lockup: icon + "1Click" label + vertical divider + two-line
      tagline. The glyph is scaled (transform below) so its top/bottom edges
      optically match the "1Click" letters. -->
-<div class="flex items-center transition-all duration-300 ease-out min-h-0">
+<div class="flex min-w-0 items-center transition-all duration-300 ease-out min-h-0">
   <svg
     width="24"
     height="24"
@@ -69,19 +75,19 @@ const showSubtitle = $derived(!compact && !showTitle);
   </svg>
   {#if showText}
     <span
-      class="ms-0.5 font-bold text-md-on-surface font-[system-ui,sans-serif] tracking-tight leading-none
-        {compact ? 'text-sm' : 'text-base'}">1Click</span
+      class="ms-0.5 shrink-0 font-bold text-md-on-surface font-[system-ui,sans-serif] tracking-tight leading-none
+        {textSizeClass}">1Click</span
     >
   {/if}
   {#if showSubtitle}
     <span
-      class="w-px self-stretch min-h-[1.25rem] bg-md-outline-variant mx-1.5 max-[19rem]:hidden"
+      class="w-px shrink-0 self-stretch min-h-[1.25rem] bg-md-outline-variant mx-1.5 max-[30rem]:mx-0.5 max-[19rem]:hidden"
       aria-hidden="true"
     ></span>
     <span
-      class="text-md-on-surface-variant font-[system-ui,sans-serif] text-label-sm leading-tight font-semibold max-[19rem]:hidden"
-      ><span class="block">{$t('actionTitle.logoTempMail')}</span><span class="block"
-        >{$t('actionTitle.logoFormAutofill')}</span
+      class="min-w-0 text-start text-md-on-surface-variant font-[system-ui,sans-serif] text-label-sm leading-tight font-semibold max-[30rem]:text-[0.625rem] max-[19rem]:hidden"
+      ><span class="block truncate">{$t('actionTitle.logoTempMail')}</span><span
+        class="block truncate">{$t('actionTitle.logoFormAutofill')}</span
       ></span
     >
   {/if}

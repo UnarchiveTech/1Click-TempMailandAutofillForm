@@ -160,13 +160,13 @@ export default defineConfig({
     // `default_locale` is REQUIRED wherever a `_locales` directory exists, and
     // `zh_CN` (not `zh`) is Chrome's code for Simplified Chinese.
     default_locale: 'en',
-    name: '__MSG_extName__',
+    name: env.browser === 'safari' ? '__MSG_extNameSafari__' : '__MSG_extName__',
     version,
     description: '__MSG_extDescription__',
     action: {
       default_popup: 'popup.html',
       default_icon: 'icons/icon128.png',
-      default_title: '__MSG_extName__',
+      default_title: env.browser === 'safari' ? '__MSG_extNameSafari__' : '__MSG_extName__',
     },
     // Address-bar keyword (type "1c" then space) - credential / site suggestions
     omnibox: {
@@ -236,7 +236,8 @@ export default defineConfig({
     // privileged APIs - only WebMCP registration + postMessage forwarding.
     web_accessible_resources: [
       {
-        resources: ['webmcp-page.js'],
+        // welcome-icon.webp: the mascot in the on-page "waiting for a code" panel.
+        resources: ['webmcp-page.js', 'welcome-icon.webp'],
         matches: ['http://*/*', 'https://*/*'],
         use_dynamic_url: true,
       },

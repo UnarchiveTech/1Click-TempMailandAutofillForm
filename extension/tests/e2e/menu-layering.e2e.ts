@@ -167,7 +167,13 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await page.screenshot({ path: info.outputPath('activity-menu.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(activityMenu).toBeHidden();
-    await page.getByRole('group', { name: 'Theme mode', exact: true }).click({ button: 'right' });
+    // Only the wide header carries the theme switcher; narrow shells use Settings.
+    const theme = page.getByRole('group', { name: 'Theme mode', exact: true });
+    if (shell !== 'app') {
+      await expect(theme).toHaveCount(0);
+      return;
+    }
+    await theme.click({ button: 'right' });
     await usable(page, page.getByRole('menu', { name: 'Contrast', exact: true }));
     await page.getByRole('menuitemradio', { name: 'Medium', exact: true }).click();
     await expect(page.getByRole('menu', { name: 'Contrast', exact: true })).toHaveCount(0);

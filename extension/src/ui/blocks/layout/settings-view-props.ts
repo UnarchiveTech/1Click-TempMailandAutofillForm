@@ -39,6 +39,8 @@ export interface SettingsViewProps {
   globalZoomScale: number;
   pageZoomSettings: PageZoomSettings;
   addressColorThemeEnabled: boolean;
+  themeMode: 'light' | 'auto' | 'dark';
+  onThemeChange: (mode: 'light' | 'auto' | 'dark') => void;
   contrastLevel: ContrastLevel;
   showDeveloperSettings: boolean;
   enableLogging: boolean;

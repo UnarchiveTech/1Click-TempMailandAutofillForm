@@ -213,6 +213,7 @@ const filteredKeys = $derived(
         <EmptyState
           compact
           icon="search"
+          mascot
           title={$t('settings.constantsNoResults')}
           description={$t('settings.constantsNoResultsMatching', {
             values: { query: searchQuery },

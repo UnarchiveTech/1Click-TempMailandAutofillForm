@@ -1715,7 +1715,7 @@ loadIdentitiesData();
           fillParent
         />
       {:else if filteredIdentities.length === 0 && identities.length > 0}
-        <EmptyState icon="search" title={$t('identities.noFilterMatches')} compact />
+        <EmptyState icon="search" mascot title={$t('identities.noFilterMatches')} compact />
       {/if}
       {#each filteredIdentities as identity (identity.id)}
         {@const isChecked = selectedIds.has(identity.id)}

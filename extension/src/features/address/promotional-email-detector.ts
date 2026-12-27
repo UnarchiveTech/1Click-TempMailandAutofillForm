@@ -94,12 +94,14 @@ const PROMO_KEYWORDS = [
   '% off',
 ];
 
-/** Whole words only: "sale" must not match "Salesforce" or "wholesale". */
+/**
+ * Whole words only: "sale" must not match "Salesforce" or "wholesale".
+ * The boundaries are written once: repeating `\p{L}` for every keyword made this
+ * the slowest part of each background worker start.
+ */
+const startsWithLetter = (keyword: string) => /^[a-z]/.test(keyword);
 const PROMO_SUBJECT_PATTERN = new RegExp(
-  PROMO_KEYWORDS.map((keyword) => {
-    const start = /^[a-z]/.test(keyword) ? '(?<![\\p{L}\\p{N}])' : '';
-    return `${start}${keyword}(?![\\p{L}\\p{N}])`;
-  }).join('|'),
+  `(?:(?<![\\p{L}\\p{N}])(?:${PROMO_KEYWORDS.filter(startsWithLetter).join('|')})|${PROMO_KEYWORDS.filter((keyword) => !startsWithLetter(keyword)).join('|')})(?![\\p{L}\\p{N}])`,
   'u'
 );
 

@@ -22,6 +22,8 @@ let {
   globalZoomScale,
   pageZoomSettings,
   addressColorThemeEnabled,
+  themeMode,
+  onThemeChange,
   contrastLevel,
   showDeveloperSettings,
   enableLogging,
@@ -132,6 +134,8 @@ const settingsPage = loadLazyComponent(() => import('@/ui/views/SettingsView.sve
     {globalZoomScale}
     {pageZoomSettings}
     {addressColorThemeEnabled}
+    {themeMode}
+    {onThemeChange}
     {contrastLevel}
     {showDeveloperSettings}
     {enableLogging}
@@ -258,6 +262,8 @@ const settingsPage = loadLazyComponent(() => import('@/ui/views/SettingsView.sve
       {onColorChange}
       {addressColorThemeEnabled}
       {onToggleAddressColorTheme}
+      {themeMode}
+      {onThemeChange}
       {contrastLevel}
       {onContrastLevelChange}
       {showDeveloperSettings}

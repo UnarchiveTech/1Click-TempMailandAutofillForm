@@ -112,10 +112,14 @@ function gitLines(args: string[]): string[] {
   if (result.status !== 0) {
     throw new Error(`git ${args.join(' ')} failed: ${result.stderr || `exit ${result.status}`}`);
   }
-  return String(result.stdout ?? '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
+  return (
+    String(result.stdout ?? '')
+      .split('\n')
+      // Only the end: a status line's leading space is its first column, and
+      // dropping it cuts the first letter off every unstaged path.
+      .map((line) => line.trimEnd())
+      .filter(Boolean)
+  );
 }
 
 /** Staged, unstaged and untracked paths; renames resolve to the NEW path. */

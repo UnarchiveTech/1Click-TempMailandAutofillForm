@@ -226,6 +226,7 @@ onMount(() => {
       <EmptyState
         compact
         icon="mail"
+        mascot={entries.length > 0}
         title={entries.length ? $t('relatedMessages.empty') : $t('relatedMessages.noMessages')}
         description={entries.length ? $t('common.noMatchesHint') : $t('relatedMessages.emptyHint')}
         actionLabel={activeFilters.length ? $t('savedLoginInfo.clearFilters') : undefined}

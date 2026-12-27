@@ -51,6 +51,7 @@ import MenuList from '@/ui/components/composites/MenuList.svelte';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import { sidebarTabsVisible } from '@/ui/components/composites/tabs-sidebar-store.js';
 import Icon from '@/ui/components/icons/Icon.svelte';
+import Mascot from '@/ui/components/icons/Mascot.svelte';
 import { Btn, Checkbox, IconButton, Toggle } from '@/ui/components/primitives';
 import AutoRenewToggle from '@/ui/components/primitives/AutoRenewToggle.svelte';
 import Avatar from '@/ui/components/primitives/Avatar.svelte';
@@ -5068,9 +5069,12 @@ onDestroy(() => {
             {/if}
           </div>
         {:else}
-          <p class="text-center text-sm text-md-on-surface/50 py-8">
-            {$t('inbox.noMatchingResults')}
-          </p>
+          <div class="flex flex-col items-center gap-2 py-8">
+            <Mascot class="h-24 w-24" />
+            <p class="text-center text-sm text-md-on-surface/50">
+              {$t('inbox.noMatchingResults')}
+            </p>
+          </div>
         {/each}
         <div
           class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
@@ -5231,6 +5235,9 @@ onDestroy(() => {
             {/if}
             <EmptyState
               fillParent
+              mascot={emailListTab === 'inbox' ||
+                emailListTab === 'all' ||
+                Boolean(searchQuery || otpOnly || hasAttachment)}
               icon={emailListTab === 'archived'
                 ? 'archive'
                 : emailListTab === 'deleted'

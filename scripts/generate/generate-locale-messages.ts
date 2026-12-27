@@ -55,6 +55,8 @@ const DEFAULT_LOCALE = 'en';
 /** `__MSG_<key>__` → dotted path in `src/locales/<code>.json`. */
 export const MESSAGE_SOURCES: Record<string, string> = {
   extName: 'actionTitle.tempMailAndAutofill',
+  // Safari only: Apple caps an app name at 30 characters.
+  extNameSafari: 'actionTitle.safariName',
   extDescription: 'manifest.extDescription',
   cmdAutofillForm: 'manifest.cmdAutofillForm',
   cmdOpenAutofillManager: 'manifest.cmdOpenAutofillManager',

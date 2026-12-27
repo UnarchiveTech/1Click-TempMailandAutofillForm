@@ -1038,6 +1038,7 @@ function onCredentialsScroll() {
       {:else if filteredLogins.length === 0}
         <EmptyState
           icon="search"
+          mascot
           title={$t('savedLoginInfo.noResultsMatchSearch')}
           actionLabel={$t('savedLoginInfo.clearFilters')}
           onAction={() => {

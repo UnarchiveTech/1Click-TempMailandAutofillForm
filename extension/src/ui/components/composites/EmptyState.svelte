@@ -2,6 +2,7 @@
 import type { Snippet } from 'svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
+import Mascot from '@/ui/components/icons/Mascot.svelte';
 import Btn from '@/ui/components/primitives/Btn.svelte';
 
 let {
@@ -15,6 +16,8 @@ let {
   compact = false,
   /** Fill the parent's height and center vertically (use inside min-h-0 scroll scroll containers). */
   fillParent = false,
+  /** Show the mascot in place of the icon. */
+  mascot = false,
   class: className = '',
   children,
 }: {
@@ -27,6 +30,7 @@ let {
   actionVariant?: 'primary' | 'secondary' | 'outline';
   compact?: boolean;
   fillParent?: boolean;
+  mascot?: boolean;
   class?: string;
   children?: Snippet;
 } = $props();
@@ -39,7 +43,9 @@ const displayIcon = $derived(iconName || icon);
     ? 'py-8'
     : 'py-12'} {fillParent ? 'h-full min-h-full' : ''} {className}"
 >
-  {#if displayIcon}
+  {#if mascot}
+    <Mascot class="mb-2 {compact ? 'h-20 w-20' : 'h-24 w-24'}" />
+  {:else if displayIcon}
     <div
       class="rounded-full bg-md-surface-variant/40 text-md-on-surface/50 flex items-center justify-center mb-3 shadow-inner {compact
         ? 'w-10 h-10'

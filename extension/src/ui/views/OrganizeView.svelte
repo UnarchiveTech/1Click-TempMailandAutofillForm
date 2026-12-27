@@ -1284,6 +1284,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <EmptyState
                   compact
                   icon="search"
+                  mascot
                   title={$t('savedLoginInfo.noResultsMatchSearch')}
                   description={$t('common.noMatchesHint')}
                   actionLabel={$t('common.clearSearch')}
@@ -1298,9 +1299,9 @@ function getFilterSummary(f: SavedSearchFilter): string {
                   use:horizontalRowScroll={tagSaving
                     ? null
                     : { delete: () => void deleteTag(group.tag) }}
-                  class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0"
+                  class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-3 min-w-0"
                 >
-                  <div class="flex flex-wrap items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-1">
                     <!-- The chip edits the tag; its separate usage action opens
                          the same addresses named by the shared usage helper. -->
                     <TagPill
@@ -1323,7 +1324,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                       >{/if}
                     <button
                       type="button"
-                      class="flex-1 min-w-0 min-h-8 rounded-lg px-2 text-start ui-label text-md-primary {controlSurface(
+                      class="flex-1 whitespace-nowrap min-h-8 rounded-lg px-1 text-start ui-label text-md-primary {controlSurface(
                         false
                       )}"
                       onclick={() => {
@@ -1341,7 +1342,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                       )}
                     </button>
                     <div
-                      class="flex flex-nowrap gap-2"
+                      class="flex flex-nowrap gap-0.5 ms-auto"
                       use:responsiveButtonLayout
                       data-action-tier="XS"
                     >
@@ -1695,6 +1696,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <EmptyState
                   compact
                   icon="search"
+                  mascot
                   title={$t('savedLoginInfo.noResultsMatchSearch')}
                   description={$t('common.noMatchesHint')}
                   actionLabel={$t('common.clearSearch')}
@@ -1884,6 +1886,7 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <EmptyState
                   compact
                   icon="search"
+                  mascot
                   title={$t('savedLoginInfo.noResultsMatchSearch')}
                   description={$t('common.noMatchesHint')}
                   actionLabel={$t('common.clearSearch')}

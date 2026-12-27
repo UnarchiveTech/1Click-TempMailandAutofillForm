@@ -86,11 +86,11 @@ import {
 } from '@/utils/email/sanitize-html.js';
 import { createSanitizedBodyCache, sanitizedBodyKey } from '@/utils/email/sanitized-body-cache.js';
 import { senderAddress } from '@/utils/email/sender-address.js';
+import { senderCounts } from '@/utils/email/sender-count-index.js';
 import { virtualLabelsByInbox, visibleEmailLabels } from '@/utils/email/virtual-email-labels.js';
 import { logError } from '@/utils/logger.js';
 import { isSafeFetchUrl } from '@/utils/provider/instance-validation.js';
 import { emailLabelsStore } from '@/utils/storage/email-labels-store.js';
-import { getEmailMaps } from '@/utils/storage/storage-keys.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import { avatarInitial } from '@/utils/theme/avatar-initials.js';
 import { hexToRgba } from '@/utils/theme/color-utils.js';
@@ -406,24 +406,10 @@ async function refreshSenderStats(msg: Email | null, addr: string): Promise<void
     return;
   }
   try {
-    const { storedEmails, archivedEmails } = await getEmailMaps();
+    const counts = await senderCounts(sender, addr);
     if (generation !== senderStatsGeneration) return;
-    const matching = new Map<string, Set<string>>();
-    for (const map of [storedEmails, archivedEmails]) {
-      for (const [address, messages] of Object.entries(map)) {
-        const key = address.toLowerCase();
-        const ids = matching.get(key) || new Set<string>();
-        for (const message of messages) {
-          if (!message.local_deleted && senderAddress(message.from) === sender) ids.add(message.id);
-        }
-        matching.set(key, ids);
-      }
-    }
-    senderHereCount = matching.get(addr.toLowerCase())?.size || 0;
-    senderOtherCount = [...matching].reduce(
-      (count, [address, ids]) => count + (address === addr.toLowerCase() ? 0 : ids.size),
-      0
-    );
+    senderHereCount = counts.here;
+    senderOtherCount = counts.other;
   } catch {
     /* ignore */
     if (generation !== senderStatsGeneration) return;

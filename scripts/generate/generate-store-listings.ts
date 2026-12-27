@@ -217,6 +217,9 @@ function main(): void {
       description: listing.detail,
       screenshots,
     });
+    const safariName = lookup(tree, 'store.safariName');
+    if (typeof safariName !== 'string' || !safariName.trim() || safariName.length > 30)
+      errors.push(`${code}: Safari name must contain 1–30 characters`);
     const subtitle = lookup(tree, 'store.safariSubtitle');
     const keywords = lookup(tree, 'store.safariKeywords');
     if (typeof subtitle !== 'string' || !subtitle.trim() || subtitle.length > 30)
@@ -228,7 +231,7 @@ function main(): void {
     safari.push({
       store: 'safari',
       locale: appStoreLocale,
-      name: '1Click',
+      name: safariName,
       subtitle,
       description: listing.detail,
       keywords,

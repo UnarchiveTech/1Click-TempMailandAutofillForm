@@ -980,6 +980,8 @@ let {
   onOpenPlayground = () => {},
   onToggleEnableLogging = () => {},
   onNavigateToConstantsSettings = () => {},
+  themeMode = 'auto',
+  onThemeChange = () => {},
   contrastLevel = 'standard',
   onContrastLevelChange = () => {},
   emailRetentionDays = 30,
@@ -1073,6 +1075,8 @@ let {
   onToggleEnableLogging?: () => void;
   onNavigateToConstantsSettings?: () => void;
   onOpenPlayground?: () => void;
+  themeMode?: 'light' | 'auto' | 'dark';
+  onThemeChange?: (mode: 'light' | 'auto' | 'dark') => void;
   contrastLevel?: 'standard' | 'medium' | 'high';
   onContrastLevelChange?: (level: 'standard' | 'medium' | 'high') => void;
   emailRetentionDays?: number;
@@ -2022,6 +2026,24 @@ function focusSettingsSearch() {
                   >{$t('settings.appearance')}</span
                 >
               </div>
+
+              <SettingCard variant="row" id="setting-theme-mode" title={$t('theme.toggleAria')}>
+                <Dropdown
+                  class="w-full"
+                  variant="outlined"
+                  ariaLabel={$t('theme.toggleAria')}
+                  value={themeMode}
+                  onchange={(value) => {
+                    if (value === 'light' || value === 'auto' || value === 'dark')
+                      onThemeChange(value);
+                  }}
+                  options={[
+                    { value: 'light', label: $t('theme.light') },
+                    { value: 'auto', label: $t('theme.system') },
+                    { value: 'dark', label: $t('theme.dark') },
+                  ]}
+                />
+              </SettingCard>
 
               <SettingCard
                 variant="row"

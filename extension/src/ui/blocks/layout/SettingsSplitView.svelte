@@ -23,6 +23,8 @@ let {
   globalZoomScale,
   pageZoomSettings,
   addressColorThemeEnabled,
+  themeMode,
+  onThemeChange,
   contrastLevel,
   showDeveloperSettings,
   enableLogging,
@@ -171,6 +173,8 @@ const addressAccentColorsView = loadLazyComponent(
       {onChangePageZoom}
       {addressColorThemeEnabled}
       {onToggleAddressColorTheme}
+      {themeMode}
+      {onThemeChange}
       {contrastLevel}
       {onContrastLevelChange}
       {showDeveloperSettings}

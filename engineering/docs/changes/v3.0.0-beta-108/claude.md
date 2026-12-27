@@ -178,3 +178,61 @@ Supersedes the workspace and `scripts/build/` entries above.
 ## Suspicious link warning
 
 - Opening a verification link now asks first when its host matches neither the sender nor a site signed up with that inbox (message view, code strip and verification history). It is a prompt, not a block, and is skipped when the lookup fails. Tracking-link domains will also prompt. Links opened by automation or notifications are not checked.
+
+## Faster background worker start
+
+- The promotional-subject pattern writes its word boundaries once instead of once per keyword. Building it took about 5 ms on every worker start; the worker's setup time in headless Chrome went from about 19 ms to 12 ms.
+
+## Faster sender count on an open message
+
+- Opening a message no longer reads all stored and archived mail to count other mail from the sender; each inbox keeps a count per sender and only changed inboxes are read again (`sender-count-index.ts`). The first-contact marks now share the same cache (`mailbox-summary-cache.ts`).
+- `check-change-notes` no longer cuts the first letter off edited, unstaged paths, which made it miss both code changes and notes.
+
+## Header and Organize tidy-up
+
+- The light/system/dark switcher left the popup and side panel header; it is now Settings → Appearance → Theme mode. The wide full-page header keeps it.
+- In Organize, a tag's address count no longer wraps mid-phrase.
+
+## Linked accounts and dependencies
+
+- The dialog shows messages, starred and attachments as three totals, then only the kinds of record that exist, each under a heading. A site with a saved login is not listed twice, and the title appears once. Also used in the delete confirmation. Two new strings need a native-speaker review.
+- The unfinished-signup tag reads "Not confirmed" and the account workspace heading "Unconfirmed signups" (both were "Signup recovery"); the non-English wording needs a native-speaker review.
+
+## Welcome image and header branding
+
+- `welcome-icon.webp` had a grey-and-white checkerboard painted into it; its background is now transparent, so it takes the page colour. Its dark speed lines are faint in the dark theme.
+- The header's logo and name take at most 40% of the header. On narrow surfaces the lockup is slightly smaller so English fits; longer taglines end with an ellipsis.
+
+## New name
+
+- The English name is "Temp Mail, Auto Signup/Login by 1Click" ("&" instead of "/" if a store or Safari packaging rejects it; neither is tested). Safari and the App Store listing use "Temp Mail, Auto Signup/Login", within Apple's 30 characters (`extNameSafari`, `store.safariName`). The other seven languages keep their names. The store description now says submitting automatically is optional and off by default.
+- The welcome intro shows the mascot with a "Hello!" bubble and "Let's get started", with the product name and "by 1Click" small at the bottom. It moves on after 2.5 s (was 1.5 s) or on click, Enter, Space or Escape; with reduced motion it is still skipped. Checked in Chrome only; non-English wording needs review.
+
+## New icon
+
+- `public/icons/*.png` show a ghost holding an envelope on a red rounded square, transparent outside it, made from artwork the owner supplied. Checked as rendered images and by building; not viewed in a browser toolbar.
+
+## Animated mascot
+
+- The flying-ghost mascot (`Mascot.svelte`) shows on the welcome screen and replaces the icon in the empty Inbox and All tabs when no filter is on. It is a mail carrier with a sack of letters, from artwork the owner supplied with the black background removed; it faces the viewer, waves and blinks, using outlines over `welcome-icon.webp` (redraw them if the picture changes). It stops after a few seconds and stays still with reduced motion or UI animations off. Checked in Chrome only.
+
+- Also on the search and filter "no results" states (mailbox, identities, saved logins, sites, organize, constants, related messages, attachments) and, as a still picture, in the on-page "Wait for OTP" panel until the code arrives.
+- For the panel, `welcome-icon.webp` is now web-accessible (dynamic URL, like `webmcp-page.js`). The panel was checked in Chrome only; the no-results states were not viewed.
+
+## Firefox Autofill All failure logging
+
+- When the native Firefox "Autofill All" check fails, it now prints whether the click arrived, what is at that point, where the on-page controls are and which fields stayed empty (present or missing only). Nothing extra runs between measuring the button and clicking it.
+- Fixed the cause it showed: the check could measure the button before it had moved beside the form, then click the empty corner. It now waits for a settled position. Test-only change.
+
+## Firefox runner tests the unmodified build
+
+- The native Firefox suite no longer repackages the add-on with an extra localhost permission and a replacement background script. It installs `.output/firefox-mv3` as built, requests website access with a real click (Firefox prompt switched off, so the prompt itself is not covered) and seeds storage from an extension page.
+- Dropped: the intermediate check that Firefox dispatched the shortcut command, which needed the replacement script. The filled-form check after it remains.
+- Checked: typecheck, audit (33 gates), Firefox suite 14 of 15 runs; the failure was the build folder being rewritten during the run. Not checked in CI or on Windows/Linux.
+
+## Onboarding redesign
+
+- Page 1 has a headline and three plain rows: unlimited temporary addresses, signup and login autofill, and codes, links and deals. The developer note, the provider list, the separate AI note and the page dots are gone. The intro animation and its mascot are unchanged.
+- Page 2 is headed "Pick your default provider" with the first provider preselected. The comparison table tints the selected column and shows "-" for unsupported features.
+- Both pages share one footer, so the filled button does not move; the second action is a text button under it.
+- Strings changed in all eight locales; non-English wording needs review.

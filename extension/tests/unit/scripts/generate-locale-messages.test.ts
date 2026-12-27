@@ -100,7 +100,7 @@ describe('lookup', () => {
 
 describe('buildMessages', () => {
   const tree = {
-    actionTitle: { tempMailAndAutofill: '1Click: Temp Mail' },
+    actionTitle: { tempMailAndAutofill: '1Click: Temp Mail', safariName: 'Temp Mail' },
     manifest: {
       extDescription: 'Generate temporary email addresses.',
       cmdAutofillForm: 'Autofill the signup form',
@@ -119,7 +119,7 @@ describe('buildMessages', () => {
 
   test('reports each missing source with the placeholder it backs', () => {
     const { missing } = buildMessages({
-      actionTitle: { tempMailAndAutofill: 'Name' },
+      actionTitle: { tempMailAndAutofill: 'Name', safariName: 'Name' },
       manifest: {},
     });
     expect(missing).toContain('manifest.extDescription (for __MSG_extDescription__)');

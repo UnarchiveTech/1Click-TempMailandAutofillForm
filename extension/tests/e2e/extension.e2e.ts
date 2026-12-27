@@ -442,11 +442,9 @@ test.describe('Onboarding flow', () => {
     await expect(getStartedBtn).toBeVisible();
     await getStartedBtn.click();
 
-    // Step 2 requires an explicit provider selection; no provider is chosen
-    // automatically. Creation remains disabled until that choice is made.
+    // Step 2 preselects the first provider, so creation is available at once.
     const createBtn = page.getByRole('button', { name: 'Create address', exact: true });
-    await expect(createBtn).toBeDisabled();
-    await page.getByRole('radio', { name: 'Guerrilla Mail', exact: true }).check();
+    await expect(page.getByRole('radio', { name: 'Guerrilla Mail', exact: true })).toBeChecked();
     await expect(createBtn).toBeEnabled();
     await createBtn.click();
 
