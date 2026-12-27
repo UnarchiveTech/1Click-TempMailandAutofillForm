@@ -128,9 +128,13 @@ let slashIconPref = $state(true);
 // is correct at first paint when the mirror is warm (previously it popped
 // in/out after the async storage read). The onChanged listener is still
 // registered so toggling the pref in another view updates the icon live.
-reconcileStoredBooleanPref('showSearchSlashIcon', (v) => {
-  slashIconPref = v;
-}, true);
+reconcileStoredBooleanPref(
+  'showSearchSlashIcon',
+  (v) => {
+    slashIconPref = v;
+  },
+  true
+);
 onMount(() => {
   const onCh = (changes: Record<string, { newValue?: unknown }>, area: string) => {
     if (area !== 'local' || !changes.showSearchSlashIcon) return;
@@ -279,9 +283,13 @@ onMount(() => {
   // Anti-flash: sync-first via the shared prefs mirror (falls back to the
   // async read when the mirror is cold); the mic icon no longer pops after
   // mount. onChanged still keeps the icon live across views.
-  reconcileStoredBooleanPref('voiceSearchEnabled', (v) => {
-    voiceSearchEnabled = v;
-  }, true);
+  reconcileStoredBooleanPref(
+    'voiceSearchEnabled',
+    (v) => {
+      voiceSearchEnabled = v;
+    },
+    true
+  );
   const onStorage = (changes: Record<string, { newValue?: unknown }>, area: string) => {
     if (area !== 'local' || !changes.voiceSearchEnabled) return;
     const v = changes.voiceSearchEnabled.newValue;
@@ -302,14 +310,13 @@ onMount(() => {
 
 let showSlashPanel = $derived(
   (showSlashButton || shortcuts.length > 0) &&
-    (shortcutsOpen || (!shortcutsDismissed && focused && (value.trim() === '/' || value.trim().startsWith('/'))))
+    (shortcutsOpen ||
+      (!shortcutsDismissed && focused && (value.trim() === '/' || value.trim().startsWith('/'))))
 );
 
 let activeResultIndex = $state(-1);
 
-let resultsPanelVisible = $derived(
-  !!value.trim() && (results.length > 0 || !!emptyResultsLabel)
-);
+let resultsPanelVisible = $derived(!!value.trim() && (results.length > 0 || !!emptyResultsLabel));
 
 // Reset the highlight index whenever the query or the result list changes.
 $effect(() => {
@@ -318,8 +325,12 @@ $effect(() => {
   activeResultIndex = -1;
 });
 
-let includeShortcuts = $derived(shortcuts.filter((s: SearchShortcut) => (s.group || 'include') !== 'exclude'));
-let excludeShortcuts = $derived(shortcuts.filter((s: SearchShortcut) => (s.group || 'include') === 'exclude'));
+let includeShortcuts = $derived(
+  shortcuts.filter((s: SearchShortcut) => (s.group || 'include') !== 'exclude')
+);
+let excludeShortcuts = $derived(
+  shortcuts.filter((s: SearchShortcut) => (s.group || 'include') === 'exclude')
+);
 
 function handleFocus() {
   if (blurTimer) clearTimeout(blurTimer);
@@ -460,7 +471,12 @@ async function handleRemove(e: MouseEvent, item: string) {
   const focused = document.activeElement;
   history = await removeSearchHistoryItem(scope, item);
   await tick();
-  if (focused instanceof HTMLElement && !focused.isConnected && document.activeElement === document.body) inputEl?.focus();
+  if (
+    focused instanceof HTMLElement &&
+    !focused.isConnected &&
+    document.activeElement === document.body
+  )
+    inputEl?.focus();
 }
 
 /** Normalizes a shortcut prefix for display/insert: guarantees a single
@@ -473,7 +489,10 @@ function applyShortcut(prefix: string, token?: string) {
   shortcutsOpen = false;
   const p = colon(prefix);
   if (token) {
-    const terms = value.trim().split(/\s+/).filter((term) => term && term !== '/' && !term.toLowerCase().startsWith(p));
+    const terms = value
+      .trim()
+      .split(/\s+/)
+      .filter((term) => term && term !== '/' && !term.toLowerCase().startsWith(p));
     value = [...terms, token].join(' ');
   } else if (!value || value === '/') {
     value = p;
@@ -491,7 +510,11 @@ const placeholderTargets = $derived(
   animatedPlaceholders.filter((target: string) => target.length > 0)
 );
 const displayPlaceholder = $derived(
-  value?.trim() || placeholderTargets.length > 0 ? '' : listening ? $t('searchPlaceholder.speak') : (placeholder ?? $t('common.search'))
+  value?.trim() || placeholderTargets.length > 0
+    ? ''
+    : listening
+      ? $t('searchPlaceholder.speak')
+      : (placeholder ?? $t('common.search'))
 );
 const resolvedAriaLabel = $derived(ariaLabel ?? $t('common.search'));
 
@@ -536,7 +559,9 @@ $effect(() => {
 });
 
 onMount(() => {
-  const onVisibilityChange = () => { pageVisible = !document.hidden; };
+  const onVisibilityChange = () => {
+    pageVisible = !document.hidden;
+  };
   onVisibilityChange();
   document.addEventListener('visibilitychange', onVisibilityChange);
   return () => {
@@ -592,7 +617,11 @@ $effect(() => {
 });
 </script>
 
-<div bind:this={searchRoot} class="flex items-center gap-1 w-full min-w-0 {className}" onfocusout={handleBlur}>
+<div
+  bind:this={searchRoot}
+  class="flex items-center gap-1 w-full min-w-0 {className}"
+  onfocusout={handleBlur}
+>
   <div class="relative flex-1 min-w-0">
     {#if settingsStyle}
       <div
@@ -618,7 +647,7 @@ $effect(() => {
           class="{SETTINGS_SEARCH_INPUT_CLASS} search-no-native-clear"
           placeholder={displayPlaceholder}
           aria-label={resolvedAriaLabel}
-          value={value}
+          {value}
           oninput={handleInput}
           onfocus={handleFocus}
           onclick={onActivate}
@@ -665,9 +694,7 @@ $effect(() => {
               class="flex min-h-6 min-w-6 items-center justify-center p-1 rounded-full transition-colors cursor-pointer {listening
                 ? 'text-md-error bg-md-error-container/60 animate-pulse'
                 : 'text-md-on-surface-variant/60 hover:text-md-primary hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60'}"
-              title={listening
-                ? $t('inbox.voiceListening')
-                : $t('inbox.voiceSearchTooltip')}
+              title={listening ? $t('inbox.voiceListening') : $t('inbox.voiceSearchTooltip')}
               aria-label={$t('inbox.voiceSearch')}
               aria-pressed={listening}
               onclick={(e) => {
@@ -700,7 +727,7 @@ $effect(() => {
           class="w-full ps-9 pe-8 py-2 text-sm rounded-xl bg-md-surface-container-high border border-md-outline-variant/40 focus:border-md-primary focus:outline-none text-md-on-surface placeholder:text-md-on-surface-variant/60 transition-colors {inputClass}"
           placeholder={displayPlaceholder}
           aria-label={resolvedAriaLabel}
-          value={value}
+          {value}
           oninput={handleInput}
           onfocus={handleFocus}
           onclick={onActivate}
@@ -730,7 +757,13 @@ $effect(() => {
         role="presentation"
         onkeydown={handleHistoryKeydown}
         onfocusout={handleBlur}
-        use:anchoredFlyout={{ anchor: () => searchRoot, matchWidth: true, onClose: () => { open = false; } }}
+        use:anchoredFlyout={{
+          anchor: () => searchRoot,
+          matchWidth: true,
+          onClose: () => {
+            open = false;
+          },
+        }}
         class="absolute start-0 end-0 top-full mt-1.5 p-2 rounded-xl bg-md-surface-container-high border border-md-outline-variant/40 {ELEVATION.level2} {PORTAL_Z_CLASS.menu} flex flex-wrap gap-1.5 max-h-36 overflow-y-auto"
       >
         <span class="w-full text-xs font-bold text-md-on-surface-variant/70 px-1 mb-0.5">
@@ -745,7 +778,10 @@ $effect(() => {
               class="inline-flex min-w-0 items-center gap-1.5 px-2 py-1.5 rounded-s-lg text-start cursor-pointer"
               onclick={() => void handlePick(item)}
             >
-              <Icon name="schedule" class="w-3 h-3 shrink-0 text-md-on-surface-variant/60 group-hover:text-md-primary" />
+              <Icon
+                name="schedule"
+                class="w-3 h-3 shrink-0 text-md-on-surface-variant/60 group-hover:text-md-primary"
+              />
               <span class="truncate">{item}</span>
             </button>
             <button
@@ -774,20 +810,26 @@ $effect(() => {
               type="button"
               role="option"
               aria-selected={activeResultIndex === idx}
-              class="min-w-0 flex-1 flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer border-0 text-start {rowSurface({ active: activeResultIndex === idx })}"
+              class="min-w-0 flex-1 flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer border-0 text-start {rowSurface(
+                { active: activeResultIndex === idx }
+              )}"
               onclick={() => void handleResultPick(item)}
             >
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   {#if item.badge}
-                    <span class="text-xs font-semibold text-md-primary bg-md-primary/10 px-1.5 py-0.5 rounded shrink-0">
+                    <span
+                      class="text-xs font-semibold text-md-primary bg-md-primary/10 px-1.5 py-0.5 rounded shrink-0"
+                    >
                       {item.badge}
                     </span>
                   {/if}
                   <span class="text-sm font-medium text-md-on-surface truncate">{item.title}</span>
                 </div>
                 {#if item.description}
-                  <div class="text-xs text-md-on-surface/60 truncate ps-0.5 mt-0.5">{item.description}</div>
+                  <div class="text-xs text-md-on-surface/60 truncate ps-0.5 mt-0.5">
+                    {item.description}
+                  </div>
                 {/if}
               </div>
             </button>
@@ -804,12 +846,23 @@ $effect(() => {
 
     {#if showSlashPanel}
       <div
-        use:anchoredFlyout={{ anchor: () => searchRoot, matchWidth: true, onClose: () => { shortcutsOpen = false; shortcutsDismissed = true; } }}
+        use:anchoredFlyout={{
+          anchor: () => searchRoot,
+          matchWidth: true,
+          onClose: () => {
+            shortcutsOpen = false;
+            shortcutsDismissed = true;
+          },
+        }}
         class="absolute start-0 end-0 top-full mt-1.5 p-2 rounded-xl bg-md-surface-container-high border border-md-outline-variant/50 {ELEVATION.level2} {PORTAL_Z_CLASS.menu} space-y-1 max-h-48 overflow-y-auto"
       >
-        <div class="text-xs font-bold text-md-primary px-1 pb-1 border-b border-md-outline-variant/20 flex items-center justify-between">
+        <div
+          class="text-xs font-bold text-md-primary px-1 pb-1 border-b border-md-outline-variant/20 flex items-center justify-between"
+        >
           <span>{$t('inbox.searchFilterShortcuts')}</span>
-          <span class="text-md-on-surface-variant/50 font-normal">{$t('inbox.searchFilterHint')}</span>
+          <span class="text-md-on-surface-variant/50 font-normal"
+            >{$t('inbox.searchFilterHint')}</span
+          >
         </div>
         {#each includeShortcuts as sc (sc.token ?? sc.prefix)}
           <button
@@ -818,12 +871,16 @@ $effect(() => {
             onclick={() => applyShortcut(sc.prefix, sc.token)}
           >
             <div class="flex items-center gap-2 min-w-0">
-              <span class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-md-primary/20 text-md-primary group-hover:bg-md-primary group-hover:text-md-on-primary transition-colors">
+              <span
+                class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-md-primary/20 text-md-primary group-hover:bg-md-primary group-hover:text-md-on-primary transition-colors"
+              >
                 {sc.token ?? colon(sc.prefix)}
               </span>
               <span class="text-sm font-medium text-md-on-surface truncate">{sc.label}</span>
             </div>
-              <span class="text-xs text-md-on-surface-variant/70 truncate shrink-0">{sc.description}</span>
+            <span class="text-xs text-md-on-surface-variant/70 truncate shrink-0"
+              >{sc.description}</span
+            >
           </button>
         {/each}
         {#if excludeShortcuts.length > 0}
@@ -841,22 +898,28 @@ $effect(() => {
               onclick={() => applyShortcut(sc.prefix, sc.token)}
             >
               <div class="flex items-center gap-2 min-w-0">
-                <span class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-md-error/15 text-md-error group-hover:bg-md-error group-hover:text-md-on-error transition-colors">
+                <span
+                  class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-md-error/15 text-md-error group-hover:bg-md-error group-hover:text-md-on-error transition-colors"
+                >
                   {sc.token ?? colon(sc.prefix)}
                 </span>
                 <span class="text-sm font-medium text-md-on-surface truncate">{sc.label}</span>
               </div>
-              <span class="text-xs text-md-on-surface-variant/70 truncate shrink-0">{sc.description}</span>
+              <span class="text-xs text-md-on-surface-variant/70 truncate shrink-0"
+                >{sc.description}</span
+              >
             </button>
           {/each}
         {/if}
         {#if scope === 'inbox'}
-        <p class="px-1 pt-1.5 text-xs text-md-on-surface-variant/70 border-t border-md-outline-variant/20 leading-relaxed">
-          {$t('inbox.searchHelp.negateDesc')}
-        </p>
-        <p class="px-1 pt-1 text-xs text-md-on-surface-variant/70">
-          {$t('inbox.searchHelp.savedFilters')}
-        </p>
+          <p
+            class="px-1 pt-1.5 text-xs text-md-on-surface-variant/70 border-t border-md-outline-variant/20 leading-relaxed"
+          >
+            {$t('inbox.searchHelp.negateDesc')}
+          </p>
+          <p class="px-1 pt-1 text-xs text-md-on-surface-variant/70">
+            {$t('inbox.searchHelp.savedFilters')}
+          </p>
         {/if}
       </div>
     {/if}
@@ -864,7 +927,16 @@ $effect(() => {
 
   {#if scope !== 'default' && scope !== 'inbox' && scope !== 'settings' && scope !== 'constants'}
     {#key scope}
-      <ScopedSearchFilters {scope} query={value} refinements={presetRefinements} onApply={(filter) => { value = filter.query; onChange(filter.query); onApplyRefinements?.(filter.refinements); }} />
+      <ScopedSearchFilters
+        {scope}
+        query={value}
+        refinements={presetRefinements}
+        onApply={(filter) => {
+          value = filter.query;
+          onChange(filter.query);
+          onApplyRefinements?.(filter.refinements);
+        }}
+      />
     {/key}
   {/if}
   {#if filterControl}
@@ -885,34 +957,43 @@ $effect(() => {
         <!-- Static prefix sits dim (/40); each rotating word lands at that same
              tone, then eases brighter (/75) while it holds, so the changing part
              pops against the prefix instead of matching it. -->
-        <span class="text-sm text-md-on-surface-variant/40 whitespace-pre shrink-0">{placeholderFrame.prefix}</span>
+        <span class="text-sm text-md-on-surface-variant/40 whitespace-pre shrink-0"
+          >{placeholderFrame.prefix}</span
+        >
       {/if}
       <div class="relative h-[20px] flex items-center overflow-hidden min-w-0">
         {#if reducedMotion}
           <!-- Reduced motion: the first tip renders statically - no slide, no timer.
                Tone matches the animated hold state so both paths agree. -->
-          <span class="truncate text-sm text-md-on-surface-variant/75">{placeholderTargets[0]}</span>
+          <span class="truncate text-sm text-md-on-surface-variant/75">{placeholderTargets[0]}</span
+          >
         {:else}
           {#each placeholderTargets as word, i (i)}
             {#if i === animIdx}
               <span
                 class="flex h-full min-w-0 items-center transition-[transform,opacity] duration-300"
-                style="transform: translateY({animPhase === 'enter' ? '20px' : animPhase === 'exit' ? '-20px' : '0'}); opacity: {animPhase === 'hold' ? '1' : '0'};"
+                style="transform: translateY({animPhase === 'enter'
+                  ? '20px'
+                  : animPhase === 'exit'
+                    ? '-20px'
+                    : '0'}); opacity: {animPhase === 'hold' ? '1' : '0'};"
               >
                 <!-- Hold emphasis: the word arrives at the prefix's dim tone and
                      brightens over the first 700ms of the 2000ms hold - a soft
                      fade-in pop once it is stationary, not during the slide. -->
                 <span
                   class="truncate w-full text-sm text-md-on-surface-variant transition-opacity duration-700"
-                  style:opacity={animPhase === 'hold' ? 0.75 : 0.4}
-                >{word}</span>
+                  style:opacity={animPhase === 'hold' ? 0.75 : 0.4}>{word}</span
+                >
               </span>
             {/if}
           {/each}
         {/if}
       </div>
       {#if placeholderFrame.suffix}
-        <span class="text-sm text-md-on-surface-variant/40 whitespace-pre shrink-0">{placeholderFrame.suffix}</span>
+        <span class="text-sm text-md-on-surface-variant/40 whitespace-pre shrink-0"
+          >{placeholderFrame.suffix}</span
+        >
       {/if}
     </div>
   {/if}

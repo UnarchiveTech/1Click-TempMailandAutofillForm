@@ -529,8 +529,7 @@ export async function showWaitOtpPanel(opts?: {
     const addressId = awaited || activeAddressId;
     if (!addressId || !isCurrentRequest()) return;
     const res = (await sendMessageViaBg({ type: 'requestInboxCheck', addressId })) as
-      | { success?: boolean; newMessages?: number }
-      | undefined;
+      { success?: boolean; newMessages?: number } | undefined;
     logDebug('Wait-OTP panel inbox refresh:', {
       ok: res?.success === true,
       newMessages: res?.newMessages ?? 0,

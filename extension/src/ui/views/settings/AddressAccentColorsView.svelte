@@ -114,9 +114,13 @@ async function toggleColors(enabled: boolean) {
       </div>
     </header>
 
-    <section class="rounded-2xl border border-md-outline-variant/40 bg-md-surface-container-low p-4">
+    <section
+      class="rounded-2xl border border-md-outline-variant/40 bg-md-surface-container-low p-4"
+    >
       <label class="flex cursor-pointer items-center justify-between gap-4">
-        <span class="text-sm font-medium text-md-on-surface">{$t('preferences.perAddressAccent')}</span>
+        <span class="text-sm font-medium text-md-on-surface"
+          >{$t('preferences.perAddressAccent')}</span
+        >
         <Toggle
           checked={colorsEnabled}
           disabled={savingEnabled}
@@ -150,7 +154,8 @@ async function toggleColors(enabled: boolean) {
             value={color}
             disabled={savingIds.has(key)}
             aria-label="{$t('preferences.perAddressAccent')}: {address.address}"
-            onchange={(event) => void saveColor(address, (event.currentTarget as HTMLInputElement).value)}
+            onchange={(event) =>
+              void saveColor(address, (event.currentTarget as HTMLInputElement).value)}
           />
         </article>
       {/each}

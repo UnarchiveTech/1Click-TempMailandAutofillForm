@@ -9,9 +9,8 @@ addMessages('en', en);
 init({ initialLocale: 'en', fallbackLocale: 'en' });
 await waitLocale();
 
-const { setupDom, renderComponent, unmountComponent, cleanupDom } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { setupDom, renderComponent, unmountComponent, cleanupDom } =
+  await import('../../helpers/svelte-harness.js');
 setupDom();
 
 let resize: (() => void) | undefined;

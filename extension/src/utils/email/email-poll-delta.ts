@@ -63,12 +63,10 @@ export async function emailPollRevisions(messages: Email[]): Promise<Record<stri
       ...(await Promise.all(
         messages
           .slice(i, i + 8)
-          .map(
-            async (message): Promise<[string, string]> => [
-              String(message.id),
-              await revisionFor(message),
-            ]
-          )
+          .map(async (message): Promise<[string, string]> => [
+            String(message.id),
+            await revisionFor(message),
+          ])
       ))
     );
   }

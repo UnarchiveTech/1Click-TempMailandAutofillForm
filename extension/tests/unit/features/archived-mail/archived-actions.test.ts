@@ -51,12 +51,10 @@ Object.assign(globalThis, { browser: fakeBrowser });
 // NOTE: i18n-utils is intentionally NOT mocked - its `t()` resolves against the
 // (fake) browser's storage and falls back to English, so toast strings resolve
 // for real without leaking a mock into other test files sharing this worker.
-const { deleteArchivedEmail, restoreArchivedAddress } = await import(
-  '@/features/archived-mail/archived-actions.js'
-);
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { deleteArchivedEmail, restoreArchivedAddress } =
+  await import('@/features/archived-mail/archived-actions.js');
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 
 function archivedEmail(rawId: string, originalInbox = 'foo@x.com'): Email {
   return {

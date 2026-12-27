@@ -53,9 +53,8 @@ const {
   readPasswordSettings,
   readSelectedProvider,
 } = await import('@/entrypoints/content/shared/storage-reads.js');
-const { getNamesToFill, getPasswordToFill, isEmailUsedInSavedLogins } = await import(
-  '@/entrypoints/content/autofill/form-filler.js'
-);
+const { getNamesToFill, getPasswordToFill, isEmailUsedInSavedLogins } =
+  await import('@/entrypoints/content/autofill/form-filler.js');
 
 afterEach(() => {
   storageState.data = {};

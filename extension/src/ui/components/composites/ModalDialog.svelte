@@ -170,7 +170,13 @@ $effect(() => {
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === 'Escape' && open && !inline && !useBottomSheet && topEscapeTierId() === escapeTierId) {
+    if (
+      e.key === 'Escape' &&
+      open &&
+      !inline &&
+      !useBottomSheet &&
+      topEscapeTierId() === escapeTierId
+    ) {
       e.preventDefault();
       e.stopImmediatePropagation();
       cancelTopEscapeTier();
@@ -182,19 +188,19 @@ $effect(() => {
   {#if useBottomSheet}
     <BottomSheet
       open={true}
-      title={title}
+      {title}
       {wrapTitle}
-      subtitle={subtitle}
-      showCloseButton={showCloseButton}
+      {subtitle}
+      {showCloseButton}
       maxWidth={management ? 'full' : bottomSheetMaxWidth[maxWidth]}
       surfaceClass={management ? 'h-[85dvh] max-w-[840px]' : undefined}
       contentClass={management ? 'flex-1' : undefined}
       dismissOnBackdrop={!management}
-      ariaLabel={ariaLabel}
+      {ariaLabel}
       {activityDialogKey}
       bind:dialogRef
-      onClose={onClose}
-      progress={progress}
+      {onClose}
+      {progress}
       {headerActions}
       {footer}
       {bodyScroll}
@@ -205,10 +211,10 @@ $effect(() => {
       {/if}
     </BottomSheet>
   {:else}
-  <!-- Portaled modal shell with z-[10000] layer -->    <div
+    <!-- Portaled modal shell with z-[10000] layer -->
+    <div
       bind:this={overlayEl}
       class="dialog-viewport-inset fixed inset-0 {PORTAL_Z_CLASS.dialog} flex items-center justify-center p-4 overflow-y-auto backdrop-blur-sm bg-md-scrim-basic"
-
       data-portal-layer="dialog"
       role="dialog"
       aria-modal="true"
@@ -217,75 +223,91 @@ $effect(() => {
       aria-describedby={subtitle ? `${instanceId}-subtitle` : undefined}
       data-activity-dialog-key={activityDialogKey}
     >
-    <!-- Backdrop backdrop click (mouse-only dismiss; Escape handled globally above) -->
-    <div
-      class="fixed inset-0 -z-10 cursor-default"
-      aria-hidden="true"
-      onclick={(e) => {
-        e.stopPropagation();
-        if (!management) onClose();
-      }}
-    ></div>
+      <!-- Backdrop backdrop click (mouse-only dismiss; Escape handled globally above) -->
+      <div
+        class="fixed inset-0 -z-10 cursor-default"
+        aria-hidden="true"
+        onclick={(e) => {
+          e.stopPropagation();
+          if (!management) onClose();
+        }}
+      ></div>
 
-    <!-- Modal Card -->
-    <div
-      bind:this={dialogRef}
-      class="dialog-surface dialog-layout dialog-block-padding {compact ? 'dialog-compact' : ''} scroll-frame dialog-enter bg-md-surface-container-high rounded-2xl {ELEVATION.level3} w-full relative my-auto z-10 max-h-[calc(100dvh-2rem)] {management ? 'h-[min(740px,calc(100dvh-2rem))] max-w-[840px]' : `min-w-[280px] ${maxWidthClasses[maxWidth]}`}"
-      tabindex="-1"
-    >
-      <!-- Header -->
-      {#if title || subtitle || showCloseButton || headerActions}
-        <div class="dialog-header dialog-inset scroll-edge shrink-0">
-          {#if title || showCloseButton || headerActions}
-            <div class="flex items-center justify-between gap-3">
-              <div class="min-w-0 flex-1">
-                {#if title}
-                  <h2 id={`${instanceId}-title`} class="dialog-heading {wrapTitle ? 'break-words' : 'truncate'}">{title}</h2>
-                {/if}
+      <!-- Modal Card -->
+      <div
+        bind:this={dialogRef}
+        class="dialog-surface dialog-layout dialog-block-padding {compact
+          ? 'dialog-compact'
+          : ''} scroll-frame dialog-enter bg-md-surface-container-high rounded-2xl {ELEVATION.level3} w-full relative my-auto z-10 max-h-[calc(100dvh-2rem)] {management
+          ? 'h-[min(740px,calc(100dvh-2rem))] max-w-[840px]'
+          : `min-w-[280px] ${maxWidthClasses[maxWidth]}`}"
+        tabindex="-1"
+      >
+        <!-- Header -->
+        {#if title || subtitle || showCloseButton || headerActions}
+          <div class="dialog-header dialog-inset scroll-edge shrink-0">
+            {#if title || showCloseButton || headerActions}
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  {#if title}
+                    <h2
+                      id={`${instanceId}-title`}
+                      class="dialog-heading {wrapTitle ? 'break-words' : 'truncate'}"
+                    >
+                      {title}
+                    </h2>
+                  {/if}
+                </div>
+                <div class="flex shrink-0 items-center gap-1 ms-2">
+                  {#if headerActions}
+                    {@render headerActions()}
+                  {/if}
+                  {#if showCloseButton}
+                    <IconButton
+                      icon="close"
+                      size="sm"
+                      ariaLabel={$t('common.close')}
+                      title={$t('common.close')}
+                      onclick={onClose}
+                    />
+                  {/if}
+                </div>
               </div>
-              <div class="flex shrink-0 items-center gap-1 ms-2">
-                {#if headerActions}
-                  {@render headerActions()}
-                {/if}
-                {#if showCloseButton}
-                  <IconButton
-                    icon="close"
-                    size="sm"
-                    ariaLabel={$t('common.close')}
-                    title={$t('common.close')}
-                    onclick={onClose}
-                  />
-                {/if}
-              </div>
-            </div>
-          {/if}
-          {#if subtitle}
-            <p id={`${instanceId}-subtitle`} class="dialog-description break-words">{subtitle}</p>
-          {/if}
-        </div>
-      {/if}
+            {/if}
+            {#if subtitle}
+              <p id={`${instanceId}-subtitle`} class="dialog-description break-words">{subtitle}</p>
+            {/if}
+          </div>
+        {/if}
 
-      <!-- Live progress (async operations) -->
-      {#if progress}
-        <div class="dialog-inset scroll-edge shrink-0">
-          <ProgressBar size="sm" {...progress} />
-        </div>
-      {/if}
+        <!-- Live progress (async operations) -->
+        {#if progress}
+          <div class="dialog-inset scroll-edge shrink-0">
+            <ProgressBar size="sm" {...progress} />
+          </div>
+        {/if}
 
-      <!-- Body Content -->
-      {#if children}
-        <div class="dialog-inset min-w-0 min-h-0 {bodyScroll ? 'scroll-body scroll-body-framed overflow-y-auto' : 'flex flex-col overflow-hidden'}" class:flex-1={management}>
-          {@render children()}
-        </div>
-      {/if}
+        <!-- Body Content -->
+        {#if children}
+          <div
+            class="dialog-inset min-w-0 min-h-0 {bodyScroll
+              ? 'scroll-body scroll-body-framed overflow-y-auto'
+              : 'flex flex-col overflow-hidden'}"
+            class:flex-1={management}
+          >
+            {@render children()}
+          </div>
+        {/if}
 
-      <!-- Footer -->
-      {#if footer}
-        <div class="dialog-actions dialog-inset scroll-edge flex shrink-0 items-center justify-end gap-2">
-          {@render footer()}
-        </div>
-      {/if}
+        <!-- Footer -->
+        {#if footer}
+          <div
+            class="dialog-actions dialog-inset scroll-edge flex shrink-0 items-center justify-end gap-2"
+          >
+            {@render footer()}
+          </div>
+        {/if}
+      </div>
     </div>
-  </div>
   {/if}
 {/if}

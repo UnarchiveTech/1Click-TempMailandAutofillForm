@@ -238,44 +238,212 @@ async function remove(id: string) {
 }
 </script>
 
-<section class="space-y-2 rounded-xl border border-md-outline-variant/40 p-3" data-account-workflows>
-  <div class="flex justify-end"><Btn variant="tonal" icon="add" label={$t('common.add')} onclick={() => edit()} /></div>
+<section
+  class="space-y-2 rounded-xl border border-md-outline-variant/40 p-3"
+  data-account-workflows
+>
+  <div class="flex justify-end">
+    <Btn variant="tonal" icon="add" label={$t('common.add')} onclick={() => edit()} />
+  </div>
   <p class="ui-support text-md-on-surface-variant">{$t('accountWorkspace.workflowHint')}</p>
   <p class="ui-support text-md-on-surface-variant">{$t('accountWorkspace.siteAccessHint')}</p>
   {#each workflows as workflow (workflow.id)}
-    {@const canResume = availableRuns.some((run) => run.workflowId === workflow.id && run.revision === workflow.updatedAt && !run.queuedRequestKey && run.index < workflow.steps.length)}
-    <div class="space-y-2 py-2 border-t border-md-outline-variant/30"><p class="ui-row-primary">{workflow.name}</p><p class="ui-support break-all">{workflow.domain}</p><ButtonGroup tier="XS"><Btn label={$t(canResume ? 'accountWorkspace.workflowResume' : 'accountWorkspace.run')} disabled={busy} onclick={(event) => { event.stopPropagation(); void openRun(workflow); }} /><Btn variant="tonal" label={$t('common.edit')} onclick={() => edit(workflow)} /><Btn variant="ghost" label={$t('common.delete')} onclick={() => { removing = workflow; }} /></ButtonGroup></div>
+    {@const canResume = availableRuns.some(
+      (run) =>
+        run.workflowId === workflow.id &&
+        run.revision === workflow.updatedAt &&
+        !run.queuedRequestKey &&
+        run.index < workflow.steps.length
+    )}
+    <div class="space-y-2 py-2 border-t border-md-outline-variant/30">
+      <p class="ui-row-primary">{workflow.name}</p>
+      <p class="ui-support break-all">{workflow.domain}</p>
+      <ButtonGroup tier="XS"
+        ><Btn
+          label={$t(canResume ? 'accountWorkspace.workflowResume' : 'accountWorkspace.run')}
+          disabled={busy}
+          onclick={(event) => {
+            event.stopPropagation();
+            void openRun(workflow);
+          }}
+        /><Btn variant="tonal" label={$t('common.edit')} onclick={() => edit(workflow)} /><Btn
+          variant="ghost"
+          label={$t('common.delete')}
+          onclick={() => {
+            removing = workflow;
+          }}
+        /></ButtonGroup
+      >
+    </div>
   {/each}
 </section>
 {#if editor}
-  <ModalDialog open title={$t('accountWorkspace.workflows')} onClose={() => { if (!busy) editor = false; }}>
+  <ModalDialog
+    open
+    title={$t('accountWorkspace.workflows')}
+    onClose={() => {
+      if (!busy) editor = false;
+    }}
+  >
     <div class="dialog-form">
-      <InputField disabled={busy} variant="outlined" label={$t('savedLoginInfo.name')} bind:value={name} maxlength={80} />
-      <InputField disabled={busy} variant="outlined" label={$t('savedLoginInfo.website')} bind:value={domain} type="url" maxlength={2048} />
-      <Dropdown zIndex={PORTAL_Z.dialogMenu} label={$t('savedLoginInfo.identity')} ariaLabel={$t('savedLoginInfo.identity')} bind:value={identityId} options={[{ value: '', label: $t('accountWorkspace.select') }, ...identities.map((identity) => ({ value: identity.id, label: identity.name }))]} />
-      <Dropdown zIndex={PORTAL_Z.dialogMenu} label={$t('address.filterProvider')} ariaLabel={$t('address.filterProvider')} bind:value={provider} options={[{ value: '', label: $t('accountWorkspace.defaultProvider') }, ...providers.map((config) => ({ value: config.id, label: config.name }))]} />
-      {#each WORKFLOW_STEPS as step (step)}<label class="flex items-center gap-2 min-h-10"><Checkbox disabled={busy} checked={steps.includes(step)} onchange={(event) => { steps = event.currentTarget.checked ? [...steps, step] : steps.filter((item) => item !== step); }} /><span class="text-sm">{$t(stepKeys[step])}</span></label>{/each}
+      <InputField
+        disabled={busy}
+        variant="outlined"
+        label={$t('savedLoginInfo.name')}
+        bind:value={name}
+        maxlength={80}
+      />
+      <InputField
+        disabled={busy}
+        variant="outlined"
+        label={$t('savedLoginInfo.website')}
+        bind:value={domain}
+        type="url"
+        maxlength={2048}
+      />
+      <Dropdown
+        zIndex={PORTAL_Z.dialogMenu}
+        label={$t('savedLoginInfo.identity')}
+        ariaLabel={$t('savedLoginInfo.identity')}
+        bind:value={identityId}
+        options={[
+          { value: '', label: $t('accountWorkspace.select') },
+          ...identities.map((identity) => ({ value: identity.id, label: identity.name })),
+        ]}
+      />
+      <Dropdown
+        zIndex={PORTAL_Z.dialogMenu}
+        label={$t('address.filterProvider')}
+        ariaLabel={$t('address.filterProvider')}
+        bind:value={provider}
+        options={[
+          { value: '', label: $t('accountWorkspace.defaultProvider') },
+          ...providers.map((config) => ({ value: config.id, label: config.name })),
+        ]}
+      />
+      {#each WORKFLOW_STEPS as step (step)}<label class="flex items-center gap-2 min-h-10"
+          ><Checkbox
+            disabled={busy}
+            checked={steps.includes(step)}
+            onchange={(event) => {
+              steps = event.currentTarget.checked
+                ? [...steps, step]
+                : steps.filter((item) => item !== step);
+            }}
+          /><span class="text-sm">{$t(stepKeys[step])}</span></label
+        >{/each}
     </div>
-    {#snippet footer()}<ButtonGroup><Btn variant="ghost" label={$t('common.cancel')} disabled={busy} onclick={() => { editor = false; }} /><Btn label={$t('common.save')} busy={busy} onclick={() => void save()} /></ButtonGroup>{/snippet}
+    {#snippet footer()}<ButtonGroup
+        ><Btn
+          variant="ghost"
+          label={$t('common.cancel')}
+          disabled={busy}
+          onclick={() => {
+            editor = false;
+          }}
+        /><Btn label={$t('common.save')} {busy} onclick={() => void save()} /></ButtonGroup
+      >{/snippet}
   </ModalDialog>
 {/if}
 {#if active && run}
   <ModalDialog open title={active.name} onClose={closeRun}>
-    <div class="dialog-content-stack"><p class="ui-support">{$t('accountWorkspace.workflowHint')}</p><ol class="space-y-2">{#each active.steps as step, position (step)}<li class="text-sm" aria-current={position === index ? 'step' : undefined}>{position < index ? '✓' : `${position + 1}.`} {$t(stepKeys[step])}</li>{/each}</ol><p class="ui-support break-all">{inboxEmail || active.domain}</p>{#if !step}<p role="status" class="text-sm">{$t('accountWorkspace.workflowDone')}</p>{/if}</div>
+    <div class="dialog-content-stack">
+      <p class="ui-support">{$t('accountWorkspace.workflowHint')}</p>
+      <ol class="space-y-2">
+        {#each active.steps as step, position (step)}<li
+            class="text-sm"
+            aria-current={position === index ? 'step' : undefined}
+          >
+            {position < index ? '✓' : `${position + 1}.`}
+            {$t(stepKeys[step])}
+          </li>{/each}
+      </ol>
+      <p class="ui-support break-all">{inboxEmail || active.domain}</p>
+      {#if !step}<p role="status" class="text-sm">{$t('accountWorkspace.workflowDone')}</p>{/if}
+    </div>
     {#if run.attempt && !busy}
-      <p role="status" class="ui-support">{$t(uncertainInbox ? 'accountWorkspace.workflowInboxInterrupted' : 'accountWorkspace.workflowStepInterrupted')}</p>
-      <Btn variant="tonal" label={$t('accountWorkspace.workflowRestart')} onclick={(event) => { event.stopPropagation(); restarting = true; }} />
+      <p role="status" class="ui-support">
+        {$t(
+          uncertainInbox
+            ? 'accountWorkspace.workflowInboxInterrupted'
+            : 'accountWorkspace.workflowStepInterrupted'
+        )}
+      </p>
+      <Btn
+        variant="tonal"
+        label={$t('accountWorkspace.workflowRestart')}
+        onclick={(event) => {
+          event.stopPropagation();
+          restarting = true;
+        }}
+      />
     {/if}
     {#if step === 'confirm_change'}
       {#if changeOptions.length}
-        <Dropdown label={$t('accountWorkspace.confirmChangeStep')} value={reviewedChange?.id ?? ''} zIndex={PORTAL_Z.dialogMenu}
-          options={changeOptions.map((task) => ({ value: task.id, label: `${task.fromEmail} → ${task.toEmail}` }))}
-          onchange={(id) => { reviewedChange = changeOptions.find((task) => task.id === id); attestedChange = false; }} />
-        {#if reviewedChange}<label class="flex items-start gap-2 ui-label"><Checkbox bind:checked={attestedChange} />{$t('accountWorkspace.attestChange')}</label>{/if}
+        <Dropdown
+          label={$t('accountWorkspace.confirmChangeStep')}
+          value={reviewedChange?.id ?? ''}
+          zIndex={PORTAL_Z.dialogMenu}
+          options={changeOptions.map((task) => ({
+            value: task.id,
+            label: `${task.fromEmail} → ${task.toEmail}`,
+          }))}
+          onchange={(id) => {
+            reviewedChange = changeOptions.find((task) => task.id === id);
+            attestedChange = false;
+          }}
+        />
+        {#if reviewedChange}<label class="flex items-start gap-2 ui-label"
+            ><Checkbox bind:checked={attestedChange} />{$t('accountWorkspace.attestChange')}</label
+          >{/if}
       {:else}<p class="ui-support">{$t('accountWorkspace.noPreparedChanges')}</p>{/if}
     {/if}
-    {#snippet footer()}<ButtonGroup><Btn variant="ghost" label={$t('common.close')} disabled={busy} onclick={(event) => { event.stopPropagation(); closeRun(); }} /><Btn label={step ? $t(stepKeys[step]) : $t('common.done')} busy={busy} disabled={uncertainInbox || (step === 'confirm_change' && (!reviewedChange || !attestedChange))} onclick={(event) => { event.stopPropagation(); if (step) void next(); else closeRun(); }} /></ButtonGroup>{/snippet}
+    {#snippet footer()}<ButtonGroup
+        ><Btn
+          variant="ghost"
+          label={$t('common.close')}
+          disabled={busy}
+          onclick={(event) => {
+            event.stopPropagation();
+            closeRun();
+          }}
+        /><Btn
+          label={step ? $t(stepKeys[step]) : $t('common.done')}
+          {busy}
+          disabled={uncertainInbox ||
+            (step === 'confirm_change' && (!reviewedChange || !attestedChange))}
+          onclick={(event) => {
+            event.stopPropagation();
+            if (step) void next();
+            else closeRun();
+          }}
+        /></ButtonGroup
+      >{/snippet}
   </ModalDialog>
 {/if}
-<ConfirmDialog confirmDialog={removing ? { message: removing.name, destructive: true, onConfirm: () => { if (removing) void remove(removing.id); } } : null} onClose={() => { removing = null; }} />
-<ConfirmDialog confirmDialog={restarting ? { message: $t('accountWorkspace.workflowRestartConfirm'), confirmLabel: $t('accountWorkspace.workflowRestart'), onConfirm: restartRun } : null} onClose={() => { restarting = false; }} />
+<ConfirmDialog
+  confirmDialog={removing
+    ? {
+        message: removing.name,
+        destructive: true,
+        onConfirm: () => {
+          if (removing) void remove(removing.id);
+        },
+      }
+    : null}
+  onClose={() => {
+    removing = null;
+  }}
+/>
+<ConfirmDialog
+  confirmDialog={restarting
+    ? {
+        message: $t('accountWorkspace.workflowRestartConfirm'),
+        confirmLabel: $t('accountWorkspace.workflowRestart'),
+        onConfirm: restartRun,
+      }
+    : null}
+  onClose={() => {
+    restarting = false;
+  }}
+/>

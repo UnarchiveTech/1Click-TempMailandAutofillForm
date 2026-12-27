@@ -1826,18 +1826,18 @@ export async function applyMailboxRulesToNewMessages(
           (rule) => {
             const archive = Boolean(
               record?.id &&
-                rule.autoArchiveDays &&
-                rule.verificationCleanup !== 'mailbox' &&
-                !archives.has(rule.id) &&
-                !existingArchives.some(
-                  (source) => source.ruleId === rule.id && source.ruleKind === 'mailbox'
-                )
+              rule.autoArchiveDays &&
+              rule.verificationCleanup !== 'mailbox' &&
+              !archives.has(rule.id) &&
+              !existingArchives.some(
+                (source) => source.ruleId === rule.id && source.ruleKind === 'mailbox'
+              )
             );
             const forward = Boolean(
               rule.forwardTo &&
-                !forwardingClaimed &&
-                !forwarding.has(rule.id) &&
-                now - (lastForwardAt.get(rule.id) ?? 0) >= FORWARD_COOLDOWN_MS
+              !forwardingClaimed &&
+              !forwarding.has(rule.id) &&
+              now - (lastForwardAt.get(rule.id) ?? 0) >= FORWARD_COOLDOWN_MS
             );
             const copy = Boolean(rule.autoCopyOtp && usableOtp(msg));
             const leading = leadingReceiptDelivery(rule);
@@ -1915,9 +1915,8 @@ export async function applyMailboxRulesToNewMessages(
   const trustedSite = async (rule: MailboxRule, msg: Email): Promise<URL | null> => {
     const url = verificationSiteUrl(rule.openVerificationSite);
     if (!record || !url) return null;
-    const { hasPendingVerificationSite } = await import(
-      '@/features/intelligence/signup-attempts.js'
-    );
+    const { hasPendingVerificationSite } =
+      await import('@/features/intelligence/signup-attempts.js');
     return (await hasPendingVerificationSite(msg, record.address, url.hostname)) ? url : null;
   };
   let newestOtp: { message: Email; rule: MailboxRule } | undefined;
@@ -1975,9 +1974,8 @@ export async function applyMailboxRulesToNewMessages(
               if (!record || rule.messageState !== 'archive' || claimedMessageActions.has(kind))
                 return false;
               claimedMessageActions.add(kind);
-              const { updateEmailLocalState } = await import(
-                '@/features/address/email-local-action.js'
-              );
+              const { updateEmailLocalState } =
+                await import('@/features/address/email-local-action.js');
               const undoId = localUndoId;
               return (
                 (
@@ -2256,9 +2254,8 @@ export async function applyMailboxRulesToNewMessages(
                         undoId,
                         { revision, labels: [[key, previous]], expiries },
                         {
-                          labelRevision: (
-                            await browser.storage.local.get('emailLabelsRevision')
-                          ).emailLabelsRevision,
+                          labelRevision: (await browser.storage.local.get('emailLabelsRevision'))
+                            .emailLabelsRevision,
                         }
                       )),
                     })
@@ -2324,9 +2321,8 @@ export async function applyMailboxRulesToNewMessages(
               )
                 return false;
               archiveHandled.add(rule.id);
-              const { scheduleAddressArchiveInDays } = await import(
-                '@/features/intelligence/site-rules.js'
-              );
+              const { scheduleAddressArchiveInDays } =
+                await import('@/features/intelligence/site-rules.js');
               const signature = archiveRuleSignature(rule, 'mailbox');
               const deadline = await withLock('mailbox_rules_lock', async () => {
                 const current = (await loadMailboxRules()).find(
@@ -2388,9 +2384,8 @@ export async function applyMailboxRulesToNewMessages(
                 .trim()
                 .slice(0, 500);
               if (!entry) return false;
-              const { appendAccountNote } = await import(
-                '@/features/accounts/account-workspace.js'
-              );
+              const { appendAccountNote } =
+                await import('@/features/accounts/account-workspace.js');
               return appendAccountNote(rule.workspaceNote.host, entry);
             }
             case 'activityText': {
@@ -2600,9 +2595,9 @@ export async function completeMailboxVerification(
   const metrics = needsInboxMetrics(rules)
     ? (
         await readInboxMetrics(
-          (
-            await getRawAddresses()
-          ).filter((item) => item.address.toLowerCase() === address.toLowerCase()),
+          (await getRawAddresses()).filter(
+            (item) => item.address.toLowerCase() === address.toLowerCase()
+          ),
           Date.now(),
           needsThreadSizes(rules)
         )
@@ -2678,9 +2673,8 @@ export async function completeMailboxVerification(
         item.accountStatus === 'active' && item.address.toLowerCase() === address.toLowerCase()
     );
     if (account) {
-      const { scheduleAddressArchiveInDays } = await import(
-        '@/features/intelligence/site-rules.js'
-      );
+      const { scheduleAddressArchiveInDays } =
+        await import('@/features/intelligence/site-rules.js');
       const deadline = await withLock('mailbox_rules_lock', async () => {
         if (!(await stillCurrent())) return null;
         return scheduleAddressArchiveInDays(
@@ -3081,9 +3075,8 @@ export async function applyStoredMailboxRule(
     }
     const days = current.rule.autoArchiveDays;
     if (actions.archive && days) {
-      const { scheduleAddressArchiveInDays } = await import(
-        '@/features/intelligence/site-rules.js'
-      );
+      const { scheduleAddressArchiveInDays } =
+        await import('@/features/intelligence/site-rules.js');
       const matched = new Set(selected.map(([, item]) => item.address.toLowerCase()));
       const previewed = new Map(preview.archiveTargets.map(({ id, address }) => [id, address]));
       const applicable = new Set(current.archiveTargets.map(({ id }) => id));

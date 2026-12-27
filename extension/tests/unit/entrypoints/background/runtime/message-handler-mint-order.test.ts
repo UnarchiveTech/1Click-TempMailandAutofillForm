@@ -75,14 +75,12 @@ const mockBrowser = {
 (globalThis as unknown as { browser?: unknown }).browser = mockBrowser;
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
 
-const { openExtensionUiInternal } = await import(
-  '@/entrypoints/background/runtime/message-handler.js'
-);
+const { openExtensionUiInternal } =
+  await import('@/entrypoints/background/runtime/message-handler.js');
 
 function pendingCreateAddressToken(): { token?: string } | undefined {
   const pending = sessionStore.pendingGestureTokens as
-    | Record<string, { token: string; expiresAt: number }>
-    | undefined;
+    Record<string, { token: string; expiresAt: number }> | undefined;
   return pending?.['autofill-create-address:7'];
 }
 

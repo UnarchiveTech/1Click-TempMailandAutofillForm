@@ -80,23 +80,59 @@ async function remove() {
 }
 </script>
 
-<SettingCard variant="row" title={$t('virusTotal.title')} description={$t('virusTotal.description')} icon="shield" data-virus-total-settings>
+<SettingCard
+  variant="row"
+  title={$t('virusTotal.title')}
+  description={$t('virusTotal.description')}
+  icon="shield"
+  data-virus-total-settings
+>
   {#snippet action()}
     <div class="flex items-center gap-2">
       <IconButton icon="edit" ariaLabel={$t('common.edit')} onclick={() => openSettings(enabled)} />
-      <Toggle checked={enabled} disabled={busy} ariaLabel={$t('virusTotal.title')} onChange={next => next ? openSettings(true) : void save(false)} />
+      <Toggle
+        checked={enabled}
+        disabled={busy}
+        ariaLabel={$t('virusTotal.title')}
+        onChange={(next) => (next ? openSettings(true) : void save(false))}
+      />
     </div>
   {/snippet}
   {#if error && !dialogOpen}<p role="alert" class="text-xs text-md-error">{error}</p>{/if}
 </SettingCard>
 
-<ModalDialog open={dialogOpen} title={$t('virusTotal.title')} onClose={() => { if (!busy) { dialogOpen = false; apiKey = ''; error = ''; } }}>
+<ModalDialog
+  open={dialogOpen}
+  title={$t('virusTotal.title')}
+  onClose={() => {
+    if (!busy) {
+      dialogOpen = false;
+      apiKey = '';
+      error = '';
+    }
+  }}
+>
   <div class="flex flex-col gap-2">
-    <InputField type="password" showToggle label={$t('virusTotal.apiKey')} bind:value={apiKey} maxlength={64} autocomplete="off" disabled={busy} />
+    <InputField
+      type="password"
+      showToggle
+      label={$t('virusTotal.apiKey')}
+      bind:value={apiKey}
+      maxlength={64}
+      autocomplete="off"
+      disabled={busy}
+    />
     {#if saved}<p class="text-xs text-md-on-surface-variant">{$t('virusTotal.keySaved')}</p>{/if}
     <ButtonGroup>
-      <Btn size="sm" variant="tonal" disabled={busy || (!saved && !String(apiKey).trim())} onclick={() => void save(enableOnSave)}>{$t('common.save')}</Btn>
-      {#if saved}<Btn size="sm" variant="ghost" disabled={busy} onclick={() => void remove()}>{$t('virusTotal.removeKey')}</Btn>{/if}
+      <Btn
+        size="sm"
+        variant="tonal"
+        disabled={busy || (!saved && !String(apiKey).trim())}
+        onclick={() => void save(enableOnSave)}>{$t('common.save')}</Btn
+      >
+      {#if saved}<Btn size="sm" variant="ghost" disabled={busy} onclick={() => void remove()}
+          >{$t('virusTotal.removeKey')}</Btn
+        >{/if}
     </ButtonGroup>
     <p class="text-xs text-md-on-surface-variant">{$t('virusTotal.privacy')}</p>
     {#if error}<p role="alert" class="text-xs text-md-error">{error}</p>{/if}

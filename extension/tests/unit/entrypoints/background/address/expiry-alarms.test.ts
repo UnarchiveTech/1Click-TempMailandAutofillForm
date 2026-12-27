@@ -66,9 +66,8 @@ mock.module('@/utils/logger.js', () => ({
   log: () => {},
 }));
 
-const { computeNextExpiryEvent, scheduleNextExpiryAlarm, EXPIRY_SCHEDULER_ALARM } = await import(
-  '@/entrypoints/background/address/expiry-alarms.js'
-);
+const { computeNextExpiryEvent, scheduleNextExpiryAlarm, EXPIRY_SCHEDULER_ALARM } =
+  await import('@/entrypoints/background/address/expiry-alarms.js');
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;

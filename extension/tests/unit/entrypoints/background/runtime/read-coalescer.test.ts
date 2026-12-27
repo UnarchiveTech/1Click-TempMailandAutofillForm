@@ -111,9 +111,8 @@ mock.module('@/utils/email/email-service.js', () => ({
   },
 }));
 
-const { handlers, __clearReadCoalescersForTests, installReadInvalidation } = await import(
-  '@/entrypoints/background/runtime/message-handler.js'
-);
+const { handlers, __clearReadCoalescersForTests, installReadInvalidation } =
+  await import('@/entrypoints/background/runtime/message-handler.js');
 const { __clearMutexRegistryForTests } = await import('@/utils/mutex.js');
 
 // Bun runs the suite in one process with a shared module registry: a sibling

@@ -1807,9 +1807,8 @@ function dropSecretFields(data: Record<string, unknown>): DroppedSecrets {
  */
 async function verifySecretsDecryptWithLocalKey(data: Record<string, unknown>): Promise<boolean> {
   try {
-    const { inspectCiphertextStores, getOrCreateMasterKey } = await import(
-      '@/utils/security/crypto.js'
-    );
+    const { inspectCiphertextStores, getOrCreateMasterKey } =
+      await import('@/utils/security/crypto.js');
     const key = await getOrCreateMasterKey();
     const { undecryptable } = await inspectCiphertextStores(data, key);
     return undecryptable === 0;
@@ -2045,9 +2044,8 @@ export async function prepareBackupDownload(
   }
   const payload = await buildBackupPayload(ext, selection);
   if (selection.format === 'zip') {
-    const { explorableArchive, encryptedExplorableArchive } = await import(
-      '@/features/backup/explorable-archive.js'
-    );
+    const { explorableArchive, encryptedExplorableArchive } =
+      await import('@/features/backup/explorable-archive.js');
     const bytes = selection.password
       ? await encryptedExplorableArchive(
           payload,

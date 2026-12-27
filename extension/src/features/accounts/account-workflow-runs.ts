@@ -145,18 +145,16 @@ async function requireCurrentReview(
   workflowId: string
 ): Promise<Address | undefined> {
   if (!queuedRequestKey) return;
-  const { getAutomationWorkflowReviews } = await import(
-    '@/features/automation/workflow-reviews.js'
-  );
+  const { getAutomationWorkflowReviews } =
+    await import('@/features/automation/workflow-reviews.js');
   const resume = (await getAutomationWorkflowReviews()).find(
     (item) => item.id === queuedRequestKey && item.workflowId === workflowId && item.openedAt
   );
   if (!resume) throw new Error('account-workflow-review-stale');
   if (resume.addressRule) {
     const { address, createdAt, workflowRevision } = resume.addressRule;
-    const { addressRuleIdentity, loadAddressTagRules } = await import(
-      '@/features/address/address-automation.js'
-    );
+    const { addressRuleIdentity, loadAddressTagRules } =
+      await import('@/features/address/address-automation.js');
     const [{ addresses }, rules, { workflows }] = await Promise.all([
       browser.storage.local.get('addresses'),
       loadAddressTagRules(),
@@ -205,9 +203,8 @@ async function requireCurrentReview(
     throw new Error('account-workflow-review-stale');
   if (!resume.receipt) return;
   const { address, createdAt, receivedAt, contentRevision, workflowRevision } = resume.receipt;
-  const { getRawAddresses, getStoredEmailsForAddress, getArchivedEmailsForAddress } = await import(
-    '@/utils/storage/storage-keys.js'
-  );
+  const { getRawAddresses, getStoredEmailsForAddress, getArchivedEmailsForAddress } =
+    await import('@/utils/storage/storage-keys.js');
   const [addresses, stored, archived, { workflows }] = await Promise.all([
     getRawAddresses(),
     getStoredEmailsForAddress(resume.addressId),

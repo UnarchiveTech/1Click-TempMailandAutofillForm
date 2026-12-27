@@ -35,9 +35,8 @@ test('a password hint is not an email conflict, a rejected address is', async ()
 });
 
 test('warnings already on the page before the fill are not a conflict', async () => {
-  const { snapshotConflictText, watchEmailConflict } = await import(
-    '@/features/intelligence/conflict-watch.js'
-  );
+  const { snapshotConflictText, watchEmailConflict } =
+    await import('@/features/intelligence/conflict-watch.js');
   document.body.innerHTML = '<div><p>Disposable email addresses are not accepted</p></div>';
   Object.assign(globalThis, {
     MutationObserver: dom.window.MutationObserver,

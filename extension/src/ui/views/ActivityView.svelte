@@ -984,111 +984,165 @@ let addressesExpanded = $state(false);
     <p class="text-sm text-md-on-surface/70">{$t('activity.loadError')}</p>
     <button
       class="px-4 py-2 bg-md-primary text-md-on-primary rounded-xl font-semibold text-sm hover:opacity-90"
-      onclick={() => { loadError = false; void loadActivityEvents(); }}
+      onclick={() => {
+        loadError = false;
+        void loadActivityEvents();
+      }}
     >
       {$t('common.retry')}
     </button>
   </div>
 {:else}
-<div class="scroll-frame flex flex-col h-full relative min-h-0">
-  <ScrollSpy
-    sections={ACTIVITY_SECTIONS}
-    bind:activeId={activeSpySection}
-    scrollRoot={activityScrollEl}
-    sectionAttr="data-section"
-    sectionIdPrefix="activity-section-"
-    ariaLabel={$t('activity.navAria')}
-  />
+  <div class="scroll-frame flex flex-col h-full relative min-h-0">
+    <ScrollSpy
+      sections={ACTIVITY_SECTIONS}
+      bind:activeId={activeSpySection}
+      scrollRoot={activityScrollEl}
+      sectionAttr="data-section"
+      sectionIdPrefix="activity-section-"
+      ariaLabel={$t('activity.navAria')}
+    />
 
-  <div
-    bind:this={activityScrollEl}
-    class="scroll-body scroll-body-framed @container flex-1 h-full min-h-0 overflow-y-auto py-3 space-y-4 flex flex-col"
-  >
-    <!-- Page heading -->
-    <header class="flex flex-col gap-3 @md:flex-row @md:items-center @md:justify-between">
-      <div class="flex flex-1 min-w-0 items-start justify-between gap-2">
-        <div>
-          <h1 class={titleInShell ? 'sr-only' : 'pt-0.5 text-title-lg text-md-on-surface'}>{$t('activity.title')}</h1>
-          <p class="ui-support font-normal text-md-on-surface-variant mt-0.5">{$t('activity.subtitle')}</p>
+    <div
+      bind:this={activityScrollEl}
+      class="scroll-body scroll-body-framed @container flex-1 h-full min-h-0 overflow-y-auto py-3 space-y-4 flex flex-col"
+    >
+      <!-- Page heading -->
+      <header class="flex flex-col gap-3 @md:flex-row @md:items-center @md:justify-between">
+        <div class="flex flex-1 min-w-0 items-start justify-between gap-2">
+          <div>
+            <h1 class={titleInShell ? 'sr-only' : 'pt-0.5 text-title-lg text-md-on-surface'}>
+              {$t('activity.title')}
+            </h1>
+            <p class="ui-support font-normal text-md-on-surface-variant mt-0.5">
+              {$t('activity.subtitle')}
+            </p>
+          </div>
+          <IconButton
+            icon="settings"
+            ariaLabel={$t('activityExplorer.dashboard')}
+            onclick={() => {
+              dashboardOpen = true;
+            }}
+          />
         </div>
-        <IconButton icon="settings" ariaLabel={$t('activityExplorer.dashboard')} onclick={() => { dashboardOpen = true; }} />
-      </div>
-      <div
-        class="flex w-full gap-2 @md:w-auto"
-        role="toolbar"
-        aria-label={$t('activity.title')}
-        use:responsiveButtonLayout
-        data-action-tier="S"
-      >
-        <button
-          type="button"
-          class="md-action flex-1 min-w-0 rounded-xl bg-md-secondary-container px-3 py-2 text-xs font-semibold text-md-on-secondary-container transition-colors @md:flex-none"
-          onclick={handleExportAnalytics}
+        <div
+          class="flex w-full gap-2 @md:w-auto"
+          role="toolbar"
+          aria-label={$t('activity.title')}
+          use:responsiveButtonLayout
+          data-action-tier="S"
         >
-          <span class="flex items-center justify-center gap-1.5">
-            <Icon name="barChart" class="w-4 h-4 shrink-0" />
-            <span>{$t('activity.exportAnalytics')}</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          class="md-action flex-1 min-w-0 rounded-xl border border-md-error px-3 py-2 text-xs font-semibold text-md-error transition-colors @md:flex-none"
-          onclick={() => { resetDialogOpen = true; }}
+          <button
+            type="button"
+            class="md-action flex-1 min-w-0 rounded-xl bg-md-secondary-container px-3 py-2 text-xs font-semibold text-md-on-secondary-container transition-colors @md:flex-none"
+            onclick={handleExportAnalytics}
+          >
+            <span class="flex items-center justify-center gap-1.5">
+              <Icon name="barChart" class="w-4 h-4 shrink-0" />
+              <span>{$t('activity.exportAnalytics')}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="md-action flex-1 min-w-0 rounded-xl border border-md-error px-3 py-2 text-xs font-semibold text-md-error transition-colors @md:flex-none"
+            onclick={() => {
+              resetDialogOpen = true;
+            }}
+          >
+            <span class="flex items-center justify-center gap-1.5">
+              <Icon name="delete" class="w-4 h-4 shrink-0" />
+              <span>{$t('activity.resetActivity')}</span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ── Visual Analytics Dashboard (includes former summary totals) ── -->
+      <section id="activity-section-visual" data-section="visual" class="space-y-3 scroll-mt-2">
+        <h2 class={sectionTitleClass}>
+          <Icon name="barChart" class="w-4 h-4 text-md-primary" />
+          {$t('activity.visual')}
+        </h2>
+
+        <!-- Totals (moved from summary) -->
+        <p class="ui-support text-md-on-surface-variant">{$t('activityExplorer.allTime')}</p>
+        <div
+          data-activity-grid="totals"
+          class="activity-totals-grid gap-px overflow-hidden rounded-2xl border border-md-outline-variant/30 bg-md-outline-variant/30"
         >
-          <span class="flex items-center justify-center gap-1.5">
-            <Icon name="delete" class="w-4 h-4 shrink-0" />
-            <span>{$t('activity.resetActivity')}</span>
-          </span>
-        </button>
-      </div>
-    </header>
+          <div
+            class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3"
+          >
+            <div class="text-xl font-bold tabular-nums text-md-primary">
+              {formatCompactDuration(timeSaved.totalSeconds * 1000)}
+            </div>
+            <div class="ui-support truncate text-md-on-surface/55">
+              {$t('activity.timeSavedLabel')}
+            </div>
+          </div>
+          <div
+            class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3"
+          >
+            <div class="text-xl font-bold tabular-nums text-md-primary">
+              {analytics.accountsCreated}
+            </div>
+            <div class="ui-support truncate text-md-on-surface/55">{$t('activity.addresses')}</div>
+          </div>
+          <div
+            class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3"
+          >
+            <div class="text-xl font-bold tabular-nums text-md-secondary">
+              {analytics.emailsReceived}
+            </div>
+            <div class="ui-support truncate text-md-on-surface/55">{$t('activity.emails')}</div>
+          </div>
+          <div
+            class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3"
+          >
+            <div class="text-xl font-bold tabular-nums text-md-tertiary">
+              {analytics.otpsDetected}
+            </div>
+            <div class="ui-support truncate text-md-on-surface/55">{$t('activity.otps')}</div>
+          </div>
+          <div
+            class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3"
+          >
+            <div class="text-xl font-bold tabular-nums text-md-primary">
+              {analytics.extensionOpens || 0}
+            </div>
+            <div class="ui-support truncate text-md-on-surface/55">
+              {$t('activity.extensionOpens')}
+            </div>
+          </div>
+          <div
+            class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3"
+          >
+            <div class="text-xl font-bold tabular-nums text-md-secondary">
+              {analytics.emailsRead || 0}
+            </div>
+            <div class="ui-support truncate text-md-on-surface/55">{$t('activity.emailsRead')}</div>
+          </div>
+        </div>
 
-    <!-- ── Visual Analytics Dashboard (includes former summary totals) ── -->
-    <section id="activity-section-visual" data-section="visual" class="space-y-3 scroll-mt-2">
-      <h2 class={sectionTitleClass}>
-        <Icon name="barChart" class="w-4 h-4 text-md-primary" />
-        {$t('activity.visual')}
-      </h2>
-
-      <!-- Totals (moved from summary) -->
-      <p class="ui-support text-md-on-surface-variant">{$t('activityExplorer.allTime')}</p>
-      <div data-activity-grid="totals" class="activity-totals-grid gap-px overflow-hidden rounded-2xl border border-md-outline-variant/30 bg-md-outline-variant/30">
-        <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
-          <div class="text-xl font-bold tabular-nums text-md-primary">{formatCompactDuration(timeSaved.totalSeconds * 1000)}</div>
-          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.timeSavedLabel')}</div>
-        </div>
-        <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
-          <div class="text-xl font-bold tabular-nums text-md-primary">{analytics.accountsCreated}</div>
-          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.addresses')}</div>
-        </div>
-        <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
-          <div class="text-xl font-bold tabular-nums text-md-secondary">{analytics.emailsReceived}</div>
-          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.emails')}</div>
-        </div>
-        <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
-          <div class="text-xl font-bold tabular-nums text-md-tertiary">{analytics.otpsDetected}</div>
-          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.otps')}</div>
-        </div>
-        <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
-          <div class="text-xl font-bold tabular-nums text-md-primary">{analytics.extensionOpens || 0}</div>
-          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.extensionOpens')}</div>
-        </div>
-        <div class="flex min-w-0 flex-col justify-center gap-1 bg-md-surface-container-low px-3 py-3">
-          <div class="text-xl font-bold tabular-nums text-md-secondary">{analytics.emailsRead || 0}</div>
-          <div class="ui-support truncate text-md-on-surface/55">{$t('activity.emailsRead')}</div>
-        </div>
-    </div>
-
-      <div data-activity-grid="visits" class="activity-card-grid gap-2">
-          <section class="rounded-2xl border border-md-outline-variant/25 bg-md-surface-container-low p-3">
+        <div data-activity-grid="visits" class="activity-card-grid gap-2">
+          <section
+            class="rounded-2xl border border-md-outline-variant/25 bg-md-surface-container-low p-3"
+          >
             <header class="mb-3 flex items-center gap-2.5">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-md-secondary-container text-md-on-secondary-container">
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-md-secondary-container text-md-on-secondary-container"
+              >
                 <Icon name="gridView" class="h-4 w-4" />
               </span>
               <div class="min-w-0 flex-1">
-                <h3 class="text-sm font-semibold text-md-on-surface">{$t('activity.pageVisits')}</h3>
+                <h3 class="text-sm font-semibold text-md-on-surface">
+                  {$t('activity.pageVisits')}
+                </h3>
               </div>
-              <span class="shrink-0 rounded-full bg-md-secondary-container px-2.5 py-1 text-label-sm font-semibold tabular-nums text-md-on-secondary-container">
+              <span
+                class="shrink-0 rounded-full bg-md-secondary-container px-2.5 py-1 text-label-sm font-semibold tabular-nums text-md-on-secondary-container"
+              >
                 {visitBreakdown.pageVisitsTotal}
               </span>
             </header>
@@ -1097,7 +1151,9 @@ let addressesExpanded = $state(false);
                 <div class="min-w-0">
                   <div class="mb-1 flex items-center justify-between gap-2 text-xs">
                     <span class="truncate text-md-on-surface/75">{labelForVisit(viewId)}</span>
-                    <span class="shrink-0 font-semibold tabular-nums text-md-on-surface">{count}</span>
+                    <span class="shrink-0 font-semibold tabular-nums text-md-on-surface"
+                      >{count}</span
+                    >
                   </div>
                   <div
                     class="h-1.5 overflow-hidden rounded-full bg-md-surface-container-high"
@@ -1116,15 +1172,23 @@ let addressesExpanded = $state(false);
               {/each}
             </div>
           </section>
-          <section class="rounded-2xl border border-md-outline-variant/25 bg-md-surface-container-low p-3">
+          <section
+            class="rounded-2xl border border-md-outline-variant/25 bg-md-surface-container-low p-3"
+          >
             <header class="mb-3 flex items-center gap-2.5">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-md-tertiary-container text-md-on-tertiary-container">
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-md-tertiary-container text-md-on-tertiary-container"
+              >
                 <Icon name="layers" class="h-4 w-4" />
               </span>
               <div class="min-w-0 flex-1">
-                <h3 class="text-sm font-semibold text-md-on-surface">{$t('activity.dialogVisits')}</h3>
+                <h3 class="text-sm font-semibold text-md-on-surface">
+                  {$t('activity.dialogVisits')}
+                </h3>
               </div>
-              <span class="shrink-0 rounded-full bg-md-tertiary-container px-2.5 py-1 text-label-sm font-semibold tabular-nums text-md-on-tertiary-container">
+              <span
+                class="shrink-0 rounded-full bg-md-tertiary-container px-2.5 py-1 text-label-sm font-semibold tabular-nums text-md-on-tertiary-container"
+              >
                 {visitBreakdown.dialogVisitsTotal}
               </span>
             </header>
@@ -1133,7 +1197,9 @@ let addressesExpanded = $state(false);
                 <div class="min-w-0">
                   <div class="mb-1 flex items-center justify-between gap-2 text-xs">
                     <span class="truncate text-md-on-surface/75">{labelForVisit(viewId)}</span>
-                    <span class="shrink-0 font-semibold tabular-nums text-md-on-surface">{count}</span>
+                    <span class="shrink-0 font-semibold tabular-nums text-md-on-surface"
+                      >{count}</span
+                    >
                   </div>
                   <div
                     class="h-1.5 overflow-hidden rounded-full bg-md-surface-container-high"
@@ -1152,714 +1218,941 @@ let addressesExpanded = $state(false);
               {/each}
             </div>
           </section>
-      </div>
+        </div>
 
-    <!-- Chart columns follow their own pane's available width, including
+        <!-- Chart columns follow their own pane's available width, including
          sidebar and rail changes, without a fixed two-column ceiling. -->
-    <div data-activity-grid="charts" class="activity-card-grid gap-3">
-      {#each dashboardCards.filter((card) => card.visible) as card (card.id)}
-        {#if card.id === 'timeSaved'}{@render timeSavedCard()}
-        {:else if card.id === 'expiry'}{@render expiryCard()}
-        {:else if card.id === 'timeline'}{@render timelineCard()}
-        {:else if card.id === 'breakdown'}{@render breakdownCard()}
-        {:else if card.id === 'sites'}{@render sitesCard()}
-        {:else if card.id === 'latency'}{@render latencyCard()}
-        {:else if card.id === 'hours'}{@render hoursCard()}{/if}
-      {/each}
-      <!-- Chart 1: Time Saved Gauge -->
-      {#snippet timeSavedCard()}
-      <div data-activity-card="timeSaved" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-48">
-        <div class="flex items-center gap-2 mb-2">
-          <Icon name="schedule" class="w-4 h-4 text-md-primary" />
-          <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.timeSaved')}</span>
-        </div>
-        <div class="flex items-center gap-4 flex-1">
-          <div class="relative w-20 h-20 flex items-center justify-center shrink-0">
-            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--md-outline-variant)"
-                stroke-width="8"
-                class="opacity-30"
-              />
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--md-primary)"
-                stroke-width="8"
-                stroke-dasharray={timeSaved.strokeDasharray}
-                stroke-dashoffset={timeSaved.strokeDashoffset}
-                stroke-linecap="round"
-                class="transition-all duration-700 ease-out"
-              />
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center">
-              <span class="text-sm font-bold text-md-primary leading-none">
-                {$t('time.durationM', { values: { m: timeSaved.minutes } })}
-              </span>
-              <span class="text-xs text-md-on-surface/50 font-medium leading-none mt-0.5">
-                {$t('time.durationS', { values: { s: timeSaved.seconds } })}
-              </span>
-            </div>
-          </div>
-          <div class="flex-1 min-w-0 flex flex-col justify-center">
-            <div class="text-xl font-bold text-md-on-surface">
-              {Math.round(timeSaved.totalSeconds / 60)} <span class="text-xs font-normal text-md-on-surface/60">{$t('activity.minSaved')}</span>
-            </div>
-            <p class="ui-support text-md-on-surface-variant mt-1">
-              {$t('activity.timeSavedDescription')}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Chart 2: Inbox Expiry Outlook -->
-      {/snippet}
-      {#snippet expiryCard()}
-      <div data-activity-card="expiry" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-48">
-        <div class="flex items-center gap-2 mb-2">
-          <Icon name="refresh" class="w-4 h-4 text-md-tertiary" />
-          <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.expiryOutlook')}</span>
-        </div>
-        
-        <div class="flex-1 flex flex-col justify-center space-y-4">
-          <div class="w-full h-3 rounded-full bg-md-outline-variant/20 overflow-hidden flex">
-            {#if expiryOutlook.total === 0}
-              <div class="w-full h-full bg-md-outline-variant/40"></div>
-            {:else}
-              {#if expiryOutlook.active > 0}
-                <div class="h-full bg-[var(--md-primary)] transition-all duration-500" style="width: {expiryOutlook.activePercent}%" title={$t('activity.legendActive')}></div>
-              {/if}
-              {#if expiryOutlook.expiringSoon > 0}
-                <div class="h-full bg-[var(--md-tertiary)] transition-all duration-500" style="width: {expiryOutlook.expiringSoonPercent}%" title={$t('activity.legendExpiringSoon')}></div>
-              {/if}
-              {#if expiryOutlook.expired > 0}
-                <div class="h-full bg-[var(--md-error)] transition-all duration-500 opacity-60" style="width: {expiryOutlook.expiredPercent}%" title={$t('activity.legendExpired')}></div>
-              {/if}
-            {/if}
-          </div>
-
-          <div class="grid grid-cols-3 gap-1 text-center">
-            <div class="flex flex-col items-center">
-              <div class="flex items-center gap-1">
-                <span class="w-2 h-2 rounded-full bg-[var(--md-primary)]"></span>
-                <span class="text-xs font-bold text-md-on-surface">{expiryOutlook.active}</span>
-              </div>
-              <span class="text-xs text-md-on-surface/60 mt-0.5">{$t('activity.active')}</span>
-            </div>
-            
-            <div class="flex flex-col items-center">
-              <div class="flex items-center gap-1">
-                <span class="w-2 h-2 rounded-full bg-[var(--md-tertiary)]"></span>
-                <span class="text-xs font-bold text-md-on-surface">{expiryOutlook.expiringSoon}</span>
-              </div>
-              <span class="text-xs text-md-on-surface/60 mt-0.5">{$t('activity.expiringSoon')}</span>
-            </div>
-            
-            <div class="flex flex-col items-center">
-              <div class="flex items-center gap-1">
-                <span class="w-2 h-2 rounded-full bg-[var(--md-error)] opacity-60"></span>
-                <span class="text-xs font-bold text-md-on-surface">{expiryOutlook.expired}</span>
-              </div>
-              <span class="text-xs text-md-on-surface/60 mt-0.5">{$t('inbox.expired')}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Chart 3: Activity Timeline -->
-      {/snippet}
-      {#snippet timelineCard()}
-      <div data-activity-card="timeline" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56">
-        <div class="flex items-center justify-between mb-2">
-          <div class="flex items-center gap-2">
-            <Icon name="barChart" class="w-4 h-4 text-md-primary" />
-            <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.activityTimeline')}</span>
-          </div>
-          {#if (activeTimelineHover ?? pinnedTimelineIdx) !== null}
-            {@const hoveredDay = timelineData.days[(activeTimelineHover ?? pinnedTimelineIdx) as number]}
-            <span class="text-xs bg-md-primary-container text-md-on-primary-container px-2 py-0.5 rounded-full transition-opacity duration-200">
-              {hoveredDay.label}: {$t(
-                pluralKey(
-                  { oneKey: 'activity.timelineEvents', otherKey: 'activity.timelineEventsPlural' },
-                  hoveredDay.total
-                ),
-                { values: { n: hoveredDay.total } }
-              )}
-            </span>
-          {/if}
-        </div>
-
-        <div class="flex-1 flex items-end justify-between relative px-1 pb-1 pt-2" bind:clientWidth={svgWidth}>
-          <div class="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-10 pb-5 pt-3">
-            <div class="border-b border-md-outline w-full"></div>
-            <div class="border-b border-md-outline w-full"></div>
-            <div class="border-b border-md-outline w-full"></div>
-          </div>
-
-          <svg viewBox="0 0 {svgWidth || 280} 100" class="w-full h-24 overflow-visible z-10">
-            {#each timelineData.days as day, idx}
-              {@const maxH = 80}
-              {@const colW = (svgWidth || 280) / 7}
-              {@const xPos = idx * colW + (colW / 2) - 8}
-              {@const addressH = (day.addresses / timelineData.max) * maxH}
-              {@const emailH = (day.emails / timelineData.max) * maxH}
-              {@const otpH = (day.otps / timelineData.max) * maxH}
-              
-              <g
-                role="button"
-                tabindex="0"
-                aria-label="{day.label}: {$t(
-                  pluralKey(
-                    { oneKey: 'activity.timelineEvents', otherKey: 'activity.timelineEventsPlural' },
-                    day.total
-                  ),
-                  { values: { n: day.total } }
-                )}"
-                class="cursor-pointer group"
-                onmouseenter={() => activeTimelineHover = idx}
-                onmouseleave={() => activeTimelineHover = null}
-                onclick={() => { pinnedTimelineIdx = idx; void filterChart(day.day); }}
-                onkeydown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    pinnedTimelineIdx = idx; void filterChart(day.day);
-                  }
-                }}
-              >
-                <rect
-                  x={xPos - 5}
-                  y="0"
-                  width="26"
-                  height="90"
-                  fill="var(--md-primary-container)"
-                  class="opacity-0 group-hover:opacity-15 transition-opacity duration-150"
-                  rx="4"
-                />
-
-                {#if addressH > 0}
-                  <rect
-                    x={xPos}
-                    y={80 - addressH}
-                    width="16"
-                    height={addressH}
-                    fill="var(--md-primary)"
-                    rx="1.5"
-                  />
-                {/if}
-                {#if emailH > 0}
-                  <rect
-                    x={xPos}
-                    y={80 - addressH - emailH}
-                    width="16"
-                    height={emailH}
-                    fill="var(--md-secondary)"
-                    rx="1.5"
-                  />
-                {/if}
-                {#if otpH > 0}
-                  <rect
-                    x={xPos}
-                    y={80 - addressH - emailH - otpH}
-                    width="16"
-                    height={otpH}
-                    fill="var(--md-tertiary)"
-                    rx="1.5"
-                  />
-                {/if}
-
-                {#if day.total === 0}
-                  <rect
-                    x={xPos}
-                    y="79"
-                    width="16"
-                    height="2"
-                    fill="var(--md-outline-variant)"
-                    class="opacity-45"
-                  />
-                {/if}
-
-                <text
-                  x={xPos + 8}
-                  y="94"
-                  text-anchor="middle"
-                  class="text-xs fill-md-on-surface/50 group-hover:fill-md-primary font-medium"
-                >
-                  {day.label}
-                </text>
-              </g>
-            {/each}
-          </svg>
-        </div>
-
-        <div class="flex items-center justify-center gap-3 text-xs text-md-on-surface/60 mt-1 border-t border-md-outline-variant/10 pt-2 shrink-0">
-          <div class="flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded bg-[var(--md-primary)]"></span>
-            <span>{$t('activity.addresses')}</span>
-          </div>
-          <div class="flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded bg-[var(--md-secondary)]"></span>
-            <span>{$t('activity.emails')}</span>
-          </div>
-          <div class="flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded bg-[var(--md-tertiary)]"></span>
-            <span>{$t('activity.otps')}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Chart 4: Event Breakdown -->
-      {/snippet}
-      {#snippet breakdownCard()}
-      <div data-activity-card="breakdown" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56">
-        <div class="flex items-center justify-between mb-2">
-          <div class="flex items-center gap-2">
-            <Icon name="mail" class="w-4 h-4 text-md-secondary" />
-            <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.eventBreakdown')}</span>
-          </div>
-          {#if activeDonutHover !== null}
-            <span class="text-xs bg-md-secondary-container text-md-on-secondary-container px-2 py-0.5 rounded-full transition-opacity duration-200">
-              {donutSegments[activeDonutHover].label}: {donutSegments[activeDonutHover].count} ({donutSegments[activeDonutHover].percent}%)
-            </span>
-          {/if}
-        </div>
-
-        <div class="flex-1 flex items-center justify-around gap-2">
-          <div class="relative w-24 h-24 flex items-center justify-center shrink-0">
-            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-              <circle
-                cx="50"
-                cy="50"
-                r="35"
-                fill="transparent"
-                stroke="var(--md-outline-variant)"
-                stroke-width="10"
-                class="opacity-20"
-              />
-              {#each donutSegments as segment, idx}
-                <circle
-                  role="presentation"
-                  cx="50"
-                  cy="50"
-                  r="35"
-                  fill="transparent"
-                  stroke={segment.color}
-                  stroke-width="10"
-                  stroke-dasharray={segment.dashArray}
-                  stroke-dashoffset={segment.dashOffset}
-                  stroke-linecap="round"
-                  class="transition-all duration-500 ease-in-out cursor-pointer hover:stroke-[12px]"
-                  onmouseenter={() => activeDonutHover = idx}
-                  onmouseleave={() => activeDonutHover = null}
-                />
-              {/each}
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span class="text-base font-bold text-md-on-surface leading-none">
-                {eventBreakdown.total}
-              </span>
-              <span class="text-xs text-md-on-surface/50 font-semibold leading-none mt-1">
-                {$t('activity.total')}
-              </span>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-1 min-w-0">
-            {#each donutSegments as segment, idx}
-              <button
-                type="button"
-                class="md-action rounded-lg flex items-center gap-1.5 text-start p-1"
-                title={$t('activityExplorer.showActivity')}
-                disabled={segment.count === 0}
-                onclick={() => void filterChart(null, null, segment.type)}
-                onmouseenter={() => activeDonutHover = idx}
-                onmouseleave={() => activeDonutHover = null}
-              >
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {segment.color}"></span>
-                <div class="flex flex-col min-w-0">
-                  <span class="text-xs font-semibold text-md-on-surface/90 leading-none truncate">{segment.label}</span>
-                  <span class="text-xs text-md-on-surface/50 leading-none mt-0.5">{segment.count} ({segment.percent}%)</span>
-                </div>
-              </button>
-            {/each}
-        </div>
-      </div>
-
-      </div>
-
-      <!-- Chart 5: Top Sites Filled -->
-      {/snippet}
-      {#snippet sitesCard()}
-      <div data-activity-card="sites" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56">
-        <div class="flex items-center gap-2 mb-3">
-          <Icon name="globe" class="w-4 h-4 text-md-primary" />
-          <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.topWebsites')}</span>
-        </div>
-
-        <div class="flex-1 flex flex-col justify-between space-y-2 pb-1">
-          {#each topWebsites as site, idx}
-            <button type="button" class="md-action rounded-lg p-1 text-start space-y-1 w-full" title={$t('activityExplorer.showActivity')} onclick={() => void filterChart(null, null, 'auto_fill', site.domain)}>
-              <div class="flex justify-between items-center text-xs">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="text-xs font-bold text-md-primary/70 bg-md-primary-container/50 px-1 py-px rounded">#{idx + 1}</span>
-                  <span class="text-md-on-surface truncate font-medium">{site.domain}</span>
-                </div>
-                <span class="text-md-on-surface/60 font-semibold shrink-0">{$t('activity.fillCount', { values: { n: site.count } })}</span>
-              </div>
-              <div class="w-full h-1.5 rounded-full bg-md-outline-variant/20 overflow-hidden">
-                <div 
-                  class="h-full bg-[var(--md-primary)] rounded-full transition-all duration-700 ease-out" 
-                  style="width: {site.percent}%"
-                ></div>
-              </div>
-            </button>
-          {:else}
-            <div class="flex-1 flex items-center justify-center ui-support text-md-on-surface-variant text-center">
-              {$t('activity.noWebsitesAutofilled')}
-            </div>
+        <div data-activity-grid="charts" class="activity-card-grid gap-3">
+          {#each dashboardCards.filter((card) => card.visible) as card (card.id)}
+            {#if card.id === 'timeSaved'}{@render timeSavedCard()}
+            {:else if card.id === 'expiry'}{@render expiryCard()}
+            {:else if card.id === 'timeline'}{@render timelineCard()}
+            {:else if card.id === 'breakdown'}{@render breakdownCard()}
+            {:else if card.id === 'sites'}{@render sitesCard()}
+            {:else if card.id === 'latency'}{@render latencyCard()}
+            {:else if card.id === 'hours'}{@render hoursCard()}{/if}
           {/each}
-        </div>
-      </div>
-
-      <!-- Chart 6: Email Fetch Latency -->
-      {/snippet}
-      {#snippet latencyCard()}
-      <div data-activity-card="latency" class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56">
-        <div class="flex items-center justify-between mb-2">
-          <div class="flex items-center gap-2">
-            <Icon name="schedule" class="w-4 h-4 text-md-tertiary" />
-            <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.fetchLatencyMs')}</span>
-          </div>
-          <span class="text-xs text-md-on-surface/60 font-semibold">
-            {$t('activity.avgValue', {
-              values: {
-                n: latencyData.times.length > 0
-                  ? (latencyData.times.reduce((a: number, b: number) => a + b, 0) / latencyData.times.length).toFixed(0)
-                  : 0,
-              },
-            })}
-          </span>
-        </div>
-
-        <div class="flex-1 flex items-end justify-between relative px-1 pb-1 pt-2">
-          <div class="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-10 pb-5 pt-3">
-            <div class="border-b border-md-outline w-full"></div>
-            <div class="border-b border-md-outline w-full"></div>
-            <div class="border-b border-md-outline w-full"></div>
-          </div>
-
-          <svg viewBox="0 0 300 120" class="w-full h-24 overflow-visible z-10">
-            <defs>
-              <linearGradient id="latency-grad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="var(--md-tertiary)" stop-opacity="0.3"/>
-                <stop offset="100%" stop-color="var(--md-tertiary)" stop-opacity="0.0"/>
-              </linearGradient>
-            </defs>
-
-            {#if latencyData.areaPath}
-              <path d={latencyData.areaPath} fill="url(#latency-grad)" />
-            {/if}
-
-            {#if latencyData.linePath}
-              <path
-                d={latencyData.linePath}
-                fill="none"
-                stroke="var(--md-tertiary)"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            {/if}
-
-            {#each latencyData.points as point}
-              <g class="group/point cursor-pointer">
-                <circle
-                  cx={point.x}
-                  cy={point.y}
-                  r="3.5"
-                  fill="var(--md-surface)"
-                  stroke="var(--md-tertiary)"
-                  stroke-width="1.8"
-                  class="transition-all duration-150 group-hover/point:r-5 group-hover/point:stroke-width-2.5"
-                />
-                <title>{formatMilliseconds(point.value)}</title>
-              </g>
-            {/each}
-
-            <line x1="20" y1="100" x2="280" y2="100" stroke="var(--md-outline-variant)" stroke-width="1" class="opacity-40" />
-          </svg>
-        </div>
-
-        <div class="text-xs text-md-on-surface/50 text-center border-t border-md-outline-variant/10 pt-1.5 mt-1 shrink-0">
-          {$t('activity.latencyRange', {
-            values: {
-              min: latencyData.times.length > 0 ? Math.min(...latencyData.times) : 0,
-              max: latencyData.times.length > 0 ? Math.max(...latencyData.times) : 0,
-              n: latencyData.times.length,
-            },
-          })}
-        </div>
-      </div>
-
-      <!-- Full-width heatmap follows the regular cards to avoid empty grid cells. -->
-      {/snippet}
-      {#snippet hoursCard()}
-      <div data-activity-card="hours" class="activity-full-row bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 space-y-3">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <Icon name="schedule" class="w-4 h-4 text-md-primary" />
-            <span class="text-sm font-semibold text-md-on-surface/80">{$t('activity.heatmapTitle')}</span>
-          </div>
-          <span class="text-xs text-md-on-surface/50 font-mono">{$t('activity.heatmapSubtitle')}</span>
-        </div>
-
-        <!-- Each hour is a button: the column counts keep it at least 24px wide, scrollbar included. -->
-        <div class="grid grid-cols-8 h-36 @md:grid-cols-12 @md:h-24 @2xl:grid-cols-24 gap-x-0.5 gap-y-1 items-end pt-2">
-          {#each hourlyHeatmap.buckets as bucket}
-            {@const intensity = bucket.count > 0 ? Math.max(0.25, bucket.count / hourlyHeatmap.maxCount) : 0.08}
-            {@const formattedHour = `${bucket.hour.toString().padStart(2, '0')}:00`}
+          <!-- Chart 1: Time Saved Gauge -->
+          {#snippet timeSavedCard()}
             <div
-              role="button"
-              tabindex="0"
-              aria-label="{formattedHour}: {$t(
-                pluralKey(
-                  { oneKey: 'activity.timelineEvents', otherKey: 'activity.timelineEventsPlural' },
-                  bucket.count
-                ),
-                { values: { n: bucket.count } }
-              )}"
-              class="group relative flex flex-col items-center justify-end h-full w-full rounded-md transition-all duration-150 hover:scale-105 cursor-pointer"
-              style="background-color: color-mix(in srgb, var(--md-primary) {Math.round(intensity * 100)}%, transparent);"
-              onclick={() => { pinnedHour = bucket.hour; void filterChart(null, bucket.hour); }}
-              onkeydown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  pinnedHour = bucket.hour; void filterChart(null, bucket.hour);
-                }
-              }}
+              data-activity-card="timeSaved"
+              class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-48"
             >
-              <div
-                class="w-full bg-md-primary rounded-t transition-all"
-                style="height: {hourlyHeatmap.maxCount > 0 ? (bucket.count / hourlyHeatmap.maxCount) * 100 : 0}%; opacity: {intensity};"
-              ></div>
-
-              <!-- Tooltip on hover / tap-pin -->
-              <div class="absolute bottom-full mb-1 {pinnedHour === bucket.hour ? 'flex' : 'hidden group-hover:flex'} flex-col items-center {PORTAL_Z_CLASS.chrome} pointer-events-none">
-                <div class="bg-md-inverse-surface text-md-inverse-on-surface text-xs rounded-lg px-2 py-1 {ELEVATION.level2} whitespace-nowrap border border-md-outline-variant/30 font-mono">
-                  <span class="font-bold text-md-primary">{formattedHour}</span>: {$t('activity.heatmapTooltip', { values: { count: bucket.count, otps: bucket.otps } })}
+              <div class="flex items-center gap-2 mb-2">
+                <Icon name="schedule" class="w-4 h-4 text-md-primary" />
+                <span class="text-sm font-semibold text-md-on-surface/80"
+                  >{$t('activity.timeSaved')}</span
+                >
+              </div>
+              <div class="flex items-center gap-4 flex-1">
+                <div class="relative w-20 h-20 flex items-center justify-center shrink-0">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="40"
+                      fill="transparent"
+                      stroke="var(--md-outline-variant)"
+                      stroke-width="8"
+                      class="opacity-30"
+                    />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="40"
+                      fill="transparent"
+                      stroke="var(--md-primary)"
+                      stroke-width="8"
+                      stroke-dasharray={timeSaved.strokeDasharray}
+                      stroke-dashoffset={timeSaved.strokeDashoffset}
+                      stroke-linecap="round"
+                      class="transition-all duration-700 ease-out"
+                    />
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-sm font-bold text-md-primary leading-none">
+                      {$t('time.durationM', { values: { m: timeSaved.minutes } })}
+                    </span>
+                    <span class="text-xs text-md-on-surface/50 font-medium leading-none mt-0.5">
+                      {$t('time.durationS', { values: { s: timeSaved.seconds } })}
+                    </span>
+                  </div>
+                </div>
+                <div class="flex-1 min-w-0 flex flex-col justify-center">
+                  <div class="text-xl font-bold text-md-on-surface">
+                    {Math.round(timeSaved.totalSeconds / 60)}
+                    <span class="text-xs font-normal text-md-on-surface/60"
+                      >{$t('activity.minSaved')}</span
+                    >
+                  </div>
+                  <p class="ui-support text-md-on-surface-variant mt-1">
+                    {$t('activity.timeSavedDescription')}
+                  </p>
                 </div>
               </div>
             </div>
-          {/each}
-        </div>
 
-        <div class="flex items-center justify-between text-xs text-md-on-surface/40 pt-1 border-t border-md-outline-variant/10">
-          {#each heatmapAxisLabels as label}
-            <span>{label}</span>
-          {/each}
-        </div>
-      </div>
-      {/snippet}
-    </div>
-  </section>
+            <!-- Chart 2: Inbox Expiry Outlook -->
+          {/snippet}
+          {#snippet expiryCard()}
+            <div
+              data-activity-card="expiry"
+              class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-48"
+            >
+              <div class="flex items-center gap-2 mb-2">
+                <Icon name="refresh" class="w-4 h-4 text-md-tertiary" />
+                <span class="text-sm font-semibold text-md-on-surface/80"
+                  >{$t('activity.expiryOutlook')}</span
+                >
+              </div>
 
-  <!-- ── Performance Metrics ── -->
-  <section id="activity-section-performance" data-section="performance" class="space-y-2 scroll-mt-2">
-    <h2 class={sectionTitleClass}>
-      <Icon name="schedule" class="w-4 h-4 text-md-primary" />
-      {$t('activity.performance')}
-    </h2>
-    {#if perfRows.emailFetch !== null || perfRows.uiRender !== null || Object.keys(perfRows.providerLatency).length > 0}
-      <div data-activity-grid="performance" class="activity-card-grid gap-3 bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20">
-        <!-- Email Fetch Time -->
-        <div class="flex items-center justify-between">
-          <div class="text-xs text-md-on-surface/70">{$t('activity.avgEmailFetch')}</div>
-          <div class="text-sm font-semibold text-md-primary">
-            {perfRows.emailFetch !== null ? formatMilliseconds(perfRows.emailFetch) : $t('activity.notAvailable')}
-          </div>
-        </div>
+              <div class="flex-1 flex flex-col justify-center space-y-4">
+                <div class="w-full h-3 rounded-full bg-md-outline-variant/20 overflow-hidden flex">
+                  {#if expiryOutlook.total === 0}
+                    <div class="w-full h-full bg-md-outline-variant/40"></div>
+                  {:else}
+                    {#if expiryOutlook.active > 0}
+                      <div
+                        class="h-full bg-[var(--md-primary)] transition-all duration-500"
+                        style="width: {expiryOutlook.activePercent}%"
+                        title={$t('activity.legendActive')}
+                      ></div>
+                    {/if}
+                    {#if expiryOutlook.expiringSoon > 0}
+                      <div
+                        class="h-full bg-[var(--md-tertiary)] transition-all duration-500"
+                        style="width: {expiryOutlook.expiringSoonPercent}%"
+                        title={$t('activity.legendExpiringSoon')}
+                      ></div>
+                    {/if}
+                    {#if expiryOutlook.expired > 0}
+                      <div
+                        class="h-full bg-[var(--md-error)] transition-all duration-500 opacity-60"
+                        style="width: {expiryOutlook.expiredPercent}%"
+                        title={$t('activity.legendExpired')}
+                      ></div>
+                    {/if}
+                  {/if}
+                </div>
 
-        <!-- UI Render Time -->
-        <div class="flex items-center justify-between">
-          <div class="text-xs text-md-on-surface/70">{$t('activity.avgUiRender')}</div>
-          <div class="text-sm font-semibold text-md-secondary">
-            {perfRows.uiRender !== null ? formatMilliseconds(perfRows.uiRender) : $t('activity.notAvailable')}
-          </div>
-        </div>
+                <div class="grid grid-cols-3 gap-1 text-center">
+                  <div class="flex flex-col items-center">
+                    <div class="flex items-center gap-1">
+                      <span class="w-2 h-2 rounded-full bg-[var(--md-primary)]"></span>
+                      <span class="text-xs font-bold text-md-on-surface"
+                        >{expiryOutlook.active}</span
+                      >
+                    </div>
+                    <span class="text-xs text-md-on-surface/60 mt-0.5">{$t('activity.active')}</span
+                    >
+                  </div>
 
-        <!-- Provider Latency -->
-        {#if Object.keys(perfRows.providerLatency).length > 0}
-          <div>
-            <div class="text-xs text-md-on-surface/70 mb-2">{$t('activity.providerLatency')}</div>
-            {#each Object.entries(perfRows.providerLatency) as [provider, avg]}
-              <div class="flex items-center justify-between mb-1 last:mb-0">
-                <div class="text-xs text-md-on-surface/60 capitalize">{provider}</div>
-                <div class="text-xs font-medium text-md-tertiary">
-                  {avg !== null ? formatMilliseconds(avg) : $t('activity.notAvailable')}
+                  <div class="flex flex-col items-center">
+                    <div class="flex items-center gap-1">
+                      <span class="w-2 h-2 rounded-full bg-[var(--md-tertiary)]"></span>
+                      <span class="text-xs font-bold text-md-on-surface"
+                        >{expiryOutlook.expiringSoon}</span
+                      >
+                    </div>
+                    <span class="text-xs text-md-on-surface/60 mt-0.5"
+                      >{$t('activity.expiringSoon')}</span
+                    >
+                  </div>
+
+                  <div class="flex flex-col items-center">
+                    <div class="flex items-center gap-1">
+                      <span class="w-2 h-2 rounded-full bg-[var(--md-error)] opacity-60"></span>
+                      <span class="text-xs font-bold text-md-on-surface"
+                        >{expiryOutlook.expired}</span
+                      >
+                    </div>
+                    <span class="text-xs text-md-on-surface/60 mt-0.5">{$t('inbox.expired')}</span>
+                  </div>
                 </div>
               </div>
-            {/each}
-          </div>
-        {/if}
-      </div>
-    {:else}
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-4 border border-md-outline-variant/20 text-center text-xs text-md-on-surface/50">
-        {$t('activity.notAvailable')}
-      </div>
-    {/if}
-  </section>
+            </div>
 
-  <!-- ── Storage Snapshot (mirrors Settings → Data section) ── -->
-  <section id="activity-section-storage" data-section="storage" class="space-y-2 scroll-mt-2">
-    <h2 class={sectionTitleClass}>
-      <Icon name="database" class="w-4 h-4 text-md-primary" />
-      {$t('activity.storage')}
-    </h2>
-    <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20">
-      <div class="text-xs font-medium text-md-on-surface/60 mb-2">{$t('preferences.storageSnapshotTitle')}</div>
-      <div data-activity-grid="storage" class="activity-totals-grid gap-x-3 gap-y-1.5">
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="text-md-on-surface/60 min-w-0 truncate">{$t('preferences.storageAddresses')}</span>
-          <span class="font-medium text-md-on-surface tabular-nums shrink-0">{storageSnapshot.addresses}</span>
-        </div>
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="text-md-on-surface/60 min-w-0 truncate">{$t('preferences.storageEmails')}</span>
-          <span class="font-medium text-md-on-surface tabular-nums shrink-0">{storageSnapshot.emails}</span>
-        </div>
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="text-md-on-surface/60 min-w-0 truncate">{$t('preferences.storageIdentities')}</span>
-          <span class="font-medium text-md-on-surface tabular-nums shrink-0">{storageSnapshot.identities}</span>
-        </div>
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="text-md-on-surface/60 min-w-0 truncate">{$t('preferences.storageUsed')}</span>
-          <span class="font-medium text-md-on-surface tabular-nums shrink-0">{formatBytes(storageSnapshot.bytes)}</span>
-        </div>
-      </div>
-
-      <!-- Footprint trend -->
-      <div class="mt-2 pt-2 border-t border-md-outline-variant/20">
-        <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">{$t('activity.storageTrendTitle')}</div>
-        {#if storageTrend}
-          <div class="flex items-center gap-3">
-            <svg viewBox="0 0 100 28" class="w-24 h-7 shrink-0" aria-hidden="true">
-              <path
-                d={storageTrend.path}
-                fill="none"
-                stroke={storageTrend.state === 'down' ? 'var(--md-tertiary)' : 'var(--md-primary)'}
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <circle cx={storageTrend.endX} cy={storageTrend.endY} r="2.5" fill="var(--md-primary)" />
-            </svg>
-            <span
-              class="text-xs font-semibold tabular-nums {storageTrend.state === 'up'
-                ? 'text-md-error'
-                : storageTrend.state === 'down'
-                  ? 'text-md-tertiary'
-                  : 'text-md-on-surface/60'}"
+            <!-- Chart 3: Activity Timeline -->
+          {/snippet}
+          {#snippet timelineCard()}
+            <div
+              data-activity-card="timeline"
+              class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56"
             >
-              {#if storageTrend.state === 'up'}
-                {$t('activity.storageTrendUp', { values: { pct: storageTrend.pctRounded } })}
-              {:else if storageTrend.state === 'down'}
-                {$t('activity.storageTrendDown', { values: { pct: storageTrend.pctRounded } })}
-              {:else}
-                {$t('activity.storageTrendFlat')}
-              {/if}
-            </span>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <Icon name="barChart" class="w-4 h-4 text-md-primary" />
+                  <span class="text-sm font-semibold text-md-on-surface/80"
+                    >{$t('activity.activityTimeline')}</span
+                  >
+                </div>
+                {#if (activeTimelineHover ?? pinnedTimelineIdx) !== null}
+                  {@const hoveredDay =
+                    timelineData.days[(activeTimelineHover ?? pinnedTimelineIdx) as number]}
+                  <span
+                    class="text-xs bg-md-primary-container text-md-on-primary-container px-2 py-0.5 rounded-full transition-opacity duration-200"
+                  >
+                    {hoveredDay.label}: {$t(
+                      pluralKey(
+                        {
+                          oneKey: 'activity.timelineEvents',
+                          otherKey: 'activity.timelineEventsPlural',
+                        },
+                        hoveredDay.total
+                      ),
+                      { values: { n: hoveredDay.total } }
+                    )}
+                  </span>
+                {/if}
+              </div>
+
+              <div
+                class="flex-1 flex items-end justify-between relative px-1 pb-1 pt-2"
+                bind:clientWidth={svgWidth}
+              >
+                <div
+                  class="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-10 pb-5 pt-3"
+                >
+                  <div class="border-b border-md-outline w-full"></div>
+                  <div class="border-b border-md-outline w-full"></div>
+                  <div class="border-b border-md-outline w-full"></div>
+                </div>
+
+                <svg viewBox="0 0 {svgWidth || 280} 100" class="w-full h-24 overflow-visible z-10">
+                  {#each timelineData.days as day, idx}
+                    {@const maxH = 80}
+                    {@const colW = (svgWidth || 280) / 7}
+                    {@const xPos = idx * colW + colW / 2 - 8}
+                    {@const addressH = (day.addresses / timelineData.max) * maxH}
+                    {@const emailH = (day.emails / timelineData.max) * maxH}
+                    {@const otpH = (day.otps / timelineData.max) * maxH}
+
+                    <g
+                      role="button"
+                      tabindex="0"
+                      aria-label="{day.label}: {$t(
+                        pluralKey(
+                          {
+                            oneKey: 'activity.timelineEvents',
+                            otherKey: 'activity.timelineEventsPlural',
+                          },
+                          day.total
+                        ),
+                        { values: { n: day.total } }
+                      )}"
+                      class="cursor-pointer group"
+                      onmouseenter={() => (activeTimelineHover = idx)}
+                      onmouseleave={() => (activeTimelineHover = null)}
+                      onclick={() => {
+                        pinnedTimelineIdx = idx;
+                        void filterChart(day.day);
+                      }}
+                      onkeydown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          pinnedTimelineIdx = idx;
+                          void filterChart(day.day);
+                        }
+                      }}
+                    >
+                      <rect
+                        x={xPos - 5}
+                        y="0"
+                        width="26"
+                        height="90"
+                        fill="var(--md-primary-container)"
+                        class="opacity-0 group-hover:opacity-15 transition-opacity duration-150"
+                        rx="4"
+                      />
+
+                      {#if addressH > 0}
+                        <rect
+                          x={xPos}
+                          y={80 - addressH}
+                          width="16"
+                          height={addressH}
+                          fill="var(--md-primary)"
+                          rx="1.5"
+                        />
+                      {/if}
+                      {#if emailH > 0}
+                        <rect
+                          x={xPos}
+                          y={80 - addressH - emailH}
+                          width="16"
+                          height={emailH}
+                          fill="var(--md-secondary)"
+                          rx="1.5"
+                        />
+                      {/if}
+                      {#if otpH > 0}
+                        <rect
+                          x={xPos}
+                          y={80 - addressH - emailH - otpH}
+                          width="16"
+                          height={otpH}
+                          fill="var(--md-tertiary)"
+                          rx="1.5"
+                        />
+                      {/if}
+
+                      {#if day.total === 0}
+                        <rect
+                          x={xPos}
+                          y="79"
+                          width="16"
+                          height="2"
+                          fill="var(--md-outline-variant)"
+                          class="opacity-45"
+                        />
+                      {/if}
+
+                      <text
+                        x={xPos + 8}
+                        y="94"
+                        text-anchor="middle"
+                        class="text-xs fill-md-on-surface/50 group-hover:fill-md-primary font-medium"
+                      >
+                        {day.label}
+                      </text>
+                    </g>
+                  {/each}
+                </svg>
+              </div>
+
+              <div
+                class="flex items-center justify-center gap-3 text-xs text-md-on-surface/60 mt-1 border-t border-md-outline-variant/10 pt-2 shrink-0"
+              >
+                <div class="flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded bg-[var(--md-primary)]"></span>
+                  <span>{$t('activity.addresses')}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded bg-[var(--md-secondary)]"></span>
+                  <span>{$t('activity.emails')}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded bg-[var(--md-tertiary)]"></span>
+                  <span>{$t('activity.otps')}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart 4: Event Breakdown -->
+          {/snippet}
+          {#snippet breakdownCard()}
+            <div
+              data-activity-card="breakdown"
+              class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56"
+            >
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <Icon name="mail" class="w-4 h-4 text-md-secondary" />
+                  <span class="text-sm font-semibold text-md-on-surface/80"
+                    >{$t('activity.eventBreakdown')}</span
+                  >
+                </div>
+                {#if activeDonutHover !== null}
+                  <span
+                    class="text-xs bg-md-secondary-container text-md-on-secondary-container px-2 py-0.5 rounded-full transition-opacity duration-200"
+                  >
+                    {donutSegments[activeDonutHover].label}: {donutSegments[activeDonutHover].count} ({donutSegments[
+                      activeDonutHover
+                    ].percent}%)
+                  </span>
+                {/if}
+              </div>
+
+              <div class="flex-1 flex items-center justify-around gap-2">
+                <div class="relative w-24 h-24 flex items-center justify-center shrink-0">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="35"
+                      fill="transparent"
+                      stroke="var(--md-outline-variant)"
+                      stroke-width="10"
+                      class="opacity-20"
+                    />
+                    {#each donutSegments as segment, idx}
+                      <circle
+                        role="presentation"
+                        cx="50"
+                        cy="50"
+                        r="35"
+                        fill="transparent"
+                        stroke={segment.color}
+                        stroke-width="10"
+                        stroke-dasharray={segment.dashArray}
+                        stroke-dashoffset={segment.dashOffset}
+                        stroke-linecap="round"
+                        class="transition-all duration-500 ease-in-out cursor-pointer hover:stroke-[12px]"
+                        onmouseenter={() => (activeDonutHover = idx)}
+                        onmouseleave={() => (activeDonutHover = null)}
+                      />
+                    {/each}
+                  </svg>
+                  <div
+                    class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"
+                  >
+                    <span class="text-base font-bold text-md-on-surface leading-none">
+                      {eventBreakdown.total}
+                    </span>
+                    <span class="text-xs text-md-on-surface/50 font-semibold leading-none mt-1">
+                      {$t('activity.total')}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1 min-w-0">
+                  {#each donutSegments as segment, idx}
+                    <button
+                      type="button"
+                      class="md-action rounded-lg flex items-center gap-1.5 text-start p-1"
+                      title={$t('activityExplorer.showActivity')}
+                      disabled={segment.count === 0}
+                      onclick={() => void filterChart(null, null, segment.type)}
+                      onmouseenter={() => (activeDonutHover = idx)}
+                      onmouseleave={() => (activeDonutHover = null)}
+                    >
+                      <span
+                        class="w-2.5 h-2.5 rounded-full shrink-0"
+                        style="background-color: {segment.color}"
+                      ></span>
+                      <div class="flex flex-col min-w-0">
+                        <span
+                          class="text-xs font-semibold text-md-on-surface/90 leading-none truncate"
+                          >{segment.label}</span
+                        >
+                        <span class="text-xs text-md-on-surface/50 leading-none mt-0.5"
+                          >{segment.count} ({segment.percent}%)</span
+                        >
+                      </div>
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart 5: Top Sites Filled -->
+          {/snippet}
+          {#snippet sitesCard()}
+            <div
+              data-activity-card="sites"
+              class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56"
+            >
+              <div class="flex items-center gap-2 mb-3">
+                <Icon name="globe" class="w-4 h-4 text-md-primary" />
+                <span class="text-sm font-semibold text-md-on-surface/80"
+                  >{$t('activity.topWebsites')}</span
+                >
+              </div>
+
+              <div class="flex-1 flex flex-col justify-between space-y-2 pb-1">
+                {#each topWebsites as site, idx}
+                  <button
+                    type="button"
+                    class="md-action rounded-lg p-1 text-start space-y-1 w-full"
+                    title={$t('activityExplorer.showActivity')}
+                    onclick={() => void filterChart(null, null, 'auto_fill', site.domain)}
+                  >
+                    <div class="flex justify-between items-center text-xs">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span
+                          class="text-xs font-bold text-md-primary/70 bg-md-primary-container/50 px-1 py-px rounded"
+                          >#{idx + 1}</span
+                        >
+                        <span class="text-md-on-surface truncate font-medium">{site.domain}</span>
+                      </div>
+                      <span class="text-md-on-surface/60 font-semibold shrink-0"
+                        >{$t('activity.fillCount', { values: { n: site.count } })}</span
+                      >
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-md-outline-variant/20 overflow-hidden">
+                      <div
+                        class="h-full bg-[var(--md-primary)] rounded-full transition-all duration-700 ease-out"
+                        style="width: {site.percent}%"
+                      ></div>
+                    </div>
+                  </button>
+                {:else}
+                  <div
+                    class="flex-1 flex items-center justify-center ui-support text-md-on-surface-variant text-center"
+                  >
+                    {$t('activity.noWebsitesAutofilled')}
+                  </div>
+                {/each}
+              </div>
+            </div>
+
+            <!-- Chart 6: Email Fetch Latency -->
+          {/snippet}
+          {#snippet latencyCard()}
+            <div
+              data-activity-card="latency"
+              class="bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 flex flex-col justify-between min-h-56"
+            >
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <Icon name="schedule" class="w-4 h-4 text-md-tertiary" />
+                  <span class="text-sm font-semibold text-md-on-surface/80"
+                    >{$t('activity.fetchLatencyMs')}</span
+                  >
+                </div>
+                <span class="text-xs text-md-on-surface/60 font-semibold">
+                  {$t('activity.avgValue', {
+                    values: {
+                      n:
+                        latencyData.times.length > 0
+                          ? (
+                              latencyData.times.reduce((a: number, b: number) => a + b, 0) /
+                              latencyData.times.length
+                            ).toFixed(0)
+                          : 0,
+                    },
+                  })}
+                </span>
+              </div>
+
+              <div class="flex-1 flex items-end justify-between relative px-1 pb-1 pt-2">
+                <div
+                  class="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-10 pb-5 pt-3"
+                >
+                  <div class="border-b border-md-outline w-full"></div>
+                  <div class="border-b border-md-outline w-full"></div>
+                  <div class="border-b border-md-outline w-full"></div>
+                </div>
+
+                <svg viewBox="0 0 300 120" class="w-full h-24 overflow-visible z-10">
+                  <defs>
+                    <linearGradient id="latency-grad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="var(--md-tertiary)" stop-opacity="0.3" />
+                      <stop offset="100%" stop-color="var(--md-tertiary)" stop-opacity="0.0" />
+                    </linearGradient>
+                  </defs>
+
+                  {#if latencyData.areaPath}
+                    <path d={latencyData.areaPath} fill="url(#latency-grad)" />
+                  {/if}
+
+                  {#if latencyData.linePath}
+                    <path
+                      d={latencyData.linePath}
+                      fill="none"
+                      stroke="var(--md-tertiary)"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  {/if}
+
+                  {#each latencyData.points as point}
+                    <g class="group/point cursor-pointer">
+                      <circle
+                        cx={point.x}
+                        cy={point.y}
+                        r="3.5"
+                        fill="var(--md-surface)"
+                        stroke="var(--md-tertiary)"
+                        stroke-width="1.8"
+                        class="transition-all duration-150 group-hover/point:r-5 group-hover/point:stroke-width-2.5"
+                      />
+                      <title>{formatMilliseconds(point.value)}</title>
+                    </g>
+                  {/each}
+
+                  <line
+                    x1="20"
+                    y1="100"
+                    x2="280"
+                    y2="100"
+                    stroke="var(--md-outline-variant)"
+                    stroke-width="1"
+                    class="opacity-40"
+                  />
+                </svg>
+              </div>
+
+              <div
+                class="text-xs text-md-on-surface/50 text-center border-t border-md-outline-variant/10 pt-1.5 mt-1 shrink-0"
+              >
+                {$t('activity.latencyRange', {
+                  values: {
+                    min: latencyData.times.length > 0 ? Math.min(...latencyData.times) : 0,
+                    max: latencyData.times.length > 0 ? Math.max(...latencyData.times) : 0,
+                    n: latencyData.times.length,
+                  },
+                })}
+              </div>
+            </div>
+
+            <!-- Full-width heatmap follows the regular cards to avoid empty grid cells. -->
+          {/snippet}
+          {#snippet hoursCard()}
+            <div
+              data-activity-card="hours"
+              class="activity-full-row bg-md-surface-container-low rounded-2xl p-4 border border-md-outline-variant/20 space-y-3"
+            >
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <Icon name="schedule" class="w-4 h-4 text-md-primary" />
+                  <span class="text-sm font-semibold text-md-on-surface/80"
+                    >{$t('activity.heatmapTitle')}</span
+                  >
+                </div>
+                <span class="text-xs text-md-on-surface/50 font-mono"
+                  >{$t('activity.heatmapSubtitle')}</span
+                >
+              </div>
+
+              <!-- Each hour is a button: the column counts keep it at least 24px wide, scrollbar included. -->
+              <div
+                class="grid grid-cols-8 h-36 @md:grid-cols-12 @md:h-24 @2xl:grid-cols-24 gap-x-0.5 gap-y-1 items-end pt-2"
+              >
+                {#each hourlyHeatmap.buckets as bucket}
+                  {@const intensity =
+                    bucket.count > 0 ? Math.max(0.25, bucket.count / hourlyHeatmap.maxCount) : 0.08}
+                  {@const formattedHour = `${bucket.hour.toString().padStart(2, '0')}:00`}
+                  <div
+                    role="button"
+                    tabindex="0"
+                    aria-label="{formattedHour}: {$t(
+                      pluralKey(
+                        {
+                          oneKey: 'activity.timelineEvents',
+                          otherKey: 'activity.timelineEventsPlural',
+                        },
+                        bucket.count
+                      ),
+                      { values: { n: bucket.count } }
+                    )}"
+                    class="group relative flex flex-col items-center justify-end h-full w-full rounded-md transition-all duration-150 hover:scale-105 cursor-pointer"
+                    style="background-color: color-mix(in srgb, var(--md-primary) {Math.round(
+                      intensity * 100
+                    )}%, transparent);"
+                    onclick={() => {
+                      pinnedHour = bucket.hour;
+                      void filterChart(null, bucket.hour);
+                    }}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        pinnedHour = bucket.hour;
+                        void filterChart(null, bucket.hour);
+                      }
+                    }}
+                  >
+                    <div
+                      class="w-full bg-md-primary rounded-t transition-all"
+                      style="height: {hourlyHeatmap.maxCount > 0
+                        ? (bucket.count / hourlyHeatmap.maxCount) * 100
+                        : 0}%; opacity: {intensity};"
+                    ></div>
+
+                    <!-- Tooltip on hover / tap-pin -->
+                    <div
+                      class="absolute bottom-full mb-1 {pinnedHour === bucket.hour
+                        ? 'flex'
+                        : 'hidden group-hover:flex'} flex-col items-center {PORTAL_Z_CLASS.chrome} pointer-events-none"
+                    >
+                      <div
+                        class="bg-md-inverse-surface text-md-inverse-on-surface text-xs rounded-lg px-2 py-1 {ELEVATION.level2} whitespace-nowrap border border-md-outline-variant/30 font-mono"
+                      >
+                        <span class="font-bold text-md-primary">{formattedHour}</span>: {$t(
+                          'activity.heatmapTooltip',
+                          { values: { count: bucket.count, otps: bucket.otps } }
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+
+              <div
+                class="flex items-center justify-between text-xs text-md-on-surface/40 pt-1 border-t border-md-outline-variant/10"
+              >
+                {#each heatmapAxisLabels as label}
+                  <span>{label}</span>
+                {/each}
+              </div>
+            </div>
+          {/snippet}
+        </div>
+      </section>
+
+      <!-- ── Performance Metrics ── -->
+      <section
+        id="activity-section-performance"
+        data-section="performance"
+        class="space-y-2 scroll-mt-2"
+      >
+        <h2 class={sectionTitleClass}>
+          <Icon name="schedule" class="w-4 h-4 text-md-primary" />
+          {$t('activity.performance')}
+        </h2>
+        {#if perfRows.emailFetch !== null || perfRows.uiRender !== null || Object.keys(perfRows.providerLatency).length > 0}
+          <div
+            data-activity-grid="performance"
+            class="activity-card-grid gap-3 bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20"
+          >
+            <!-- Email Fetch Time -->
+            <div class="flex items-center justify-between">
+              <div class="text-xs text-md-on-surface/70">{$t('activity.avgEmailFetch')}</div>
+              <div class="text-sm font-semibold text-md-primary">
+                {perfRows.emailFetch !== null
+                  ? formatMilliseconds(perfRows.emailFetch)
+                  : $t('activity.notAvailable')}
+              </div>
+            </div>
+
+            <!-- UI Render Time -->
+            <div class="flex items-center justify-between">
+              <div class="text-xs text-md-on-surface/70">{$t('activity.avgUiRender')}</div>
+              <div class="text-sm font-semibold text-md-secondary">
+                {perfRows.uiRender !== null
+                  ? formatMilliseconds(perfRows.uiRender)
+                  : $t('activity.notAvailable')}
+              </div>
+            </div>
+
+            <!-- Provider Latency -->
+            {#if Object.keys(perfRows.providerLatency).length > 0}
+              <div>
+                <div class="text-xs text-md-on-surface/70 mb-2">
+                  {$t('activity.providerLatency')}
+                </div>
+                {#each Object.entries(perfRows.providerLatency) as [provider, avg]}
+                  <div class="flex items-center justify-between mb-1 last:mb-0">
+                    <div class="text-xs text-md-on-surface/60 capitalize">{provider}</div>
+                    <div class="text-xs font-medium text-md-tertiary">
+                      {avg !== null ? formatMilliseconds(avg) : $t('activity.notAvailable')}
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
           </div>
         {:else}
-          <div class="ui-support text-md-on-surface-variant">{$t('activity.storageTrendEmpty')}</div>
-        {/if}
-      </div>
-
-      <!-- Per-address breakdown -->
-      {#if topAddressesByMail.length > 0}
-        <div class="mt-2 pt-2 border-t border-md-outline-variant/20">
-          <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">{$t('activity.topAddressesTitle')}</div>
-          <div class="space-y-2">
-            {#each (addressesExpanded ? topAddressesByMail : topAddressesByMail.slice(0, 5)) as item}
-              <div class="space-y-1">
-                <div class="flex justify-between items-center gap-2 text-label-sm">
-                  <span class="text-md-on-surface truncate font-medium min-w-0">{item.address}</span>
-                  <span class="text-md-on-surface/60 font-semibold shrink-0 tabular-nums">
-                    {$t('activity.topAddressesCount', { values: { n: item.count } })}
-                  </span>
-                </div>
-                <div class="w-full h-1.5 rounded-full bg-md-outline-variant/20 overflow-hidden">
-                  <div
-                    class="h-full bg-[var(--md-secondary)] rounded-full transition-all duration-700 ease-out"
-                    style="width: {item.percent}%"
-                  ></div>
-                </div>
-              </div>
-            {/each}
+          <div
+            class="bg-md-surface-container-low rounded-xl px-3 py-4 border border-md-outline-variant/20 text-center text-xs text-md-on-surface/50"
+          >
+            {$t('activity.notAvailable')}
           </div>
-          {#if topAddressesByMail.length > 5}
-            <button
-              type="button"
-              class="mt-1 -mb-1 text-xs font-semibold text-md-primary hover:underline bg-transparent border-0 px-0 py-1"
-              onclick={() => (addressesExpanded = !addressesExpanded)}
-            >
-              {addressesExpanded ? $t('activity.showLess') : $t('activity.showMore')}
-            </button>
+        {/if}
+      </section>
+
+      <!-- ── Storage Snapshot (mirrors Settings → Data section) ── -->
+      <section id="activity-section-storage" data-section="storage" class="space-y-2 scroll-mt-2">
+        <h2 class={sectionTitleClass}>
+          <Icon name="database" class="w-4 h-4 text-md-primary" />
+          {$t('activity.storage')}
+        </h2>
+        <div
+          class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20"
+        >
+          <div class="text-xs font-medium text-md-on-surface/60 mb-2">
+            {$t('preferences.storageSnapshotTitle')}
+          </div>
+          <div data-activity-grid="storage" class="activity-totals-grid gap-x-3 gap-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-md-on-surface/60 min-w-0 truncate"
+                >{$t('preferences.storageAddresses')}</span
+              >
+              <span class="font-medium text-md-on-surface tabular-nums shrink-0"
+                >{storageSnapshot.addresses}</span
+              >
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-md-on-surface/60 min-w-0 truncate"
+                >{$t('preferences.storageEmails')}</span
+              >
+              <span class="font-medium text-md-on-surface tabular-nums shrink-0"
+                >{storageSnapshot.emails}</span
+              >
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-md-on-surface/60 min-w-0 truncate"
+                >{$t('preferences.storageIdentities')}</span
+              >
+              <span class="font-medium text-md-on-surface tabular-nums shrink-0"
+                >{storageSnapshot.identities}</span
+              >
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-md-on-surface/60 min-w-0 truncate"
+                >{$t('preferences.storageUsed')}</span
+              >
+              <span class="font-medium text-md-on-surface tabular-nums shrink-0"
+                >{formatBytes(storageSnapshot.bytes)}</span
+              >
+            </div>
+          </div>
+
+          <!-- Footprint trend -->
+          <div class="mt-2 pt-2 border-t border-md-outline-variant/20">
+            <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">
+              {$t('activity.storageTrendTitle')}
+            </div>
+            {#if storageTrend}
+              <div class="flex items-center gap-3">
+                <svg viewBox="0 0 100 28" class="w-24 h-7 shrink-0" aria-hidden="true">
+                  <path
+                    d={storageTrend.path}
+                    fill="none"
+                    stroke={storageTrend.state === 'down'
+                      ? 'var(--md-tertiary)'
+                      : 'var(--md-primary)'}
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <circle
+                    cx={storageTrend.endX}
+                    cy={storageTrend.endY}
+                    r="2.5"
+                    fill="var(--md-primary)"
+                  />
+                </svg>
+                <span
+                  class="text-xs font-semibold tabular-nums {storageTrend.state === 'up'
+                    ? 'text-md-error'
+                    : storageTrend.state === 'down'
+                      ? 'text-md-tertiary'
+                      : 'text-md-on-surface/60'}"
+                >
+                  {#if storageTrend.state === 'up'}
+                    {$t('activity.storageTrendUp', { values: { pct: storageTrend.pctRounded } })}
+                  {:else if storageTrend.state === 'down'}
+                    {$t('activity.storageTrendDown', { values: { pct: storageTrend.pctRounded } })}
+                  {:else}
+                    {$t('activity.storageTrendFlat')}
+                  {/if}
+                </span>
+              </div>
+            {:else}
+              <div class="ui-support text-md-on-surface-variant">
+                {$t('activity.storageTrendEmpty')}
+              </div>
+            {/if}
+          </div>
+
+          <!-- Per-address breakdown -->
+          {#if topAddressesByMail.length > 0}
+            <div class="mt-2 pt-2 border-t border-md-outline-variant/20">
+              <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">
+                {$t('activity.topAddressesTitle')}
+              </div>
+              <div class="space-y-2">
+                {#each addressesExpanded ? topAddressesByMail : topAddressesByMail.slice(0, 5) as item}
+                  <div class="space-y-1">
+                    <div class="flex justify-between items-center gap-2 text-label-sm">
+                      <span class="text-md-on-surface truncate font-medium min-w-0"
+                        >{item.address}</span
+                      >
+                      <span class="text-md-on-surface/60 font-semibold shrink-0 tabular-nums">
+                        {$t('activity.topAddressesCount', { values: { n: item.count } })}
+                      </span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-md-outline-variant/20 overflow-hidden">
+                      <div
+                        class="h-full bg-[var(--md-secondary)] rounded-full transition-all duration-700 ease-out"
+                        style="width: {item.percent}%"
+                      ></div>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+              {#if topAddressesByMail.length > 5}
+                <button
+                  type="button"
+                  class="mt-1 -mb-1 text-xs font-semibold text-md-primary hover:underline bg-transparent border-0 px-0 py-1"
+                  onclick={() => (addressesExpanded = !addressesExpanded)}
+                >
+                  {addressesExpanded ? $t('activity.showLess') : $t('activity.showMore')}
+                </button>
+              {/if}
+            </div>
           {/if}
         </div>
+      </section>
+
+      <!-- ── Activity Timeline ── -->
+      <section id="activity-section-feed" data-section="feed" class="space-y-2 scroll-mt-2">
+        <h2 class={sectionTitleClass}>
+          <Icon name="schedule" class="w-4 h-4 text-md-primary" />
+          {$t('activity.recentActivity')}
+        </h2>
+        {#if activityVisible}<AutomationRuns />{/if}
+        <ActivityExplorer
+          active={activityVisible}
+          events={activityEvents}
+          history={activityHistory}
+          loading={loadingEvents}
+          {chartDay}
+          {chartHour}
+          {chartType}
+          {chartQuery}
+          onClearChart={clearChartFilter}
+          onOpen={onOpenActivityEvent}
+          titleFor={getEventTitle}
+          subtitleFor={getEventSubtitle}
+          iconFor={getEventIcon}
+          timeFor={formatTime}
+          onCopy={copyOtp}
+        />
+      </section>
+
+      <!-- ── Since Info ── -->
+      {#if analytics.createdAt}
+        <div
+          class="bg-md-surface-container-low rounded-xl px-3 py-2.5 border border-md-outline-variant/20"
+        >
+          <div class="text-xs font-semibold text-md-on-surface/40 mb-1.5">
+            {$t('activity.trackingSince')}
+          </div>
+          <div class="text-sm text-md-on-surface">
+            {new Date(analytics.createdAt).toLocaleDateString($locale || 'en')}
+          </div>
+        </div>
       {/if}
+
+      <!-- End-of-list spacer keeps the final content clear of the floating navigation. -->
+      <div
+        class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
+        style="height: calc(var(--bottom-safe-area, 0px) + 12px);"
+        aria-hidden="true"
+      ></div>
     </div>
-  </section>
 
-  <!-- ── Activity Timeline ── -->
-  <section id="activity-section-feed" data-section="feed" class="space-y-2 scroll-mt-2">
-    <h2 class={sectionTitleClass}>
-      <Icon name="schedule" class="w-4 h-4 text-md-primary" />
-      {$t('activity.recentActivity')}
-    </h2>
-    {#if activityVisible}<AutomationRuns />{/if}
-    <ActivityExplorer active={activityVisible} events={activityEvents} history={activityHistory} loading={loadingEvents} {chartDay} {chartHour} {chartType} {chartQuery} onClearChart={clearChartFilter} onOpen={onOpenActivityEvent} titleFor={getEventTitle} subtitleFor={getEventSubtitle} iconFor={getEventIcon} timeFor={formatTime} onCopy={copyOtp} />
-  </section>
-
-  <!-- ── Since Info ── -->
-  {#if analytics.createdAt}
-    <div class="bg-md-surface-container-low rounded-xl px-3 py-2.5 border border-md-outline-variant/20">
-      <div class="text-xs font-semibold text-md-on-surface/40 mb-1.5">{$t('activity.trackingSince')}</div>
-      <div class="text-sm text-md-on-surface">{new Date(analytics.createdAt).toLocaleDateString($locale || 'en')}</div>
-    </div>
-  {/if}
-
-  <!-- End-of-list spacer keeps the final content clear of the floating navigation. -->
-  <div
-    class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
-    style="height: calc(var(--bottom-safe-area, 0px) + 12px);"
-    aria-hidden="true"
-  ></div>
-
-</div>
-
-  <!-- ── Reset Confirmation Dialog ── -->
-  <ConfirmDialog
-    confirmDialog={resetDialogOpen
-      ? {
-          title: $t('activity.resetDialogTitle'),
-          message: $t('activity.resetDialogBody'),
-          confirmLabel: $t('common.reset'),
-          onConfirm: handleReset,
-          destructive: true,
-        }
-      : null}
-    onClose={() => { resetDialogOpen = false; }}
-  />
-
-</div>
+    <!-- ── Reset Confirmation Dialog ── -->
+    <ConfirmDialog
+      confirmDialog={resetDialogOpen
+        ? {
+            title: $t('activity.resetDialogTitle'),
+            message: $t('activity.resetDialogBody'),
+            confirmLabel: $t('common.reset'),
+            onConfirm: handleReset,
+            destructive: true,
+          }
+        : null}
+      onClose={() => {
+        resetDialogOpen = false;
+      }}
+    />
+  </div>
 {/if}
 
 <!-- Contextual FAB: reload analytics (replaces the old toolbar Refresh pill) -->
-<ActivityDashboardDialog open={dashboardOpen} cards={dashboardCards} saving={dashboardSaving} onClose={() => { dashboardOpen = false; }} onChange={saveDashboard} />
+<ActivityDashboardDialog
+  open={dashboardOpen}
+  cards={dashboardCards}
+  saving={dashboardSaving}
+  onClose={() => {
+    dashboardOpen = false;
+  }}
+  onChange={saveDashboard}
+/>
 <FloatingAction
   kind="refresh"
   icon="refresh"
@@ -1868,18 +2161,20 @@ let addressesExpanded = $state(false);
 />
 
 <style>
-  .activity-card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-    align-items: stretch;
-  }
-  .activity-totals-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
-  }
-  .activity-card-grid > *,
-  .activity-totals-grid > * {
-    min-width: 0;
-  }
-  .activity-full-row { grid-column: 1 / -1; }
+.activity-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: stretch;
+}
+.activity-totals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+.activity-card-grid > *,
+.activity-totals-grid > * {
+  min-width: 0;
+}
+.activity-full-row {
+  grid-column: 1 / -1;
+}
 </style>

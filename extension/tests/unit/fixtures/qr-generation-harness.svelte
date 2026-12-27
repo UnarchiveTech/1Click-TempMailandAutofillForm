@@ -14,4 +14,10 @@ let {
 } = $props();
 </script>
 
-<QrDialog open={$scenario.open} selectedEmail={$scenario.email} onClose={() => scenario.update((value) => ({ ...value, open: false }))} {onDownload} {onCopyImage} />
+<QrDialog
+  open={$scenario.open}
+  selectedEmail={$scenario.email}
+  onClose={() => scenario.update((value) => ({ ...value, open: false }))}
+  {onDownload}
+  {onCopyImage}
+/>

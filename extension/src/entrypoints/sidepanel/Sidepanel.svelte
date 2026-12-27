@@ -10,7 +10,9 @@ $effect(() => {
 </script>
 
 {#if !initialLocaleReady && $isLoading}
-  <AppLoadingSkeleton className="flex flex-col justify-center gap-3 h-screen p-3 bg-md-surface text-md-on-surface" />
+  <AppLoadingSkeleton
+    className="flex flex-col justify-center gap-3 h-screen p-3 bg-md-surface text-md-on-surface"
+  />
 {:else}
   <AppLayout context="sidepanel" />
 {/if}

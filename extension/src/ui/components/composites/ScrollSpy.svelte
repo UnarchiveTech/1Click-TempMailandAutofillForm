@@ -171,7 +171,7 @@ onDestroy(() => {
         class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors {activeId ===
         section.id
           ? 'bg-md-secondary-container text-md-on-secondary-container'
-          : 'border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low'} hover:bg-md-secondary-container active:bg-md-secondary-container-pressed hover:text-md-on-secondary-container"
+          : 'control-surface border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low'}"
         aria-current={activeId === section.id ? 'true' : undefined}
         onclick={() => scrollToSection(section.id)}
       >
@@ -185,7 +185,7 @@ onDestroy(() => {
 </nav>
 
 <style>
-  .scroll-spy-scroller {
-    touch-action: pan-x;
-  }
+.scroll-spy-scroller {
+  touch-action: pan-x;
+}
 </style>

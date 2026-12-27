@@ -30,11 +30,16 @@ onDestroy(endItemDrag);
 </script>
 
 {#if $itemDrag}
-  <div use:portalDialogAction role="status" aria-live="polite" data-item-drag-feedback
+  <div
+    use:portalDialogAction
+    role="status"
+    aria-live="polite"
+    data-item-drag-feedback
     class="fixed {PORTAL_Z_CLASS.tooltip} pointer-events-none rounded-lg bg-md-inverse-surface text-md-inverse-on-surface px-2 py-1.5 ui-label {ELEVATION.level2} break-words"
     style:left={`clamp(8px, ${$itemDrag.x + 14}px, calc(100vw - 248px))`}
     style:top={`clamp(8px, ${$itemDrag.y + 18}px, calc(100vh - 80px))`}
-    style:max-width="min(240px, calc(100vw - 16px))">
+    style:max-width="min(240px, calc(100vw - 16px))"
+  >
     {message}
   </div>
 {/if}

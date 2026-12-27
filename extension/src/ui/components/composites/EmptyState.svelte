@@ -50,13 +50,17 @@ const displayIcon = $derived(iconName || icon);
   {/if}
 
   <h3
-    class="text-md-on-surface max-w-sm mb-1 {compact ? 'text-sm font-semibold' : 'text-base font-bold'}"
-  >{title}</h3>
+    class="text-md-on-surface max-w-sm mb-1 {compact
+      ? 'text-sm font-semibold'
+      : 'text-base font-bold'}"
+  >
+    {title}
+  </h3>
 
   {#if description}
-    <p
-      class="text-xs text-md-on-surface/60 max-w-xs leading-relaxed {compact ? 'mb-3' : 'mb-4'}"
-    >{description}</p>
+    <p class="text-xs text-md-on-surface/60 max-w-xs leading-relaxed {compact ? 'mb-3' : 'mb-4'}">
+      {description}
+    </p>
   {/if}
 
   {#if children}

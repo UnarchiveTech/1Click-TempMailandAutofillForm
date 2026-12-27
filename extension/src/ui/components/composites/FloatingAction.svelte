@@ -49,5 +49,10 @@ $effect(() => {
 </script>
 
 {#if manager}
-  <Btn variant="tonal" icon={icon ?? 'add'} label={label ?? $t(labelKey ?? fabLabelKeyForKind(kind))} {onclick} />
+  <Btn
+    variant="tonal"
+    icon={icon ?? 'add'}
+    label={label ?? $t(labelKey ?? fabLabelKeyForKind(kind))}
+    {onclick}
+  />
 {/if}

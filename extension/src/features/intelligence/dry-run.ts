@@ -153,13 +153,11 @@ export async function showDryRunPreview(opts: {
     function chooseControl(target: HTMLElement): boolean {
       if (!selectingKind || !opts.form?.contains(target)) return false;
       const control = target.closest('input,select,textarea');
-      if (
-        !(
-          control instanceof HTMLInputElement ||
-          control instanceof HTMLTextAreaElement ||
-          control instanceof HTMLSelectElement
-        )
-      )
+      if (!(
+        control instanceof HTMLInputElement ||
+        control instanceof HTMLTextAreaElement ||
+        control instanceof HTMLSelectElement
+      ))
         return false;
       if (control.disabled || ('readOnly' in control && control.readOnly)) return false;
       if (control instanceof HTMLInputElement && control.type === 'hidden') return false;

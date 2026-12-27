@@ -199,65 +199,85 @@ function handlePresetKeydown(event: KeyboardEvent, index: number) {
     />
   </label>
 {:else}
-<div class="color-picker relative inline-flex items-center gap-1" bind:this={rootEl}>
-  <button
-    bind:this={triggerEl}
-    type="button"
-    class="md-action {triggerSize === 'touch' ? 'w-12 h-12 border-8' : 'w-10 h-10 border-4'} rounded-full border-md-secondary-container shrink-0 disabled:opacity-40 inline-flex items-center justify-center"
-    style="background-color: {displayColor}; color:{safeColor ? getContrastColor(safeColor) : 'var(--md-on-primary)'}"
-    aria-label={accessibleLabel}
-    aria-expanded={open}
-    aria-controls={`${pickerId}-panel`}
-    aria-haspopup="dialog"
-    {disabled}
-    onclick={(e) => {
-      e.stopPropagation();
-      open = !open;
-    }}
-  >
-    {#if triggerIcon}<Icon name={triggerIcon} class="w-4 h-4" />{/if}
-  </button>
-  {#if allowClear && value}
-    <IconButton icon="close" size="sm" ariaLabel={$t('preferences.resetColor')} title={$t('preferences.resetColor')} {disabled} onclick={clear} />
-  {/if}
-
-  {#if open}
-    <div
-      bind:this={panelEl}
-      use:portalFlyoutAction
-      id={`${pickerId}-panel`}
-      style={panelStyle}
-      class="dialog-padding scroll-body fixed {panelLayer} rounded-2xl border border-md-outline-variant bg-md-surface-container {ELEVATION.level2} space-y-2.5 overflow-y-auto color-picker-panel"
-      role="dialog"
-      tabindex="-1"
+  <div class="color-picker relative inline-flex items-center gap-1" bind:this={rootEl}>
+    <button
+      bind:this={triggerEl}
+      type="button"
+      class="md-action {triggerSize === 'touch'
+        ? 'w-12 h-12 border-8'
+        : 'w-10 h-10 border-4'} rounded-full border-md-secondary-container shrink-0 disabled:opacity-40 inline-flex items-center justify-center"
+      style="background-color: {displayColor}; color:{safeColor
+        ? getContrastColor(safeColor)
+        : 'var(--md-on-primary)'}"
       aria-label={accessibleLabel}
-      onkeydown={handlePanelKeydown}
+      aria-expanded={open}
+      aria-controls={`${pickerId}-panel`}
+      aria-haspopup="dialog"
+      {disabled}
+      onclick={(e) => {
+        e.stopPropagation();
+        open = !open;
+      }}
     >
-      {#if presets.length > 0}
-      <div class="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={accessibleLabel}>
-        {#each presets as hex, i (hex)}
-          <button
-            type="button"
-            class="md-action w-8 h-8 rounded-full border-2 border-transparent flex items-center justify-center"
-            style="background-color: {hex};color:{getContrastColor(hex)}"
-            aria-label={hex}
-            role="radio"
-            data-color-preset={hex}
-            aria-checked={value?.toLowerCase() === hex.toLowerCase()}
-            tabindex={value?.toLowerCase() === hex.toLowerCase() || (!presets.some((p: string) => p.toLowerCase() === value?.toLowerCase()) && i === 0) ? 0 : -1}
-            onclick={(e) => { e.stopPropagation(); pick(hex); }}
-            onkeydown={(e) => handlePresetKeydown(e, i)}
-          >
-            {#if value?.toLowerCase() === hex.toLowerCase()}<Icon name="check" class="w-5 h-5" />{/if}
-          </button>
-        {/each}
-      </div>
-      {/if}
-      <div class="flex items-center gap-1.5">
-        <span
-          class="w-7 h-7 rounded-lg border border-md-outline-variant shrink-0"
-          style="background: {sanitizeColor(hexDraft) || 'transparent'};"
-        ></span>
+      {#if triggerIcon}<Icon name={triggerIcon} class="w-4 h-4" />{/if}
+    </button>
+    {#if allowClear && value}
+      <IconButton
+        icon="close"
+        size="sm"
+        ariaLabel={$t('preferences.resetColor')}
+        title={$t('preferences.resetColor')}
+        {disabled}
+        onclick={clear}
+      />
+    {/if}
+
+    {#if open}
+      <div
+        bind:this={panelEl}
+        use:portalFlyoutAction
+        id={`${pickerId}-panel`}
+        style={panelStyle}
+        class="dialog-padding scroll-body fixed {panelLayer} rounded-2xl border border-md-outline-variant bg-md-surface-container {ELEVATION.level2} space-y-2.5 overflow-y-auto color-picker-panel"
+        role="dialog"
+        tabindex="-1"
+        aria-label={accessibleLabel}
+        onkeydown={handlePanelKeydown}
+      >
+        {#if presets.length > 0}
+          <div class="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={accessibleLabel}>
+            {#each presets as hex, i (hex)}
+              <button
+                type="button"
+                class="md-action w-8 h-8 rounded-full border-2 border-transparent flex items-center justify-center"
+                style="background-color: {hex};color:{getContrastColor(hex)}"
+                aria-label={hex}
+                role="radio"
+                data-color-preset={hex}
+                aria-checked={value?.toLowerCase() === hex.toLowerCase()}
+                tabindex={value?.toLowerCase() === hex.toLowerCase() ||
+                (!presets.some((p: string) => p.toLowerCase() === value?.toLowerCase()) && i === 0)
+                  ? 0
+                  : -1}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  pick(hex);
+                }}
+                onkeydown={(e) => handlePresetKeydown(e, i)}
+              >
+                {#if value?.toLowerCase() === hex.toLowerCase()}<Icon
+                    name="check"
+                    class="w-5 h-5"
+                  />{/if}
+              </button>
+            {/each}
+          </div>
+        {/if}
+        <div class="flex items-center gap-1.5">
+          <span
+            class="w-7 h-7 rounded-lg border border-md-outline-variant shrink-0"
+            style="background: {sanitizeColor(hexDraft) || 'transparent'};"
+          ></span>
           <InputField
             id={`${pickerId}-hex`}
             label={accessibleLabel}
@@ -274,89 +294,94 @@ function handlePresetKeydown(event: KeyboardEvent, index: number) {
             }}
             onblur={() => commitHex(hexDraft)}
           />
+        </div>
+        <!-- Native picker as progressive enhancement for free color selection -->
+        <label
+          class="md-action relative flex items-center justify-center gap-2 w-full min-h-10 py-1.5 rounded-xl text-sm font-semibold bg-md-secondary-container text-md-on-secondary-container cursor-pointer focus-within:outline-2 focus-within:outline-md-primary focus-within:outline-offset-[-2px]"
+        >
+          <Icon name="edit" class="w-3.5 h-3.5" />
+          {accessibleLabel}
+          <input
+            type="color"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            aria-label={accessibleLabel}
+            {disabled}
+            value={value?.startsWith('#') && value.length >= 7 ? value.slice(0, 7) : '#4c662b'}
+            oninput={(e) => {
+              const v = (e.target as HTMLInputElement).value;
+              pick(v);
+            }}
+          />
+        </label>
       </div>
-      <!-- Native picker as progressive enhancement for free color selection -->
-      <label
-        class="md-action relative flex items-center justify-center gap-2 w-full min-h-10 py-1.5 rounded-xl text-sm font-semibold bg-md-secondary-container text-md-on-secondary-container cursor-pointer focus-within:outline-2 focus-within:outline-md-primary focus-within:outline-offset-[-2px]"
-      >
-        <Icon name="edit" class="w-3.5 h-3.5" />
-        {accessibleLabel}
-        <input
-          type="color"
-          class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-          aria-label={accessibleLabel}
-          {disabled}
-          value={value?.startsWith('#') && value.length >= 7 ? value.slice(0, 7) : '#4c662b'}
-          oninput={(e) => {
-            const v = (e.target as HTMLInputElement).value;
-            pick(v);
-          }}
-        />
-      </label>
-    </div>
-  {/if}
-</div>
+    {/if}
+  </div>
 {/if}
 
 <style>
-  .color-field {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 56px;
-    padding-inline: 16px;
-    border: 1px solid var(--md-outline);
-    border-radius: var(--md-shape-extra-small, 4px);
-    cursor: pointer;
-  }
-  .color-field-label {
-    position: absolute;
-    top: -8px;
-    inset-inline-start: 12px;
-    padding-inline: 4px;
-    background: var(--input-label-surface, var(--md-surface-container-high));
-    font-size: var(--md-type-body-small-size);
-    color: var(--md-on-surface-variant);
-  }
-  .color-field-swatch {
-    width: 24px;
-    height: 24px;
-    border-radius: var(--md-shape-full);
-    border: 1px solid var(--md-outline-variant);
-  }
-  .color-field input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: inherit;
-  }
-  .color-field:focus-within {
-    border-color: var(--md-primary);
-    box-shadow: inset 0 0 0 1px var(--md-primary);
-  }
-  .color-field:focus-within .color-field-label { color: var(--md-primary); }
-  .color-field-disabled { opacity: 0.38; cursor: default; }
-  .color-picker-panel {
-    animation: color-picker-in 180ms cubic-bezier(0.2, 0, 0, 1);
-  }
-  /* No fill mode (see the entry-animation rule in src/styles.css): a retaining
+.color-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding-inline: 16px;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-shape-extra-small, 4px);
+  cursor: pointer;
+}
+.color-field-label {
+  position: absolute;
+  top: -8px;
+  inset-inline-start: 12px;
+  padding-inline: 4px;
+  background: var(--input-label-surface, var(--md-surface-container-high));
+  font-size: var(--md-type-body-small-size);
+  color: var(--md-on-surface-variant);
+}
+.color-field-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--md-shape-full);
+  border: 1px solid var(--md-outline-variant);
+}
+.color-field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+.color-field:focus-within {
+  border-color: var(--md-primary);
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+}
+.color-field:focus-within .color-field-label {
+  color: var(--md-primary);
+}
+.color-field-disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.color-picker-panel {
+  animation: color-picker-in 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* No fill mode (see the entry-animation rule in src/styles.css): a retaining
      fill keeps this panel a stacking context forever, which jails anything
      overlaid inside it. */
-  @keyframes color-picker-in {
-    from {
-      opacity: 0;
-      transform: translateY(-4px) scale(0.96);
-    }
-    to {
-      opacity: 1;
-    }
+@keyframes color-picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .color-picker-panel {
-      animation: none;
-    }
+  to {
+    opacity: 1;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .color-picker-panel {
+    animation: none;
+  }
+}
 </style>

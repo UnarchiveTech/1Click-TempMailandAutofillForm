@@ -55,9 +55,8 @@ mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
 const { restoreArchivedOverflowAddress } = await import('@/features/address/archived-overflow.js');
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 
 function evictedRecord(overrides: Partial<Address> = {}): Address {
   return {

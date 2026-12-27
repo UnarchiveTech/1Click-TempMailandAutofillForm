@@ -255,10 +255,10 @@ function validExportFolder(value: unknown): boolean {
 export function hasScheduledEffects(rule: DeferredRuleActions): boolean {
   return Boolean(
     rule.scheduledBackup ||
-      rule.scheduledCleanup ||
-      rule.scheduledPromoCleanup ||
-      rule.scheduledBinCleanup ||
-      rule.scheduledSummary
+    rule.scheduledCleanup ||
+    rule.scheduledPromoCleanup ||
+    rule.scheduledBinCleanup ||
+    rule.scheduledSummary
   );
 }
 

@@ -173,11 +173,21 @@ $effect(() => {
   <div class="qr-layout">
     <div class="min-w-0 flex flex-col items-center gap-1">
       <div bind:this={logoHost} hidden aria-hidden="true"><AppLogo compact /></div>
-      <canvas bind:this={qrCanvas} width="160" height="160" class="w-full max-w-40 aspect-square h-auto"></canvas>
+      <canvas
+        bind:this={qrCanvas}
+        width="160"
+        height="160"
+        class="w-full max-w-40 aspect-square h-auto"
+      ></canvas>
       {#if generationError}
         <p class="text-xs text-md-error text-center" role="alert">{$t('qr.generationFailed')}</p>
       {/if}
-      <p class="text-sm font-semibold text-md-on-surface text-center [overflow-wrap:anywhere]" dir="auto">{selectedEmail}</p>
+      <p
+        class="text-sm font-semibold text-md-on-surface text-center [overflow-wrap:anywhere]"
+        dir="auto"
+      >
+        {selectedEmail}
+      </p>
     </div>
     <div class="grid min-w-0 gap-2">
       <button
@@ -189,13 +199,20 @@ $effect(() => {
         disabled={!canExport}
         class:opacity-50={!canExport}
         class:cursor-not-allowed={!canExport}
-        onclick={(e) => { e.stopPropagation(); if (canExport) onCopyImage(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          if (canExport) onCopyImage();
+        }}
       >
         <Icon name="contentCopy" class="size-4 shrink-0" />
         <span>{$t('qr.copyImage')}</span>
       </button>
       {#if shareFile}
-        <button type="button" class="qr-action md-action bg-md-secondary-container text-md-on-secondary-container" onclick={shareQrImage}>
+        <button
+          type="button"
+          class="qr-action md-action bg-md-secondary-container text-md-on-secondary-container"
+          onclick={shareQrImage}
+        >
           <Icon name="share" class="size-4 shrink-0" />
           <span>{$t('qr.shareImage')}</span>
         </button>
@@ -209,7 +226,10 @@ $effect(() => {
         disabled={!canExport}
         class:opacity-50={!canExport}
         class:cursor-not-allowed={!canExport}
-        onclick={(e) => { e.stopPropagation(); if (canExport) onDownload(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          if (canExport) onDownload();
+        }}
       >
         <Icon name="download" class="size-4 shrink-0" />
         <span>{$t('qr.download')}</span>

@@ -42,9 +42,8 @@ const browser = {
 mock.module('wxt/browser', () => ({ browser }));
 afterAll(() => mock.restore());
 const { syncWebsiteContentScripts } = await import('@/entrypoints/background/website-access.js');
-const { watchWebsiteAutofillShutdown } = await import(
-  '@/entrypoints/content/shared/website-autofill-lifecycle.js'
-);
+const { watchWebsiteAutofillShutdown } =
+  await import('@/entrypoints/content/shared/website-autofill-lifecycle.js');
 const { saveFeatureMode } = await import('@/features/settings/feature-mode.js');
 
 test('website scripts require both Extended Autofill and a browser grant', async () => {

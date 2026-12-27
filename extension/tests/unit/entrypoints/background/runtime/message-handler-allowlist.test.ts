@@ -34,9 +34,8 @@ const mockBrowser = {
 
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
 
-const { CONTENT_SCRIPT_ALLOWED_HANDLERS, HANDLER_KEYS, registerMessageHandler } = await import(
-  '@/entrypoints/background/runtime/message-handler.js'
-);
+const { CONTENT_SCRIPT_ALLOWED_HANDLERS, HANDLER_KEYS, registerMessageHandler } =
+  await import('@/entrypoints/background/runtime/message-handler.js');
 
 /**
  * The exact set of handlers a content script (any web page) may call. Changing

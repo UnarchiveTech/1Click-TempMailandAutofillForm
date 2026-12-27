@@ -40,7 +40,9 @@ const glyph = $derived(size === 'sm' ? 'w-5 h-5' : 'w-6 h-6');
 </script>
 
 <span
-  class="relative inline-flex shrink-0 items-center justify-center align-middle rounded-full select-none {target} {disabled ? 'opacity-40' : ''} {className}"
+  class="relative inline-flex shrink-0 items-center justify-center align-middle rounded-full select-none {target} {disabled
+    ? 'opacity-40'
+    : ''} {className}"
 >
   <input
     {id}
@@ -48,7 +50,7 @@ const glyph = $derived(size === 'sm' ? 'w-5 h-5' : 'w-6 h-6');
     {value}
     type="radio"
     class="md-choice-input absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed m-0"
-    checked={checked}
+    {checked}
     {disabled}
     aria-label={ariaLabel}
     onchange={(e) => {

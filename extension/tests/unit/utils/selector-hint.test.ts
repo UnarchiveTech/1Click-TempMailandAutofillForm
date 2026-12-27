@@ -38,9 +38,8 @@ mock.module('wxt/browser', () => ({
 }));
 
 const { buildSelectorHint } = await import('@/utils/dom/selector-hint.js');
-const { subscribeBottomSheetPreference, DIALOG_BOTTOM_SHEET_KEY } = await import(
-  '@/utils/ui/bottom-sheet-preference.js'
-);
+const { subscribeBottomSheetPreference, DIALOG_BOTTOM_SHEET_KEY } =
+  await import('@/utils/ui/bottom-sheet-preference.js');
 const viaBridge = await import('@/utils/content/content-bg-bridge.js');
 const viaFieldMaps = await import('@/features/intelligence/field-maps.js');
 

@@ -164,38 +164,124 @@ onMount(() => {
 });
 </script>
 
-<ModalDialog open={true} title={$t('relatedMessages.title')} subtitle={$t('relatedMessages.hint')} {onClose} maxWidth="xl">
-  <div bind:this={listElement} style:display={source ? 'none' : undefined} class="dialog-content-stack" data-related-messages>
-    <p class="text-sm font-medium text-md-on-surface break-words"><bdi>{login.domain}</bdi> · <bdi>{login.email}</bdi></p>
-    <SearchFilterHeader bind:value={query} placeholder={$t('relatedMessages.search')} ariaLabel={$t('relatedMessages.search')} scope="relatedMessages"
+<ModalDialog
+  open={true}
+  title={$t('relatedMessages.title')}
+  subtitle={$t('relatedMessages.hint')}
+  {onClose}
+  maxWidth="xl"
+>
+  <div
+    bind:this={listElement}
+    style:display={source ? 'none' : undefined}
+    class="dialog-content-stack"
+    data-related-messages
+  >
+    <p class="text-sm font-medium text-md-on-surface break-words">
+      <bdi>{login.domain}</bdi> · <bdi>{login.email}</bdi>
+    </p>
+    <SearchFilterHeader
+      bind:value={query}
+      placeholder={$t('relatedMessages.search')}
+      ariaLabel={$t('relatedMessages.search')}
+      scope="relatedMessages"
       refinements={kind ? JSON.stringify({ kind }) : undefined}
       onApplyRefinements={(preset) => {
-        ({ kind } = restoreScopedRefinements(preset, {kind:''}));
-      }} paddingClass="p-0" borderBottom={false} showVoiceSearch={false} class="bg-transparent! backdrop-blur-none!" onInputRef={(input) => { searchInput = input; }} />
-    <Dropdown bind:value={kind} {options} label={$t('relatedMessages.category')} zIndex={PORTAL_Z.dialogMenu} />
-    <ActiveFilterChips filters={activeFilters} onRemove={(id) => { if (id === 'query') query = ''; else kind = ''; }} onClear={clearFilters} onEmpty={() => searchInput?.focus()} />
+        ({ kind } = restoreScopedRefinements(preset, { kind: '' }));
+      }}
+      paddingClass="p-0"
+      borderBottom={false}
+      showVoiceSearch={false}
+      class="bg-transparent! backdrop-blur-none!"
+      onInputRef={(input) => {
+        searchInput = input;
+      }}
+    />
+    <Dropdown
+      bind:value={kind}
+      {options}
+      label={$t('relatedMessages.category')}
+      zIndex={PORTAL_Z.dialogMenu}
+    />
+    <ActiveFilterChips
+      filters={activeFilters}
+      onRemove={(id) => {
+        if (id === 'query') query = '';
+        else kind = '';
+      }}
+      onClear={clearFilters}
+      onEmpty={() => searchInput?.focus()}
+    />
     {#if loading}
       <AppLoadingSkeleton className="h-48" ariaLabel={$t('common.loading')} />
     {:else if failed}
-      <EmptyState compact icon="mail" title={$t('relatedMessages.loadFailed')} actionLabel={$t('common.retry')} onAction={() => void refresh()} />
+      <EmptyState
+        compact
+        icon="mail"
+        title={$t('relatedMessages.loadFailed')}
+        actionLabel={$t('common.retry')}
+        onAction={() => void refresh()}
+      />
     {:else if filtered.length === 0}
-      <EmptyState compact icon="mail" title={entries.length ? $t('relatedMessages.empty') : $t('relatedMessages.noMessages')} description={entries.length ? $t('common.noMatchesHint') : $t('relatedMessages.emptyHint')} actionLabel={activeFilters.length ? $t('savedLoginInfo.clearFilters') : undefined} onAction={() => { clearFilters(); searchInput?.focus(); }} />
+      <EmptyState
+        compact
+        icon="mail"
+        title={entries.length ? $t('relatedMessages.empty') : $t('relatedMessages.noMessages')}
+        description={entries.length ? $t('common.noMatchesHint') : $t('relatedMessages.emptyHint')}
+        actionLabel={activeFilters.length ? $t('savedLoginInfo.clearFilters') : undefined}
+        onAction={() => {
+          clearFilters();
+          searchInput?.focus();
+        }}
+      />
     {:else}
-      <p class="text-xs text-md-on-surface-variant" role="status">{$t('common.showingCount', { values: { n: filtered.length, m: entries.length } })}</p>
+      <p class="text-xs text-md-on-surface-variant" role="status">
+        {$t('common.showingCount', { values: { n: filtered.length, m: entries.length } })}
+      </p>
       <ol class="space-y-3">
         {#each filtered.slice(0, limit) as entry (entry.key)}
           <li class="rounded-xl bg-md-surface-container-high p-3 space-y-2" data-related-message>
-            <div class="flex flex-wrap items-center gap-2"><Badge variant="neutral">{$t(kindKeys[entry.kind])}</Badge>{#if entry.archived}<Badge variant="neutral">{$t('common.archived')}</Badge>{/if}</div>
-            <p class="text-sm font-medium text-md-on-surface break-words">{entry.message.subject || $t('addressView.noSubject')}</p>
-            <p class="text-xs text-md-on-surface-variant break-words"><bdi>{entry.message.from_name || entry.message.from}</bdi> · {absoluteMailTime(entry.message.received_at, $locale || 'en', $mailTimeFormat)}</p>
-            <Btn variant="tonal" icon="mail" label={$t('attachmentLibrary.viewMessage')} onclick={(event) => void viewMessage(entry.key, event)} />
+            <div class="flex flex-wrap items-center gap-2">
+              <Badge variant="neutral">{$t(kindKeys[entry.kind])}</Badge>{#if entry.archived}<Badge
+                  variant="neutral">{$t('common.archived')}</Badge
+                >{/if}
+            </div>
+            <p class="text-sm font-medium text-md-on-surface break-words">
+              {entry.message.subject || $t('addressView.noSubject')}
+            </p>
+            <p class="text-xs text-md-on-surface-variant break-words">
+              <bdi>{entry.message.from_name || entry.message.from}</bdi> · {absoluteMailTime(
+                entry.message.received_at,
+                $locale || 'en',
+                $mailTimeFormat
+              )}
+            </p>
+            <Btn
+              variant="tonal"
+              icon="mail"
+              label={$t('attachmentLibrary.viewMessage')}
+              onclick={(event) => void viewMessage(entry.key, event)}
+            />
           </li>
         {/each}
       </ol>
-      {#if limit < filtered.length}<Btn variant="tonal" label={$t('relatedMessages.more')} onclick={() => { limit += 30; }} />{/if}
+      {#if limit < filtered.length}<Btn
+          variant="tonal"
+          label={$t('relatedMessages.more')}
+          onclick={() => {
+            limit += 30;
+          }}
+        />{/if}
     {/if}
   </div>
   {#if source}
-    <div data-related-source><MessageSourcePreview message={source.message} inbox={source.inbox} {body} onBack={() => void backToResults()} /></div>
+    <div data-related-source>
+      <MessageSourcePreview
+        message={source.message}
+        inbox={source.inbox}
+        {body}
+        onBack={() => void backToResults()}
+      />
+    </div>
   {/if}
 </ModalDialog>

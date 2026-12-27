@@ -169,7 +169,7 @@ function requestResetAll(): void {
 
 <div class="scroll-frame flex flex-col h-full">
   <!-- The app header owns the page title and back navigation. -->
-    {#if hasCustomized}
+  {#if hasCustomized}
     <div class="scroll-edge py-3 border-b border-md-outline-variant/30 flex justify-end">
       <button
         type="button"
@@ -179,79 +179,111 @@ function requestResetAll(): void {
         {$t('keyboardShortcuts.resetAll')}
       </button>
     </div>
-    {/if}
+  {/if}
 
   <!-- Shortcut list -->
   <div class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-3">
-  <div class="shortcut-grid">
-    {#each Object.keys(KEYBINDING_LABELS) as action}
-      {@const info = KEYBINDING_LABELS[action as keyof Keybindings]}
-      {@const binding = keybindings[action as keyof Keybindings]}
-      {@const isDefault = isDefaultBinding(binding, action as keyof Keybindings)}
-      <SettingCard variant="row" class="flex flex-col gap-3 min-w-0" data-shortcut-action={action}>
-        <div class="min-w-0">
-          <div class="text-sm font-medium text-md-on-surface flex items-center gap-2">
-            {$t(info.labelKey)}
-            {#if !isDefault}
-              <Badge variant="primary" size="sm" label={$t('keyboardShortcuts.custom')} />
-            {/if}
-          </div>
-          <div class="text-xs text-md-on-surface/50">{$t(info.descriptionKey)}</div>
-        </div>
-        <div class="flex items-center gap-2 flex-wrap min-w-0">
-          {#if recorderState.editingKeybinding === action && recorderState.recordingKeybinding}
-            <div class="flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="XS">
-              <button
-                class="h-8 bg-md-secondary-container text-md-primary px-3 rounded-lg font-medium animate-pulse outline-none min-w-[140px] text-center flex flex-col items-center gap-1"
-                onkeydown={handleRecordingKeydown}
-                onblur={cancelRecording}
-                use:focusRecorder
-              >
-                {recorderState.recordedKeys || $t('keyboardShortcuts.pressKeys')}
-              </button>
-              <button class="h-8 text-md-on-surface/60 hover:text-md-on-surface" onclick={cancelRecording}>{$t('common.cancel')}</button>
-            </div>
-          {:else}
-            <div class="bg-md-secondary-container text-sm text-md-on-secondary-container px-3 py-1.5 rounded-lg font-mono font-medium">
-              {formatBinding(binding)}
-            </div>
-            <div class="flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="XS">
-              <button class="h-8 text-md-primary hover:text-md-primary/80" onclick={() => startRecording(action as keyof Keybindings)}>{$t('common.edit')}</button>
+    <div class="shortcut-grid">
+      {#each Object.keys(KEYBINDING_LABELS) as action}
+        {@const info = KEYBINDING_LABELS[action as keyof Keybindings]}
+        {@const binding = keybindings[action as keyof Keybindings]}
+        {@const isDefault = isDefaultBinding(binding, action as keyof Keybindings)}
+        <SettingCard
+          variant="row"
+          class="flex flex-col gap-3 min-w-0"
+          data-shortcut-action={action}
+        >
+          <div class="min-w-0">
+            <div class="text-sm font-medium text-md-on-surface flex items-center gap-2">
+              {$t(info.labelKey)}
               {#if !isDefault}
-                <button class="h-8 text-md-on-surface/60 hover:text-md-on-surface" onclick={() => resetKeybinding(action as keyof Keybindings)}>{$t('common.reset')}</button>
+                <Badge variant="primary" size="sm" label={$t('keyboardShortcuts.custom')} />
               {/if}
             </div>
-          {/if}
-        </div>
+            <div class="text-xs text-md-on-surface/50">{$t(info.descriptionKey)}</div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap min-w-0">
+            {#if recorderState.editingKeybinding === action && recorderState.recordingKeybinding}
+              <div
+                class="flex flex-nowrap items-center gap-2"
+                use:responsiveButtonLayout
+                data-action-tier="XS"
+              >
+                <button
+                  class="h-8 bg-md-secondary-container text-md-primary px-3 rounded-lg font-medium animate-pulse outline-none min-w-[140px] text-center flex flex-col items-center gap-1"
+                  onkeydown={handleRecordingKeydown}
+                  onblur={cancelRecording}
+                  use:focusRecorder
+                >
+                  {recorderState.recordedKeys || $t('keyboardShortcuts.pressKeys')}
+                </button>
+                <button
+                  class="h-8 text-md-on-surface/60 hover:text-md-on-surface"
+                  onclick={cancelRecording}>{$t('common.cancel')}</button
+                >
+              </div>
+            {:else}
+              <div
+                class="bg-md-secondary-container text-sm text-md-on-secondary-container px-3 py-1.5 rounded-lg font-mono font-medium"
+              >
+                {formatBinding(binding)}
+              </div>
+              <div
+                class="flex flex-nowrap items-center gap-2"
+                use:responsiveButtonLayout
+                data-action-tier="XS"
+              >
+                <button
+                  class="h-8 text-md-primary hover:text-md-primary/80"
+                  onclick={() => startRecording(action as keyof Keybindings)}
+                  >{$t('common.edit')}</button
+                >
+                {#if !isDefault}
+                  <button
+                    class="h-8 text-md-on-surface/60 hover:text-md-on-surface"
+                    onclick={() => resetKeybinding(action as keyof Keybindings)}
+                    >{$t('common.reset')}</button
+                  >
+                {/if}
+              </div>
+            {/if}
+          </div>
           {#if recorderState.editingKeybinding === action && (recorderState.recordingError || recorderState.conflict?.attempted === action)}
-            <p class="mt-1 text-xs text-md-error" role="status">{recorderState.conflict?.attempted === action
-              ? $t('keyboardShortcuts.duplicateBinding', {
-                  values: { action: $t(KEYBINDING_LABELS[recorderState.conflict.existing].labelKey) },
-                })
-              : recorderState.recordingError}</p>
+            <p class="mt-1 text-xs text-md-error" role="status">
+              {recorderState.conflict?.attempted === action
+                ? $t('keyboardShortcuts.duplicateBinding', {
+                    values: {
+                      action: $t(KEYBINDING_LABELS[recorderState.conflict.existing].labelKey),
+                    },
+                  })
+                : recorderState.recordingError}
+            </p>
           {/if}
-      </SettingCard>
-        {/each}
-      {#each [
-        { label: 'keyboardShortcuts.sysCloseDialog', keys: 'Escape' },
-        { label: 'keyboardShortcuts.sysRangeSelect', keys: 'Shift + Click' },
-        { label: 'keyboardShortcuts.sysMarqueeSelect', keys: 'Shift + Drag' },
-        { label: 'keyboardShortcuts.fixedMoveRow', keys: '↑ / ↓' },
-        { label: 'keyboardShortcuts.fixedExtendSelection', keys: 'Shift + ↑ / ↓' },
-        { label: 'keyboardShortcuts.fixedRunSelectionAction', keys: 'Enter' }
-      ] as item (item.label)}
-        <div class="bg-md-surface-container-low border border-md-outline-variant/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+        </SettingCard>
+      {/each}
+      {#each [{ label: 'keyboardShortcuts.sysCloseDialog', keys: 'Escape' }, { label: 'keyboardShortcuts.sysRangeSelect', keys: 'Shift + Click' }, { label: 'keyboardShortcuts.sysMarqueeSelect', keys: 'Shift + Drag' }, { label: 'keyboardShortcuts.fixedMoveRow', keys: '↑ / ↓' }, { label: 'keyboardShortcuts.fixedExtendSelection', keys: 'Shift + ↑ / ↓' }, { label: 'keyboardShortcuts.fixedRunSelectionAction', keys: 'Enter' }] as item (item.label)}
+        <div
+          class="bg-md-surface-container-low border border-md-outline-variant/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+        >
           <span class="text-xs font-medium text-md-on-surface">{$t(item.label)}</span>
-          <span class="font-mono text-xs bg-md-secondary-container px-2 py-0.5 rounded text-md-on-secondary-container font-semibold shrink-0">{item.keys}</span>
+          <span
+            class="font-mono text-xs bg-md-secondary-container px-2 py-0.5 rounded text-md-on-secondary-container font-semibold shrink-0"
+            >{item.keys}</span
+          >
         </div>
       {/each}
-  </div>
-  <BrowserShortcutSettings />
+    </div>
+    <BrowserShortcutSettings />
   </div>
 </div>
 
 <ConfirmDialog confirmDialog={resetAllConfirm} onClose={() => (resetAllConfirm = null)} />
 
 <style>
-  .shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 12px; align-items: start; }
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 12px;
+  align-items: start;
+}
 </style>

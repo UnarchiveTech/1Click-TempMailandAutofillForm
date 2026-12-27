@@ -61,9 +61,8 @@ mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 const { handlers } = await import('@/entrypoints/background/runtime/message-handler.js');
 const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
 const { __clearMutexRegistryForTests } = await import('@/utils/mutex.js');
-const { __clearInboxCheckCoalescerForTests } = await import(
-  '@/entrypoints/background/runtime/message-handler.js'
-);
+const { __clearInboxCheckCoalescerForTests } =
+  await import('@/entrypoints/background/runtime/message-handler.js');
 
 type BulkResponse = {
   results?: Array<{ addressId?: string; success?: boolean; messages?: Email[]; error?: string }>;

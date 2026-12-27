@@ -11,9 +11,8 @@ mock.module('wxt/browser', () => ({
     runtime: { id: 'archive-test' },
   },
 }));
-const { sealAccountArchive, openAccountArchive, MAX_ACCOUNT_ARCHIVE_BYTES } = await import(
-  '@/features/accounts/account-archive.js'
-);
+const { sealAccountArchive, openAccountArchive, MAX_ACCOUNT_ARCHIVE_BYTES } =
+  await import('@/features/accounts/account-archive.js');
 const payload = () => ({
   format: '1click-account-archive' as const,
   version: 1 as const,

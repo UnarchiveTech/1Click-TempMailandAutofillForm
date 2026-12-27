@@ -71,15 +71,15 @@ const mailView = loadLazyComponent(() => import('@/ui/views/mailbox/MailView.sve
     {scrollTop}
     {onScrollTopChange}
     showToolbarLabels={mode === 'split'}
-    onBack={onBack}
-    onPrev={onPrev}
-    onNext={onNext}
-    onMarkUnread={onMarkUnread}
-    onArchive={onArchive}
-    onDelete={onDelete}
-    showToast={showToast}
-    onSearchText={onSearchText}
-    onManageLabels={onManageLabels}
+    {onBack}
+    {onPrev}
+    {onNext}
+    {onMarkUnread}
+    {onArchive}
+    {onDelete}
+    {showToast}
+    {onSearchText}
+    {onManageLabels}
     {onCreateRule}
   />
 {:else}

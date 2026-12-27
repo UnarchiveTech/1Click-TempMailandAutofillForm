@@ -124,7 +124,9 @@ $effect(() => {
 {#if open}
   <div
     bind:this={overlayEl}
-    class="dialog-viewport-inset fixed inset-0 {PORTAL_Z_CLASS.dialog} flex {useBottomSheet ? 'items-end' : 'items-center'} justify-center p-4"
+    class="dialog-viewport-inset fixed inset-0 {PORTAL_Z_CLASS.dialog} flex {useBottomSheet
+      ? 'items-end'
+      : 'items-center'} justify-center p-4"
     role="dialog"
     aria-modal="true"
     aria-labelledby="cheat-sheet-title"
@@ -133,29 +135,47 @@ $effect(() => {
     <div
       class="fixed inset-0 -z-10 cursor-default bg-md-scrim-basic backdrop-blur-sm transition-opacity"
       aria-hidden="true"
-      onclick={(e) => { e.stopPropagation(); onClose(); }}
+      onclick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
     ></div>
 
     <!-- Modal Card -->
     <div
-      class="dialog-surface dialog-block-padding scroll-frame dialog-enter relative w-full {useBottomSheet ? 'max-w-full rounded-t-2xl' : 'max-w-3xl rounded-2xl'} bg-md-surface-container/90 backdrop-blur-xl border border-md-outline-variant/30 {ELEVATION.level3} flex flex-col gap-3 text-md-on-surface z-10 outline-none"
+      class="dialog-surface dialog-block-padding scroll-frame dialog-enter relative w-full {useBottomSheet
+        ? 'max-w-full rounded-t-2xl'
+        : 'max-w-3xl rounded-2xl'} bg-md-surface-container/90 backdrop-blur-xl border border-md-outline-variant/30 {ELEVATION.level3} flex flex-col gap-3 text-md-on-surface z-10 outline-none"
       bind:this={dialogRef}
       tabindex="-1"
     >
       <!-- Header -->
-      <div class="dialog-header dialog-inset scroll-edge border-b border-md-outline-variant/20 pb-3">
+      <div
+        class="dialog-header dialog-inset scroll-edge border-b border-md-outline-variant/20 pb-3"
+      >
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-3 min-w-0 flex-1">
-            <div class="w-8 h-8 shrink-0 rounded-xl bg-md-primary/10 flex items-center justify-center text-md-primary">
+            <div
+              class="w-8 h-8 shrink-0 rounded-xl bg-md-primary/10 flex items-center justify-center text-md-primary"
+            >
               <Icon name="keyboard" class="w-6 h-6" />
             </div>
-            <h2 id="cheat-sheet-title" class="dialog-heading min-w-0 break-words">{$t('keyboardShortcuts.title')}</h2>
+            <h2 id="cheat-sheet-title" class="dialog-heading min-w-0 break-words">
+              {$t('keyboardShortcuts.title')}
+            </h2>
           </div>
-          <div class="flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="XS">
+          <div
+            class="flex flex-nowrap items-center gap-2"
+            use:responsiveButtonLayout
+            data-action-tier="XS"
+          >
             <button
               type="button"
               class="md-action w-8 h-8 shrink-0 text-md-on-surface-variant flex items-center justify-center rounded-full transition-colors"
-              onclick={(e) => { e.stopPropagation(); onOpenSettings(); }}
+              onclick={(e) => {
+                e.stopPropagation();
+                onOpenSettings();
+              }}
               aria-label={$t('keyboardShortcuts.openShortcutSettingsAria')}
               title={$t('keyboardShortcuts.openShortcutSettingsAria')}
             >
@@ -164,7 +184,10 @@ $effect(() => {
             <button
               type="button"
               class="md-action w-8 h-8 shrink-0 text-md-on-surface-variant flex items-center justify-center rounded-full transition-colors"
-              onclick={(e) => { e.stopPropagation(); onClose(); }}
+              onclick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
               aria-label={$t('keyboardShortcuts.closeSheetAria')}
             >
               <Icon name="close" class="w-5 h-5" />
@@ -175,18 +198,26 @@ $effect(() => {
       </div>
 
       <!-- Shortcuts list -->
-      <div class="dialog-inset scroll-body scroll-body-framed shortcut-sheet-grid max-h-[55vh] overflow-y-auto overscroll-contain">
+      <div
+        class="dialog-inset scroll-body scroll-body-framed shortcut-sheet-grid max-h-[55vh] overflow-y-auto overscroll-contain"
+      >
         {#each Object.entries(shortcutLabels) as [key, entry]}
           {@const binding = keybindings[key as keyof Keybindings]}
           {@const keyCaps = formatKey(binding)}
-          <div class="flex items-center gap-2 p-2 rounded-xl bg-md-surface-container-low/60 border border-md-outline-variant/10">
-            <div class="w-6 h-6 shrink-0 rounded-full bg-md-primary/10 flex items-center justify-center text-md-primary">
+          <div
+            class="flex items-center gap-2 p-2 rounded-xl bg-md-surface-container-low/60 border border-md-outline-variant/10"
+          >
+            <div
+              class="w-6 h-6 shrink-0 rounded-full bg-md-primary/10 flex items-center justify-center text-md-primary"
+            >
               <Icon name={entry.icon} class="w-3.5 h-3.5" />
             </div>
             <span class="flex-1 text-xs font-medium text-md-on-surface">{$t(entry.label)}</span>
             <div class="flex items-center gap-1">
               {#each keyCaps as cap}
-                <kbd class="px-2 py-1 text-xs font-mono font-bold bg-md-surface-variant/60 text-md-on-surface-variant rounded-md {ELEVATION.level1} border border-md-outline-variant/30">
+                <kbd
+                  class="px-2 py-1 text-xs font-mono font-bold bg-md-surface-variant/60 text-md-on-surface-variant rounded-md {ELEVATION.level1} border border-md-outline-variant/30"
+                >
                   {cap}
                 </kbd>
               {/each}
@@ -195,14 +226,20 @@ $effect(() => {
         {/each}
 
         {#each fixedShortcuts as row (row.label)}
-          <div class="flex items-center gap-2 p-2 rounded-xl bg-md-surface-container-low/60 border border-md-outline-variant/10">
-            <div class="w-6 h-6 shrink-0 rounded-full bg-md-primary/10 flex items-center justify-center text-md-primary">
+          <div
+            class="flex items-center gap-2 p-2 rounded-xl bg-md-surface-container-low/60 border border-md-outline-variant/10"
+          >
+            <div
+              class="w-6 h-6 shrink-0 rounded-full bg-md-primary/10 flex items-center justify-center text-md-primary"
+            >
               <Icon name={row.icon} class="w-3.5 h-3.5" />
             </div>
             <span class="flex-1 text-xs font-medium text-md-on-surface">{$t(row.label)}</span>
             <div class="flex items-center gap-1">
               {#each row.keys as cap}
-                <kbd class="px-2 py-1 text-xs font-mono font-bold bg-md-surface-variant/60 text-md-on-surface-variant rounded-md {ELEVATION.level1} border border-md-outline-variant/30">
+                <kbd
+                  class="px-2 py-1 text-xs font-mono font-bold bg-md-surface-variant/60 text-md-on-surface-variant rounded-md {ELEVATION.level1} border border-md-outline-variant/30"
+                >
                   {cap}
                 </kbd>
               {/each}
@@ -211,9 +248,15 @@ $effect(() => {
         {/each}
 
         <!-- Press ? helper hint -->
-        <div class="flex items-center justify-between p-2 rounded-xl bg-md-primary/5 border border-md-primary/15">
-          <span class="text-xs font-medium text-md-primary/90">{$t('keyboardShortcuts.toggleCheatSheet')}</span>
-          <kbd class="px-2 py-1 text-xs font-mono font-bold bg-md-primary text-md-on-primary rounded-md {ELEVATION.level1}">
+        <div
+          class="flex items-center justify-between p-2 rounded-xl bg-md-primary/5 border border-md-primary/15"
+        >
+          <span class="text-xs font-medium text-md-primary/90"
+            >{$t('keyboardShortcuts.toggleCheatSheet')}</span
+          >
+          <kbd
+            class="px-2 py-1 text-xs font-mono font-bold bg-md-primary text-md-on-primary rounded-md {ELEVATION.level1}"
+          >
             ?
           </kbd>
         </div>
@@ -222,12 +265,23 @@ $effect(() => {
       <!-- Footer -->
       <div class="dialog-inset scroll-edge text-center pt-1 border-t border-md-outline-variant/20">
         <p class="text-xs text-md-on-surface-variant mb-2">{$t('shortcutDiscovery.holdHint')}</p>
-        <span class="text-xs text-md-on-surface-variant">{$t('keyboardShortcuts.dismissPress')} <kbd class="px-1 py-0.5 text-xs font-mono bg-md-surface-variant rounded">Esc</kbd> {$t('keyboardShortcuts.dismissOr')} <kbd class="px-1 py-0.5 text-xs font-mono bg-md-surface-variant rounded">?</kbd> {$t('keyboardShortcuts.dismissDismiss')}</span>
+        <span class="text-xs text-md-on-surface-variant"
+          >{$t('keyboardShortcuts.dismissPress')}
+          <kbd class="px-1 py-0.5 text-xs font-mono bg-md-surface-variant rounded">Esc</kbd>
+          {$t('keyboardShortcuts.dismissOr')}
+          <kbd class="px-1 py-0.5 text-xs font-mono bg-md-surface-variant rounded">?</kbd>
+          {$t('keyboardShortcuts.dismissDismiss')}</span
+        >
       </div>
     </div>
   </div>
 {/if}
 
 <style>
-  .shortcut-sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; align-content: start; }
+.shortcut-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+  align-content: start;
+}
 </style>

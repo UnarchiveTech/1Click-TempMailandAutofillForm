@@ -233,7 +233,7 @@ const addressAccentColorsView = loadLazyComponent(
       {analytics}
       loading={analyticsLoading}
       onLoadAnalytics={() => void onLoadAnalytics()}
-      onResetAnalytics={onResetAnalytics}
+      {onResetAnalytics}
       {onOpenActivityEvent}
     />
   {:else}
@@ -245,7 +245,7 @@ const addressAccentColorsView = loadLazyComponent(
     <KeyboardShortcutsViewCmp
       onBack={onBackToSettings}
       {keybindings}
-      onSetKeybindings={onSetKeybindings}
+      {onSetKeybindings}
       onSaveSettings={() => void onSaveSettings()}
     />
   {:else}
@@ -262,8 +262,8 @@ const addressAccentColorsView = loadLazyComponent(
           : organizeTabValue}
       {allAddresses}
       {savedSearchFilters}
-      onReloadAddresses={onReloadAddresses}
-      onFiltersChange={onFiltersChange}
+      {onReloadAddresses}
+      {onFiltersChange}
       onOpenAddress={onOpenOrganizeAddress}
       onOpenMessage={onOpenOrganizeMessage}
       onApplyFilter={onApplyOrganizeFilter}
@@ -361,11 +361,11 @@ const addressAccentColorsView = loadLazyComponent(
     onBack={onMailBack}
     onPrev={onPrevMessage}
     onNext={onNextMessage}
-    onMarkUnread={onMarkUnread}
+    {onMarkUnread}
     onArchive={onArchiveMessage}
     onDelete={onDeleteMessage}
-    onSearchText={onSearchText}
-    onManageLabels={onManageLabels}
+    {onSearchText}
+    {onManageLabels}
     onCreateRule={onCreateMessageRule}
     {showToast}
   />
@@ -393,8 +393,8 @@ const addressAccentColorsView = loadLazyComponent(
     <AboutViewCmp
       {version}
       onBack={onAboutBack}
-      onStartProductTour={onStartProductTour}
-      onOpenKeyboardShortcuts={onOpenKeyboardShortcuts}
+      {onStartProductTour}
+      {onOpenKeyboardShortcuts}
       {onOpenDiagnostics}
     />
   {:else}

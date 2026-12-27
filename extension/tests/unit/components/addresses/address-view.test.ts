@@ -59,9 +59,8 @@ await import('@/utils/i18n/i18n.js');
 const { waitLocale } = await import('svelte-i18n');
 await waitLocale();
 
-const { renderComponent, cleanupDom, unmountComponent } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { renderComponent, cleanupDom, unmountComponent } =
+  await import('../../helpers/svelte-harness.js');
 
 const ACCOUNT = {
   id: 'guerrilla-1',

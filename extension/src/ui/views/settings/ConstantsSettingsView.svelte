@@ -115,15 +115,23 @@ const filteredKeys = $derived(
 
   <div class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-4">
     <!-- Action Header Card -->
-    <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3">
+    <div
+      class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3"
+    >
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-xl bg-md-primary/10 text-md-primary flex items-center justify-center shrink-0">
+          <div
+            class="w-8 h-8 rounded-xl bg-md-primary/10 text-md-primary flex items-center justify-center shrink-0"
+          >
             <Icon name="settings" class="w-4 h-4" />
           </div>
           <div class="min-w-0">
-            <div class="text-sm font-medium text-md-on-surface">{$t('settings.constantOverrides')}</div>
-            <div class="text-xs text-md-on-surface/50">{$t('settings.constantsOverridesDescription')}</div>
+            <div class="text-sm font-medium text-md-on-surface">
+              {$t('settings.constantOverrides')}
+            </div>
+            <div class="text-xs text-md-on-surface/50">
+              {$t('settings.constantsOverridesDescription')}
+            </div>
           </div>
         </div>
         <button
@@ -151,7 +159,9 @@ const filteredKeys = $derived(
         {@const isOverridden = overrides[key] !== undefined}
         {@const isBoolean = typeof defaultValue === 'boolean'}
 
-        <div class="bg-md-surface-container-low rounded-xl p-3 border border-md-outline-variant/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div
+          class="bg-md-surface-container-low rounded-xl p-3 border border-md-outline-variant/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+        >
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2">
               <span class="text-xs font-mono font-bold text-md-primary truncate">{key}</span>
@@ -160,7 +170,8 @@ const filteredKeys = $derived(
               {/if}
             </div>
             <div class="text-xs text-md-on-surface/50 mt-0.5 truncate">
-              {$t('settings.constantsDefaultLabel')} <code class="font-mono text-md-on-surface/70">{String(defaultValue)}</code>
+              {$t('settings.constantsDefaultLabel')}
+              <code class="font-mono text-md-on-surface/70">{String(defaultValue)}</code>
             </div>
           </div>
 
@@ -203,7 +214,9 @@ const filteredKeys = $derived(
           compact
           icon="search"
           title={$t('settings.constantsNoResults')}
-          description={$t('settings.constantsNoResultsMatching', { values: { query: searchQuery } })}
+          description={$t('settings.constantsNoResultsMatching', {
+            values: { query: searchQuery },
+          })}
         />
       {/if}
     </div>
@@ -211,12 +224,14 @@ const filteredKeys = $derived(
 </div>
 
 <ConfirmDialog
-  confirmDialog={isResetConfirmOpen ? {
-    title: $t('settings.constantsResetAllConfirmTitle'),
-    message: $t('settings.constantsResetAllConfirmMessage'),
-    confirmLabel: $t('settings.constantsResetAllConfirmLabel'),
-    onConfirm: handleResetAll,
-    destructive: true,
-  } : null}
+  confirmDialog={isResetConfirmOpen
+    ? {
+        title: $t('settings.constantsResetAllConfirmTitle'),
+        message: $t('settings.constantsResetAllConfirmMessage'),
+        confirmLabel: $t('settings.constantsResetAllConfirmLabel'),
+        onConfirm: handleResetAll,
+        destructive: true,
+      }
+    : null}
   onClose={() => (isResetConfirmOpen = false)}
 />

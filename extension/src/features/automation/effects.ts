@@ -470,9 +470,8 @@ export async function runDeliveryEffect(effect: RuleEffect, rule: MailboxRule): 
         !isRealOtp(email.otp)
       )
         return false;
-      const { archiveRuleSignature, scheduleAddressArchiveInDays } = await import(
-        '@/features/intelligence/site-rules.js'
-      );
+      const { archiveRuleSignature, scheduleAddressArchiveInDays } =
+        await import('@/features/intelligence/site-rules.js');
       const { loadMailboxRules } = await import('@/features/address/mailbox-rules.js');
       return withAddressLock(() =>
         withLock('mailbox_rules_lock', async () => {
@@ -549,9 +548,8 @@ export async function runDeliveryEffect(effect: RuleEffect, rule: MailboxRule): 
       const url = verificationSiteUrl(rule.openVerificationSite);
       if (rule.openVerificationSite) {
         if (!url) return false;
-        const { hasPendingVerificationSite } = await import(
-          '@/features/intelligence/signup-attempts.js'
-        );
+        const { hasPendingVerificationSite } =
+          await import('@/features/intelligence/signup-attempts.js');
         if (!(await hasPendingVerificationSite(email, inbox.address, url.hostname))) return false;
       }
       if (effect.kind === 'site') {
@@ -826,8 +824,7 @@ export async function cleanupScheduledInbox(
       : await browser.storage.local.get(['automationRules', 'starredEmails', NOT_SPAM_SENDERS_KEY]);
     const stars = new Set(parseStringList(promotional?.starredEmails));
     const promoSettings = promotional?.automationRules as
-      | { autoDeletePromo24h?: unknown }
-      | undefined;
+      { autoDeletePromo24h?: unknown } | undefined;
     const promoEnabled =
       promoSettings?.autoDeletePromo24h === true &&
       Number.isInteger(promotionalDays) &&

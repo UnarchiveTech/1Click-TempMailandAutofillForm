@@ -4096,7 +4096,16 @@ $effect.pre(() => {
 
 <ErrorBoundary>
   {#if shortcutDiscoveryOpen}
-    <ShortcutDiscovery {currentView} {keybindings} hasMessages={activeNavigationList.length > 0} hasEmail={!!selectedEmail} hasOtp={!!latestOtp && latestOtp !== '------'} hasSelectableRows={Array.from(document.querySelectorAll<HTMLElement>('[data-selectable-row]')).some((row) => row.offsetParent !== null)} />
+    <ShortcutDiscovery
+      {currentView}
+      {keybindings}
+      hasMessages={activeNavigationList.length > 0}
+      hasEmail={!!selectedEmail}
+      hasOtp={!!latestOtp && latestOtp !== '------'}
+      hasSelectableRows={Array.from(
+        document.querySelectorAll<HTMLElement>('[data-selectable-row]')
+      ).some((row) => row.offsetParent !== null)}
+    />
   {/if}
   <!--
     BINDING POLICY (audit 2026-09): AppShell declares these props as
@@ -4139,11 +4148,11 @@ $effect.pre(() => {
     {sidebarPosition}
     onToggleSidebarCollapse={toggleSidebarCollapse}
     onDensityChange={changeDensity}
-    bind:splitListWidthPx={splitListWidthPx}
-    bind:splitSecondaryView={splitSecondaryView}
-    bind:mailProviderSplitOpen={mailProviderSplitOpen}
-    bind:currentEmailDetail={currentEmailDetail}
-    bind:selectedThread={selectedThread}
+    bind:splitListWidthPx
+    bind:splitSecondaryView
+    bind:mailProviderSplitOpen
+    bind:currentEmailDetail
+    bind:selectedThread
     openMessageTabs={messageTabs.tabs}
     {utilityTabs}
     {openUtilityTab}
@@ -4153,25 +4162,25 @@ $effect.pre(() => {
     {selectMessageTab}
     {closeMessageTab}
     {onMessageScroll}
-    bind:selectedAddresses={selectedAddresses}
-    bind:mgmtTab={mgmtTab}
-    bind:mgmtSearch={mgmtSearch}
-    bind:settingsSubpage={settingsSubpage}
-    bind:previousViewBeforeSubpage={previousViewBeforeSubpage}
-    bind:accountSelectorDropdownOpen={accountSelectorDropdownOpen}
+    bind:selectedAddresses
+    bind:mgmtTab
+    bind:mgmtSearch
+    bind:settingsSubpage
+    bind:previousViewBeforeSubpage
+    bind:accountSelectorDropdownOpen
     {organizeTabValue}
     {organizeTabSignal}
-    bind:autofillTabValue={autofillTabValue}
-    bind:autofillTabSignal={autofillTabSignal}
-    bind:paletteWebsiteFilter={paletteWebsiteFilter}
-    bind:paletteWebsiteFilterSignal={paletteWebsiteFilterSignal}
+    bind:autofillTabValue
+    bind:autofillTabSignal
+    bind:paletteWebsiteFilter
+    bind:paletteWebsiteFilterSignal
     {tagCreateSignal}
     {labelCreateSignal}
-    bind:identityCreateSignal={identityCreateSignal}
+    bind:identityCreateSignal
     {vaultLockSignal}
     {savedLoginsFocusSignal}
-    bind:automationInitialSender={automationInitialSender}
-    bind:displayedEmail={displayedEmail}
+    bind:automationInitialSender
+    bind:displayedEmail
     {mailboxListTab}
     {activeMailboxLabel}
     {sortBy}
@@ -4212,7 +4221,7 @@ $effect.pre(() => {
       hardReset,
     }}
     overlayState={overlays}
-    overlaySetters={overlaySetters}
+    {overlaySetters}
     overlayActions={{
       openQrDialog,
       closeQrDialog,
@@ -4226,7 +4235,6 @@ $effect.pre(() => {
     }}
     {loginInfoEmailFilter}
     {identitiesEmailFilter}
-
     {accounts}
     {allAddresses}
     {unreadByAddress}
@@ -4280,10 +4288,8 @@ $effect.pre(() => {
     {archivedSectionOpen}
     {providerFailoverHint}
     {archivedSearch}
-
     {confirmDialog}
     {paletteCommands}
-
     {retentionCleanupDismissed}
     {oldEmailCount}
     {showQuotaBanner}
@@ -4295,7 +4301,10 @@ $effect.pre(() => {
     {offlineDismissed}
     {isOnboardingShell}
     {onboardingSkipped}
-    onSkipOnboarding={() => { onboardingSkipped = true; currentView = 'mailbox'; }}
+    onSkipOnboarding={() => {
+      onboardingSkipped = true;
+      currentView = 'mailbox';
+    }}
     {contentBottomSafeAreaPx}
     {totalUnreadCount}
     {showHeaderBack}
@@ -4307,12 +4316,12 @@ $effect.pre(() => {
     {addressBootstrapReady}
     {loading}
     {loadingEmails}
-    bind:layoutRootEl={layoutRootEl}
-    bind:bottomFloatingLayerEl={bottomFloatingLayerEl}
+    bind:layoutRootEl
+    bind:bottomFloatingLayerEl
     bind:qrCanvas={overlayState.qrCanvas}
     {qrDialogEmail}
     bind:tooltipRef={overlayState.tooltipRef}
-    bind:splitHostRef={splitHostRef}
+    bind:splitHostRef
     onDeleteLogin={(id: string) => deleteLoginByIdAction(ext, loginSetters, id)}
     onReorderLogin={(sourceId: string, targetId: string) =>
       reorderLoginInfoByIdAction(ext, loginSetters, sourceId, targetId)}
@@ -4434,7 +4443,10 @@ $effect.pre(() => {
       maxWidth="xs"
     >
       <div class="space-y-2">
-        <p class="text-xs text-md-on-surface/60 font-mono" style="direction:ltr;unicode-bidi:isolate;">
+        <p
+          class="text-xs text-md-on-surface/60 font-mono"
+          style="direction:ltr;unicode-bidi:isolate;"
+        >
           {manualArchivedRenewalPrompt.account.address}
         </p>
         <p class="text-sm text-md-on-surface-variant">
@@ -4457,11 +4469,7 @@ $effect.pre(() => {
           >
             {$t('address.keepArchivedAfterRenewal')}
           </Btn>
-          <Btn
-            variant="ghost"
-            class="w-full"
-            onClick={() => resolveManualArchivedRenewal(null)}
-          >
+          <Btn variant="ghost" class="w-full" onClick={() => resolveManualArchivedRenewal(null)}>
             {$t('common.cancel')}
           </Btn>
         </div>

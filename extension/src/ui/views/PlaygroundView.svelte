@@ -49,7 +49,9 @@ async function copyServeCommand() {
 </script>
 
 <div class="scroll-frame flex flex-col h-full min-h-0">
-  <div class="scroll-edge shrink-0 pt-2 pb-2 border-b border-md-outline-variant/30 flex items-center gap-2">
+  <div
+    class="scroll-edge shrink-0 pt-2 pb-2 border-b border-md-outline-variant/30 flex items-center gap-2"
+  >
     <button
       type="button"
       class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-md-surface-variant active:bg-md-surface-variant/80"
@@ -65,9 +67,13 @@ async function copyServeCommand() {
   </div>
 
   <div class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto py-3 space-y-3">
-    <div class="rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low p-3 space-y-2">
+    <div
+      class="rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low p-3 space-y-2"
+    >
       <p class="text-sm text-md-on-surface">{$t('playground.serveHint')}</p>
-      <code class="block text-xs font-mono bg-md-surface px-2 py-1.5 rounded-lg border border-md-outline-variant/30 break-all">
+      <code
+        class="block text-xs font-mono bg-md-surface px-2 py-1.5 rounded-lg border border-md-outline-variant/30 break-all"
+      >
         bunx serve tests/fixtures/pages -p 4173
       </code>
       <button
@@ -93,6 +99,10 @@ async function copyServeCommand() {
       </div>
     {/each}
 
-    <p class="rounded-xl border border-md-primary/30 bg-md-primary/5 p-3 text-xs text-md-on-surface/70">{$t('playground.checklist')}</p>
+    <p
+      class="rounded-xl border border-md-primary/30 bg-md-primary/5 p-3 text-xs text-md-on-surface/70"
+    >
+      {$t('playground.checklist')}
+    </p>
   </div>
 </div>

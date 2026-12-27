@@ -299,19 +299,28 @@ $effect(() => {
   </div>
 
   <div class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-4">
-
     <!-- Favicon Caching Mode -->
     <section class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
         <Icon name="globe" class="w-4 h-4 text-md-primary" />
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('storagePerformance.faviconCaching')}</span>
+        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+          >{$t('storagePerformance.faviconCaching')}</span
+        >
       </div>
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20">
-        <div class="text-sm font-medium text-md-on-surface mb-1">{$t('storagePerformance.cachingMode')}</div>
-        <div class="text-xs text-md-on-surface/50 mb-2">{$t('storagePerformance.cachingModeDescription')}</div>
+      <div
+        class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20"
+      >
+        <div class="text-sm font-medium text-md-on-surface mb-1">
+          {$t('storagePerformance.cachingMode')}
+        </div>
+        <div class="text-xs text-md-on-surface/50 mb-2">
+          {$t('storagePerformance.cachingModeDescription')}
+        </div>
         <div class="flex items-center justify-between gap-3">
           <div class="text-xs text-md-on-surface/60">
-            {faviconCaching === 'local' ? $t('storagePerformance.localStorageMode') : $t('storagePerformance.directFromSource')}
+            {faviconCaching === 'local'
+              ? $t('storagePerformance.localStorageMode')
+              : $t('storagePerformance.directFromSource')}
           </div>
           <Dropdown
             class="shrink-0"
@@ -332,23 +341,39 @@ $effect(() => {
       </div>
 
       <!-- Favicon Cache Stats -->
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3">
-        <div class="text-xs text-md-on-surface/60">{$t('storagePerformance.sharedAcrossContexts')}</div>
+      <div
+        class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3"
+      >
+        <div class="text-xs text-md-on-surface/60">
+          {$t('storagePerformance.sharedAcrossContexts')}
+        </div>
 
         <!-- Storage usage bar -->
         <div>
           <div class="flex justify-between text-xs text-md-on-surface/60 mb-1">
             <span>{formatBytes(storageUsageBytes)} / {formatBytes(CONSTANTS.STORAGE_LIMIT)}</span>
             <span
-              class="font-medium {storageUsageBytes >= CONSTANTS.STORAGE_CRITICAL_THRESHOLD ? 'text-md-error' : storageUsageBytes >= CONSTANTS.STORAGE_WARNING_THRESHOLD ? 'text-md-warning' : ''}"
+              class="font-medium {storageUsageBytes >= CONSTANTS.STORAGE_CRITICAL_THRESHOLD
+                ? 'text-md-error'
+                : storageUsageBytes >= CONSTANTS.STORAGE_WARNING_THRESHOLD
+                  ? 'text-md-warning'
+                  : ''}"
             >
               {$t('storagePerformance.percentUsed', { values: { pct: quotaPercent } })}
             </span>
           </div>
           <div class="w-full bg-md-secondary-container rounded-full h-1.5 overflow-hidden">
             <div
-              class="h-full rounded-full transition-all duration-300 w-[var(--progress)] {storageUsageBytes >= CONSTANTS.STORAGE_CRITICAL_THRESHOLD ? 'bg-md-error' : storageUsageBytes >= CONSTANTS.STORAGE_WARNING_THRESHOLD ? 'bg-md-warning' : 'bg-md-primary'}"
-              style="--progress: {Math.min((storageUsageBytes / CONSTANTS.STORAGE_LIMIT) * 100, 100)}%"
+              class="h-full rounded-full transition-all duration-300 w-[var(--progress)] {storageUsageBytes >=
+              CONSTANTS.STORAGE_CRITICAL_THRESHOLD
+                ? 'bg-md-error'
+                : storageUsageBytes >= CONSTANTS.STORAGE_WARNING_THRESHOLD
+                  ? 'bg-md-warning'
+                  : 'bg-md-primary'}"
+              style="--progress: {Math.min(
+                (storageUsageBytes / CONSTANTS.STORAGE_LIMIT) * 100,
+                100
+              )}%"
             ></div>
           </div>
           {#if storageUsageBytes >= CONSTANTS.STORAGE_CRITICAL_THRESHOLD}
@@ -376,7 +401,9 @@ $effect(() => {
 
         <div class="flex items-center justify-between">
           <span class="text-xs text-md-on-surface/50">
-            {$t('storagePerformance.faviconsCached', { values: { n: faviconCacheCount, size: formatBytes(totalCacheSize) } })}
+            {$t('storagePerformance.faviconsCached', {
+              values: { n: faviconCacheCount, size: formatBytes(totalCacheSize) },
+            })}
           </span>
           <button
             class="text-xs text-md-error hover:underline disabled:opacity-50 py-1 -my-1"
@@ -393,20 +420,29 @@ $effect(() => {
     <section class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
         <Icon name="mail" class="w-4 h-4 text-md-primary" />
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('storagePerformance.emailData')}</span>
+        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+          >{$t('storagePerformance.emailData')}</span
+        >
       </div>
       <SettingCard variant="row" class="space-y-3">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="text-sm font-medium text-md-on-surface">{$t('settings.emailRetention')}</div>
-            <div class="text-xs text-md-on-surface/50">{$t('settings.emailRetentionDescription')}</div>
+            <div class="text-sm font-medium text-md-on-surface">
+              {$t('settings.emailRetention')}
+            </div>
+            <div class="text-xs text-md-on-surface/50">
+              {$t('settings.emailRetentionDescription')}
+            </div>
           </div>
           <Dropdown
             class="shrink-0"
             variant="secondary"
             size="sm"
             ariaLabel={$t('storagePerformance.selectRetention')}
-            value={customRetention || !retentionOptions.some((option) => option.value === emailRetentionDays) ? 'custom' : emailRetentionDays}
+            value={customRetention ||
+            !retentionOptions.some((option) => option.value === emailRetentionDays)
+              ? 'custom'
+              : emailRetentionDays}
             placeholder={$t('storagePerformance.days30')}
             onchange={(v) => {
               customRetention = v === 'custom';
@@ -414,40 +450,83 @@ $effect(() => {
               onSetEmailRetentionDays?.(Number(v));
               onSaveSettings();
             }}
-            options={[...retentionOptions.map((o) => ({ value: o.value, label: $t(o.labelKey) })), { value: 'custom', label: $t('storagePerformance.customRetention') }]}
+            options={[
+              ...retentionOptions.map((o) => ({ value: o.value, label: $t(o.labelKey) })),
+              { value: 'custom', label: $t('storagePerformance.customRetention') },
+            ]}
           />
-      </div>
-    {#if customRetention || !retentionOptions.some((option) => option.value === emailRetentionDays)}
-      <InputField type="number" min={0} max={365} step={1} value={emailRetentionDays} label={$t('storagePerformance.cleanupAgeDays')}
-        onblur={(event) => {
-          const days = Number(event.currentTarget.value);
-          if (event.currentTarget.value.trim() && Number.isInteger(days) && days >= 0 && days <= 365) {
-            onSetEmailRetentionDays?.(days);
-            onSaveSettings();
-          } else event.currentTarget.value = String(emailRetentionDays);
-        }} />
-    {/if}
-    <div class="space-y-3">
-      <label class="block ui-label" for="mail-cleanup-action">{$t('storagePerformance.cleanupAction')}</label>
-      <Dropdown id="mail-cleanup-action" ariaLabel={$t('storagePerformance.cleanupAction')} value={cleanupSettings.action} disabled={cleanupSaving}
-        options={[
-          { value: 'bin', label: $t('storagePerformance.cleanupBin') },
-          { value: 'archive', label: $t('storagePerformance.cleanupArchive') },
-          { value: 'delete', label: $t('storagePerformance.cleanupDelete') },
-        ]}
-        onchange={(action) => void saveCleanupSettings({ action: action === 'archive' || action === 'delete' ? action : 'bin' })} />
-      <p class="ui-support text-md-on-surface-variant">{$t('storagePerformance.cleanupHint')}</p>
-      {#if cleanupSettings.action === 'delete'}<p class="ui-support text-md-error">{$t('storagePerformance.cleanupDeleteWarning')}</p>{/if}
-      <InputField type="number" min={0} max={3650} step={1} disabled={cleanupSaving} value={cleanupSettings.binDays}
-        label={$t('storagePerformance.binRetentionDays')}
-        onblur={(event) => {
-          const days = Number(event.currentTarget.value);
-          if (event.currentTarget.value.trim() && Number.isInteger(days) && days >= 0 && days <= 3650)
-            void saveCleanupSettings({ binDays: days });
-          else event.currentTarget.value = String(cleanupSettings.binDays);
-        }} />
-      <p class="ui-support text-md-on-surface-variant">{$t('storagePerformance.binRetentionHint')}</p>
-    </div>
+        </div>
+        {#if customRetention || !retentionOptions.some((option) => option.value === emailRetentionDays)}
+          <InputField
+            type="number"
+            min={0}
+            max={365}
+            step={1}
+            value={emailRetentionDays}
+            label={$t('storagePerformance.cleanupAgeDays')}
+            onblur={(event) => {
+              const days = Number(event.currentTarget.value);
+              if (
+                event.currentTarget.value.trim() &&
+                Number.isInteger(days) &&
+                days >= 0 &&
+                days <= 365
+              ) {
+                onSetEmailRetentionDays?.(days);
+                onSaveSettings();
+              } else event.currentTarget.value = String(emailRetentionDays);
+            }}
+          />
+        {/if}
+        <div class="space-y-3">
+          <label class="block ui-label" for="mail-cleanup-action"
+            >{$t('storagePerformance.cleanupAction')}</label
+          >
+          <Dropdown
+            id="mail-cleanup-action"
+            ariaLabel={$t('storagePerformance.cleanupAction')}
+            value={cleanupSettings.action}
+            disabled={cleanupSaving}
+            options={[
+              { value: 'bin', label: $t('storagePerformance.cleanupBin') },
+              { value: 'archive', label: $t('storagePerformance.cleanupArchive') },
+              { value: 'delete', label: $t('storagePerformance.cleanupDelete') },
+            ]}
+            onchange={(action) =>
+              void saveCleanupSettings({
+                action: action === 'archive' || action === 'delete' ? action : 'bin',
+              })}
+          />
+          <p class="ui-support text-md-on-surface-variant">
+            {$t('storagePerformance.cleanupHint')}
+          </p>
+          {#if cleanupSettings.action === 'delete'}<p class="ui-support text-md-error">
+              {$t('storagePerformance.cleanupDeleteWarning')}
+            </p>{/if}
+          <InputField
+            type="number"
+            min={0}
+            max={3650}
+            step={1}
+            disabled={cleanupSaving}
+            value={cleanupSettings.binDays}
+            label={$t('storagePerformance.binRetentionDays')}
+            onblur={(event) => {
+              const days = Number(event.currentTarget.value);
+              if (
+                event.currentTarget.value.trim() &&
+                Number.isInteger(days) &&
+                days >= 0 &&
+                days <= 3650
+              )
+                void saveCleanupSettings({ binDays: days });
+              else event.currentTarget.value = String(cleanupSettings.binDays);
+            }}
+          />
+          <p class="ui-support text-md-on-surface-variant">
+            {$t('storagePerformance.binRetentionHint')}
+          </p>
+        </div>
       </SettingCard>
     </section>
 
@@ -459,7 +538,9 @@ $effect(() => {
           {$t('settings.archivedMailboxes')}
         </span>
       </div>
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3">
+      <div
+        class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3"
+      >
         <div class="flex items-center justify-between gap-3">
           <div>
             <div class="text-sm font-medium text-md-on-surface">
@@ -486,7 +567,9 @@ $effect(() => {
           <div class="text-sm font-medium text-md-on-surface mb-1">
             {$t('settings.recoverableMailboxes')}
             {#if overflowAddresses.length > 0}
-              <span class="text-xs text-md-on-surface/50 font-normal">({overflowAddresses.length})</span>
+              <span class="text-xs text-md-on-surface/50 font-normal"
+                >({overflowAddresses.length})</span
+              >
             {/if}
           </div>
           <div class="text-xs text-md-on-surface/50 mb-2">
@@ -499,7 +582,9 @@ $effect(() => {
           {:else}
             <ul class="flex flex-col gap-1">
               {#each overflowAddresses as record}
-                <li class="flex items-center justify-between gap-2 rounded-lg bg-md-surface px-2.5 py-1.5">
+                <li
+                  class="flex items-center justify-between gap-2 rounded-lg bg-md-surface px-2.5 py-1.5"
+                >
                   <span class="text-sm text-md-on-surface truncate">{record.address}</span>
                   <button
                     type="button"
@@ -508,9 +593,7 @@ $effect(() => {
                     onclick={() => handleRestoreOverflowAddress(record.id)}
                   >
                     <Icon name="unarchive" class="w-3.5 h-3.5" />
-                    {restoringId === record.id
-                      ? $t('common.loading')
-                      : $t('common.restore')}
+                    {restoringId === record.id ? $t('common.loading') : $t('common.restore')}
                   </button>
                 </li>
               {/each}
@@ -524,9 +607,13 @@ $effect(() => {
     <section class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
         <Icon name="database" class="w-4 h-4 text-md-primary" />
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('storagePerformance.storageUsage')}</span>
+        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+          >{$t('storagePerformance.storageUsage')}</span
+        >
       </div>
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20">
+      <div
+        class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20"
+      >
         <div class="text-sm font-medium text-md-on-surface mb-1">{$t('settings.storageUsage')}</div>
         <div class="text-xs text-md-on-surface/50 mb-2">
           {#if loadingStorage}
@@ -544,39 +631,63 @@ $effect(() => {
               style="--progress: {Math.min((storageUsage.totalMB / 10) * 100, 100)}%"
             ></div>
           </div>
-          <div class="text-xs text-md-on-surface/40 mb-3">{$t('storagePerformance.chromeLimit')}</div>
+          <div class="text-xs text-md-on-surface/40 mb-3">
+            {$t('storagePerformance.chromeLimit')}
+          </div>
           <div class="space-y-2 mb-3">
             <div class="flex items-center justify-between text-xs">
               <span class="text-md-on-surface/60">{$t('storagePerformance.emails')}</span>
-              <span class="text-md-on-surface">{formatBytes(storageUsage.categories.emails * 1024 * 1024)}</span>
+              <span class="text-md-on-surface"
+                >{formatBytes(storageUsage.categories.emails * 1024 * 1024)}</span
+              >
             </div>
             <div class="flex items-center justify-between text-xs">
               <span class="text-md-on-surface/60">{$t('common.settings')}</span>
-              <span class="text-md-on-surface">{formatBytes(storageUsage.categories.settings * 1024 * 1024)}</span>
+              <span class="text-md-on-surface"
+                >{formatBytes(storageUsage.categories.settings * 1024 * 1024)}</span
+              >
             </div>
             <div class="flex items-center justify-between text-xs">
               <span class="text-md-on-surface/60">{$t('storagePerformance.cachedData')}</span>
-              <span class="text-md-on-surface">{formatBytes(storageUsage.categories.cached * 1024 * 1024)}</span>
+              <span class="text-md-on-surface"
+                >{formatBytes(storageUsage.categories.cached * 1024 * 1024)}</span
+              >
             </div>
             <div class="flex items-center justify-between text-xs">
               <span class="text-md-on-surface/60">{$t('storagePerformance.other')}</span>
-              <span class="text-md-on-surface">{formatBytes(storageUsage.categories.other * 1024 * 1024)}</span>
+              <span class="text-md-on-surface"
+                >{formatBytes(storageUsage.categories.other * 1024 * 1024)}</span
+              >
             </div>
           </div>
           <!-- Per-record message counts -->
           <div class="mb-3 border-t border-md-outline-variant/30 pt-2">
-            <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">{$t('storagePerformance.perAddressTitle')}</div>
+            <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">
+              {$t('storagePerformance.perAddressTitle')}
+            </div>
             {#if !perAddress || perAddress.length === 0}
               <div class="text-xs text-md-on-surface/40">{$t('storagePerformance.noEmails')}</div>
             {:else}
               <div class="scroll-body space-y-1 max-h-36 overflow-y-auto px-1 scrollbar-thin">
                 {#each perAddress as row (row.address)}
                   <div class="flex items-center justify-between text-xs gap-2">
-                    <span class="text-md-on-surface/60 truncate min-w-0" title={row.address}>{row.address}</span>
+                    <span class="text-md-on-surface/60 truncate min-w-0" title={row.address}
+                      >{row.address}</span
+                    >
                     <span class="text-md-on-surface shrink-0 whitespace-nowrap">
-                      <span class="count-tick inline-block">{#key row.active}{$t('storagePerformance.messages', { values: { n: row.active } })}{/key}</span>
+                      <span class="count-tick inline-block"
+                        >{#key row.active}{$t('storagePerformance.messages', {
+                            values: { n: row.active },
+                          })}{/key}</span
+                      >
                       {#if row.archived > 0}
-                        <span class="text-md-on-surface/40"> · <span class="count-tick inline-block">{#key row.archived}{$t('storagePerformance.archivedCount', { values: { n: row.archived } })}{/key}</span></span>
+                        <span class="text-md-on-surface/40">
+                          · <span class="count-tick inline-block"
+                            >{#key row.archived}{$t('storagePerformance.archivedCount', {
+                                values: { n: row.archived },
+                              })}{/key}</span
+                          ></span
+                        >
                       {/if}
                     </span>
                   </div>
@@ -602,5 +713,4 @@ $effect(() => {
       aria-hidden="true"
     ></div>
   </div>
-
 </div>

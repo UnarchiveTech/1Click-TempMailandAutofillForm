@@ -58,56 +58,95 @@ function newGroup(...children: MatchCondition<Leaf>[]): MatchConditionGroup<Leaf
 {#if action}
   <fieldset class="dialog-content-stack">
     <legend class="ui-label">{$t('automation.actionConditions')}</legend>
-    <Dropdown label={$t('automation.actionToGuard')} value={action} {options}
-      zIndex={PORTAL_Z.dialogMenu} onchange={(value) => { selected = String(value); }} />
-    {#each (['if', 'unless'] as const) as mode (mode)}
+    <Dropdown
+      label={$t('automation.actionToGuard')}
+      value={action}
+      {options}
+      zIndex={PORTAL_Z.dialogMenu}
+      onchange={(value) => {
+        selected = String(value);
+      }}
+    />
+    {#each ['if', 'unless'] as const as mode (mode)}
       {@const condition = conditions[action]?.[mode]}
       <label class="flex items-center gap-2 ui-label">
-        <Checkbox checked={condition !== undefined}
-          onchange={(event) => update(action, mode, event.currentTarget.checked ? newGroup(createLeaf()) : undefined)} />
+        <Checkbox
+          checked={condition !== undefined}
+          onchange={(event) =>
+            update(action, mode, event.currentTarget.checked ? newGroup(createLeaf()) : undefined)}
+        />
         {$t(mode === 'if' ? 'automation.actionOnlyIf' : 'automation.actionUnless')}
       </label>
       {#if condition !== undefined}
         {@const root = isMatchConditionGroup(condition) ? condition : newGroup(condition)}
-        {@render conditionGroup(root, 1, matchConditionSize(root), (value) => update(action, mode, value))}
+        {@render conditionGroup(root, 1, matchConditionSize(root), (value) =>
+          update(action, mode, value)
+        )}
       {/if}
     {/each}
   </fieldset>
 {/if}
 
-{#snippet conditionGroup(group: MatchConditionGroup<Leaf>, depth: number, size: number, change: (value: MatchConditionGroup<Leaf>) => void)}
+{#snippet conditionGroup(
+  group: MatchConditionGroup<Leaf>,
+  depth: number,
+  size: number,
+  change: (value: MatchConditionGroup<Leaf>) => void
+)}
   <fieldset class="dialog-content-stack min-w-0 rounded-lg border border-md-outline-variant p-2">
     <legend class="ui-label">{$t('automation.conditionGroup')}</legend>
-    <Dropdown label={$t('automation.conditionGroup')} value={group.join} options={groupOptions}
-      zIndex={PORTAL_Z.dialogMenu} onchange={(join) => change({ ...group, join: join as RuleJoin })} />
+    <Dropdown
+      label={$t('automation.conditionGroup')}
+      value={group.join}
+      options={groupOptions}
+      zIndex={PORTAL_Z.dialogMenu}
+      onchange={(join) => change({ ...group, join: join as RuleJoin })}
+    />
     {#each group.children as child, index (index)}
-      {@const replace = (value: MatchCondition<Leaf>) => change({
-        ...group, children: group.children.map((entry, position) => position === index ? value : entry),
-      })}
+      {@const replace = (value: MatchCondition<Leaf>) =>
+        change({
+          ...group,
+          children: group.children.map((entry, position) => (position === index ? value : entry)),
+        })}
       {#if isMatchConditionGroup(child)}
         {@render conditionGroup(child, depth + 1, size, replace)}
       {:else}
         {@render editor(child, replace)}
       {/if}
       {#if group.children.length > 1}
-        <Btn type="button" variant="ghost" onclick={(event) => {
-          event.stopPropagation();
-          change({ ...group, children: group.children.filter((_, position) => position !== index) });
-        }}>{$t('common.remove')}</Btn>
+        <Btn
+          type="button"
+          variant="ghost"
+          onclick={(event) => {
+            event.stopPropagation();
+            change({
+              ...group,
+              children: group.children.filter((_, position) => position !== index),
+            });
+          }}>{$t('common.remove')}</Btn
+        >
       {/if}
     {/each}
     <div class="flex flex-wrap gap-2">
       {#if size < ACTION_CONDITION_NODES}
-        <Btn type="button" variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          change({ ...group, children: [...group.children, createLeaf()] });
-        }}>{$t('automation.ruleAddCondition')}</Btn>
+        <Btn
+          type="button"
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            change({ ...group, children: [...group.children, createLeaf()] });
+          }}>{$t('automation.ruleAddCondition')}</Btn
+        >
       {/if}
       {#if depth < ACTION_CONDITION_DEPTH && size + 1 < ACTION_CONDITION_NODES}
-        <Btn type="button" variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          change({ ...group, children: [...group.children, newGroup(createLeaf())] });
-        }}>{$t('automation.addConditionGroup')}</Btn>
+        <Btn
+          type="button"
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            change({ ...group, children: [...group.children, newGroup(createLeaf())] });
+          }}>{$t('automation.addConditionGroup')}</Btn
+        >
       {/if}
     </div>
   </fieldset>

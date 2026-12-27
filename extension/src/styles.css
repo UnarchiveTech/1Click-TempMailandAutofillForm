@@ -441,8 +441,18 @@ body {
   background-color: var(--md-background);
   color: var(--md-on-background);
   font-family:
-    Roboto, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Helvetica Neue", Arial, sans-serif;
+    Roboto,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Segoe UI Emoji",
+    "Apple Color Emoji",
+    "Noto Color Emoji",
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
   /* MD3 body-medium - correct default for 360px popup / sidepanel shell */
   font-size: var(--md-type-body-medium-size);
   line-height: var(--md-type-body-medium-line);

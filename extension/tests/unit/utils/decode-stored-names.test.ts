@@ -16,9 +16,8 @@ mock.module('wxt/browser', () => ({
   },
 }));
 
-const { DECODED_NAMES_FLAG, decodeStoredName, decodeStoredNames } = await import(
-  '@/utils/storage/decode-stored-names.js'
-);
+const { DECODED_NAMES_FLAG, decodeStoredName, decodeStoredNames } =
+  await import('@/utils/storage/decode-stored-names.js');
 const { validateTextInput } = await import('@/utils/validation.js');
 
 afterAll(() => mock.restore());

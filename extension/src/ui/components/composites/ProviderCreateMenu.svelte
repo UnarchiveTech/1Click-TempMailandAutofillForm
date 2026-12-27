@@ -66,11 +66,13 @@ let disabledByProvider = $state<Map<string, Set<string>>>(new Map());
 
 $effect(() => {
   if (open) {
-    void getSelectedProvider()
-      .then((id) => {
-        defaultProviderId = id;
-      })
-      .catch(/* ignore */);
+    void (
+      getSelectedProvider()
+        .then((id) => {
+          defaultProviderId = id;
+        })
+        .catch(/* ignore */)
+    );
     // Load each provider's disabled-instance blacklist so checkboxes reflect reality.
     void loadDisabledInstances();
   }
@@ -339,14 +341,17 @@ onDestroy(() => {
     <!-- Backdrop: closes menu when clicking outside -->
     <button
       type="button"
-      style="position:fixed; inset:0; z-index:{PORTAL_Z.dialog - 1}; cursor:default; background:transparent; border:0; padding:0;"
+      style="position:fixed; inset:0; z-index:{PORTAL_Z.dialog -
+        1}; cursor:default; background:transparent; border:0; padding:0;"
       aria-label={$t('common.close')}
       onclick={() => onClose()}
     ></button>
     <!-- Menu panel -->
     <div
       bind:this={panelEl}
-      style="position:fixed; z-index:{PORTAL_Z.dialog}; left:{menuX}px; top:{menuY}px; width:min(280px,calc(100vw - 16px)); min-width:0; max-height:min(360px,70vh); overflow-y:auto; opacity:{menuMeasured ? 1 : 0}; transition:opacity 120ms ease;"
+      style="position:fixed; z-index:{PORTAL_Z.dialog}; left:{menuX}px; top:{menuY}px; width:min(280px,calc(100vw - 16px)); min-width:0; max-height:min(360px,70vh); overflow-y:auto; opacity:{menuMeasured
+        ? 1
+        : 0}; transition:opacity 120ms ease;"
       class="rounded-xl border border-md-outline-variant bg-md-surface-container {ELEVATION.level2} py-1"
       role="menu"
       tabindex="-1"
@@ -384,20 +389,16 @@ onDestroy(() => {
         >
           <button
             type="button"
-            class="shrink-0 w-5 h-5 flex items-center justify-center rounded-full transition-colors {provider
-              .id === defaultProviderId
+            class="shrink-0 w-5 h-5 flex items-center justify-center rounded-full transition-colors {provider.id ===
+            defaultProviderId
               ? 'text-md-primary'
               : 'text-md-on-surface/30 hover:text-md-primary'}"
-            title={
-              provider.id === defaultProviderId
-                ? $t('nav.defaultBadge')
-                : $t('nav.setAsDefaultProvider')
-            }
-            aria-label={
-              provider.id === defaultProviderId
-                ? $t('nav.defaultBadge')
-                : $t('nav.setAsDefaultProvider')
-            }
+            title={provider.id === defaultProviderId
+              ? $t('nav.defaultBadge')
+              : $t('nav.setAsDefaultProvider')}
+            aria-label={provider.id === defaultProviderId
+              ? $t('nav.defaultBadge')
+              : $t('nav.setAsDefaultProvider')}
             aria-checked={provider.id === defaultProviderId}
             role="radio"
             onclick={(e) => {
@@ -406,7 +407,9 @@ onDestroy(() => {
             }}
           >
             <Icon
-              name={provider.id === defaultProviderId ? 'radioButtonChecked' : 'radioButtonUnchecked'}
+              name={provider.id === defaultProviderId
+                ? 'radioButtonChecked'
+                : 'radioButtonUnchecked'}
               class="w-4 h-4"
             />
           </button>
@@ -496,9 +499,12 @@ onDestroy(() => {
                 <FaviconImage
                   domain={instDomain}
                   size="xs"
-                  fallbackLetter={
-                    (instance.displayName || instance.name || instance.id || '?').charAt(0)
-                  }
+                  fallbackLetter={(
+                    instance.displayName ||
+                    instance.name ||
+                    instance.id ||
+                    '?'
+                  ).charAt(0)}
                   class="shrink-0 rounded-sm"
                 />
               {:else}

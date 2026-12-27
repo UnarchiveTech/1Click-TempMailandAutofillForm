@@ -21,9 +21,8 @@ mock.module('wxt/browser', () => ({
 
 afterAll(() => mock.restore());
 
-const { cleanupDom, renderComponent, setupDom, unmountComponent } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { cleanupDom, renderComponent, setupDom, unmountComponent } =
+  await import('../../helpers/svelte-harness.js');
 const toastModuleUrl = pathToFileURL(
   join(resolve(import.meta.dirname, '../../../..'), 'src/utils/ui/toastStore.js')
 ).href;

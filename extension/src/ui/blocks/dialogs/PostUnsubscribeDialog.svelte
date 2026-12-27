@@ -121,25 +121,77 @@ onMount(() => {
 });
 </script>
 
-<ModalDialog open={!!review} title={$t('postUnsubscribe.title')} subtitle={$t('postUnsubscribe.hint', { values: { domain: review?.domain || '' } })} onClose={() => { if (!busy) unsubscribeReviewRequest.set(null); }} maxWidth="lg">
+<ModalDialog
+  open={!!review}
+  title={$t('postUnsubscribe.title')}
+  subtitle={$t('postUnsubscribe.hint', { values: { domain: review?.domain || '' } })}
+  onClose={() => {
+    if (!busy) unsubscribeReviewRequest.set(null);
+  }}
+  maxWidth="lg"
+>
   <div class="dialog-content-stack" data-post-unsubscribe>
     {#if loading}<p role="status" class="text-sm">{$t('common.loading')}</p>
-    {:else if failed}<p role="alert" class="text-sm text-md-error">{$t('toasts.operationFailed')}</p>
+    {:else if failed}<p role="alert" class="text-sm text-md-error">
+        {$t('toasts.operationFailed')}
+      </p>
     {:else if messages.length === 0}<p class="text-sm">{$t('postUnsubscribe.empty')}</p>
     {:else}
-      <label class="flex min-w-0 items-center gap-1 text-sm"><Checkbox checked={selected.size === messages.length} disabled={busy} onchange={(event) => { selected = event.currentTarget.checked ? new Set(messages.map(key)) : new Set(); }} />{$t('common.selectAll')}</label>
+      <label class="flex min-w-0 items-center gap-1 text-sm"
+        ><Checkbox
+          checked={selected.size === messages.length}
+          disabled={busy}
+          onchange={(event) => {
+            selected = event.currentTarget.checked ? new Set(messages.map(key)) : new Set();
+          }}
+        />{$t('common.selectAll')}</label
+      >
       <ul class="divide-y divide-md-outline-variant/30">
         {#each messages as message (key(message))}
-          <li><label class="flex min-w-0 items-center gap-1 text-sm"><Checkbox checked={selected.has(key(message))} disabled={busy} onchange={(event) => { const next = new Set(selected); if (event.currentTarget.checked) next.add(key(message)); else next.delete(key(message)); selected = next; }} /><span class="truncate" title={message.subject?.trim() || $t('addressView.noSubject')}>{message.subject?.trim() || $t('addressView.noSubject')}</span></label></li>
+          <li>
+            <label class="flex min-w-0 items-center gap-1 text-sm"
+              ><Checkbox
+                checked={selected.has(key(message))}
+                disabled={busy}
+                onchange={(event) => {
+                  const next = new Set(selected);
+                  if (event.currentTarget.checked) next.add(key(message));
+                  else next.delete(key(message));
+                  selected = next;
+                }}
+              /><span
+                class="truncate"
+                title={message.subject?.trim() || $t('addressView.noSubject')}
+                >{message.subject?.trim() || $t('addressView.noSubject')}</span
+              ></label
+            >
+          </li>
         {/each}
       </ul>
     {/if}
   </div>
   {#snippet footer()}
     <ButtonGroup>
-      <Btn variant="ghost" label={$t('postUnsubscribe.keep')} disabled={busy || loading} onclick={() => void keep()} />
-      <Btn variant="tonal" icon="archive" label={$t('common.archive')} disabled={busy || loading || failed || !selected.size} onclick={() => void apply('archive')} />
-      <Btn variant="danger" icon="delete" label={$t('common.delete')} disabled={busy || loading || failed || !selected.size} onclick={() => void apply('delete')} />
+      <Btn
+        variant="ghost"
+        label={$t('postUnsubscribe.keep')}
+        disabled={busy || loading}
+        onclick={() => void keep()}
+      />
+      <Btn
+        variant="tonal"
+        icon="archive"
+        label={$t('common.archive')}
+        disabled={busy || loading || failed || !selected.size}
+        onclick={() => void apply('archive')}
+      />
+      <Btn
+        variant="danger"
+        icon="delete"
+        label={$t('common.delete')}
+        disabled={busy || loading || failed || !selected.size}
+        onclick={() => void apply('delete')}
+      />
     </ButtonGroup>
   {/snippet}
 </ModalDialog>

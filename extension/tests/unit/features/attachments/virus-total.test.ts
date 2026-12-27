@@ -32,9 +32,8 @@ mock.module('@/utils/security/crypto.js', () => ({
 mock.module('@/utils/provider/instance-validation.js', () => ({
   isSafeFetchUrlWithDns: async () => ({ ok: true }),
 }));
-const { checkAttachmentReputation, hashAttachment } = await import(
-  '@/features/attachments/virus-total.js'
-);
+const { checkAttachmentReputation, hashAttachment } =
+  await import('@/features/attachments/virus-total.js');
 const sha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 let requests: Array<{ url: string; init?: RequestInit }> = [];
 let status = 200;

@@ -1209,7 +1209,11 @@ function getFilterSummary(f: SavedSearchFilter): string {
       }}
     />
     <FloatingAction
-      kind={activeTab === 'labels' ? 'createLabel' : activeTab === 'filters' ? 'createFilter' : 'createTag'}
+      kind={activeTab === 'labels'
+        ? 'createLabel'
+        : activeTab === 'filters'
+          ? 'createFilter'
+          : 'createTag'}
       onclick={() => {
         if (activeTab === 'tags') {
           tagStartCreate();
@@ -1220,8 +1224,34 @@ function getFilterSummary(f: SavedSearchFilter): string {
         }
       }}
     />
-    {#if automationTarget && hasFeature($featureMode, 'automation')}<AutomationActionDialog target={automationTarget} onClose={() => { automationTarget = undefined; }} />{/if}
-    <SearchFilterHeader bind:value={searches[activeTab]} scope={`organize-${activeTab}`} placeholder={searchPlaceholder} ariaLabel={searchPlaceholder} totalCount={activeTab === 'tags' ? tagGroups.length : activeTab === 'labels' ? labels.length : savedSearchFilters.length} filteredCount={activeTab === 'tags' ? filteredTagGroups.length : activeTab === 'labels' ? filteredLabels.length : filteredSavedFilters.length} showSlashButton borderBottom={false} paddingClass="p-0" onInputRef={(input) => { organizeSearchInput = input; }} />
+    {#if automationTarget && hasFeature($featureMode, 'automation')}<AutomationActionDialog
+        target={automationTarget}
+        onClose={() => {
+          automationTarget = undefined;
+        }}
+      />{/if}
+    <SearchFilterHeader
+      bind:value={searches[activeTab]}
+      scope={`organize-${activeTab}`}
+      placeholder={searchPlaceholder}
+      ariaLabel={searchPlaceholder}
+      totalCount={activeTab === 'tags'
+        ? tagGroups.length
+        : activeTab === 'labels'
+          ? labels.length
+          : savedSearchFilters.length}
+      filteredCount={activeTab === 'tags'
+        ? filteredTagGroups.length
+        : activeTab === 'labels'
+          ? filteredLabels.length
+          : filteredSavedFilters.length}
+      showSlashButton
+      borderBottom={false}
+      paddingClass="p-0"
+      onInputRef={(input) => {
+        organizeSearchInput = input;
+      }}
+    />
   </div>
 
   <div
@@ -1233,7 +1263,11 @@ function getFilterSummary(f: SavedSearchFilter): string {
   >
     {#if activeTab === 'tags'}
       <div class="relative flex flex-col h-full min-h-0">
-        <div class="scroll-body scroll-body-framed flex-1 {tagGroups.length > 0 ? 'overflow-y-auto' : 'overflow-hidden'} py-3 min-h-0">
+        <div
+          class="scroll-body scroll-body-framed flex-1 {tagGroups.length > 0
+            ? 'overflow-y-auto'
+            : 'overflow-hidden'} py-3 min-h-0"
+        >
           {#if tagGroups.length === 0}
             <EmptyState
               icon="tag"
@@ -1247,10 +1281,25 @@ function getFilterSummary(f: SavedSearchFilter): string {
               style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));"
             >
               {#if filteredTagGroups.length === 0}
-                <EmptyState compact icon="search" title={$t('savedLoginInfo.noResultsMatchSearch')} description={$t('common.noMatchesHint')} actionLabel={$t('common.clearSearch')} onAction={() => { searches.tags = ''; organizeSearchInput?.focus(); }} />
+                <EmptyState
+                  compact
+                  icon="search"
+                  title={$t('savedLoginInfo.noResultsMatchSearch')}
+                  description={$t('common.noMatchesHint')}
+                  actionLabel={$t('common.clearSearch')}
+                  onAction={() => {
+                    searches.tags = '';
+                    organizeSearchInput?.focus();
+                  }}
+                />
               {/if}
               {#each filteredTagGroups as group (group.tag)}
-                <div use:horizontalRowScroll={tagSaving ? null : { delete: () => void deleteTag(group.tag) }} class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0">
+                <div
+                  use:horizontalRowScroll={tagSaving
+                    ? null
+                    : { delete: () => void deleteTag(group.tag) }}
+                  class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0"
+                >
                   <div class="flex flex-wrap items-center gap-2">
                     <!-- The chip edits the tag; its separate usage action opens
                          the same addresses named by the shared usage helper. -->
@@ -1262,11 +1311,40 @@ function getFilterSummary(f: SavedSearchFilter): string {
                       showUsageCount={false}
                       onClick={() => tagStartEdit(group.tag, group.color, group.accounts)}
                     />
-                    {#if hasFeature($featureMode, 'automation')}<button type="button" class="md-action size-9 shrink-0 rounded-lg" aria-label={$t('automation.ruleAdd')} title={$t('automation.ruleAdd')} onclick={(event) => { event.stopPropagation(); automationTarget = { kind: 'tag', name: group.tag, color: group.color }; }}><Icon name="automation" class="size-5 mx-auto" /></button>{/if}
-                    <button type="button" class="flex-1 min-w-0 min-h-8 rounded-lg px-2 text-start ui-label text-md-primary {controlSurface(false)}" onclick={() => { usageTarget = { kind: 'tag', name: group.tag }; }} aria-label={$t('organize.openTagUsage', { values: { name: group.tag } })}>
-                      {pluralMessage($t, { oneKey: 'mailProvider.addressCount', otherKey: 'mailProvider.addressCountPlural' }, tagUsageFor(group.tag)?.count || 0)}
+                    {#if hasFeature($featureMode, 'automation')}<button
+                        type="button"
+                        class="md-action size-9 shrink-0 rounded-lg"
+                        aria-label={$t('automation.ruleAdd')}
+                        title={$t('automation.ruleAdd')}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          automationTarget = { kind: 'tag', name: group.tag, color: group.color };
+                        }}><Icon name="automation" class="size-5 mx-auto" /></button
+                      >{/if}
+                    <button
+                      type="button"
+                      class="flex-1 min-w-0 min-h-8 rounded-lg px-2 text-start ui-label text-md-primary {controlSurface(
+                        false
+                      )}"
+                      onclick={() => {
+                        usageTarget = { kind: 'tag', name: group.tag };
+                      }}
+                      aria-label={$t('organize.openTagUsage', { values: { name: group.tag } })}
+                    >
+                      {pluralMessage(
+                        $t,
+                        {
+                          oneKey: 'mailProvider.addressCount',
+                          otherKey: 'mailProvider.addressCountPlural',
+                        },
+                        tagUsageFor(group.tag)?.count || 0
+                      )}
                     </button>
-                    <div class="flex flex-nowrap gap-2" use:responsiveButtonLayout data-action-tier="XS">
+                    <div
+                      class="flex flex-nowrap gap-2"
+                      use:responsiveButtonLayout
+                      data-action-tier="XS"
+                    >
                       <button
                         type="button"
                         class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-primary transition-colors"
@@ -1276,7 +1354,19 @@ function getFilterSummary(f: SavedSearchFilter): string {
                       >
                         <Icon name="editSquare" class="w-5 h-5" />
                       </button>
-                      <button type="button" class="md-action size-8 flex items-center justify-center rounded-full" aria-label={$t('common.duplicate')} title={$t('common.duplicate')} onclick={(event) => { event.stopPropagation(); tagStartCreate(group.color, group.accounts.map((account) => account.id)); }}><Icon name="contentCopy" class="size-4" /></button>
+                      <button
+                        type="button"
+                        class="md-action size-8 flex items-center justify-center rounded-full"
+                        aria-label={$t('common.duplicate')}
+                        title={$t('common.duplicate')}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          tagStartCreate(
+                            group.color,
+                            group.accounts.map((account) => account.id)
+                          );
+                        }}><Icon name="contentCopy" class="size-4" /></button
+                      >
                       <button
                         type="button"
                         class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-error transition-colors"
@@ -1366,7 +1456,9 @@ function getFilterSummary(f: SavedSearchFilter): string {
             title={editingTag.isNew
               ? $t('tagManagement.createTitle')
               : $t('tagManagement.editTag', { values: { name: editingTag.oldTag } })}
-            subtitle={editingTag.isNew ? $t('tagManagement.createHint') : $t('tagManagement.editHint')}
+            subtitle={editingTag.isNew
+              ? $t('tagManagement.createHint')
+              : $t('tagManagement.editHint')}
             compact
             managementStep
             dirty={() => tagFormHasChanges}
@@ -1377,18 +1469,28 @@ function getFilterSummary(f: SavedSearchFilter): string {
             showCloseButton={false}
           >
             {#snippet headerActions()}
-              <IconButton icon="close" size="sm" ariaLabel={$t('common.close')} disabled={tagSaving} onclick={tagCancelEdit} />
+              <IconButton
+                icon="close"
+                size="sm"
+                ariaLabel={$t('common.close')}
+                disabled={tagSaving}
+                onclick={tagCancelEdit}
+              />
             {/snippet}
             <div class="dialog-form min-w-0">
               <div class="dialog-field">
-                <label for="organize-tag-name" class="dialog-field-label">{$t('tagManagement.tagName')}</label>
+                <label for="organize-tag-name" class="dialog-field-label"
+                  >{$t('tagManagement.tagName')}</label
+                >
                 <InputField
                   id="organize-tag-name"
                   bind:value={editingTag.newTag}
                   disabled={tagSaving}
                   error={tagErrorMsg}
                   oninput={(e) => {
-                    tagErrorMsg = e.currentTarget.value.includes(',') ? $t('tagManagement.tagNameComma') : '';
+                    tagErrorMsg = e.currentTarget.value.includes(',')
+                      ? $t('tagManagement.tagNameComma')
+                      : '';
                   }}
                   onkeydown={(e) => {
                     if (e.key === ',') {
@@ -1407,24 +1509,24 @@ function getFilterSummary(f: SavedSearchFilter): string {
               <div class="dialog-field">
                 <p class="dialog-field-label">{$t('tagManagement.tagColor')}</p>
                 <div class="flex items-center gap-2">
-                <ColorPicker
-                  bind:value={editingTag.color}
-                  triggerSize="touch"
-                  triggerIcon="edit"
-                  allowClear={false}
-                  disabled={tagSaving}
-                  ariaLabel={$t('tagManagement.tagColor')}
-                />
-                <span class="text-xs font-mono text-md-on-surface-variant">{editingTag.color}</span>
+                  <ColorPicker
+                    bind:value={editingTag.color}
+                    triggerSize="touch"
+                    triggerIcon="edit"
+                    allowClear={false}
+                    disabled={tagSaving}
+                    ariaLabel={$t('tagManagement.tagColor')}
+                  />
+                  <span class="text-xs font-mono text-md-on-surface-variant"
+                    >{editingTag.color}</span
+                  >
                 </div>
               </div>
               <fieldset class="min-w-0 space-y-2" disabled={tagSaving}>
                 <legend class="dialog-field-label">
                   {$t('tagManagement.assignAddresses')}
                 </legend>
-                <div
-                  class="rounded-lg divide-y divide-md-outline-variant"
-                >
+                <div class="rounded-lg divide-y divide-md-outline-variant">
                   {#if allAddresses.length === 0}
                     <p class="text-sm text-md-on-surface-variant px-4 py-3">
                       {$t('tagManagement.noAddresses')}
@@ -1432,7 +1534,9 @@ function getFilterSummary(f: SavedSearchFilter): string {
                   {:else}
                     {#each allAddresses as acc (acc.id)}
                       <label
-                        class="flex items-center gap-2 pe-4 min-h-14 cursor-pointer {rowSurface({})}"
+                        class="flex items-center gap-2 pe-4 min-h-14 cursor-pointer {rowSurface(
+                          {}
+                        )}"
                       >
                         <Checkbox
                           size="touch"
@@ -1451,7 +1555,11 @@ function getFilterSummary(f: SavedSearchFilter): string {
               </fieldset>
             </div>
             {#snippet footer()}
-              <div class="flex flex-nowrap gap-3 w-full" use:responsiveButtonLayout data-action-tier="S">
+              <div
+                class="flex flex-nowrap gap-3 w-full"
+                use:responsiveButtonLayout
+                data-action-tier="S"
+              >
                 <Btn
                   variant="primary"
                   class="flex-1"
@@ -1466,11 +1574,20 @@ function getFilterSummary(f: SavedSearchFilter): string {
                   variant="ghost"
                   class="flex-1"
                   disabled={tagSaving}
-                  title={!manager && tagFormHasChanges ? $t('identities.resetChangesHint') : undefined}
-                  onClick={() => manager ? manager.back() : tagFormHasChanges ? tagResetChanges() : tagCancelEdit()}
+                  title={!manager && tagFormHasChanges
+                    ? $t('identities.resetChangesHint')
+                    : undefined}
+                  onClick={() =>
+                    manager
+                      ? manager.back()
+                      : tagFormHasChanges
+                        ? tagResetChanges()
+                        : tagCancelEdit()}
                   style="border-radius: var(--md-shape-full); color: var(--md-primary);"
                 >
-                  {!manager && tagFormHasChanges ? $t('identities.resetChanges') : $t('common.cancel')}
+                  {!manager && tagFormHasChanges
+                    ? $t('identities.resetChanges')
+                    : $t('common.cancel')}
                 </Btn>
               </div>
             {/snippet}
@@ -1513,7 +1630,11 @@ function getFilterSummary(f: SavedSearchFilter): string {
               {/each}
             </div>
             {#snippet footer()}
-              <div class="flex flex-nowrap gap-3 w-full" use:responsiveButtonLayout data-action-tier="S">
+              <div
+                class="flex flex-nowrap gap-3 w-full"
+                use:responsiveButtonLayout
+                data-action-tier="S"
+              >
                 <Btn
                   variant="primary"
                   class="flex-1"
@@ -1540,13 +1661,24 @@ function getFilterSummary(f: SavedSearchFilter): string {
       </div>
     {:else if activeTab === 'labels'}
       <div class="relative flex flex-col h-full min-h-0">
-        <div bind:this={labelsListEl} class="scroll-body scroll-body-framed flex-1 {labelsLoading || labels.length > 0 ? 'overflow-y-auto' : 'overflow-hidden'} py-3 space-y-3 min-h-0">
+        <div
+          bind:this={labelsListEl}
+          class="scroll-body scroll-body-framed flex-1 {labelsLoading || labels.length > 0
+            ? 'overflow-y-auto'
+            : 'overflow-hidden'} py-3 space-y-3 min-h-0"
+        >
           {#if labelsLoading}
             {#each Array(labelSkeletonCount) as _, i (i)}
               <Skeleton width="100%" height="3.5rem" radius="0.75rem" />
             {/each}
           {:else if labelLoadFailed}
-            <EmptyState compact icon="warning" title={$t('toasts.operationFailed')} actionLabel={$t('common.retry')} onAction={() => void loadLabels()} />
+            <EmptyState
+              compact
+              icon="warning"
+              title={$t('toasts.operationFailed')}
+              actionLabel={$t('common.retry')}
+              onAction={() => void loadLabels()}
+            />
           {:else if labels.length === 0}
             <EmptyState
               icon="tag"
@@ -1560,49 +1692,104 @@ function getFilterSummary(f: SavedSearchFilter): string {
               style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));"
             >
               {#if filteredLabels.length === 0}
-                <EmptyState compact icon="search" title={$t('savedLoginInfo.noResultsMatchSearch')} description={$t('common.noMatchesHint')} actionLabel={$t('common.clearSearch')} onAction={() => { searches.labels = ''; organizeSearchInput?.focus(); }} />
+                <EmptyState
+                  compact
+                  icon="search"
+                  title={$t('savedLoginInfo.noResultsMatchSearch')}
+                  description={$t('common.noMatchesHint')}
+                  actionLabel={$t('common.clearSearch')}
+                  onAction={() => {
+                    searches.labels = '';
+                    organizeSearchInput?.focus();
+                  }}
+                />
               {/if}
               {#each labelGroups as [key, group] (key)}
-                {#if group.name}<h2 class="col-span-full ui-label break-words" dir="auto">{group.name}</h2>{/if}
-              {#each group.labels as label (label.name)}
-                {@const color = labelColorFor(labelCatalog, label.name)}
-                {@const description = labelCatalog.find(({ name }) => name === label.name)?.description}
-                <article use:horizontalRowScroll={{ delete: () => deleteLabel(label.name) }} class="label-card rounded-xl min-w-0 p-3" style:--label-card-accent={color || undefined}>
-                  <header class="flex flex-wrap items-start justify-between gap-2">
-                    <span class="label-card-icon flex size-10 shrink-0 items-center justify-center rounded-xl" style:color={color ? getContrastColor(color) : undefined}>
-                      <Icon name={labelIconFor(labelCatalog, label.name)} class="size-5" />
-                    </span>
-                    <div class="flex flex-wrap gap-1">
-                      {#if hasFeature($featureMode, 'automation')}<button type="button" class="label-card-action md-action size-9 flex items-center justify-center rounded-lg" aria-label={$t('automation.ruleAdd')} title={$t('automation.ruleAdd')} onclick={(event) => { event.stopPropagation(); automationTarget = { kind: 'label', name: label.name, color }; }}><Icon name="automation" class="size-4" /></button>{/if}
-                      <button
-                        type="button"
-                        class="label-card-action md-action size-9 flex items-center justify-center rounded-lg text-md-on-surface"
-                        aria-label={$t('labelManagement.rename')}
-                        title={$t('labelManagement.rename')}
-                        onclick={(event) => { event.stopPropagation(); labelStartRename(label.name); }}
-                      ><Icon name="editSquare" class="size-4" /></button>
-                      <button type="button" class="label-card-action md-action size-9 flex items-center justify-center rounded-lg" aria-label={$t('common.duplicate')} title={$t('common.duplicate')} onclick={(event) => { event.stopPropagation(); labelStartCreate(color, labelIconFor(labelCatalog, label.name)); }}><Icon name="contentCopy" class="size-4" /></button>
-                      <button
-                        type="button"
-                        class="label-card-action md-action size-9 flex items-center justify-center rounded-lg text-md-error"
-                        aria-label={$t('labelManagement.deleteLabel')}
-                        title={$t('labelManagement.deleteLabel')}
-                        onclick={(event) => { event.stopPropagation(); void deleteLabel(label.name); }}
-                      ><Icon name="delete" class="size-4" /></button>
-                    </div>
-                  </header>
-                  <h3 class="mt-2 font-semibold text-md-on-surface break-words">{label.name}</h3>
-                  {#if description}<p class="ui-support break-words">{description}</p>{/if}
-                  <button
-                    type="button"
-                    class="md-action rounded text-start ui-support text-md-on-surface-variant"
-                    onclick={(event) => { event.stopPropagation(); usageTarget = { kind: 'label', name: label.name }; }}
-                    aria-label={$t('organize.openLabelUsage', { values: { name: label.name } })}
+                {#if group.name}<h2 class="col-span-full ui-label break-words" dir="auto">
+                    {group.name}
+                  </h2>{/if}
+                {#each group.labels as label (label.name)}
+                  {@const color = labelColorFor(labelCatalog, label.name)}
+                  {@const description = labelCatalog.find(
+                    ({ name }) => name === label.name
+                  )?.description}
+                  <article
+                    use:horizontalRowScroll={{ delete: () => deleteLabel(label.name) }}
+                    class="label-card rounded-xl min-w-0 p-3"
+                    style:--label-card-accent={color || undefined}
                   >
-                    {pluralMessage($t, { oneKey: 'labelManagement.emailCount', otherKey: 'labelManagement.emailCountPlural' }, label.count)}
-                  </button>
-                </article>
-              {/each}
+                    <header class="flex flex-wrap items-start justify-between gap-2">
+                      <span
+                        class="label-card-icon flex size-10 shrink-0 items-center justify-center rounded-xl"
+                        style:color={color ? getContrastColor(color) : undefined}
+                      >
+                        <Icon name={labelIconFor(labelCatalog, label.name)} class="size-5" />
+                      </span>
+                      <div class="flex flex-wrap gap-1">
+                        {#if hasFeature($featureMode, 'automation')}<button
+                            type="button"
+                            class="label-card-action md-action size-9 flex items-center justify-center rounded-lg"
+                            aria-label={$t('automation.ruleAdd')}
+                            title={$t('automation.ruleAdd')}
+                            onclick={(event) => {
+                              event.stopPropagation();
+                              automationTarget = { kind: 'label', name: label.name, color };
+                            }}><Icon name="automation" class="size-4" /></button
+                          >{/if}
+                        <button
+                          type="button"
+                          class="label-card-action md-action size-9 flex items-center justify-center rounded-lg text-md-on-surface"
+                          aria-label={$t('labelManagement.rename')}
+                          title={$t('labelManagement.rename')}
+                          onclick={(event) => {
+                            event.stopPropagation();
+                            labelStartRename(label.name);
+                          }}><Icon name="editSquare" class="size-4" /></button
+                        >
+                        <button
+                          type="button"
+                          class="label-card-action md-action size-9 flex items-center justify-center rounded-lg"
+                          aria-label={$t('common.duplicate')}
+                          title={$t('common.duplicate')}
+                          onclick={(event) => {
+                            event.stopPropagation();
+                            labelStartCreate(color, labelIconFor(labelCatalog, label.name));
+                          }}><Icon name="contentCopy" class="size-4" /></button
+                        >
+                        <button
+                          type="button"
+                          class="label-card-action md-action size-9 flex items-center justify-center rounded-lg text-md-error"
+                          aria-label={$t('labelManagement.deleteLabel')}
+                          title={$t('labelManagement.deleteLabel')}
+                          onclick={(event) => {
+                            event.stopPropagation();
+                            void deleteLabel(label.name);
+                          }}><Icon name="delete" class="size-4" /></button
+                        >
+                      </div>
+                    </header>
+                    <h3 class="mt-2 font-semibold text-md-on-surface break-words">{label.name}</h3>
+                    {#if description}<p class="ui-support break-words">{description}</p>{/if}
+                    <button
+                      type="button"
+                      class="md-action rounded text-start ui-support text-md-on-surface-variant"
+                      onclick={(event) => {
+                        event.stopPropagation();
+                        usageTarget = { kind: 'label', name: label.name };
+                      }}
+                      aria-label={$t('organize.openLabelUsage', { values: { name: label.name } })}
+                    >
+                      {pluralMessage(
+                        $t,
+                        {
+                          oneKey: 'labelManagement.emailCount',
+                          otherKey: 'labelManagement.emailCountPlural',
+                        },
+                        label.count
+                      )}
+                    </button>
+                  </article>
+                {/each}
               {/each}
             </div>
           {/if}
@@ -1616,7 +1803,12 @@ function getFilterSummary(f: SavedSearchFilter): string {
         {#if creatingLabel}
           <ModalDialog
             managementStep
-            draft={() => [createLabelValue, createLabelColor, createLabelUsesSender, createLabelIcon]}
+            draft={() => [
+              createLabelValue,
+              createLabelColor,
+              createLabelUsesSender,
+              createLabelIcon,
+            ]}
             open={creatingLabel}
             title={$t('labelManagement.newLabelPlaceholder')}
             onClose={labelCancelCreate}
@@ -1628,7 +1820,9 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 type="color"
                 class="w-8 h-8 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
                 bind:value={createLabelColor}
-                oninput={() => { createLabelUsesSender = false; }}
+                oninput={() => {
+                  createLabelUsesSender = false;
+                }}
                 aria-label={$t('labelManagement.labelColor')}
                 title={$t('labelManagement.labelColor')}
               />
@@ -1643,19 +1837,15 @@ function getFilterSummary(f: SavedSearchFilter): string {
               />
             </div>
             {#snippet footer()}
-              <div class="flex flex-nowrap gap-3 w-full" use:responsiveButtonLayout data-action-tier="S">
-                <Btn
-                  variant="ghost"
-                  class="flex-1"
-                  onClick={() => cancelStep(labelCancelCreate)}
-                >
+              <div
+                class="flex flex-nowrap gap-3 w-full"
+                use:responsiveButtonLayout
+                data-action-tier="S"
+              >
+                <Btn variant="ghost" class="flex-1" onClick={() => cancelStep(labelCancelCreate)}>
                   {$t('common.cancel')}
                 </Btn>
-                <Btn
-                  variant="primary"
-                  class="flex-1"
-                  onClick={() => void saveNewLabel()}
-                >
+                <Btn variant="primary" class="flex-1" onClick={() => void saveNewLabel()}>
                   {$t('common.save')}
                 </Btn>
               </div>
@@ -1664,12 +1854,20 @@ function getFilterSummary(f: SavedSearchFilter): string {
         {/if}
 
         {#if renamingLabel}
-          <LabelEditDialog name={renamingLabel} onClose={labelCancelRename} onSaved={() => void loadLabels()} />
+          <LabelEditDialog
+            name={renamingLabel}
+            onClose={labelCancelRename}
+            onSaved={() => void loadLabels()}
+          />
         {/if}
       </div>
     {:else}
       <div class="relative flex flex-col h-full min-h-0">
-        <div class="scroll-body scroll-body-framed flex-1 {savedSearchFilters.length > 0 ? 'overflow-y-auto' : 'overflow-hidden'} py-3 space-y-3 min-h-0">
+        <div
+          class="scroll-body scroll-body-framed flex-1 {savedSearchFilters.length > 0
+            ? 'overflow-y-auto'
+            : 'overflow-hidden'} py-3 space-y-3 min-h-0"
+        >
           {#if savedSearchFilters.length === 0}
             <EmptyState
               icon="search"
@@ -1683,61 +1881,90 @@ function getFilterSummary(f: SavedSearchFilter): string {
               style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));"
             >
               {#if filteredSavedFilters.length === 0}
-                <EmptyState compact icon="search" title={$t('savedLoginInfo.noResultsMatchSearch')} description={$t('common.noMatchesHint')} actionLabel={$t('common.clearSearch')} onAction={() => { searches.filters = ''; organizeSearchInput?.focus(); }} />
+                <EmptyState
+                  compact
+                  icon="search"
+                  title={$t('savedLoginInfo.noResultsMatchSearch')}
+                  description={$t('common.noMatchesHint')}
+                  actionLabel={$t('common.clearSearch')}
+                  onAction={() => {
+                    searches.filters = '';
+                    organizeSearchInput?.focus();
+                  }}
+                />
               {/if}
               {#each filteredSavedFilters as filter}
-                <div use:horizontalRowScroll={{ delete: () => void deleteFilter(filter.id, filter.name) }} class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0 flex items-start justify-between gap-2">
+                <div
+                  use:horizontalRowScroll={{
+                    delete: () => void deleteFilter(filter.id, filter.name),
+                  }}
+                  class="density-row-pad bg-md-surface-container-low rounded-xl border border-md-outline-variant/20 px-4 min-w-0 flex items-start justify-between gap-2"
+                >
+                  <button
+                    type="button"
+                    class="flex-1 text-start min-w-0"
+                    onclick={() => void applySavedFilter(filter)}
+                    disabled={!!applyingFilterId}
+                    aria-label={$t('organize.applyFilter', {
+                      values: { name: filter.name },
+                    })}
+                  >
+                    <div class="font-medium text-sm text-md-on-surface truncate">
+                      {filter.name}
+                    </div>
+                    <div class="text-xs text-md-on-surface/50 mt-0.5 line-clamp-2">
+                      {getFilterSummary(filter)}
+                    </div>
+                    <div class="text-xs text-md-on-surface/35 mt-0.5">
+                      {$t('filtersManagement.created', {
+                        values: { date: formatFilterDate(filter.createdAt) },
+                      })}
+                    </div>
+                    <span class="mt-1 inline-flex items-center gap-1 ui-label text-md-primary"
+                      ><Icon name="forward" class="w-4 h-4" />{$t('common.apply')}</span
+                    >
+                  </button>
+                  <div
+                    class="flex flex-nowrap gap-2"
+                    use:responsiveButtonLayout
+                    data-action-tier="XS"
+                  >
                     <button
                       type="button"
-                      class="flex-1 text-start min-w-0"
-                      onclick={() => void applySavedFilter(filter)}
-                      disabled={!!applyingFilterId}
-                      aria-label={$t('organize.applyFilter', {
+                      class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-primary transition-colors"
+                      onclick={() => filterStartEdit(filter)}
+                      aria-label={$t('filtersManagement.editFilter', {
+                        values: { name: filter.name },
+                      })}
+                      title={$t('filtersManagement.editFilter', { values: { name: filter.name } })}
+                    >
+                      <Icon name="filter" class="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-on-surface-variant transition-colors"
+                      onclick={() => filterStartRename(filter)}
+                      aria-label={$t('filtersManagement.renameFilter', {
+                        values: { name: filter.name },
+                      })}
+                      title={$t('filtersManagement.renameFilter', {
                         values: { name: filter.name },
                       })}
                     >
-                      <div class="font-medium text-sm text-md-on-surface truncate">
-                        {filter.name}
-                      </div>
-                      <div class="text-xs text-md-on-surface/50 mt-0.5 line-clamp-2">
-                        {getFilterSummary(filter)}
-                      </div>
-                      <div class="text-xs text-md-on-surface/35 mt-0.5">
-                        {$t('filtersManagement.created', {
-                          values: { date: formatFilterDate(filter.createdAt) },
-                        })}
-                      </div>
-                      <span class="mt-1 inline-flex items-center gap-1 ui-label text-md-primary"><Icon name="forward" class="w-4 h-4" />{$t('common.apply')}</span>
+                      <Icon name="edit" class="w-5 h-5" />
                     </button>
-                    <div class="flex flex-nowrap gap-2" use:responsiveButtonLayout data-action-tier="XS">
-                      <button type="button" class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-primary transition-colors" onclick={() => filterStartEdit(filter)} aria-label={$t('filtersManagement.editFilter', { values: { name: filter.name } })} title={$t('filtersManagement.editFilter', { values: { name: filter.name } })}>
-                        <Icon name="filter" class="w-5 h-5" />
-                      </button>
-                      <button
-                        type="button"
-                        class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-on-surface-variant transition-colors"
-                        onclick={() => filterStartRename(filter)}
-                        aria-label={$t('filtersManagement.renameFilter', {
-                          values: { name: filter.name },
-                        })}
-                        title={$t('filtersManagement.renameFilter', {
-                          values: { name: filter.name },
-                        })}
-                      >
-                        <Icon name="edit" class="w-5 h-5" />
-                      </button>
-                      <button
-                        type="button"
-                        class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-error transition-colors"
-                        onclick={() => deleteFilter(filter.id, filter.name)}
-                        aria-label={$t('filtersManagement.deleteFilter', {
-                          values: { name: filter.name },
-                        })}
-                        disabled={filterSaving}
-                      >
-                        <Icon name="delete" class="w-5 h-5" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      class="md-action w-8 h-8 flex items-center justify-center rounded-full text-md-error transition-colors"
+                      onclick={() => deleteFilter(filter.id, filter.name)}
+                      aria-label={$t('filtersManagement.deleteFilter', {
+                        values: { name: filter.name },
+                      })}
+                      disabled={filterSaving}
+                    >
+                      <Icon name="delete" class="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
               {/each}
             </div>
@@ -1756,9 +1983,11 @@ function getFilterSummary(f: SavedSearchFilter): string {
             draft={() => filterEditDraft}
             busy={() => filterSaving}
             open={!!filterEditingId || filterCreating}
-            title={filterCreating ? $t('filtersManagement.filterName') : $t('filtersManagement.editFilter', {
-              values: { name: filterEditDraft.name || '' },
-            })}
+            title={filterCreating
+              ? $t('filtersManagement.filterName')
+              : $t('filtersManagement.editFilter', {
+                  values: { name: filterEditDraft.name || '' },
+                })}
             onClose={filterCancelEdit}
             maxWidth="sm"
           >
@@ -1822,12 +2051,12 @@ function getFilterSummary(f: SavedSearchFilter): string {
               </label>
             </div>
             {#snippet footer()}
-              <div class="flex flex-nowrap gap-3 w-full pt-1" use:responsiveButtonLayout data-action-tier="S">
-                <Btn
-                  variant="ghost"
-                  class="flex-1"
-                  onClick={() => cancelStep(filterCancelEdit)}
-                >
+              <div
+                class="flex flex-nowrap gap-3 w-full pt-1"
+                use:responsiveButtonLayout
+                data-action-tier="S"
+              >
+                <Btn variant="ghost" class="flex-1" onClick={() => cancelStep(filterCancelEdit)}>
                   {$t('common.cancel')}
                 </Btn>
                 <Btn
@@ -1862,12 +2091,12 @@ function getFilterSummary(f: SavedSearchFilter): string {
               aria-label={$t('filtersManagement.filterName')}
             />
             {#snippet footer()}
-              <div class="flex flex-nowrap gap-3 w-full" use:responsiveButtonLayout data-action-tier="S">
-                <Btn
-                  variant="ghost"
-                  class="flex-1"
-                  onClick={() => cancelStep(filterCancelRename)}
-                >
+              <div
+                class="flex flex-nowrap gap-3 w-full"
+                use:responsiveButtonLayout
+                data-action-tier="S"
+              >
+                <Btn variant="ghost" class="flex-1" onClick={() => cancelStep(filterCancelRename)}>
                   {$t('common.cancel')}
                 </Btn>
                 <Btn
@@ -1889,13 +2118,37 @@ function getFilterSummary(f: SavedSearchFilter): string {
 </div>
 
 {#if usageTarget}
-  <ModalDialog open managementStep busy={() => usageBusy} title={usageTarget.kind === 'tag' ? $t('organize.tagUsageTitle', { values: { name: usageTarget.name } }) : $t('organize.labelUsageTitle', { values: { name: usageTarget.name } })} onClose={() => { if (!usageBusy) usageTarget = null; }} maxWidth="lg">
+  <ModalDialog
+    open
+    managementStep
+    busy={() => usageBusy}
+    title={usageTarget.kind === 'tag'
+      ? $t('organize.tagUsageTitle', { values: { name: usageTarget.name } })
+      : $t('organize.labelUsageTitle', { values: { name: usageTarget.name } })}
+    onClose={() => {
+      if (!usageBusy) usageTarget = null;
+    }}
+    maxWidth="lg"
+  >
     <div class="divide-y divide-md-outline-variant/30" data-organize-usage={usageTarget.kind}>
       {#if usageTarget.kind === 'tag'}
         {#each usageAddresses as address (address.id)}
-          <button type="button" class="w-full rounded-lg p-3 text-start {rowSurface({})}" disabled={usageBusy} onclick={() => void openUsageAddress(address)}>
+          <button
+            type="button"
+            class="w-full rounded-lg p-3 text-start {rowSurface({})}"
+            disabled={usageBusy}
+            onclick={() => void openUsageAddress(address)}
+          >
             <span class="block text-sm text-md-on-surface break-all">{address.address}</span>
-            <span class="block ui-support text-md-on-surface-variant">{address.accountStatus === 'deleted' ? $t('address.statusDeleted') : address.accountStatus === 'archived' ? $t('common.archived') : address.status === 'expired' ? $t('inbox.expired') : $t('address.live')}</span>
+            <span class="block ui-support text-md-on-surface-variant"
+              >{address.accountStatus === 'deleted'
+                ? $t('address.statusDeleted')
+                : address.accountStatus === 'archived'
+                  ? $t('common.archived')
+                  : address.status === 'expired'
+                    ? $t('inbox.expired')
+                    : $t('address.live')}</span
+            >
           </button>
         {:else}
           <EmptyState compact icon="tag" title={$t('organize.noUsage')} />
@@ -1903,12 +2156,29 @@ function getFilterSummary(f: SavedSearchFilter): string {
       {:else if labelsLoading}
         <Skeleton width="100%" height="4rem" radius="0.75rem" />
       {:else if labelLoadFailed}
-        <EmptyState compact icon="warning" title={$t('toasts.operationFailed')} actionLabel={$t('common.retry')} onAction={() => void loadLabels()} />
+        <EmptyState
+          compact
+          icon="warning"
+          title={$t('toasts.operationFailed')}
+          actionLabel={$t('common.retry')}
+          onAction={() => void loadLabels()}
+        />
       {:else}
         {#each usageEmails as email (`${email.original_inbox}_${email.id}`)}
-          <button type="button" class="w-full rounded-lg p-3 text-start {rowSurface({})}" onclick={() => { onOpenMessage(email); usageTarget = null; }}>
-            <span class="block text-sm font-medium text-md-on-surface break-words">{email.subject || $t('emailList.noSubject')}</span>
-            <span class="block ui-support text-md-on-surface-variant break-all">{email.from_name || email.from} · {email.original_inbox}</span>
+          <button
+            type="button"
+            class="w-full rounded-lg p-3 text-start {rowSurface({})}"
+            onclick={() => {
+              onOpenMessage(email);
+              usageTarget = null;
+            }}
+          >
+            <span class="block text-sm font-medium text-md-on-surface break-words"
+              >{email.subject || $t('emailList.noSubject')}</span
+            >
+            <span class="block ui-support text-md-on-surface-variant break-all"
+              >{email.from_name || email.from} · {email.original_inbox}</span
+            >
           </button>
         {:else}
           <EmptyState compact icon="mail" title={$t('organize.noUsage')} />
@@ -1936,13 +2206,22 @@ function getFilterSummary(f: SavedSearchFilter): string {
 />
 
 <style>
-  .label-card {
-    --accent: var(--label-card-accent, var(--md-primary));
-    border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--md-outline-variant));
-    background:
-      radial-gradient(ellipse at 105% 110%, color-mix(in srgb, var(--accent) 17%, transparent) 0 33%, transparent 34%),
-      color-mix(in srgb, var(--accent) 7%, var(--md-surface-container-low));
-  }
-  .label-card-icon { background: var(--accent); color: var(--md-on-primary); }
-  .label-card-action { border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--md-outline-variant)); }
+.label-card {
+  --accent: var(--label-card-accent, var(--md-primary));
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--md-outline-variant));
+  background:
+    radial-gradient(
+      ellipse at 105% 110%,
+      color-mix(in srgb, var(--accent) 17%, transparent) 0 33%,
+      transparent 34%
+    ),
+    color-mix(in srgb, var(--accent) 7%, var(--md-surface-container-low));
+}
+.label-card-icon {
+  background: var(--accent);
+  color: var(--md-on-primary);
+}
+.label-card-action {
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--md-outline-variant));
+}
 </style>

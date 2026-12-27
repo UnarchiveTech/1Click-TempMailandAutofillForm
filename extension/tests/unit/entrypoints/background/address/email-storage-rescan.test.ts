@@ -58,12 +58,10 @@ mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 // real safeStorageSet quota guards, which fail soft) work against the fake.
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { clearAllOtps, rescanStoredEmails } = await import(
-  '@/entrypoints/background/address/email-storage.js'
-);
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { clearAllOtps, rescanStoredEmails } =
+  await import('@/entrypoints/background/address/email-storage.js');
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 

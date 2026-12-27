@@ -34,19 +34,15 @@ afterAll(() => {
   }
 });
 
-const { findNewPasswordTargets } = await import(
-  '@/entrypoints/content/autofill/password-fields.js'
-);
+const { findNewPasswordTargets } =
+  await import('@/entrypoints/content/autofill/password-fields.js');
 const { detectPasswordRules } = await import('@/entrypoints/content/autofill/generators.js');
-const { detectHumanVerification } = await import(
-  '@/entrypoints/content/autofill/challenge-detector.js'
-);
-const { getExternalSubmitDestination } = await import(
-  '@/entrypoints/content/autofill/submit-destination.js'
-);
-const { isSameSiteAsTop, isTabRelatedToOtp } = await import(
-  '@/entrypoints/content/content-frame-gate.js'
-);
+const { detectHumanVerification } =
+  await import('@/entrypoints/content/autofill/challenge-detector.js');
+const { getExternalSubmitDestination } =
+  await import('@/entrypoints/content/autofill/submit-destination.js');
+const { isSameSiteAsTop, isTabRelatedToOtp } =
+  await import('@/entrypoints/content/content-frame-gate.js');
 
 function render(html: string): HTMLElement {
   document.body.innerHTML = html;

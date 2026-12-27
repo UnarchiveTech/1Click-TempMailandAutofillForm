@@ -50,9 +50,8 @@ const mockBrowser = {
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
 
 const { handlers } = await import('@/entrypoints/background/runtime/message-handler.js');
-const { CONTENT_SCRIPT_ALLOWED_HANDLERS } = await import(
-  '@/entrypoints/background/runtime/message-handler.js'
-);
+const { CONTENT_SCRIPT_ALLOWED_HANDLERS } =
+  await import('@/entrypoints/background/runtime/message-handler.js');
 
 beforeEach(() => {
   sessionStore = {};

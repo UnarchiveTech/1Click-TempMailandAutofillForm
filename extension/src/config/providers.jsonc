@@ -37,12 +37,12 @@
     "auth": {
       "type": "cookie",
       "cookieName": "PHPSESSID",
-      "description": "Session cookie returned by get_email_address. sid_token mirrors the PHPSESSID value in tested responses."
+      "description": "Session cookie returned by get_email_address. sid_token mirrors the PHPSESSID value in tested responses.",
     },
     "retry": {
       "maxAttempts": 3,
       "delayMs": 1000,
-      "backoffMultiplier": 2
+      "backoffMultiplier": 2,
     },
     "operations": {
       "createInbox": {
@@ -51,12 +51,12 @@
         "requiredParams": {
           "lang": "en",
           "ip": "{clientIp}",
-          "agent": "{userAgent}"
+          "agent": "{userAgent}",
         },
         "optionalParams": {
           "_t": "{timestamp}",
           "_r": "{random}",
-          "_fresh": "1"
+          "_fresh": "1",
         },
         "response": {
           // `!error` means "field is absent" - Guerrilla returns 200 with an
@@ -67,33 +67,33 @@
             "address": "email_addr",
             "token": "sid_token",
             "timestamp": "email_timestamp",
-            "username": "email_user"
-          }
+            "username": "email_user",
+          },
         },
         "errorHandling": {
           "errorPath": "error",
-          "errorMessagePath": "error"
-        }
+          "errorMessagePath": "error",
+        },
       },
       "checkEmail": {
         "method": "GET",
         "function": "check_email",
         "requiredParams": {
           "ip": "{clientIp}",
-          "agent": "{userAgent}"
+          "agent": "{userAgent}",
         },
         "optionalParams": {
-          "seq": "{seq}"
+          "seq": "{seq}",
         },
         "response": {
           "successPath": "!error",
           "dataPath": null,
-          "fields": {}
+          "fields": {},
         },
         "errorHandling": {
           "errorPath": "error",
-          "errorMessagePath": "error"
-        }
+          "errorMessagePath": "error",
+        },
       },
       "fetchEmail": {
         "method": "GET",
@@ -101,18 +101,18 @@
         "requiredParams": {
           "ip": "{clientIp}",
           "agent": "{userAgent}",
-          "email_id": "{email_id}"
+          "email_id": "{email_id}",
         },
         "optionalParams": {},
         "response": {
           "successPath": "!error",
           "dataPath": null,
-          "fields": {}
+          "fields": {},
         },
         "errorHandling": {
           "errorPath": "error",
-          "errorMessagePath": "error"
-        }
+          "errorMessagePath": "error",
+        },
       },
       // Undocumented but live endpoint: returns the untouched raw MIME source
       // (`source`) for a message - the filtered `fetch_email` body strips the
@@ -124,18 +124,18 @@
         "requiredParams": {
           "ip": "{clientIp}",
           "agent": "{userAgent}",
-          "email_id": "{email_id}"
+          "email_id": "{email_id}",
         },
         "optionalParams": {},
         "response": {
           "successPath": "!error",
           "dataPath": null,
-          "fields": {}
+          "fields": {},
         },
         "errorHandling": {
           "errorPath": "error",
-          "errorMessagePath": "error"
-        }
+          "errorMessagePath": "error",
+        },
       },
       "forgetMe": {
         "method": "GET",
@@ -143,19 +143,19 @@
         "requiredParams": {
           "ip": "{clientIp}",
           "agent": "{userAgent}",
-          "email_addr": "{email_addr}"
+          "email_addr": "{email_addr}",
         },
         "optionalParams": {},
         "response": {
           "successPath": "!error",
           "dataPath": null,
-          "fields": {}
+          "fields": {},
         },
         "errorHandling": {
           "errorPath": "error",
-          "errorMessagePath": "error"
+          "errorMessagePath": "error",
         },
-        "responseType": "boolean"
+        "responseType": "boolean",
       },
       "deleteEmail": {
         "method": "POST",
@@ -163,18 +163,18 @@
         "requiredParams": {
           "ip": "{clientIp}",
           "agent": "{userAgent}",
-          "email_ids[]": "{email_id}"
+          "email_ids[]": "{email_id}",
         },
         "optionalParams": {},
         "response": {
           "successPath": "!error",
           "dataPath": null,
-          "fields": {}
+          "fields": {},
         },
         "errorHandling": {
           "errorPath": "error",
-          "errorMessagePath": "error"
-        }
+          "errorMessagePath": "error",
+        },
       },
       // Used both for renewal (during expiry handling) and for custom
       // username setting.
@@ -185,7 +185,7 @@
           "lang": "en",
           "ip": "{clientIp}",
           "agent": "{userAgent}",
-          "email_user": "{emailUser}"
+          "email_user": "{emailUser}",
         },
         "optionalParams": {},
         "response": {
@@ -194,14 +194,14 @@
           "fields": {
             "address": "email_addr",
             "token": "sid_token",
-            "timestamp": "email_timestamp"
-          }
+            "timestamp": "email_timestamp",
+          },
         },
         "errorHandling": {
           "errorPath": "error",
-          "errorMessagePath": "error"
-        }
-      }
+          "errorMessagePath": "error",
+        },
+      },
     },
     "emailFetching": {
       "type": "multi_step",
@@ -219,7 +219,7 @@
         "body_plain": { "path": "mail_excerpt", "transform": ["htmlEntityDecode", "trim"] },
         "timestamp_field": { "path": "mail_timestamp", "transform": "parseInt" },
         "date_field": { "path": "mail_date", "transform": "parseDate" },
-        "fallback_timestamp_field": { "path": "ts", "transform": "parseInt" }
+        "fallback_timestamp_field": { "path": "ts", "transform": "parseInt" },
       },
       "responseMapping": null,
       "selectMailboxOperation": "setEmailUser",
@@ -231,7 +231,7 @@
       "rawSource": {
         "operation": "getEmailSource",
         "itemIdParam": "email_id",
-        "sourcePath": "source"
+        "sourcePath": "source",
       },
       // Sequence tracking enables incremental polling: the client stores the
       // highest seen `mail_id` and only fetches messages after that.
@@ -239,7 +239,7 @@
         "enabled": true,
         "sequenceField": "lastSequence",
         "listSequenceField": "mail_id",
-        "sequenceOperation": "max"
+        "sequenceOperation": "max",
       },
       "attachmentMapping": {
         "enabled": true,
@@ -251,9 +251,9 @@
           "filename": "f",
           "mimeType": "t",
           "partNumber": "p",
-          "downloadUrl": null
-        }
-      }
+          "downloadUrl": null,
+        },
+      },
     },
     "expiry": {
       // 1 hour address session
@@ -262,11 +262,11 @@
       "messageRetentionDuration": 3600000,
       "renewable": true,
       "renewalLabel": "autoRenew",
-      "renewalMethod": "setEmailUser"
+      "renewalMethod": "setEmailUser",
     },
     "customEmail": {
       "supported": true,
-      "operation": "setEmailUser"
+      "operation": "setEmailUser",
     },
     // Guerrilla offers 11 alternate domains to make address rotation easier.
     "multiDomain": {
@@ -282,12 +282,12 @@
         "guerrillamail.org",
         "guerrillamailblock.com",
         "pokemail.net",
-        "spam4.me"
-      ]
+        "spam4.me",
+      ],
     },
     "multiInstance": {
       "enabled": false,
-      "instances": []
+      "instances": [],
     },
     // Guerrilla aggressively caches, so we always send cache-busting params
     // and headers on session-creating requests.
@@ -296,21 +296,21 @@
       "params": {
         "_t": "{timestamp}",
         "_r": "{random}",
-        "_fresh": "1"
+        "_fresh": "1",
       },
       "headers": {
         "Cache-Control": "no-cache, no-store, must-revalidate",
         "Pragma": "no-cache",
         "Expires": "0",
-        "X-Requested-With": "XMLHttpRequest"
+        "X-Requested-With": "XMLHttpRequest",
       },
       "credentials": "include",
-      "cache": "no-cache"
+      "cache": "no-cache",
     },
     "headers": {
       "default": {},
       "credentials": "include",
-      "cache": "default"
+      "cache": "default",
     },
     "ui": {
       "canUnarchive": true,
@@ -319,8 +319,8 @@
       "supportsCustomInstance": false,
       "icon": "envelope",
       "color": "text-md-warning",
-      "description": "Auto-renewing · Editable address"
-    }
+      "description": "Auto-renewing · Editable address",
+    },
   },
   {
     // ─── Burner.kiwi ───────────────────────────────────────────────────────
@@ -338,12 +338,12 @@
     "auth": {
       "type": "header",
       "headerName": "X-Burner-Key",
-      "description": "Opaque API token returned by createInbox, sent as-is in the X-Burner-Key header for all subsequent requests"
+      "description": "Opaque API token returned by createInbox, sent as-is in the X-Burner-Key header for all subsequent requests",
     },
     "retry": {
       "maxAttempts": 3,
       "delayMs": 1000,
-      "backoffMultiplier": 2
+      "backoffMultiplier": 2,
     },
     "operations": {
       "createInbox": {
@@ -359,13 +359,13 @@
             "id": "email.id",
             "token": "token",
             "createdAt": "email.created_at",
-            "ttl": "email.ttl"
-          }
+            "ttl": "email.ttl",
+          },
         },
         "errorHandling": {
           "errorPath": "errors",
-          "errorMessagePath": "errors.msg"
-        }
+          "errorMessagePath": "errors.msg",
+        },
       },
       "getInbox": {
         "method": "GET",
@@ -379,13 +379,13 @@
             "address": "address",
             "id": "id",
             "createdAt": "created_at",
-            "ttl": "ttl"
-          }
+            "ttl": "ttl",
+          },
         },
         "errorHandling": {
           "errorPath": "errors",
-          "errorMessagePath": "errors.msg"
-        }
+          "errorMessagePath": "errors.msg",
+        },
       },
       "fetchEmails": {
         "method": "GET",
@@ -397,12 +397,12 @@
           // messages; we treat any non-error HTTP response as success.
           "successPath": null,
           "dataPath": null,
-          "fields": {}
+          "fields": {},
         },
         "errorHandling": {
           "errorPath": "errors",
-          "errorMessagePath": "errors.msg"
-        }
+          "errorMessagePath": "errors.msg",
+        },
       },
       "setEmailUser": {
         "method": "POST",
@@ -412,13 +412,13 @@
         "response": {
           "successPath": "success",
           "dataPath": null,
-          "fields": {}
+          "fields": {},
         },
         "errorHandling": {
           "errorPath": "errors",
-          "errorMessagePath": "errors.msg"
-        }
-      }
+          "errorMessagePath": "errors.msg",
+        },
+      },
     },
     "emailFetching": {
       "type": "single_step",
@@ -431,18 +431,18 @@
         "subject": "subject",
         "body_html": "body_html",
         "body_plain": "body_plain",
-        "timestamp_field": "received_at"
-      }
+        "timestamp_field": "received_at",
+      },
     },
     "expiry": {
       // 24 hours
       "duration": 86400000,
       "renewable": false,
-      "renewalMethod": null
+      "renewalMethod": null,
     },
     "customEmail": {
       "supported": false,
-      "operation": null
+      "operation": null,
     },
     "multiInstance": {
       "enabled": true,
@@ -452,36 +452,36 @@
           "name": "alphac",
           "displayName": "Alphac",
           "apiUrl": "https://alphac.qd.je/api/v2",
-          "previousApiUrls": ["https://alphac.qzz.io/api/v2"]
+          "previousApiUrls": ["https://alphac.qzz.io/api/v2"],
         },
         {
           "id": "raceco",
           "name": "raceco",
           "displayName": "Raceco",
-          "apiUrl": "https://raceco.dpdns.org/api/v2"
+          "apiUrl": "https://raceco.dpdns.org/api/v2",
         },
         {
           "id": "burnerkiwi",
           "name": "burnerkiwi",
           "displayName": "Burner.kiwi",
-          "apiUrl": "https://burner.kiwi/api/v2"
-        }
-      ]
+          "apiUrl": "https://burner.kiwi/api/v2",
+        },
+      ],
     },
     "forceNewSession": {
       "enabled": false,
       "params": {},
       "headers": {},
       "credentials": "include",
-      "cache": "default"
+      "cache": "default",
     },
     "headers": {
       "default": {
         "Accept": "application/json",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
       },
       "credentials": "include",
-      "cache": "default"
+      "cache": "default",
     },
     "ui": {
       // "ifNotExpired" lets the UI enable the unarchive button conditionally
@@ -492,7 +492,7 @@
       "supportsCustomInstance": true,
       "icon": "flame",
       "color": "text-md-primary",
-      "description": "24-hour expiry · Multiple instances"
-    }
-  }
+      "description": "24-hour expiry · Multiple instances",
+    },
+  },
 ]

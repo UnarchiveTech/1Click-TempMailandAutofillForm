@@ -69,7 +69,10 @@ function handleClose() {
 {#if visible}
   <div
     bind:this={toastEl}
-    onfocusin={() => { focusPaused = true; toastStore.setFocused(toast.id, true); }}
+    onfocusin={() => {
+      focusPaused = true;
+      toastStore.setFocused(toast.id, true);
+    }}
     onfocusout={(event) => {
       if (!(event.relatedTarget instanceof Node) || !toastEl?.contains(event.relatedTarget)) {
         focusPaused = false;
@@ -79,11 +82,7 @@ function handleClose() {
     class="pointer-events-auto w-full flex items-center gap-2 px-3 h-10 rounded-xl border border-md-outline-variant/10 {ELEVATION.level2} min-w-0 max-w-[340px] bg-md-inverse-surface"
     transition:fly={{ y: reducedMotion ? 0 : 12, duration: reducedMotion ? 0 : 220 }}
   >
-    <span
-      class="sr-only"
-      role={toast.type === 'error' ? 'alert' : 'status'}
-      aria-atomic="true"
-    >
+    <span class="sr-only" role={toast.type === 'error' ? 'alert' : 'status'} aria-atomic="true">
       {toast.message}
     </span>
     {#if toast.type === 'success'}
@@ -157,7 +156,12 @@ function handleClose() {
     {:else}
       <Icon name="info" class="w-3.5 h-3.5 shrink-0 text-md-primary" />
     {/if}
-    <p aria-hidden="true" class="flex-1 min-w-0 ui-support font-semibold text-md-inverse-on-surface truncate">{toast.message}</p>
+    <p
+      aria-hidden="true"
+      class="flex-1 min-w-0 ui-support font-semibold text-md-inverse-on-surface truncate"
+    >
+      {toast.message}
+    </p>
     <div
       class="flex flex-nowrap items-center gap-2 shrink-0"
       use:responsiveButtonLayout
@@ -183,7 +187,10 @@ function handleClose() {
       {/if}
       <button
         class="h-8 flex items-center justify-center rounded-full text-md-inverse-on-surface/50 hover:text-md-inverse-on-surface transition-colors"
-        onclick={(e) => { e.stopPropagation(); handleClose(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          handleClose();
+        }}
         aria-label={$t('common.closeToast')}
       >
         <Icon name="close" class="w-4 h-4 text-md-inverse-on-surface/75" />

@@ -311,7 +311,7 @@ export function findRenderedComments(raw: string): RenderedComment[] {
   let region: 'markup' | 'script' | 'style' = 'markup';
   let depth = 0;
 
-  for (let i = 0; i < raw.length; ) {
+  for (let i = 0; i < raw.length;) {
     // Newlines are skipped rather than handled: every rule below is decided by
     // the byte in front of the cursor, and a comment's extent is measured with
     // `commentEnd`/`indexOf`, so no rule needs to know where the line began.

@@ -66,9 +66,8 @@ async function runAction(run: AutomationRun) {
   if (busy) return;
   busy = true;
   try {
-    const { drainReadJournal, undoAutomationRun } = await import(
-      '@/features/automation/read-journal.js'
-    );
+    const { drainReadJournal, undoAutomationRun } =
+      await import('@/features/automation/read-journal.js');
     if (run.outcome === 'failed') await drainReadJournal(run.id);
     else if (!(await undoAutomationRun(run.id))) toastStore.info($t('toasts.undoSuperseded'));
   } catch (error) {
@@ -88,11 +87,18 @@ async function runAction(run: AutomationRun) {
         {#each runs as run (run.id)}
           <li class="flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="ui-label">{run.localChangesUndone ? $t('automation.localChangesUndone') : status[run.outcome]}</div>
+              <div class="ui-label">
+                {run.localChangesUndone ? $t('automation.localChangesUndone') : status[run.outcome]}
+              </div>
               {#if Array.isArray(run.triggers)}
-                <p class="ui-support">{run.triggers.filter((trigger) =>
-                  Object.prototype.hasOwnProperty.call(AUTOMATION_RUN_TRIGGER_KEYS, trigger)
-                ).map((trigger) => $t(AUTOMATION_RUN_TRIGGER_KEYS[trigger])).join(' · ')}</p>
+                <p class="ui-support">
+                  {run.triggers
+                    .filter((trigger) =>
+                      Object.prototype.hasOwnProperty.call(AUTOMATION_RUN_TRIGGER_KEYS, trigger)
+                    )
+                    .map((trigger) => $t(AUTOMATION_RUN_TRIGGER_KEYS[trigger]))
+                    .join(' · ')}
+                </p>
               {/if}
               {#if typeof run.plannedActions === 'number' || typeof run.completedActions === 'number'}
                 <dl class="ui-support grid grid-cols-[auto_auto] gap-x-2">
@@ -132,15 +138,23 @@ async function runAction(run: AutomationRun) {
               </time>
             </div>
             {#if run.outcome === 'failed' && run.eventIds.length}
-              <Btn variant="tonal" disabled={busy} onclick={(event) => {
-                event.stopPropagation();
-                void runAction(run);
-              }}>{$t('common.retry')}</Btn>
+              <Btn
+                variant="tonal"
+                disabled={busy}
+                onclick={(event) => {
+                  event.stopPropagation();
+                  void runAction(run);
+                }}>{$t('common.retry')}</Btn
+              >
             {:else if run.outcome === 'applied' && run.undo && (!run.undo.revision || run.undo.revision === labelsRevision) && (!run.undo.addresses || run.undo.addresses.generation === addressGeneration)}
-              <Btn variant="tonal" disabled={busy} onclick={(event) => {
-                event.stopPropagation();
-                void runAction(run);
-              }}>{$t(run.undo.localOnly ? 'automation.undoLocalChanges' : 'common.undo')}</Btn>
+              <Btn
+                variant="tonal"
+                disabled={busy}
+                onclick={(event) => {
+                  event.stopPropagation();
+                  void runAction(run);
+                }}>{$t(run.undo.localOnly ? 'automation.undoLocalChanges' : 'common.undo')}</Btn
+              >
             {/if}
           </li>
         {/each}

@@ -80,19 +80,28 @@ onMount(() => {
 });
 </script>
 
-<div bind:this={root} class="relative flex-1 min-w-0 overflow-hidden" style:visibility={ready ? 'visible' : 'hidden'} data-mailbox-tags>
+<div
+  bind:this={root}
+  class="relative flex-1 min-w-0 overflow-hidden"
+  style:visibility={ready ? 'visible' : 'hidden'}
+  data-mailbox-tags
+>
   <div bind:this={row} class="flex min-w-0 items-center gap-1 whitespace-nowrap">
     {#if tags.length === 0}
-      <TagPill onClick={onClick} showIcon={true} />
+      <TagPill {onClick} showIcon={true} />
     {:else}
       {#each tags.slice(0, visibleCount) as entry, index (entry.name)}
-        <span class={visibleCount === 1 ? 'inline-flex min-w-0 max-w-full' : 'inline-flex shrink-0'}>
+        <span
+          class={visibleCount === 1 ? 'inline-flex min-w-0 max-w-full' : 'inline-flex shrink-0'}
+        >
           <TagPill
             tag={entry.name}
             tagColor={tagColorFor(tagColors, entry.name) ?? entry.color}
             usage={tagUsageInfo($t, tagAddresses, entry.name)}
             showUsageCount={false}
-            moreTags={index === visibleCount - 1 ? tags.slice(visibleCount).map((tag) => tag.name) : []}
+            moreTags={index === visibleCount - 1
+              ? tags.slice(visibleCount).map((tag) => tag.name)
+              : []}
             {onClick}
             showIcon={true}
           />
@@ -103,7 +112,11 @@ onMount(() => {
 
   <!-- Same TagPill markup as the visible row, kept out of layout and the
        accessibility tree. DOM widths include localized numbers and font metrics. -->
-  <div bind:this={measures} class="absolute top-0 start-0 invisible pointer-events-none flex w-max items-center" aria-hidden="true">
+  <div
+    bind:this={measures}
+    class="absolute top-0 start-0 invisible pointer-events-none flex w-max items-center"
+    aria-hidden="true"
+  >
     {#each tags as entry, index (entry.name)}
       <span data-measure-full={index} class="inline-flex shrink-0">
         <TagPill

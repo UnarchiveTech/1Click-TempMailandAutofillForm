@@ -1,4 +1,3 @@
-
 <script lang="ts">
 import { onDestroy, tick, untrack } from 'svelte';
 import { get } from 'svelte/store';
@@ -1547,280 +1546,365 @@ loadIdentitiesData();
 <div class="flex flex-col h-full relative min-h-0">
   <!-- Mainview list only - editor never shares this column when layoutSplit -->
   <div
-    class="scroll-body flex-1 {identities.length > 0 || showIdentityFilters ? 'overflow-y-auto' : 'overflow-hidden'} min-h-0 min-w-0"
+    class="scroll-body flex-1 {identities.length > 0 || showIdentityFilters
+      ? 'overflow-y-auto'
+      : 'overflow-hidden'} min-h-0 min-w-0"
     bind:this={identityListEl}
   >
     <!-- Search + filters -->
-      <div class="pt-1 pb-1 space-y-2">
-        <SearchFilterHeader
-          scope="identities"
-      refinements={hasActiveIdentityFilters ? JSON.stringify({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements }) : undefined}
-      onApplyRefinements={(preset) => {
-        const defaults: {filterCountry:string; filterDobFrom:string; filterDobTo:string; filterEmail:string; refinements:IdentityRefinements} = {filterCountry:'', filterDobFrom:'', filterDobTo:'', filterEmail:'', refinements:{usage:'any',default:'any',email:'any'}};
-        ({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements } = restoreScopedRefinements(preset, defaults));
-      }}
-          bind:value={searchQuery}
-          placeholder={$t('identities.searchPlaceholder')}
-          animatedPlaceholders={[
-            $t('searchPlaceholder.identities'),
-            $t('searchPlaceholder.names'),
-            $t('searchPlaceholder.countries'),
-            $t('searchPlaceholder.phoneNumbers'),
-          ]}
-          ariaLabel={$t('identities.searchPlaceholder')}
-          settingsStyle={true}
-          showSlashButton={false}
-          borderBottom={false}
-          paddingClass="p-0"
+    <div class="pt-1 pb-1 space-y-2">
+      <SearchFilterHeader
+        scope="identities"
+        refinements={hasActiveIdentityFilters
+          ? JSON.stringify({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements })
+          : undefined}
+        onApplyRefinements={(preset) => {
+          const defaults: {
+            filterCountry: string;
+            filterDobFrom: string;
+            filterDobTo: string;
+            filterEmail: string;
+            refinements: IdentityRefinements;
+          } = {
+            filterCountry: '',
+            filterDobFrom: '',
+            filterDobTo: '',
+            filterEmail: '',
+            refinements: { usage: 'any', default: 'any', email: 'any' },
+          };
+          ({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements } =
+            restoreScopedRefinements(preset, defaults));
+        }}
+        bind:value={searchQuery}
+        placeholder={$t('identities.searchPlaceholder')}
+        animatedPlaceholders={[
+          $t('searchPlaceholder.identities'),
+          $t('searchPlaceholder.names'),
+          $t('searchPlaceholder.countries'),
+          $t('searchPlaceholder.phoneNumbers'),
+        ]}
+        ariaLabel={$t('identities.searchPlaceholder')}
+        settingsStyle={true}
+        showSlashButton={false}
+        borderBottom={false}
+        paddingClass="p-0"
+      >
+        {#snippet filterControl()}
+          <button
+            type="button"
+            id="button-identities-filter"
+            class="h-9 w-9 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors active:brightness-95 {controlSurface(
+              showIdentityFilters || hasActiveIdentityFilters
+            )}"
+            aria-label={$t('identities.filtersToggle')}
+            title={$t('identities.filtersToggle')}
+            aria-pressed={showIdentityFilters}
+            onclick={() => (showIdentityFilters = !showIdentityFilters)}
+          >
+            <Icon name="filter" class="w-4 h-4" />
+          </button>
+        {/snippet}
+      </SearchFilterHeader>
+      {#if showIdentityFilters}
+        <div
+          class="rounded-xl border border-md-outline-variant/40 bg-md-surface-container/40 p-2 space-y-2 max-h-[40vh] overflow-y-auto"
         >
-          {#snippet filterControl()}
+          <Dropdown
+            label={$t('listRefinements.usage')}
+            ariaLabel={$t('listRefinements.usage')}
+            options={usageOptions}
+            bind:value={refinements.usage}
+          />
+          <Dropdown
+            label={$t('identities.defaultBadge')}
+            ariaLabel={$t('identities.defaultBadge')}
+            options={defaultOptions}
+            bind:value={refinements.default}
+          />
+          <Dropdown
+            label={$t('identities.preferredEmail')}
+            ariaLabel={$t('identities.preferredEmail')}
+            options={emailModeOptions}
+            bind:value={refinements.email}
+          />
+          <div>
+            <label
+              class="text-xs font-semibold text-md-on-surface/50 mb-1 block"
+              for="id-filter-email">{$t('identities.filterEmail')}</label
+            >
+            <Dropdown
+              id="id-filter-email"
+              size="xs"
+              variant="outlined"
+              ariaLabel={$t('identities.filterEmail')}
+              bind:value={filterEmail}
+              options={[
+                { value: '', label: $t('identities.filterEmailAll') },
+                ...identityEmails.map((addr) => ({ value: addr, label: addr })),
+              ]}
+            />
+          </div>
+          <div>
+            <label
+              class="text-xs font-semibold text-md-on-surface/50 mb-1 block"
+              for="id-filter-country">{$t('identities.filterCountry')}</label
+            >
+            <Dropdown
+              id="id-filter-country"
+              size="xs"
+              variant="outlined"
+              ariaLabel={$t('identities.filterCountry')}
+              bind:value={filterCountry}
+              options={[
+                { value: '', label: $t('identities.filterCountryAll') },
+                ...identityCountries.map((code) => ({
+                  value: code,
+                  label: COUNTRY_OPTIONS.find((c) => c.code === code)?.name || code,
+                })),
+              ]}
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label
+                class="text-xs font-semibold text-md-on-surface/50 mb-1 block"
+                for="id-filter-dob-from">{$t('identities.filterDobFrom')}</label
+              >
+              <InputField
+                id="id-filter-dob-from"
+                type="date"
+                size="xs"
+                bind:value={filterDobFrom}
+              />
+            </div>
+            <div>
+              <label
+                class="text-xs font-semibold text-md-on-surface/50 mb-1 block"
+                for="id-filter-dob-to">{$t('identities.filterDobTo')}</label
+              >
+              <InputField id="id-filter-dob-to" type="date" size="xs" bind:value={filterDobTo} />
+            </div>
+          </div>
+          {#if hasActiveIdentityFilters}
             <button
               type="button"
-              id="button-identities-filter"
-              class="h-9 w-9 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors active:brightness-95 {controlSurface(
-                showIdentityFilters || hasActiveIdentityFilters
-              )}"
-              aria-label={$t('identities.filtersToggle')}
-              title={$t('identities.filtersToggle')}
-              aria-pressed={showIdentityFilters}
-              onclick={() => (showIdentityFilters = !showIdentityFilters)}
+              class="text-label-sm font-semibold text-md-primary hover:underline"
+              onclick={clearIdentityFilters}
             >
-              <Icon name="filter" class="w-4 h-4" />
+              {$t('identities.filterClear')}
             </button>
-          {/snippet}
-        </SearchFilterHeader>
-        {#if showIdentityFilters}
-          <div class="rounded-xl border border-md-outline-variant/40 bg-md-surface-container/40 p-2 space-y-2 max-h-[40vh] overflow-y-auto">
-            <Dropdown label={$t('listRefinements.usage')} ariaLabel={$t('listRefinements.usage')} options={usageOptions} bind:value={refinements.usage} />
-            <Dropdown label={$t('identities.defaultBadge')} ariaLabel={$t('identities.defaultBadge')} options={defaultOptions} bind:value={refinements.default} />
-            <Dropdown label={$t('identities.preferredEmail')} ariaLabel={$t('identities.preferredEmail')} options={emailModeOptions} bind:value={refinements.email} />
-            <div>
-              <label class="text-xs font-semibold text-md-on-surface/50 mb-1 block" for="id-filter-email">{$t('identities.filterEmail')}</label>
-              <Dropdown
-                id="id-filter-email"
-                size="xs"
-                variant="outlined"
-                ariaLabel={$t('identities.filterEmail')}
-                bind:value={filterEmail}
-                options={[
-                  { value: '', label: $t('identities.filterEmailAll') },
-                  ...identityEmails.map((addr) => ({ value: addr, label: addr })),
-                ]}
-              />
-            </div>
-            <div>
-              <label class="text-xs font-semibold text-md-on-surface/50 mb-1 block" for="id-filter-country">{$t('identities.filterCountry')}</label>
-              <Dropdown
-                id="id-filter-country"
-                size="xs"
-                variant="outlined"
-                ariaLabel={$t('identities.filterCountry')}
-                bind:value={filterCountry}
-                options={[
-                  { value: '', label: $t('identities.filterCountryAll') },
-                  ...identityCountries.map((code) => ({
-                    value: code,
-                    label: COUNTRY_OPTIONS.find((c) => c.code === code)?.name || code,
-                  })),
-                ]}
-              />
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="text-xs font-semibold text-md-on-surface/50 mb-1 block" for="id-filter-dob-from">{$t('identities.filterDobFrom')}</label>
-                <InputField
-                  id="id-filter-dob-from"
-                  type="date"
-                  size="xs"
-                  bind:value={filterDobFrom}
-                />
-              </div>
-              <div>
-                <label class="text-xs font-semibold text-md-on-surface/50 mb-1 block" for="id-filter-dob-to">{$t('identities.filterDobTo')}</label>
-                <InputField
-                  id="id-filter-dob-to"
-                  type="date"
-                  size="xs"
-                  bind:value={filterDobTo}
-                />
-              </div>
-            </div>
-            {#if hasActiveIdentityFilters}
-              <button
-                type="button"
-                class="text-label-sm font-semibold text-md-primary hover:underline"
-                onclick={clearIdentityFilters}
-              >
-                {$t('identities.filterClear')}
-              </button>
-            {/if}
-          </div>
-        {/if}
-      </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
 
-      <!-- Identity List -->
-      <ActiveFilterChips filters={identityFilterChips} onRemove={removeIdentityFilter} onClear={clearIdentityFilters} />
-      <div class="border-t border-md-outline-variant/30 divide-y divide-md-outline-variant/50">
-        {#if identities.length === 0}
-          <EmptyState
-            icon="person"
-            title={$t('identities.noIdentities')}
-            description={$t('identities.noIdentitiesHint')}
-            actionLabel={$t('identities.create')}
-            onAction={openCreateDialog}
-            fillParent
-          />
-        {:else if filteredIdentities.length === 0 && identities.length > 0}
-          <EmptyState
-            icon="search"
-            title={$t('identities.noFilterMatches')}
-            compact
-          />
-        {/if}
-        {#each filteredIdentities as identity (identity.id)}
-          {@const isChecked = selectedIds.has(identity.id)}
-          {@const isDragging = draggedIdentityId === identity.id}
-          {@const isDropTarget = dropTargetIdentityId === identity.id}
-          {@const prefIssue = preferredEmailIssue(identity.preferredEmail)}
-          {@const usedCount = usedLoginCount(identity.id)}
-          {@const usedLabel = usedCount === 1
+    <!-- Identity List -->
+    <ActiveFilterChips
+      filters={identityFilterChips}
+      onRemove={removeIdentityFilter}
+      onClear={clearIdentityFilters}
+    />
+    <div class="border-t border-md-outline-variant/30 divide-y divide-md-outline-variant/50">
+      {#if identities.length === 0}
+        <EmptyState
+          icon="person"
+          title={$t('identities.noIdentities')}
+          description={$t('identities.noIdentitiesHint')}
+          actionLabel={$t('identities.create')}
+          onAction={openCreateDialog}
+          fillParent
+        />
+      {:else if filteredIdentities.length === 0 && identities.length > 0}
+        <EmptyState icon="search" title={$t('identities.noFilterMatches')} compact />
+      {/if}
+      {#each filteredIdentities as identity (identity.id)}
+        {@const isChecked = selectedIds.has(identity.id)}
+        {@const isDragging = draggedIdentityId === identity.id}
+        {@const isDropTarget = dropTargetIdentityId === identity.id}
+        {@const prefIssue = preferredEmailIssue(identity.preferredEmail)}
+        {@const usedCount = usedLoginCount(identity.id)}
+        {@const usedLabel =
+          usedCount === 1
             ? $t('identities.usedLoginCount', { values: { n: usedCount } })
             : $t('identities.usedLoginCount_other', { values: { n: usedCount } })}
-          {@const identitySurface = rowSurfaceState({
-            selected: selectionMode && isChecked,
-          })}
-          {@const ink = (role: RowInkRole) => rowInk(role, identitySurface)}
-          <div
-            class="density-row relative min-h-[60px] px-2.5 py-2 flex flex-col justify-center transition-colors duration-150 {selectionMode && isChecked ? 'rounded-lg' : 'rounded-none'} {rowSurface({ selected: selectionMode && isChecked })} {isDragging ? 'opacity-50' : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''}"
-            role="listitem"
-            use:horizontalRowScroll={selectionMode ? null : { delete: () => void deleteIdentityHandler(identity.id) }}
-            data-selectable-row={identity.id}
-            tabindex="-1"
-            draggable={selectionMode || !reorderBlocked}
-            data-drag-target={!reorderBlocked ? identity.name : undefined}
-            data-drag-mode="before"
-            data-drag-surface="identities"
-            use:keyboardReorder={{ id: identity.id, ids: () => identities.map(i => i.id), disabled: reorderBlocked, hint: `${$t('identities.dragHandle')} · ${$t('keyboardShortcuts.fixedReorderRow')}`, moveBefore: async (sourceId, targetId) => {
+        {@const identitySurface = rowSurfaceState({
+          selected: selectionMode && isChecked,
+        })}
+        {@const ink = (role: RowInkRole) => rowInk(role, identitySurface)}
+        <div
+          class="density-row relative min-h-[60px] px-2.5 py-2 flex flex-col justify-center transition-colors duration-150 {selectionMode &&
+          isChecked
+            ? 'rounded-lg'
+            : 'rounded-none'} {rowSurface({ selected: selectionMode && isChecked })} {isDragging
+            ? 'opacity-50'
+            : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''}"
+          role="listitem"
+          use:horizontalRowScroll={selectionMode
+            ? null
+            : { delete: () => void deleteIdentityHandler(identity.id) }}
+          data-selectable-row={identity.id}
+          tabindex="-1"
+          draggable={selectionMode || !reorderBlocked}
+          data-drag-target={!reorderBlocked ? identity.name : undefined}
+          data-drag-mode="before"
+          data-drag-surface="identities"
+          use:keyboardReorder={{
+            id: identity.id,
+            ids: () => identities.map((i) => i.id),
+            disabled: reorderBlocked,
+            hint: `${$t('identities.dragHandle')} · ${$t('keyboardShortcuts.fixedReorderRow')}`,
+            moveBefore: async (sourceId, targetId) => {
               await reorderIdentities(browser, identitySetters, sourceId, targetId);
-            } }}
-            ondragstart={(e) => handleIdentityDragStart(e, identity.id)}
-            ondragover={(e) => handleIdentityDragOver(e, identity.id)}
-            ondragleave={() => handleIdentityDragLeave(identity.id)}
-            oncontextmenu={(e) => handleIdentityContextMenu(e, identity.id)}
-            ondrop={(e) => handleIdentityDrop(e, identity.id)}
-            ondragend={handleIdentityDragEnd}
-            aria-label={identity.name}
-          >
-            <div class="flex items-center gap-2 w-full">
+            },
+          }}
+          ondragstart={(e) => handleIdentityDragStart(e, identity.id)}
+          ondragover={(e) => handleIdentityDragOver(e, identity.id)}
+          ondragleave={() => handleIdentityDragLeave(identity.id)}
+          oncontextmenu={(e) => handleIdentityContextMenu(e, identity.id)}
+          ondrop={(e) => handleIdentityDrop(e, identity.id)}
+          ondragend={handleIdentityDragEnd}
+          aria-label={identity.name}
+        >
+          <div class="flex items-center gap-2 w-full">
             <div
               class="flex items-center gap-2 flex-1 min-w-0"
               onclick={() => {
                 if (holdCtrl.isSuppressingClick()) return;
-                if (selectionMode) { toggleSelect(identity.id); }
-                else { void openIdentityEditor(identity); }
+                if (selectionMode) {
+                  toggleSelect(identity.id);
+                } else {
+                  void openIdentityEditor(identity);
+                }
               }}
-              onpointerdown={() => { if (!selectionMode) startHold(identity.id); }}
+              onpointerdown={() => {
+                if (!selectionMode) startHold(identity.id);
+              }}
               onpointerup={() => cancelHold(identity.id)}
               onpointerleave={() => cancelHold(identity.id)}
               role="presentation"
             >
-            <div class="flex items-center gap-2 flex-1 min-w-0 py-0.5">
-              <!-- Avatar - clickable to select (AddressesView-style 3D flip) -->
-              <button
-                type="button"
-                class="relative {AVATAR_BOX.row} rounded-full shrink-0 [perspective:600px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-md-primary/30"
-                aria-label={$t('selection.select')}
-                aria-pressed={selectionMode && isChecked}
-                onclick={(e) => {
-                  e.stopPropagation();
-                  if (!selectionMode) {
-                    selectionMode = true;
-                    selectedIds = new Set([identity.id]);
-                  } else {
-                    toggleSelect(identity.id);
-                  }
-                }}
-              >
-                <div
-                  class="flip-card w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {selectionMode && isChecked
-                    ? '[transform:rotateY(180deg)]'
-                    : ''}"
+              <div class="flex items-center gap-2 flex-1 min-w-0 py-0.5">
+                <!-- Avatar - clickable to select (AddressesView-style 3D flip) -->
+                <button
+                  type="button"
+                  class="relative {AVATAR_BOX.row} rounded-full shrink-0 [perspective:600px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-md-primary/30"
+                  aria-label={$t('selection.select')}
+                  aria-pressed={selectionMode && isChecked}
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    if (!selectionMode) {
+                      selectionMode = true;
+                      selectedIds = new Set([identity.id]);
+                    } else {
+                      toggleSelect(identity.id);
+                    }
+                  }}
                 >
-                  <!-- Front Face: identity avatar -->
                   <div
-                    class="absolute inset-0 [backface-visibility:hidden] rounded-full flex items-center justify-center overflow-hidden {prefIssue
+                    class="flip-card w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {selectionMode &&
+                    isChecked
+                      ? '[transform:rotateY(180deg)]'
+                      : ''}"
+                  >
+                    <!-- Front Face: identity avatar -->
+                    <div
+                      class="absolute inset-0 [backface-visibility:hidden] rounded-full flex items-center justify-center overflow-hidden {prefIssue
                         ? 'bg-md-error/15'
                         : 'bg-md-primary/10'}"
-                  >
-                    {#if prefIssue}
-                      <Icon name="warning" class="{AVATAR_INK.row} text-md-error" />
-                    {:else if identity.profilePicture}
-                      <img
-                        src={identity.profilePicture}
-                        alt={identity.name}
-                        class="w-full h-full rounded-full object-cover pointer-events-none"
-                      />
-                    {:else}
-                      <Icon name="person" class="{AVATAR_INK.row} text-md-primary" />
-                    {/if}
-                  </div>
-                  <!-- Back Face: tick checkmark -->
-                  <div
-                    class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center"
-                  >
-                    <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
-                  </div>
-                </div>
-                {#if selectedIdentityId === identity.id && !selectionMode}
-                  <span class="absolute -bottom-0.5 -right-0.5 flex pointer-events-none" aria-hidden="true">
-                    <Badge
-                      variant="success"
-                      size="sm"
-                      class="{AVATAR_BOX.xs} p-0! justify-center border-0! bg-md-success! text-md-on-success!"
                     >
-                      <Icon name="check" class={AVATAR_INK.sm} />
-                    </Badge>
-                  </span>
-                {/if}
-              </button>
-              <button type="button" data-row-primary class="min-w-0 flex-1 text-start cursor-pointer">
-                <span class="block font-bold text-sm leading-tight mb-0.5 truncate {ink('primary')}">{identity.name}</span>
-                {#if isRandomActivePreferredEmail(identity.preferredEmail)}
-                  <span class="block text-xs {ink('meta')} leading-tight truncate">{$t('identities.useRandomActiveMailbox')}</span>
-                {:else if identity.preferredEmail}
-                  <span class="block text-xs leading-tight truncate {prefIssue ? 'text-md-error' : ink('meta')}">{identity.preferredEmail}</span>
-                {:else}
-                  <span class="block text-xs {ink('meta')} leading-tight truncate">{$t('identities.usesActiveMailbox')}</span>
-                {/if}
-                {#if selectedIdentityId === identity.id && !selectionMode}
-                  <span class="sr-only">{$t('identities.defaultBadge')}</span>
-                {/if}
-              </button>
-            </div>
+                      {#if prefIssue}
+                        <Icon name="warning" class="{AVATAR_INK.row} text-md-error" />
+                      {:else if identity.profilePicture}
+                        <img
+                          src={identity.profilePicture}
+                          alt={identity.name}
+                          class="w-full h-full rounded-full object-cover pointer-events-none"
+                        />
+                      {:else}
+                        <Icon name="person" class="{AVATAR_INK.row} text-md-primary" />
+                      {/if}
+                    </div>
+                    <!-- Back Face: tick checkmark -->
+                    <div
+                      class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center"
+                    >
+                      <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
+                    </div>
+                  </div>
+                  {#if selectedIdentityId === identity.id && !selectionMode}
+                    <span
+                      class="absolute -bottom-0.5 -right-0.5 flex pointer-events-none"
+                      aria-hidden="true"
+                    >
+                      <Badge
+                        variant="success"
+                        size="sm"
+                        class="{AVATAR_BOX.xs} p-0! justify-center border-0! bg-md-success! text-md-on-success!"
+                      >
+                        <Icon name="check" class={AVATAR_INK.sm} />
+                      </Badge>
+                    </span>
+                  {/if}
+                </button>
+                <button
+                  type="button"
+                  data-row-primary
+                  class="min-w-0 flex-1 text-start cursor-pointer"
+                >
+                  <span
+                    class="block font-bold text-sm leading-tight mb-0.5 truncate {ink('primary')}"
+                    >{identity.name}</span
+                  >
+                  {#if isRandomActivePreferredEmail(identity.preferredEmail)}
+                    <span class="block text-xs {ink('meta')} leading-tight truncate"
+                      >{$t('identities.useRandomActiveMailbox')}</span
+                    >
+                  {:else if identity.preferredEmail}
+                    <span
+                      class="block text-xs leading-tight truncate {prefIssue
+                        ? 'text-md-error'
+                        : ink('meta')}">{identity.preferredEmail}</span
+                    >
+                  {:else}
+                    <span class="block text-xs {ink('meta')} leading-tight truncate"
+                      >{$t('identities.usesActiveMailbox')}</span
+                    >
+                  {/if}
+                  {#if selectedIdentityId === identity.id && !selectionMode}
+                    <span class="sr-only">{$t('identities.defaultBadge')}</span>
+                  {/if}
+                </button>
+              </div>
             </div>
             <div class="flex items-center shrink-0 gap-1">
               {#if !selectionMode}
                 {#if usedCount > 0}
-                <button
-                  type="button"
-                  class="rounded-full border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
-                  title={usedLabel}
-                  aria-label={`${$t('savedLoginInfo.filterByIdentityName', { values: { name: identity.name } })}. ${usedLabel}`}
-                  disabled={!onOpenSavedLogins}
-                  onclick={(e) => {
-                    e.stopPropagation();
-                    onOpenSavedLogins?.(identity.id);
-                  }}
-                >
-                  <Badge variant="neutral" size="sm" class="w-7 h-7 p-0! justify-center tabular-nums {controlSurface(false)}">
-                    <span aria-hidden="true">{loginCountFormatter.format(usedCount)}</span>
-                    <span class="sr-only">{usedLabel}</span>
-                  </Badge>
-                </button>
+                  <button
+                    type="button"
+                    class="rounded-full border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
+                    title={usedLabel}
+                    aria-label={`${$t('savedLoginInfo.filterByIdentityName', { values: { name: identity.name } })}. ${usedLabel}`}
+                    disabled={!onOpenSavedLogins}
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      onOpenSavedLogins?.(identity.id);
+                    }}
+                  >
+                    <Badge
+                      variant="neutral"
+                      size="sm"
+                      class="w-7 h-7 p-0! justify-center tabular-nums {controlSurface(false)}"
+                    >
+                      <span aria-hidden="true">{loginCountFormatter.format(usedCount)}</span>
+                      <span class="sr-only">{usedLabel}</span>
+                    </Badge>
+                  </button>
                 {/if}
                 <button
                   type="button"
-                  class="flex items-center justify-center p-0.5 rounded-full bg-transparent border-0 {ink('icon')} hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
+                  class="flex items-center justify-center p-0.5 rounded-full bg-transparent border-0 {ink(
+                    'icon'
+                  )} hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
                   onclick={(e) => {
                     e.stopPropagation();
                     void openIdentityEditor(identity);
@@ -1844,56 +1928,62 @@ loadIdentitiesData();
                 </button>
               {/if}
             </div>
-            </div>
-            {#if prefIssue && !selectionMode}
-              <div class="px-1 pb-2 pt-0.5 w-full">
-                <p class="text-xs text-md-error leading-snug">
-                  {#if prefIssue === 'expired'}
-                    {$t('identities.preferredEmailExpired')}
-                  {:else if prefIssue === 'archived'}
-                    {$t('identities.preferredEmailArchived')}
-                  {:else if prefIssue === 'deleted'}
-                    {$t('identities.preferredEmailDeleted')}
-                  {:else}
-                    {$t('identities.preferredEmailMissing')}
-                  {/if}
-                </p>
-                <p class="ui-support text-md-on-surface-variant mt-0.5">
-                  {$t('identities.preferredEmailFixHint')}
-                </p>
-                <div class="flex flex-nowrap gap-3 mt-1.5" use:responsiveButtonLayout data-action-tier="S">
-                  <button
-                    type="button"
-                    class="h-10 px-4 rounded-lg bg-md-primary/15 text-md-primary hover:bg-md-primary/25 active:bg-md-primary/45"
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      void openIdentityEditor(identity);
-                    }}
-                  >
-                    <span class="btn-label">{$t('identities.editPreferredEmail')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="h-10 px-4 rounded-lg bg-md-surface-variant text-md-on-surface/70 hover:bg-md-surface-variant/80 active:bg-md-surface-variant/100"
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      openCreateDialog();
-                    }}
-                  >
-                    <span class="btn-label">{$t('identities.createNewInstead')}</span>
-                  </button>
-                </div>
-              </div>
-            {/if}
           </div>
-        {/each}
-      </div>
-      <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
-      <div
-        class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
-        style="height: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + {selectionState.active ? 0 : identityStripHeightPx}px + 12px);"
-        aria-hidden="true"
-      ></div>
+          {#if prefIssue && !selectionMode}
+            <div class="px-1 pb-2 pt-0.5 w-full">
+              <p class="text-xs text-md-error leading-snug">
+                {#if prefIssue === 'expired'}
+                  {$t('identities.preferredEmailExpired')}
+                {:else if prefIssue === 'archived'}
+                  {$t('identities.preferredEmailArchived')}
+                {:else if prefIssue === 'deleted'}
+                  {$t('identities.preferredEmailDeleted')}
+                {:else}
+                  {$t('identities.preferredEmailMissing')}
+                {/if}
+              </p>
+              <p class="ui-support text-md-on-surface-variant mt-0.5">
+                {$t('identities.preferredEmailFixHint')}
+              </p>
+              <div
+                class="flex flex-nowrap gap-3 mt-1.5"
+                use:responsiveButtonLayout
+                data-action-tier="S"
+              >
+                <button
+                  type="button"
+                  class="h-10 px-4 rounded-lg bg-md-primary/15 text-md-primary hover:bg-md-primary/25 active:bg-md-primary/45"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    void openIdentityEditor(identity);
+                  }}
+                >
+                  <span class="btn-label">{$t('identities.editPreferredEmail')}</span>
+                </button>
+                <button
+                  type="button"
+                  class="h-10 px-4 rounded-lg bg-md-surface-variant text-md-on-surface/70 hover:bg-md-surface-variant/80 active:bg-md-surface-variant/100"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    openCreateDialog();
+                  }}
+                >
+                  <span class="btn-label">{$t('identities.createNewInstead')}</span>
+                </button>
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/each}
+    </div>
+    <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
+    <div
+      class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
+      style="height: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + {selectionState.active
+        ? 0
+        : identityStripHeightPx}px + 12px);"
+      aria-hidden="true"
+    ></div>
   </div>
 
   <!-- Create identity is triggered from footer contextual FAB -->
@@ -1901,29 +1991,62 @@ loadIdentitiesData();
   <!-- The selection actions use the shell's shared strip. Hide the default-identity
        picker while that strip is active so the two controls do not compete. -->
   {#if !selectionState.active}
-  <div bind:this={identityStripEl} class="absolute inset-x-0 z-10 flex justify-center transition-all duration-200" style="bottom: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + 4px);">
-    <div class="identity-default-strip min-w-0 max-w-full flex items-center gap-1 px-1" style:width={NAV_FLOAT_CONTENT_WIDTH_CSS}>
-      <Dropdown
-        class="flex-1 min-w-0"
-        size="button"
-        variant="outlined"
-        ariaLabel={$t('identities.defaultBadge')}
-        placeholder={$t('identities.select')}
-        value={selectedIdentityId ?? ''}
-        disabled={identities.length === 0}
-        options={identities.map((identity) => ({ value: identity.id, label: identity.name }))}
-        onchange={(value) => {
-          const id = String(value);
-          selectedIdentityId = id;
-          selectIdentity(browser, id, identitySetters);
-        }}
-      />
-      <!-- Icon-only so the identity name keeps the strip's width. -->
-      <Btn variant="secondary" class="rounded-full! w-10! px-0! shrink-0" icon="download" aria-label={$t('identities.exportCsv')} title={$t('identities.exportCsv')} onclick={(event) => { event.stopPropagation(); handleExportCSV(); }} />
-      <Btn variant="secondary" class="rounded-full! w-10! px-0! shrink-0" icon="upload" aria-label={$t('identities.importAction')} title={$t('identities.importAction')} onclick={(event) => { event.stopPropagation(); importInput?.click(); }} />
-      <input bind:this={importInput} type="file" accept=".csv,text/csv" class="hidden" onchange={handleImportCSV} />
+    <div
+      bind:this={identityStripEl}
+      class="absolute inset-x-0 z-10 flex justify-center transition-all duration-200"
+      style="bottom: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + 4px);"
+    >
+      <div
+        class="identity-default-strip min-w-0 max-w-full flex items-center gap-1 px-1"
+        style:width={NAV_FLOAT_CONTENT_WIDTH_CSS}
+      >
+        <Dropdown
+          class="flex-1 min-w-0"
+          size="button"
+          variant="outlined"
+          ariaLabel={$t('identities.defaultBadge')}
+          placeholder={$t('identities.select')}
+          value={selectedIdentityId ?? ''}
+          disabled={identities.length === 0}
+          options={identities.map((identity) => ({ value: identity.id, label: identity.name }))}
+          onchange={(value) => {
+            const id = String(value);
+            selectedIdentityId = id;
+            selectIdentity(browser, id, identitySetters);
+          }}
+        />
+        <!-- Icon-only so the identity name keeps the strip's width. -->
+        <Btn
+          variant="secondary"
+          class="rounded-full! w-10! px-0! shrink-0"
+          icon="download"
+          aria-label={$t('identities.exportCsv')}
+          title={$t('identities.exportCsv')}
+          onclick={(event) => {
+            event.stopPropagation();
+            handleExportCSV();
+          }}
+        />
+        <Btn
+          variant="secondary"
+          class="rounded-full! w-10! px-0! shrink-0"
+          icon="upload"
+          aria-label={$t('identities.importAction')}
+          title={$t('identities.importAction')}
+          onclick={(event) => {
+            event.stopPropagation();
+            importInput?.click();
+          }}
+        />
+        <input
+          bind:this={importInput}
+          type="file"
+          accept=".csv,text/csv"
+          class="hidden"
+          onchange={handleImportCSV}
+        />
+      </div>
     </div>
-  </div>
   {/if}
 
   <!-- Edit identity: full dialog, or mounted into AppLayout splitview host -->
@@ -1953,307 +2076,477 @@ loadIdentitiesData();
         ></button>
       {/if}
       <div
-        class="relative z-10 flex flex-col w-full h-full min-h-0 {useSplitEditor ? 'p-2' : 'dialog-viewport-inset'}"
+        class="relative z-10 flex flex-col w-full h-full min-h-0 {useSplitEditor
+          ? 'p-2'
+          : 'dialog-viewport-inset'}"
         style={useSplitEditor ? undefined : 'padding-block: 25px;'}
       >
-      <div class="flex justify-end shrink-0 mb-2">
-        <button
-          type="button"
-          class="w-9 h-9 rounded-full bg-md-surface hover:bg-md-surface-variant active:bg-md-surface-variant/80 flex items-center justify-center {ELEVATION.level2} transition-colors border border-md-outline-variant/30"
-          onclick={attemptCloseEditor}
-          aria-label={$t('common.close')}
-          title={$t('common.close')}
+        <div class="flex justify-end shrink-0 mb-2">
+          <button
+            type="button"
+            class="w-9 h-9 rounded-full bg-md-surface hover:bg-md-surface-variant active:bg-md-surface-variant/80 flex items-center justify-center {ELEVATION.level2} transition-colors border border-md-outline-variant/30"
+            onclick={attemptCloseEditor}
+            aria-label={$t('common.close')}
+            title={$t('common.close')}
+          >
+            <Icon name="close" class="w-4 h-4 text-md-on-surface/70" />
+          </button>
+        </div>
+        <form
+          class="dialog-surface scroll-frame dialog-enter bg-md-surface rounded-2xl w-full flex-1 min-h-0 flex flex-col overflow-hidden {useSplitEditor
+            ? 'border border-md-outline-variant/30 {ELEVATION.level1}'
+            : '{ELEVATION.level3} border border-md-outline-variant/30'}"
+          onsubmit={(e) => {
+            e.preventDefault();
+            void saveIdentityChanges();
+          }}
+          oninput={() => {
+            isDirty = true;
+          }}
+          onchange={() => {
+            isDirty = true;
+          }}
         >
-          <Icon name="close" class="w-4 h-4 text-md-on-surface/70" />
-        </button>
-      </div>
-      <form
-        class="dialog-surface scroll-frame dialog-enter bg-md-surface rounded-2xl w-full flex-1 min-h-0 flex flex-col overflow-hidden {useSplitEditor
-          ? 'border border-md-outline-variant/30 {ELEVATION.level1}'
-          : '{ELEVATION.level3} border border-md-outline-variant/30'}"
-        onsubmit={(e) => { e.preventDefault(); void saveIdentityChanges(); }}
-        oninput={() => { isDirty = true; }}
-        onchange={() => { isDirty = true; }}
-      >
-        <div class="dialog-inset dialog-editor-header scroll-edge shrink-0 flex items-center gap-3 border-b border-md-outline-variant/15">
-          <div class="w-9 h-9 rounded-xl bg-md-primary/10 flex items-center justify-center shrink-0">
-            <Icon name="person" class="w-6 h-6 text-md-primary" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <h2 id="edit-identity-title" class="dialog-heading break-words">{$t('identities.edit')}</h2>
-          </div>
-        </div>
-        <p class="dialog-description dialog-inset scroll-edge shrink-0 py-2 break-words">{$t('identities.editSubtitle')}</p>
-        <div class="dialog-inset scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-2">
-        <div class="mb-3 space-y-0.5 text-xs text-md-on-surface/60">
-          <p>{$t('identities.createdAt', { values: { time: formatIdentityTime(editingIdentity.createdAt) } })}</p>
-          {#if editingIdentity.updatedAt}
-            <p>{$t('identities.lastUpdated', { values: { time: formatIdentityTime(editingIdentity.updatedAt) } })}</p>
-          {/if}
-        </div>
-        {#if editingIdentity.updateHistory?.length}
-          <div class="mb-3 rounded-xl bg-md-surface-variant/40 px-3 py-2 max-h-24 overflow-y-auto">
-            <div class="text-xs font-semibold uppercase text-md-on-surface/45 mb-1">{$t('identities.updateHistory')}</div>
-            {#each [...editingIdentity.updateHistory].reverse().slice(0, 8) as entry (entry.at)}
-              <p class="text-xs text-md-on-surface/55">{$t('identities.historyEntry', { values: { time: formatIdentityTime(entry.at) } })}</p>
-            {/each}
-          </div>
-        {:else}
-          <p class="mb-3 text-xs text-md-on-surface/40">{$t('identities.noUpdateHistory')}</p>
-        {/if}
-        <div class="space-y-3">
-          <div class="flex items-center gap-2 mt-1">
-            <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
-            <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45">{$t('identities.sectionBasics')}</span>
-            <div class="h-px flex-1 bg-md-outline-variant/25"></div>
-          </div>
-          <div>
-            <label for="edit-identity-name" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.name')}</label>
-            <InputField id="edit-identity-name" placeholder={$t('identities.namePlaceholder')} bind:value={newIdentityName} />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="edit-first-names" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.firstNames')}</label>
-              <InputField id="edit-first-names" bind:value={newIdentityFirstNames} />
+          <div
+            class="dialog-inset dialog-editor-header scroll-edge shrink-0 flex items-center gap-3 border-b border-md-outline-variant/15"
+          >
+            <div
+              class="w-9 h-9 rounded-xl bg-md-primary/10 flex items-center justify-center shrink-0"
+            >
+              <Icon name="person" class="w-6 h-6 text-md-primary" />
             </div>
-            <div>
-              <label for="edit-last-names" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.lastNames')}</label>
-              <InputField id="edit-last-names" bind:value={newIdentityLastNames} />
+            <div class="min-w-0 flex-1">
+              <h2 id="edit-identity-title" class="dialog-heading break-words">
+                {$t('identities.edit')}
+              </h2>
             </div>
           </div>
-          <div>
-            <label for="edit-username" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.username')}</label>
-            <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.usernameHint')}</p>
-            <InputField id="edit-username" placeholder={$t('identities.usernamePlaceholder')} bind:value={newIdentityUsername} />
-          </div>
-          <div class="flex items-center gap-2 mt-5">
-            <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
-            <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45">{$t('identities.sectionLocation')}</span>
-            <div class="h-px flex-1 bg-md-outline-variant/25"></div>
-          </div>
-          <div>
-            <label for="edit-country-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.country')}</label>
-            <Dropdown
-              id="edit-country-ov"
-              variant="outlined"
-              zIndex={PORTAL_Z.dialogMenu}
-              ariaLabel={$t('identities.country')}
-              bind:value={newIdentityCountry}
-              options={[
-                { value: '', label: $t('identities.optional') },
-                ...COUNTRY_OPTIONS.map((c) => ({ value: c.code, label: c.name })),
-              ]}
-            />
-          </div>
-          <div>
-            <label for="edit-gender-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.gender')}</label>
-            <Dropdown
-              id="edit-gender-ov"
-              variant="outlined"
-              zIndex={PORTAL_Z.dialogMenu}
-              ariaLabel={$t('identities.gender')}
-              bind:value={newIdentityGender}
-              options={[
-                { value: '', label: $t('identities.optional') },
-                { value: 'male', label: $t('identities.genderMale') },
-                { value: 'female', label: $t('identities.genderFemale') },
-                { value: 'other', label: $t('identities.genderOther') },
-                { value: 'prefer_not', label: $t('identities.genderPreferNot') },
-              ]}
-            />
-          </div>
-          <div>
-            <label for="edit-dob-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.dateOfBirth')}</label>
-            <InputField id="edit-dob-ov" type="date" bind:value={newIdentityDob} />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="edit-city-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.city')}</label>
-              <InputField id="edit-city-ov" bind:value={newIdentityCity} />
-            </div>
-            <div>
-              <label for="edit-state-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.state')}</label>
-              <InputField id="edit-state-ov" placeholder={$t('identities.optional')} bind:value={newIdentityState} />
-            </div>
-          </div>
-          <div>
-            <label for="edit-address-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.address')}</label>
-            <InputField id="edit-address-ov" placeholder={$t('identities.optional')} bind:value={newIdentityAddress} />
-          </div>
-          <div class="flex items-center gap-2 mt-5">
-            <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
-            <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45">{$t('identities.sectionProfile')}</span>
-            <div class="h-px flex-1 bg-md-outline-variant/25"></div>
-          </div>
-          <div>
-            <label for="edit-avatar-ov" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.profilePicture')}</label>
-            <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.profilePictureHint')}</p>
-            <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full overflow-hidden">
-              {#if newIdentityProfilePicture}
-                <img src={newIdentityProfilePicture} alt={$t('identities.profilePicture')} class="w-12 h-12 rounded-full object-cover border border-md-outline-variant shrink-0" />
-              {/if}
-              <input id="edit-avatar-ov" type="file" accept="image/*" class="text-xs min-w-0 max-w-full flex-1 basis-0" onchange={onProfilePictureSelected} />
-              {#if newIdentityProfilePicture}
-                <button type="button" class="text-xs text-md-error hover:underline whitespace-nowrap shrink-0" onclick={clearProfilePicture}>{$t('identities.clearProfilePicture')}</button>
+          <p class="dialog-description dialog-inset scroll-edge shrink-0 py-2 break-words">
+            {$t('identities.editSubtitle')}
+          </p>
+          <div
+            class="dialog-inset scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-2"
+          >
+            <div class="mb-3 space-y-0.5 text-xs text-md-on-surface/60">
+              <p>
+                {$t('identities.createdAt', {
+                  values: { time: formatIdentityTime(editingIdentity.createdAt) },
+                })}
+              </p>
+              {#if editingIdentity.updatedAt}
+                <p>
+                  {$t('identities.lastUpdated', {
+                    values: { time: formatIdentityTime(editingIdentity.updatedAt) },
+                  })}
+                </p>
               {/if}
             </div>
-          </div>
-          <div>
-            <label for="edit-ua-select" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.userAgentAnonymity')}</label>
-            <div class="flex gap-2 mb-2">
-              <Dropdown
-                id="edit-ua-select"
-                class="flex-1"
-                variant="outlined"
-                zIndex={PORTAL_Z.dialogMenu}
-                ariaLabel={$t('identities.userAgentAnonymity')}
-                bind:value={userAgentPresetMode}
-                onchange={onUAPresetChange}
-                options={[
-                  { value: 'default', label: $t('identities.defaultBrowser') },
-                  { value: 'chrome_windows', label: 'Chrome (Windows)' },
-                  { value: 'chrome_mac', label: 'Chrome (macOS)' },
-                  { value: 'chrome_linux', label: 'Chrome (Linux)' },
-                  { value: 'chrome_android', label: 'Chrome (Android)' },
-                  { value: 'custom', label: $t('identities.uaPresetCustom') },
-                ]}
-              />
-              <button type="button" class="px-3 py-2 rounded-lg border border-md-outline text-xs text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30 font-semibold" onclick={generateRandomUA}>
-                {$t('identities.generateRandomUa')}
-              </button>
-            </div>
-            {#if userAgentPresetMode === 'custom' || newIdentityUserAgent}
-              <textarea
-                id="edit-ua-input"
-                class="w-full px-3 py-2 rounded-lg border border-md-outline-variant text-sm bg-md-secondary-container outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
-                rows="2"
-                placeholder="Mozilla/5.0 ..."
-                bind:value={newIdentityUserAgent}
-                oninput={onCustomUAInput}
-              ></textarea>
+            {#if editingIdentity.updateHistory?.length}
+              <div
+                class="mb-3 rounded-xl bg-md-surface-variant/40 px-3 py-2 max-h-24 overflow-y-auto"
+              >
+                <div class="text-xs font-semibold uppercase text-md-on-surface/45 mb-1">
+                  {$t('identities.updateHistory')}
+                </div>
+                {#each [...editingIdentity.updateHistory].reverse().slice(0, 8) as entry (entry.at)}
+                  <p class="text-xs text-md-on-surface/55">
+                    {$t('identities.historyEntry', {
+                      values: { time: formatIdentityTime(entry.at) },
+                    })}
+                  </p>
+                {/each}
+              </div>
+            {:else}
+              <p class="mb-3 text-xs text-md-on-surface/40">{$t('identities.noUpdateHistory')}</p>
             {/if}
-          </div>
-          <!-- Per-Domain Field Overrides -->
-          <div class="pt-2">
-            <span class="text-xs text-md-on-surface/50 mb-1 block font-semibold">{$t('identities.domainFieldOverrides')}</span>
-            <p class="text-xs text-md-on-surface/40 mb-2">{$t('identities.domainFieldOverridesDescription')}</p>
-
-            {#each newIdentityDomainFieldOverrides as override, i (override.domain)}
-              <div class="mb-2 p-2 border border-md-outline-variant/30 rounded-lg bg-md-surface-variant/20">
-                <div class="flex gap-1.5 mb-1.5">
+            <div class="space-y-3">
+              <div class="flex items-center gap-2 mt-1">
+                <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
+                <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45"
+                  >{$t('identities.sectionBasics')}</span
+                >
+                <div class="h-px flex-1 bg-md-outline-variant/25"></div>
+              </div>
+              <div>
+                <label
+                  for="edit-identity-name"
+                  class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.name')}</label
+                >
+                <InputField
+                  id="edit-identity-name"
+                  placeholder={$t('identities.namePlaceholder')}
+                  bind:value={newIdentityName}
+                />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="edit-first-names"
+                    class="ui-label text-md-on-surface-variant mb-1 block"
+                    >{$t('identities.firstNames')}</label
+                  >
+                  <InputField id="edit-first-names" bind:value={newIdentityFirstNames} />
+                </div>
+                <div>
+                  <label
+                    for="edit-last-names"
+                    class="ui-label text-md-on-surface-variant mb-1 block"
+                    >{$t('identities.lastNames')}</label
+                  >
+                  <InputField id="edit-last-names" bind:value={newIdentityLastNames} />
+                </div>
+              </div>
+              <div>
+                <label for="edit-username" class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.username')}</label
+                >
+                <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.usernameHint')}</p>
+                <InputField
+                  id="edit-username"
+                  placeholder={$t('identities.usernamePlaceholder')}
+                  bind:value={newIdentityUsername}
+                />
+              </div>
+              <div class="flex items-center gap-2 mt-5">
+                <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
+                <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45"
+                  >{$t('identities.sectionLocation')}</span
+                >
+                <div class="h-px flex-1 bg-md-outline-variant/25"></div>
+              </div>
+              <div>
+                <label for="edit-country-ov" class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.country')}</label
+                >
+                <Dropdown
+                  id="edit-country-ov"
+                  variant="outlined"
+                  zIndex={PORTAL_Z.dialogMenu}
+                  ariaLabel={$t('identities.country')}
+                  bind:value={newIdentityCountry}
+                  options={[
+                    { value: '', label: $t('identities.optional') },
+                    ...COUNTRY_OPTIONS.map((c) => ({ value: c.code, label: c.name })),
+                  ]}
+                />
+              </div>
+              <div>
+                <label for="edit-gender-ov" class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.gender')}</label
+                >
+                <Dropdown
+                  id="edit-gender-ov"
+                  variant="outlined"
+                  zIndex={PORTAL_Z.dialogMenu}
+                  ariaLabel={$t('identities.gender')}
+                  bind:value={newIdentityGender}
+                  options={[
+                    { value: '', label: $t('identities.optional') },
+                    { value: 'male', label: $t('identities.genderMale') },
+                    { value: 'female', label: $t('identities.genderFemale') },
+                    { value: 'other', label: $t('identities.genderOther') },
+                    { value: 'prefer_not', label: $t('identities.genderPreferNot') },
+                  ]}
+                />
+              </div>
+              <div>
+                <label for="edit-dob-ov" class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.dateOfBirth')}</label
+                >
+                <InputField id="edit-dob-ov" type="date" bind:value={newIdentityDob} />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="edit-city-ov" class="ui-label text-md-on-surface-variant mb-1 block"
+                    >{$t('identities.city')}</label
+                  >
+                  <InputField id="edit-city-ov" bind:value={newIdentityCity} />
+                </div>
+                <div>
+                  <label for="edit-state-ov" class="ui-label text-md-on-surface-variant mb-1 block"
+                    >{$t('identities.state')}</label
+                  >
                   <InputField
-                    placeholder={$t('identities.domainPlaceholder')}
-                    bind:value={override.domain}
+                    id="edit-state-ov"
+                    placeholder={$t('identities.optional')}
+                    bind:value={newIdentityState}
+                  />
+                </div>
+              </div>
+              <div>
+                <label for="edit-address-ov" class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.address')}</label
+                >
+                <InputField
+                  id="edit-address-ov"
+                  placeholder={$t('identities.optional')}
+                  bind:value={newIdentityAddress}
+                />
+              </div>
+              <div class="flex items-center gap-2 mt-5">
+                <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
+                <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45"
+                  >{$t('identities.sectionProfile')}</span
+                >
+                <div class="h-px flex-1 bg-md-outline-variant/25"></div>
+              </div>
+              <div>
+                <label for="edit-avatar-ov" class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.profilePicture')}</label
+                >
+                <p class="text-xs text-md-on-surface/40 mb-1">
+                  {$t('identities.profilePictureHint')}
+                </p>
+                <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full overflow-hidden">
+                  {#if newIdentityProfilePicture}
+                    <img
+                      src={newIdentityProfilePicture}
+                      alt={$t('identities.profilePicture')}
+                      class="w-12 h-12 rounded-full object-cover border border-md-outline-variant shrink-0"
+                    />
+                  {/if}
+                  <input
+                    id="edit-avatar-ov"
+                    type="file"
+                    accept="image/*"
+                    class="text-xs min-w-0 max-w-full flex-1 basis-0"
+                    onchange={onProfilePictureSelected}
+                  />
+                  {#if newIdentityProfilePicture}
+                    <button
+                      type="button"
+                      class="text-xs text-md-error hover:underline whitespace-nowrap shrink-0"
+                      onclick={clearProfilePicture}>{$t('identities.clearProfilePicture')}</button
+                    >
+                  {/if}
+                </div>
+              </div>
+              <div>
+                <label for="edit-ua-select" class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.userAgentAnonymity')}</label
+                >
+                <div class="flex gap-2 mb-2">
+                  <Dropdown
+                    id="edit-ua-select"
                     class="flex-1"
+                    variant="outlined"
+                    zIndex={PORTAL_Z.dialogMenu}
+                    ariaLabel={$t('identities.userAgentAnonymity')}
+                    bind:value={userAgentPresetMode}
+                    onchange={onUAPresetChange}
+                    options={[
+                      { value: 'default', label: $t('identities.defaultBrowser') },
+                      { value: 'chrome_windows', label: 'Chrome (Windows)' },
+                      { value: 'chrome_mac', label: 'Chrome (macOS)' },
+                      { value: 'chrome_linux', label: 'Chrome (Linux)' },
+                      { value: 'chrome_android', label: 'Chrome (Android)' },
+                      { value: 'custom', label: $t('identities.uaPresetCustom') },
+                    ]}
                   />
                   <button
                     type="button"
-                    class="w-7 h-7 rounded-full bg-md-error/10 text-md-error hover:bg-md-error/20 active:bg-md-error/40 flex items-center justify-center transition-colors"
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      newIdentityDomainFieldOverrides = newIdentityDomainFieldOverrides.filter((_, j) => j !== i);
-                      if (newIdentityDomainFieldOverrides.length === 0) newDomainOverrideInput = {};
-                      isDirty = true;
-                    }}
-                    aria-label={$t('common.remove')}
+                    class="px-3 py-2 rounded-lg border border-md-outline text-xs text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30 font-semibold"
+                    onclick={generateRandomUA}
                   >
-                    <Icon name="close" class="w-3.5 h-3.5" />
+                    {$t('identities.generateRandomUa')}
                   </button>
                 </div>
-                <div class="grid grid-cols-1 gap-1.5">
-                  <InputField placeholder={$t('identities.firstNames')} bind:value={override.firstNames} />
-                  <InputField placeholder={$t('identities.lastNames')} bind:value={override.lastNames} />
-                  <InputField placeholder={$t('identities.username')} bind:value={override.username} />
-                  <InputField placeholder={$t('identities.phoneNumber')} bind:value={override.phone} />
-                  <InputField placeholder={$t('identities.preferredEmail')} bind:value={override.preferredEmail} />
-                </div>
+                {#if userAgentPresetMode === 'custom' || newIdentityUserAgent}
+                  <textarea
+                    id="edit-ua-input"
+                    class="w-full px-3 py-2 rounded-lg border border-md-outline-variant text-sm bg-md-secondary-container outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
+                    rows="2"
+                    placeholder="Mozilla/5.0 ..."
+                    bind:value={newIdentityUserAgent}
+                    oninput={onCustomUAInput}></textarea>
+                {/if}
               </div>
-            {/each}
+              <!-- Per-Domain Field Overrides -->
+              <div class="pt-2">
+                <span class="text-xs text-md-on-surface/50 mb-1 block font-semibold"
+                  >{$t('identities.domainFieldOverrides')}</span
+                >
+                <p class="text-xs text-md-on-surface/40 mb-2">
+                  {$t('identities.domainFieldOverridesDescription')}
+                </p>
 
-            {#if addingDomainOverride}
-              <div class="mb-2 p-2 border border-md-outline-variant/30 rounded-lg bg-md-surface-variant/20">
-                <div class="grid grid-cols-1 gap-1.5">
-                  <InputField placeholder={$t('identities.domainPlaceholder')} bind:value={newDomainOverrideInput.domain} />
-                  <InputField placeholder={$t('identities.firstNames')} bind:value={newDomainOverrideInput.firstNames} />
-                  <InputField placeholder={$t('identities.lastNames')} bind:value={newDomainOverrideInput.lastNames} />
-                  <InputField placeholder={$t('identities.username')} bind:value={newDomainOverrideInput.username} />
-                  <InputField placeholder={$t('identities.phoneNumber')} bind:value={newDomainOverrideInput.phone} />
-                  <InputField placeholder={$t('identities.preferredEmail')} bind:value={newDomainOverrideInput.preferredEmail} />
-                </div>
-                <div class="flex flex-nowrap gap-3 mt-1.5" use:responsiveButtonLayout data-action-tier="S">
+                {#each newIdentityDomainFieldOverrides as override, i (override.domain)}
+                  <div
+                    class="mb-2 p-2 border border-md-outline-variant/30 rounded-lg bg-md-surface-variant/20"
+                  >
+                    <div class="flex gap-1.5 mb-1.5">
+                      <InputField
+                        placeholder={$t('identities.domainPlaceholder')}
+                        bind:value={override.domain}
+                        class="flex-1"
+                      />
+                      <button
+                        type="button"
+                        class="w-7 h-7 rounded-full bg-md-error/10 text-md-error hover:bg-md-error/20 active:bg-md-error/40 flex items-center justify-center transition-colors"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          newIdentityDomainFieldOverrides = newIdentityDomainFieldOverrides.filter(
+                            (_, j) => j !== i
+                          );
+                          if (newIdentityDomainFieldOverrides.length === 0)
+                            newDomainOverrideInput = {};
+                          isDirty = true;
+                        }}
+                        aria-label={$t('common.remove')}
+                      >
+                        <Icon name="close" class="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-1.5">
+                      <InputField
+                        placeholder={$t('identities.firstNames')}
+                        bind:value={override.firstNames}
+                      />
+                      <InputField
+                        placeholder={$t('identities.lastNames')}
+                        bind:value={override.lastNames}
+                      />
+                      <InputField
+                        placeholder={$t('identities.username')}
+                        bind:value={override.username}
+                      />
+                      <InputField
+                        placeholder={$t('identities.phoneNumber')}
+                        bind:value={override.phone}
+                      />
+                      <InputField
+                        placeholder={$t('identities.preferredEmail')}
+                        bind:value={override.preferredEmail}
+                      />
+                    </div>
+                  </div>
+                {/each}
+
+                {#if addingDomainOverride}
+                  <div
+                    class="mb-2 p-2 border border-md-outline-variant/30 rounded-lg bg-md-surface-variant/20"
+                  >
+                    <div class="grid grid-cols-1 gap-1.5">
+                      <InputField
+                        placeholder={$t('identities.domainPlaceholder')}
+                        bind:value={newDomainOverrideInput.domain}
+                      />
+                      <InputField
+                        placeholder={$t('identities.firstNames')}
+                        bind:value={newDomainOverrideInput.firstNames}
+                      />
+                      <InputField
+                        placeholder={$t('identities.lastNames')}
+                        bind:value={newDomainOverrideInput.lastNames}
+                      />
+                      <InputField
+                        placeholder={$t('identities.username')}
+                        bind:value={newDomainOverrideInput.username}
+                      />
+                      <InputField
+                        placeholder={$t('identities.phoneNumber')}
+                        bind:value={newDomainOverrideInput.phone}
+                      />
+                      <InputField
+                        placeholder={$t('identities.preferredEmail')}
+                        bind:value={newDomainOverrideInput.preferredEmail}
+                      />
+                    </div>
+                    <div
+                      class="flex flex-nowrap gap-3 mt-1.5"
+                      use:responsiveButtonLayout
+                      data-action-tier="S"
+                    >
+                      <button
+                        type="button"
+                        class="flex-1 h-10 px-4 rounded-lg border border-md-outline text-sm font-semibold text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          newDomainOverrideInput = {};
+                          addingDomainOverride = false;
+                        }}
+                      >
+                        <span class="btn-label">{$t('common.cancel')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="flex-1 h-10 px-4 rounded-lg bg-md-primary text-sm text-md-on-primary hover:bg-md-primary/90 active:brightness-95 font-semibold"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          const d = (newDomainOverrideInput.domain || '').trim();
+                          if (!d) return;
+                          newIdentityDomainFieldOverrides = [
+                            ...newIdentityDomainFieldOverrides,
+                            {
+                              domain: d,
+                              firstNames: newDomainOverrideInput.firstNames || '',
+                              lastNames: newDomainOverrideInput.lastNames || '',
+                              username: newDomainOverrideInput.username || '',
+                              phone: newDomainOverrideInput.phone || '',
+                              preferredEmail: newDomainOverrideInput.preferredEmail || '',
+                            },
+                          ];
+                          newDomainOverrideInput = {};
+                          addingDomainOverride = false;
+                          isDirty = true;
+                        }}
+                      >
+                        <span class="btn-label">{$t('common.add')}</span>
+                      </button>
+                    </div>
+                  </div>
+                {:else}
                   <button
                     type="button"
-                    class="flex-1 h-10 px-4 rounded-lg border border-md-outline text-sm font-semibold text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30"
+                    class="w-full h-8 px-3 rounded-lg border border-md-outline-variant border-dashed text-xs text-md-on-surface/50 hover:text-md-on-surface hover:border-md-outline-variant/50"
                     onclick={(e) => {
                       e.stopPropagation();
-                      newDomainOverrideInput = {};
-                      addingDomainOverride = false;
+                      newDomainOverrideInput = {
+                        domain: '',
+                        firstNames: '',
+                        lastNames: '',
+                        username: '',
+                        phone: '',
+                        preferredEmail: '',
+                      };
+                      addingDomainOverride = true;
                     }}
                   >
-                    <span class="btn-label">{$t('common.cancel')}</span>
+                    {$t('identities.addDomainOverride')}
                   </button>
-                  <button
-                    type="button"
-                    class="flex-1 h-10 px-4 rounded-lg bg-md-primary text-sm text-md-on-primary hover:bg-md-primary/90 active:brightness-95 font-semibold"
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      const d = (newDomainOverrideInput.domain || '').trim();
-                      if (!d) return;
-                      newIdentityDomainFieldOverrides = [...newIdentityDomainFieldOverrides, {
-                        domain: d,
-                        firstNames: newDomainOverrideInput.firstNames || '',
-                        lastNames: newDomainOverrideInput.lastNames || '',
-                        username: newDomainOverrideInput.username || '',
-                        phone: newDomainOverrideInput.phone || '',
-                        preferredEmail: newDomainOverrideInput.preferredEmail || '',
-                      }];
-                      newDomainOverrideInput = {};
-                      addingDomainOverride = false;
-                      isDirty = true;
-                    }}
-                  >
-                    <span class="btn-label">{$t('common.add')}</span>
-                  </button>
-                </div>
+                {/if}
               </div>
-            {:else}
-              <button
-                type="button"
-                class="w-full h-8 px-3 rounded-lg border border-md-outline-variant border-dashed text-xs text-md-on-surface/50 hover:text-md-on-surface hover:border-md-outline-variant/50"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  newDomainOverrideInput = { domain: '', firstNames: '', lastNames: '', username: '', phone: '', preferredEmail: '' };
-                  addingDomainOverride = true;
-                }}
-              >
-                {$t('identities.addDomainOverride')}
-              </button>
-            {/if}
+              {#if validationError}
+                <p class="text-xs text-md-error">{validationError}</p>
+              {/if}
+            </div>
           </div>
-          {#if validationError}
-            <p class="text-xs text-md-error">{validationError}</p>
-          {/if}
-        </div>
-        </div>
-        <!-- Sticky save at bottom of popup -->
-        <div class="dialog-footer dialog-inset scroll-edge shrink-0 py-3 border-t border-md-outline-variant/30 bg-md-surface">
-          <ButtonGroup>
-            <Btn
-              type="button"
-              variant={isDirty || identityFormHasChanges ? 'warningOutline' : 'outline'}
-              icon={isDirty || identityFormHasChanges ? 'refresh' : undefined}
-              label={isDirty || identityFormHasChanges ? $t('identities.resetChanges') : $t('common.cancel')}
-              onclick={isDirty || identityFormHasChanges ? (editingIdentity ? resetIdentityChanges : resetCreateIdentityChanges) : attemptCloseEditor}
-              title={isDirty || identityFormHasChanges ? $t('identities.resetChangesHint') : undefined}
-            />
-            <Btn
-              type="submit"
-              variant="primary"
-              label={$t('identities.save')}
-            />
-          </ButtonGroup>
-        </div>
-      </form>
+          <!-- Sticky save at bottom of popup -->
+          <div
+            class="dialog-footer dialog-inset scroll-edge shrink-0 py-3 border-t border-md-outline-variant/30 bg-md-surface"
+          >
+            <ButtonGroup>
+              <Btn
+                type="button"
+                variant={isDirty || identityFormHasChanges ? 'warningOutline' : 'outline'}
+                icon={isDirty || identityFormHasChanges ? 'refresh' : undefined}
+                label={isDirty || identityFormHasChanges
+                  ? $t('identities.resetChanges')
+                  : $t('common.cancel')}
+                onclick={isDirty || identityFormHasChanges
+                  ? editingIdentity
+                    ? resetIdentityChanges
+                    : resetCreateIdentityChanges
+                  : attemptCloseEditor}
+                title={isDirty || identityFormHasChanges
+                  ? $t('identities.resetChangesHint')
+                  : undefined}
+              />
+              <Btn type="submit" variant="primary" label={$t('identities.save')} />
+            </ButtonGroup>
+          </div>
+        </form>
       </div>
     </div>
   {/if}
@@ -2285,386 +2578,487 @@ loadIdentitiesData();
         ></button>
       {/if}
       <div
-        class="relative z-10 flex flex-col w-full h-full min-h-0 {useSplitEditor ? 'p-2' : 'dialog-viewport-inset'}"
+        class="relative z-10 flex flex-col w-full h-full min-h-0 {useSplitEditor
+          ? 'p-2'
+          : 'dialog-viewport-inset'}"
         style={useSplitEditor ? undefined : 'padding-block: 25px;'}
       >
-      <div class="flex justify-end shrink-0 mb-2">
-        <button
-          type="button"
-          class="w-9 h-9 rounded-full bg-md-surface hover:bg-md-surface-variant active:bg-md-surface-variant/80 flex items-center justify-center {ELEVATION.level2} transition-colors border border-md-outline-variant/30"
-          onclick={attemptCloseEditor}
-          aria-label={$t('common.close')}
-          title={$t('common.close')}
-        >
-          <Icon name="close" class="w-4 h-4 text-md-on-surface/70" />
-        </button>
-      </div>
-      <div
-        class="dialog-surface scroll-frame dialog-enter bg-md-surface rounded-2xl w-full max-w-full flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden {ELEVATION.level3} border border-md-outline-variant/30 box-border"
-        role="presentation"
-        data-activity-dialog-key={editingIdentity ? 'dialog:identityEdit' : 'dialog:identityCreate'}
-        tabindex="-1"
-        oninput={() => { isDirty = true; }}
-        onchange={() => { isDirty = true; }}
-      >
-        <div class="dialog-inset dialog-editor-header scroll-edge shrink-0 flex items-center gap-3 border-b border-md-outline-variant/15">
-          <div class="w-9 h-9 rounded-xl bg-md-primary/10 flex items-center justify-center shrink-0">
-            <Icon name="person" class="w-6 h-6 text-md-primary" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <h2 id="create-identity-title" class="dialog-heading break-words">{$t('identities.create')}</h2>
-          </div>
+        <div class="flex justify-end shrink-0 mb-2">
+          <button
+            type="button"
+            class="w-9 h-9 rounded-full bg-md-surface hover:bg-md-surface-variant active:bg-md-surface-variant/80 flex items-center justify-center {ELEVATION.level2} transition-colors border border-md-outline-variant/30"
+            onclick={attemptCloseEditor}
+            aria-label={$t('common.close')}
+            title={$t('common.close')}
+          >
+            <Icon name="close" class="w-4 h-4 text-md-on-surface/70" />
+          </button>
         </div>
-        <p class="dialog-description dialog-inset scroll-edge shrink-0 py-2 break-words">{$t('identities.noIdentitiesHint')}</p>
-
-        <div class="dialog-inset scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-2">
-        <div class="dialog-content-stack min-w-0 max-w-full w-full">
-          <div class="flex items-center gap-2 mt-1">
-            <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
-            <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45">{$t('identities.sectionBasics')}</span>
-            <div class="h-px flex-1 bg-md-outline-variant/25"></div>
-          </div>
-
-          <!-- Identity Name -->
-          <div>
-            <label for="create-identity-name" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.name')}</label>
-            <InputField
-              id="create-identity-name"
-              placeholder={$t('identities.namePlaceholder')}
-              bind:value={newIdentityName}
-            />
-          </div>
-
-          <!-- Name Selection (empty by default; suggest localized samples) -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <button type="button" class="text-xs text-md-on-surface-variant underline hover:text-md-primary" onclick={applySuggestedNames}>
-                {$t('identities.suggestedNamesHint')}
-              </button>
+        <div
+          class="dialog-surface scroll-frame dialog-enter bg-md-surface rounded-2xl w-full max-w-full flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden {ELEVATION.level3} border border-md-outline-variant/30 box-border"
+          role="presentation"
+          data-activity-dialog-key={editingIdentity
+            ? 'dialog:identityEdit'
+            : 'dialog:identityCreate'}
+          tabindex="-1"
+          oninput={() => {
+            isDirty = true;
+          }}
+          onchange={() => {
+            isDirty = true;
+          }}
+        >
+          <div
+            class="dialog-inset dialog-editor-header scroll-edge shrink-0 flex items-center gap-3 border-b border-md-outline-variant/15"
+          >
+            <div
+              class="w-9 h-9 rounded-xl bg-md-primary/10 flex items-center justify-center shrink-0"
+            >
+              <Icon name="person" class="w-6 h-6 text-md-primary" />
             </div>
-            <div class="grid grid-cols-2 gap-3">
-              <InputField
-                id="create-first-names"
-                label={$t('identities.firstNames')}
-                placeholder={$t('identities.optional')}
-                bind:value={newIdentityFirstNames}
-              />
-              <InputField
-                id="create-last-names"
-                label={$t('identities.lastNames')}
-                placeholder={$t('identities.optional')}
-                bind:value={newIdentityLastNames}
-              />
+            <div class="min-w-0 flex-1">
+              <h2 id="create-identity-title" class="dialog-heading break-words">
+                {$t('identities.create')}
+              </h2>
             </div>
           </div>
-          <div>
-            <label for="create-username" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.username')}</label>
-            <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.usernameHint')}</p>
-            <InputField
-              id="create-username"
-              placeholder={$t('identities.usernamePlaceholder')}
-              bind:value={newIdentityUsername}
-            />
-          </div>
+          <p class="dialog-description dialog-inset scroll-edge shrink-0 py-2 break-words">
+            {$t('identities.noIdentitiesHint')}
+          </p>
 
-          <!-- Preferred mailbox email -->
-          <div>
-            <label for="create-preferred-email" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.preferredEmail')}</label>
-            <p class="text-xs text-md-on-surface/40 mb-1.5">{$t('identities.preferredEmailHint')}</p>
-            <Dropdown
-              id="create-preferred-email"
-              variant="outlined"
-              zIndex={PORTAL_Z.dialogMenu}
-              ariaLabel={$t('identities.preferredEmail')}
-              bind:value={newIdentityPreferredEmail}
-              options={[
-                {
-                  value: PREFERRED_EMAIL_RANDOM_ACTIVE,
-                  label: $t('identities.useRandomActiveMailbox'),
-                },
-                {
-                  value: '',
-                  label: activeMailboxAddress
-                    ? `${$t('identities.useActiveMailbox')} (${activeMailboxAddress})`
-                    : $t('identities.useActiveMailbox'),
-                },
-                ...emailOptions.map((addr) => ({ value: addr, label: addr })),
-              ]}
-            />
-            {#if preferredEmailIssue(newIdentityPreferredEmail)}
-              <p class="text-xs text-md-error mt-1">{$t('identities.preferredEmailBadSelected')}</p>
-            {/if}
-            {#if emailOptions.length === 0}
-              <p class="text-xs text-md-on-surface/40 mt-1">{$t('identities.noMailboxesYet')}</p>
-            {/if}
-          </div>
-
-          <!-- Password Settings -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <label for="create-password" class="ui-label text-md-on-surface-variant">{$t('identities.password')}</label>
-              <div class="flex items-center gap-2">
-                <Toggle
-                  checked={newIdentityUseRandomPassword}
-                  ariaLabel={$t('identities.randomPassword')}
-                  size="sm"
-                  onChange={(v) => (newIdentityUseRandomPassword = v)}
-                />
-                <span class="text-xs text-md-on-surface/50">{$t('identities.randomPassword')}</span>
+          <div
+            class="dialog-inset scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-2"
+          >
+            <div class="dialog-content-stack min-w-0 max-w-full w-full">
+              <div class="flex items-center gap-2 mt-1">
+                <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
+                <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45"
+                  >{$t('identities.sectionBasics')}</span
+                >
+                <div class="h-px flex-1 bg-md-outline-variant/25"></div>
               </div>
-            </div>
-            {#if !newIdentityUseRandomPassword}
-              <InputField
-                id="create-password"
-                type="password"
-                showToggle
-                placeholder={$t('identities.customPassword')}
-                bind:value={newIdentityCustomPassword}
-              />
-            {/if}
-          </div>
 
-          <div class="flex items-center gap-2 mt-5">
-            <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
-            <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45">{$t('identities.sectionLocation')}</span>
-            <div class="h-px flex-1 bg-md-outline-variant/25"></div>
-          </div>
-
-          <!-- Gender / DOB / Country -->
-          <div class="space-y-2">
-            <div>
-              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-gender">{$t('identities.gender')} ({$t('identities.optional')})</label>
-              <Dropdown
-                id="create-gender"
-                variant="outlined"
-                zIndex={PORTAL_Z.dialogMenu}
-                ariaLabel={$t('identities.gender')}
-                bind:value={newIdentityGender}
-                options={[
-                  { value: '', label: $t('identities.optional') },
-                  { value: 'male', label: $t('identities.genderMale') },
-                  { value: 'female', label: $t('identities.genderFemale') },
-                  { value: 'other', label: $t('identities.genderOther') },
-                  { value: 'prefer_not', label: $t('identities.genderPreferNot') },
-                ]}
-              />
-            </div>
-            <div>
-              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-dob">{$t('identities.dateOfBirth')} ({$t('identities.optional')})</label>
-              <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.dobAdultHint')}</p>
-              <div class="flex gap-1 mb-1.5">
-                <button
-                  type="button"
-                  class="flex-1 px-2 py-1 text-xs font-semibold rounded-lg bg-md-surface-variant text-md-on-surface/60 {controlSurface(
-                    dobHelperMode === 'date'
-                  )}"
-                  onclick={() => (dobHelperMode = 'date')}
-                >{$t('identities.dobPickDate')}</button>
-                <button
-                  type="button"
-                  class="flex-1 px-2 py-1 text-xs font-semibold rounded-lg bg-md-surface-variant text-md-on-surface/60 {controlSurface(
-                    dobHelperMode === 'range'
-                  )}"
-                  onclick={() => (dobHelperMode = 'range')}
-                >{$t('identities.dobFromRange')}</button>
-              </div>
-              {#if dobHelperMode === 'date'}
+              <!-- Identity Name -->
+              <div>
+                <label
+                  for="create-identity-name"
+                  class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.name')}</label
+                >
                 <InputField
-                  id="create-dob"
-                  type="date"
-                  bind:value={newIdentityDob}
+                  id="create-identity-name"
+                  placeholder={$t('identities.namePlaceholder')}
+                  bind:value={newIdentityName}
                 />
-                <button
-                  type="button"
-                  class="-mb-1 py-1 text-xs font-semibold text-md-primary hover:underline"
-                  onclick={applyRandomAdultDob}
-                >{$t('identities.dobRandomAdult')}</button>
-              {:else}
+              </div>
+
+              <!-- Name Selection (empty by default; suggest localized samples) -->
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <button
+                    type="button"
+                    class="text-xs text-md-on-surface-variant underline hover:text-md-primary"
+                    onclick={applySuggestedNames}
+                  >
+                    {$t('identities.suggestedNamesHint')}
+                  </button>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <InputField
+                    id="create-first-names"
+                    label={$t('identities.firstNames')}
+                    placeholder={$t('identities.optional')}
+                    bind:value={newIdentityFirstNames}
+                  />
+                  <InputField
+                    id="create-last-names"
+                    label={$t('identities.lastNames')}
+                    placeholder={$t('identities.optional')}
+                    bind:value={newIdentityLastNames}
+                  />
+                </div>
+              </div>
+              <div>
+                <label for="create-username" class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.username')}</label
+                >
+                <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.usernameHint')}</p>
+                <InputField
+                  id="create-username"
+                  placeholder={$t('identities.usernamePlaceholder')}
+                  bind:value={newIdentityUsername}
+                />
+              </div>
+
+              <!-- Preferred mailbox email -->
+              <div>
+                <label
+                  for="create-preferred-email"
+                  class="ui-label text-md-on-surface-variant mb-1 block"
+                  >{$t('identities.preferredEmail')}</label
+                >
+                <p class="text-xs text-md-on-surface/40 mb-1.5">
+                  {$t('identities.preferredEmailHint')}
+                </p>
+                <Dropdown
+                  id="create-preferred-email"
+                  variant="outlined"
+                  zIndex={PORTAL_Z.dialogMenu}
+                  ariaLabel={$t('identities.preferredEmail')}
+                  bind:value={newIdentityPreferredEmail}
+                  options={[
+                    {
+                      value: PREFERRED_EMAIL_RANDOM_ACTIVE,
+                      label: $t('identities.useRandomActiveMailbox'),
+                    },
+                    {
+                      value: '',
+                      label: activeMailboxAddress
+                        ? `${$t('identities.useActiveMailbox')} (${activeMailboxAddress})`
+                        : $t('identities.useActiveMailbox'),
+                    },
+                    ...emailOptions.map((addr) => ({ value: addr, label: addr })),
+                  ]}
+                />
+                {#if preferredEmailIssue(newIdentityPreferredEmail)}
+                  <p class="text-xs text-md-error mt-1">
+                    {$t('identities.preferredEmailBadSelected')}
+                  </p>
+                {/if}
+                {#if emailOptions.length === 0}
+                  <p class="text-xs text-md-on-surface/40 mt-1">
+                    {$t('identities.noMailboxesYet')}
+                  </p>
+                {/if}
+              </div>
+
+              <!-- Password Settings -->
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <label for="create-password" class="ui-label text-md-on-surface-variant"
+                    >{$t('identities.password')}</label
+                  >
+                  <div class="flex items-center gap-2">
+                    <Toggle
+                      checked={newIdentityUseRandomPassword}
+                      ariaLabel={$t('identities.randomPassword')}
+                      size="sm"
+                      onChange={(v) => (newIdentityUseRandomPassword = v)}
+                    />
+                    <span class="text-xs text-md-on-surface/50"
+                      >{$t('identities.randomPassword')}</span
+                    >
+                  </div>
+                </div>
+                {#if !newIdentityUseRandomPassword}
+                  <InputField
+                    id="create-password"
+                    type="password"
+                    showToggle
+                    placeholder={$t('identities.customPassword')}
+                    bind:value={newIdentityCustomPassword}
+                  />
+                {/if}
+              </div>
+
+              <div class="flex items-center gap-2 mt-5">
+                <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
+                <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45"
+                  >{$t('identities.sectionLocation')}</span
+                >
+                <div class="h-px flex-1 bg-md-outline-variant/25"></div>
+              </div>
+
+              <!-- Gender / DOB / Country -->
+              <div class="space-y-2">
+                <div>
+                  <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-gender"
+                    >{$t('identities.gender')} ({$t('identities.optional')})</label
+                  >
+                  <Dropdown
+                    id="create-gender"
+                    variant="outlined"
+                    zIndex={PORTAL_Z.dialogMenu}
+                    ariaLabel={$t('identities.gender')}
+                    bind:value={newIdentityGender}
+                    options={[
+                      { value: '', label: $t('identities.optional') },
+                      { value: 'male', label: $t('identities.genderMale') },
+                      { value: 'female', label: $t('identities.genderFemale') },
+                      { value: 'other', label: $t('identities.genderOther') },
+                      { value: 'prefer_not', label: $t('identities.genderPreferNot') },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-dob"
+                    >{$t('identities.dateOfBirth')} ({$t('identities.optional')})</label
+                  >
+                  <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.dobAdultHint')}</p>
+                  <div class="flex gap-1 mb-1.5">
+                    <button
+                      type="button"
+                      class="flex-1 px-2 py-1 text-xs font-semibold rounded-lg bg-md-surface-variant text-md-on-surface/60 {controlSurface(
+                        dobHelperMode === 'date'
+                      )}"
+                      onclick={() => (dobHelperMode = 'date')}
+                      >{$t('identities.dobPickDate')}</button
+                    >
+                    <button
+                      type="button"
+                      class="flex-1 px-2 py-1 text-xs font-semibold rounded-lg bg-md-surface-variant text-md-on-surface/60 {controlSurface(
+                        dobHelperMode === 'range'
+                      )}"
+                      onclick={() => (dobHelperMode = 'range')}
+                      >{$t('identities.dobFromRange')}</button
+                    >
+                  </div>
+                  {#if dobHelperMode === 'date'}
+                    <InputField id="create-dob" type="date" bind:value={newIdentityDob} />
+                    <button
+                      type="button"
+                      class="-mb-1 py-1 text-xs font-semibold text-md-primary hover:underline"
+                      onclick={applyRandomAdultDob}>{$t('identities.dobRandomAdult')}</button
+                    >
+                  {:else}
+                    <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="ui-label text-md-on-surface-variant" for="dob-from-y"
+                          >{$t('identities.dobFromYear')}</label
+                        >
+                        <InputField
+                          id="dob-from-y"
+                          type="number"
+                          size="xs"
+                          min={1920}
+                          max={new Date().getFullYear() - 18}
+                          bind:value={dobRangeFromYear}
+                        />
+                      </div>
+                      <div>
+                        <label class="ui-label text-md-on-surface-variant" for="dob-to-y"
+                          >{$t('identities.dobToYear')}</label
+                        >
+                        <InputField
+                          id="dob-to-y"
+                          type="number"
+                          size="xs"
+                          min={1920}
+                          max={new Date().getFullYear() - 18}
+                          bind:value={dobRangeToYear}
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="mt-1.5 w-full py-1.5 text-sm font-semibold rounded-lg bg-md-primary/15 text-md-primary hover:bg-md-primary/25 active:bg-md-primary/45"
+                      onclick={applyDobFromRange}>{$t('identities.dobGenerateFromRange')}</button
+                    >
+                    {#if newIdentityDob}
+                      <p class="text-xs text-md-on-surface/50 mt-1">
+                        {$t('identities.dobResult')}: {newIdentityDob}
+                      </p>
+                    {/if}
+                  {/if}
+                </div>
+                <div>
+                  <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-country"
+                    >{$t('identities.country')} ({$t('identities.optional')})</label
+                  >
+                  <Dropdown
+                    id="create-country"
+                    variant="outlined"
+                    zIndex={PORTAL_Z.dialogMenu}
+                    ariaLabel={$t('identities.country')}
+                    bind:value={newIdentityCountry}
+                    onchange={() => {
+                      if (newIdentityCountry) {
+                        newIdentityCity = randomCity(newIdentityCountry);
+                        newIdentityPin = randomPostalCode(newIdentityCountry);
+                      }
+                    }}
+                    options={[
+                      { value: '', label: $t('identities.optional') },
+                      ...COUNTRY_OPTIONS.map((c) => ({ value: c.code, label: c.name })),
+                    ]}
+                  />
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="ui-label text-md-on-surface-variant" for="dob-from-y">{$t('identities.dobFromYear')}</label>
-                    <InputField
-                      id="dob-from-y"
-                      type="number"
-                      size="xs"
-                      min={1920}
-                      max={new Date().getFullYear() - 18}
-                      bind:value={dobRangeFromYear}
-                    />
+                    <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-city"
+                      >{$t('identities.city')} ({$t('identities.optional')})</label
+                    >
+                    <InputField id="create-city" bind:value={newIdentityCity} />
                   </div>
                   <div>
-                    <label class="ui-label text-md-on-surface-variant" for="dob-to-y">{$t('identities.dobToYear')}</label>
+                    <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-state"
+                      >{$t('identities.state')} ({$t('identities.optional')})</label
+                    >
                     <InputField
-                      id="dob-to-y"
-                      type="number"
-                      size="xs"
-                      min={1920}
-                      max={new Date().getFullYear() - 18}
-                      bind:value={dobRangeToYear}
+                      id="create-state"
+                      placeholder={$t('identities.optional')}
+                      bind:value={newIdentityState}
                     />
                   </div>
                 </div>
-                <button
-                  type="button"
-                  class="mt-1.5 w-full py-1.5 text-sm font-semibold rounded-lg bg-md-primary/15 text-md-primary hover:bg-md-primary/25 active:bg-md-primary/45"
-                  onclick={applyDobFromRange}
-                >{$t('identities.dobGenerateFromRange')}</button>
-                {#if newIdentityDob}
-                  <p class="text-xs text-md-on-surface/50 mt-1">{$t('identities.dobResult')}: {newIdentityDob}</p>
-                {/if}
-              {/if}
-            </div>
-            <div>
-              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-country">{$t('identities.country')} ({$t('identities.optional')})</label>
-              <Dropdown
-                id="create-country"
-                variant="outlined"
-                zIndex={PORTAL_Z.dialogMenu}
-                ariaLabel={$t('identities.country')}
-                bind:value={newIdentityCountry}
-                onchange={() => {
-                  if (newIdentityCountry) {
-                    newIdentityCity = randomCity(newIdentityCountry);
-                    newIdentityPin = randomPostalCode(newIdentityCountry);
-                  }
-                }}
-                options={[
-                  { value: '', label: $t('identities.optional') },
-                  ...COUNTRY_OPTIONS.map((c) => ({ value: c.code, label: c.name })),
-                ]}
-              />
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-city">{$t('identities.city')} ({$t('identities.optional')})</label>
-                <InputField id="create-city" bind:value={newIdentityCity} />
+                <div>
+                  <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-address"
+                    >{$t('identities.address')} ({$t('identities.optional')})</label
+                  >
+                  <InputField
+                    id="create-address"
+                    placeholder={$t('identities.optional')}
+                    bind:value={newIdentityAddress}
+                  />
+                </div>
+                <div class="flex items-center gap-2 pt-2">
+                  <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
+                  <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45"
+                    >{$t('identities.sectionProfile')}</span
+                  >
+                  <div class="h-px flex-1 bg-md-outline-variant/25"></div>
+                </div>
+                <div>
+                  <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-avatar"
+                    >{$t('identities.profilePicture')} ({$t('identities.optional')})</label
+                  >
+                  <p class="text-xs text-md-on-surface/40 mb-1">
+                    {$t('identities.profilePictureHint')}
+                  </p>
+                  <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full overflow-hidden">
+                    {#if newIdentityProfilePicture}
+                      <img
+                        src={newIdentityProfilePicture}
+                        alt={$t('identities.profilePicture')}
+                        class="w-12 h-12 rounded-full object-cover border border-md-outline-variant shrink-0"
+                      />
+                    {/if}
+                    <input
+                      id="create-avatar"
+                      type="file"
+                      accept="image/*"
+                      class="text-xs min-w-0 max-w-full flex-1 basis-0"
+                      onchange={onProfilePictureSelected}
+                    />
+                    {#if newIdentityProfilePicture}
+                      <button
+                        type="button"
+                        class="text-xs text-md-error hover:underline whitespace-nowrap shrink-0"
+                        onclick={clearProfilePicture}>{$t('identities.clearProfilePicture')}</button
+                      >
+                    {/if}
+                  </div>
+                </div>
+                <div>
+                  <label
+                    for="create-ua-select"
+                    class="ui-label text-md-on-surface-variant mb-1 block"
+                    >{$t('identities.userAgentAnonymity')}</label
+                  >
+                  <div class="flex gap-2 mb-2">
+                    <Dropdown
+                      id="create-ua-select"
+                      class="flex-1"
+                      variant="outlined"
+                      zIndex={PORTAL_Z.dialogMenu}
+                      ariaLabel={$t('identities.userAgentAnonymity')}
+                      bind:value={userAgentPresetMode}
+                      onchange={onUAPresetChange}
+                      options={[
+                        { value: 'default', label: $t('identities.defaultBrowser') },
+                        { value: 'chrome_windows', label: 'Chrome (Windows)' },
+                        { value: 'chrome_mac', label: 'Chrome (macOS)' },
+                        { value: 'chrome_linux', label: 'Chrome (Linux)' },
+                        { value: 'chrome_android', label: 'Chrome (Android)' },
+                        { value: 'custom', label: $t('identities.uaPresetCustom') },
+                      ]}
+                    />
+                    <button
+                      type="button"
+                      class="px-3 py-2 rounded-lg border border-md-outline text-xs text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30 font-semibold"
+                      onclick={generateRandomUA}
+                    >
+                      {$t('identities.generateRandomUa')}
+                    </button>
+                  </div>
+                  {#if userAgentPresetMode === 'custom' || newIdentityUserAgent}
+                    <textarea
+                      id="create-ua-input"
+                      class="w-full px-3 py-2 rounded-lg border border-md-outline-variant text-sm bg-md-secondary-container outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
+                      rows="2"
+                      placeholder="Mozilla/5.0 ..."
+                      bind:value={newIdentityUserAgent}
+                      oninput={onCustomUAInput}></textarea>
+                  {/if}
+                </div>
               </div>
-              <div>
-                <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-state">{$t('identities.state')} ({$t('identities.optional')})</label>
-                <InputField
-                  id="create-state"
-                  placeholder={$t('identities.optional')}
-                  bind:value={newIdentityState}
-                />
+
+              <!-- Phone / PIN -->
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="create-phone" class="ui-label text-md-on-surface-variant mb-1 block"
+                    >{$t('identities.phoneNumber')} ({$t('identities.optional')})</label
+                  >
+                  <InputField
+                    id="create-phone"
+                    type="tel"
+                    placeholder={$t('identities.optional')}
+                    bind:value={newIdentityPhone}
+                  />
+                </div>
+                <div>
+                  <label for="create-pin" class="ui-label text-md-on-surface-variant mb-1 block"
+                    >{$t('identities.pinCode')} ({$t('identities.optional')})</label
+                  >
+                  <InputField
+                    id="create-pin"
+                    placeholder={$t('identities.optional')}
+                    bind:value={newIdentityPin}
+                  />
+                </div>
               </div>
-            </div>
-            <div>
-              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-address">{$t('identities.address')} ({$t('identities.optional')})</label>
-              <InputField
-                id="create-address"
-                placeholder={$t('identities.optional')}
-                bind:value={newIdentityAddress}
-              />
-            </div>
-            <div class="flex items-center gap-2 pt-2">
-              <div class="w-1 h-3.5 rounded-full bg-md-primary"></div>
-              <span class="text-xs font-semibold uppercase tracking-wide text-md-on-surface/45">{$t('identities.sectionProfile')}</span>
-              <div class="h-px flex-1 bg-md-outline-variant/25"></div>
-            </div>
-            <div>
-              <label class="ui-label text-md-on-surface-variant mb-1 block" for="create-avatar">{$t('identities.profilePicture')} ({$t('identities.optional')})</label>
-              <p class="text-xs text-md-on-surface/40 mb-1">{$t('identities.profilePictureHint')}</p>
-              <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full overflow-hidden">
-                {#if newIdentityProfilePicture}
-                  <img src={newIdentityProfilePicture} alt={$t('identities.profilePicture')} class="w-12 h-12 rounded-full object-cover border border-md-outline-variant shrink-0" />
-                {/if}
-                <input id="create-avatar" type="file" accept="image/*" class="text-xs min-w-0 max-w-full flex-1 basis-0" onchange={onProfilePictureSelected} />
-                {#if newIdentityProfilePicture}
-                  <button type="button" class="text-xs text-md-error hover:underline whitespace-nowrap shrink-0" onclick={clearProfilePicture}>{$t('identities.clearProfilePicture')}</button>
-                {/if}
-              </div>
-            </div>
-            <div>
-              <label for="create-ua-select" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.userAgentAnonymity')}</label>
-              <div class="flex gap-2 mb-2">
-                <Dropdown
-                  id="create-ua-select"
-                  class="flex-1"
-                  variant="outlined"
-                  zIndex={PORTAL_Z.dialogMenu}
-                  ariaLabel={$t('identities.userAgentAnonymity')}
-                  bind:value={userAgentPresetMode}
-                  onchange={onUAPresetChange}
-                  options={[
-                    { value: 'default', label: $t('identities.defaultBrowser') },
-                    { value: 'chrome_windows', label: 'Chrome (Windows)' },
-                    { value: 'chrome_mac', label: 'Chrome (macOS)' },
-                    { value: 'chrome_linux', label: 'Chrome (Linux)' },
-                    { value: 'chrome_android', label: 'Chrome (Android)' },
-                    { value: 'custom', label: $t('identities.uaPresetCustom') },
-                  ]}
-                />
-                <button type="button" class="px-3 py-2 rounded-lg border border-md-outline text-xs text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30 font-semibold" onclick={generateRandomUA}>
-                  {$t('identities.generateRandomUa')}
-                </button>
-              </div>
-              {#if userAgentPresetMode === 'custom' || newIdentityUserAgent}
-                <textarea
-                  id="create-ua-input"
-                  class="w-full px-3 py-2 rounded-lg border border-md-outline-variant text-sm bg-md-secondary-container outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
-                  rows="2"
-                  placeholder="Mozilla/5.0 ..."
-                  bind:value={newIdentityUserAgent}
-                  oninput={onCustomUAInput}
-                ></textarea>
+
+              <label
+                class="flex items-start gap-2.5 cursor-pointer rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low px-3 py-2.5"
+              >
+                <Checkbox class="mt-0.5" bind:checked={newIdentitySetAsDefault} />
+                <span class="min-w-0">
+                  <span class="text-sm font-semibold text-md-on-surface block"
+                    >{$t('identities.setAsDefault')}</span
+                  >
+                  <span class="text-xs text-md-on-surface/55"
+                    >{$t('identities.setAsDefaultHint')}</span
+                  >
+                </span>
+              </label>
+
+              {#if validationError}
+                <p class="text-xs text-md-error">{validationError}</p>
               {/if}
             </div>
           </div>
-
-          <!-- Phone / PIN -->
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="create-phone" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.phoneNumber')} ({$t('identities.optional')})</label>
-              <InputField
-                id="create-phone"
-                type="tel"
-                placeholder={$t('identities.optional')}
-                bind:value={newIdentityPhone}
+          <!-- Sticky save pinned at bottom of popup -->
+          <div
+            class="dialog-footer dialog-inset scroll-edge shrink-0 py-3 border-t border-md-outline-variant/30 bg-md-surface"
+          >
+            <ButtonGroup>
+              <Btn
+                type="button"
+                variant={formHasChanges ? 'warningOutline' : 'outline'}
+                icon={formHasChanges ? 'refresh' : undefined}
+                label={formHasChanges ? $t('identities.resetChanges') : $t('common.cancel')}
+                onclick={formHasChanges ? resetCreateIdentityChanges : attemptCloseEditor}
+                title={formHasChanges ? $t('identities.resetChangesHint') : undefined}
               />
-            </div>
-            <div>
-              <label for="create-pin" class="ui-label text-md-on-surface-variant mb-1 block">{$t('identities.pinCode')} ({$t('identities.optional')})</label>
-              <InputField
-                id="create-pin"
-                placeholder={$t('identities.optional')}
-                bind:value={newIdentityPin}
+              <Btn
+                type="button"
+                variant="primary"
+                label={$t('identities.save')}
+                onclick={createNewIdentity}
               />
-            </div>
+            </ButtonGroup>
           </div>
-
-          <label class="flex items-start gap-2.5 cursor-pointer rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low px-3 py-2.5">
-            <Checkbox class="mt-0.5" bind:checked={newIdentitySetAsDefault} />
-            <span class="min-w-0">
-              <span class="text-sm font-semibold text-md-on-surface block">{$t('identities.setAsDefault')}</span>
-              <span class="text-xs text-md-on-surface/55">{$t('identities.setAsDefaultHint')}</span>
-            </span>
-          </label>
-
-          {#if validationError}
-            <p class="text-xs text-md-error">{validationError}</p>
-          {/if}
         </div>
-        </div>
-        <!-- Sticky save pinned at bottom of popup -->
-        <div class="dialog-footer dialog-inset scroll-edge shrink-0 py-3 border-t border-md-outline-variant/30 bg-md-surface">
-          <ButtonGroup>
-            <Btn
-              type="button"
-              variant={formHasChanges ? 'warningOutline' : 'outline'}
-              icon={formHasChanges ? 'refresh' : undefined}
-              label={formHasChanges ? $t('identities.resetChanges') : $t('common.cancel')}
-              onclick={formHasChanges ? resetCreateIdentityChanges : attemptCloseEditor}
-              title={formHasChanges ? $t('identities.resetChangesHint') : undefined}
-            />
-            <Btn
-              type="button"
-              variant="primary"
-              label={$t('identities.save')}
-              onclick={createNewIdentity}
-            />
-          </ButtonGroup>
-        </div>
-      </div>
       </div>
     </div>
   {/if}

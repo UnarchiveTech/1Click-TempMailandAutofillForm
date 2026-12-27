@@ -71,13 +71,11 @@ await import('@/utils/i18n/i18n.js');
 const { waitLocale } = await import('svelte-i18n');
 await waitLocale();
 
-const { cleanupDom, renderComponent, unmountComponent } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { cleanupDom, renderComponent, unmountComponent } =
+  await import('../../helpers/svelte-harness.js');
 const { toastStore } = await import('@/utils/ui/toastStore.js');
-const { __resetUndoGenerationForTests, markAddressMutation } = await import(
-  '@/utils/storage/undo-generation.js'
-);
+const { __resetUndoGenerationForTests, markAddressMutation } =
+  await import('@/utils/storage/undo-generation.js');
 
 // Guerrilla Mail: bundled provider with multiDomain enabled (11 domains) and
 // multiInstance disabled - so the view renders exactly two comboboxes and the

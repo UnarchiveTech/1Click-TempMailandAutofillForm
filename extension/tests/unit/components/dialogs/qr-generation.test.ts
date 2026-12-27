@@ -31,9 +31,8 @@ mock.module('qrcode', () => ({
 await import('@/utils/i18n/i18n.js');
 const { waitLocale } = await import('svelte-i18n');
 await waitLocale();
-const { setupDom, renderComponent, unmountComponent, cleanupDom } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { setupDom, renderComponent, unmountComponent, cleanupDom } =
+  await import('../../helpers/svelte-harness.js');
 setupDom();
 const drawn: string[] = [];
 const placements: { logo: boolean; x: number; y: number; width?: number; height?: number }[] = [];

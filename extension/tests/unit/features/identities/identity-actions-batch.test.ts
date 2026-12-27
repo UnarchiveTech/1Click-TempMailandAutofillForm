@@ -50,9 +50,8 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { deleteIdentities, saveIdentity, setDefaultIdentity } = await import(
-  '@/features/identities/identity-actions.js'
-);
+const { deleteIdentities, saveIdentity, setDefaultIdentity } =
+  await import('@/features/identities/identity-actions.js');
 const { decrypt } = await import('@/utils/security/crypto.js');
 const extension = fakeBrowser as Parameters<typeof deleteIdentities>[0];
 

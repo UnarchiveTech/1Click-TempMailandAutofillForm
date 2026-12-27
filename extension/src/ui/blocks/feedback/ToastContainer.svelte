@@ -20,7 +20,11 @@ function handleClose(id: string) {
 <div
   data-toast-container
   class="absolute {PORTAL_Z_CLASS.toast} flex flex-col items-end gap-1.5 pointer-events-none"
-  style="inset-inline-end: {NAV_FLOAT_INSET_PX}px; max-width: min(320px, calc(100% - {NAV_FLOAT_INSET_PX * 2}px)); bottom: calc(env(safe-area-inset-bottom, 0px) + {NAV_FLOAT_BOTTOM_PX + NAV_FAB_SIZE_PX + 8 + (demoModeActive ? 36 : 0)}px);"
+  style="inset-inline-end: {NAV_FLOAT_INSET_PX}px; max-width: min(320px, calc(100% - {NAV_FLOAT_INSET_PX *
+    2}px)); bottom: calc(env(safe-area-inset-bottom, 0px) + {NAV_FLOAT_BOTTOM_PX +
+    NAV_FAB_SIZE_PX +
+    8 +
+    (demoModeActive ? 36 : 0)}px);"
 >
   {#each visibleToasts as toast (toast.id)}
     <ToastComponent {toast} onClose={handleClose} />

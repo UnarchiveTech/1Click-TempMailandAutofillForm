@@ -69,7 +69,7 @@ let openedInitialDomain = $state('');
 let workspaceDomain = $state('');
 let archiveOnly = $state(false);
 let WorkspaceDialog = $state<
-  typeof import('@/ui/blocks/accounts/AccountWorkspaceDialog.svelte')['default'] | null
+  (typeof import('@/ui/blocks/accounts/AccountWorkspaceDialog.svelte'))['default'] | null
 >(null);
 async function openWorkspace(domain: string, reader = false) {
   try {
@@ -318,8 +318,26 @@ async function clearRejectedDomains(domain: string) {
 </script>
 
 <div class="scroll-body h-full min-h-0 overflow-y-auto pt-1 pb-3 space-y-3" data-sites-view>
-  <SearchFilterHeader bind:value={searchQuery} scope="sites" shortcuts={siteSearchShortcuts} placeholder={$t('savedLoginInfo.sitesSearchPlaceholder')} ariaLabel={$t('savedLoginInfo.sitesSearchLabel')} totalCount={allSiteRows.length} filteredCount={siteRows.length} showSlashButton borderBottom={false} paddingClass="p-0" onInputRef={(input) => { searchInput = input; }}>
-    {#snippet extraActions()}<Btn variant="tonal" label={$t('accountWorkspace.openArchive')} onclick={() => void openWorkspace('', true)} />{/snippet}
+  <SearchFilterHeader
+    bind:value={searchQuery}
+    scope="sites"
+    shortcuts={siteSearchShortcuts}
+    placeholder={$t('savedLoginInfo.sitesSearchPlaceholder')}
+    ariaLabel={$t('savedLoginInfo.sitesSearchLabel')}
+    totalCount={allSiteRows.length}
+    filteredCount={siteRows.length}
+    showSlashButton
+    borderBottom={false}
+    paddingClass="p-0"
+    onInputRef={(input) => {
+      searchInput = input;
+    }}
+  >
+    {#snippet extraActions()}<Btn
+        variant="tonal"
+        label={$t('accountWorkspace.openArchive')}
+        onclick={() => void openWorkspace('', true)}
+      />{/snippet}
   </SearchFilterHeader>
 
   {#if loadError}
@@ -327,56 +345,118 @@ async function clearRejectedDomains(domain: string) {
   {/if}
 
   {#if siteRows.length === 0 && !searchQuery.trim()}
-    <div class="rounded-2xl border border-md-outline-variant/30 bg-md-surface-container px-4 py-6 text-center">
+    <div
+      class="rounded-2xl border border-md-outline-variant/30 bg-md-surface-container px-4 py-6 text-center"
+    >
       <Icon name="globe" class="w-7 h-7 mx-auto mb-2 text-md-on-surface-variant" />
       <p class="text-sm font-semibold text-md-on-surface">{$t('savedLoginInfo.sitesEmptyTitle')}</p>
-      <p class="mt-1 text-xs text-md-on-surface-variant">{$t('savedLoginInfo.sitesEmptyDescription')}</p>
+      <p class="mt-1 text-xs text-md-on-surface-variant">
+        {$t('savedLoginInfo.sitesEmptyDescription')}
+      </p>
     </div>
   {:else if siteRows.length === 0}
-      <EmptyState compact icon="search" title={$t('savedLoginInfo.sitesNoMatches')} description={$t('common.noMatchesHint')} actionLabel={$t('common.clearSearch')} onAction={() => { searchQuery = ''; searchInput?.focus(); }} />
+    <EmptyState
+      compact
+      icon="search"
+      title={$t('savedLoginInfo.sitesNoMatches')}
+      description={$t('common.noMatchesHint')}
+      actionLabel={$t('common.clearSearch')}
+      onAction={() => {
+        searchQuery = '';
+        searchInput?.focus();
+      }}
+    />
   {:else}
     {#each siteRows as site (site.domain)}
-      <section class="rounded-2xl border border-md-outline-variant/30 bg-md-surface-container overflow-hidden">
+      <section
+        class="rounded-2xl border border-md-outline-variant/30 bg-md-surface-container overflow-hidden"
+      >
         <button
           type="button"
-          class="w-full flex items-center gap-3 text-start px-3.5 py-3 transition-colors {rowSurface({ active: selectedDomain === site.domain })}"
+          class="w-full flex items-center gap-3 text-start px-3.5 py-3 transition-colors {rowSurface(
+            { active: selectedDomain === site.domain }
+          )}"
           aria-expanded={selectedDomain === site.domain}
           onclick={() => (selectedDomain = selectedDomain === site.domain ? '' : site.domain)}
         >
-          <span class="w-9 h-9 rounded-xl bg-md-primary/10 text-md-primary flex items-center justify-center shrink-0">
+          <span
+            class="w-9 h-9 rounded-xl bg-md-primary/10 text-md-primary flex items-center justify-center shrink-0"
+          >
             <Icon name="globe" class="w-4 h-4" />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-sm font-semibold text-md-on-surface">{site.domain}</span>
+            <span class="block truncate text-sm font-semibold text-md-on-surface"
+              >{site.domain}</span
+            >
             <span class="block text-xs text-md-on-surface-variant">
-              {$t('nav.credentials')} {site.logins.length} · {$t('nav.addresses')} {site.emails.length}
+              {$t('nav.credentials')}
+              {site.logins.length} · {$t('nav.addresses')}
+              {site.emails.length}
             </span>
           </span>
-          <Icon name={selectedDomain === site.domain ? 'chevronDown' : 'chevronRight'} class="w-4 h-4 text-md-on-surface-variant" />
+          <Icon
+            name={selectedDomain === site.domain ? 'chevronDown' : 'chevronRight'}
+            class="w-4 h-4 text-md-on-surface-variant"
+          />
         </button>
 
         {#if selectedDomain === site.domain}
           <div class="border-t border-md-outline-variant/20 px-3.5 py-3 space-y-3">
-            <Btn variant="tonal" icon="shield" label={$t('accountWorkspace.title')} onclick={() => void openWorkspace(site.domain)} />
+            <Btn
+              variant="tonal"
+              icon="shield"
+              label={$t('accountWorkspace.title')}
+              onclick={() => void openWorkspace(site.domain)}
+            />
             {#if emailRejections[site.domain]}
               <div class="space-y-2">
-                <p class="text-label-md text-md-on-surface-variant">{$t('savedLoginInfo.sitesRejectedEmailDomains')}</p>
-                <p class="text-body-sm break-words text-md-on-surface">{Object.keys(emailRejections[site.domain]).join(', ')}</p>
-                <Btn variant="tonal" label={$t('savedLoginInfo.sitesForgetEmailRejections')} busy={clearingDomain === site.domain} disabled={!!clearingDomain} onclick={() => void clearRejectedDomains(site.domain)} />
+                <p class="text-label-md text-md-on-surface-variant">
+                  {$t('savedLoginInfo.sitesRejectedEmailDomains')}
+                </p>
+                <p class="text-body-sm break-words text-md-on-surface">
+                  {Object.keys(emailRejections[site.domain]).join(', ')}
+                </p>
+                <Btn
+                  variant="tonal"
+                  label={$t('savedLoginInfo.sitesForgetEmailRejections')}
+                  busy={clearingDomain === site.domain}
+                  disabled={!!clearingDomain}
+                  onclick={() => void clearRejectedDomains(site.domain)}
+                />
               </div>
             {/if}
             {#if site.emails.length}
               <div>
-              <p class="text-label-md text-md-on-surface-variant mb-1">{$t('savedLoginInfo.sitesLinkedAddresses')}</p>
+                <p class="text-label-md text-md-on-surface-variant mb-1">
+                  {$t('savedLoginInfo.sitesLinkedAddresses')}
+                </p>
                 <div class="space-y-2">
                   {#each site.emails as email (email)}
-                    {@const address = allAddresses.find((address: Address) => address.address.toLowerCase() === email.toLowerCase())}
+                    {@const address = allAddresses.find(
+                      (address: Address) => address.address.toLowerCase() === email.toLowerCase()
+                    )}
                     <div class="space-y-1" data-site-address={email}>
-                      <p class="flex items-center gap-1 ui-support text-md-on-surface break-all"><Icon name={iconForAddress(address)} class="w-4 h-4 shrink-0" /><bdi>{email}</bdi></p>
+                      <p class="flex items-center gap-1 ui-support text-md-on-surface break-all">
+                        <Icon name={iconForAddress(address)} class="w-4 h-4 shrink-0" /><bdi
+                          >{email}</bdi
+                        >
+                      </p>
                       <ButtonGroup tier="XS">
-                        <Btn variant="tonal" icon="contentCopy" label={$t('savedLoginInfo.copyEmail')} onclick={() => void copyEmail(email)} />
+                        <Btn
+                          variant="tonal"
+                          icon="contentCopy"
+                          label={$t('savedLoginInfo.copyEmail')}
+                          onclick={() => void copyEmail(email)}
+                        />
                         {#if address && address.accountStatus !== 'deleted'}
-                          <Btn variant="tonal" icon="mail" label={$t('savedLoginInfo.sitesOpenInbox')} busy={openingInbox === email} disabled={!!openingInbox} onclick={() => void openInbox(email)} />
+                          <Btn
+                            variant="tonal"
+                            icon="mail"
+                            label={$t('savedLoginInfo.sitesOpenInbox')}
+                            busy={openingInbox === email}
+                            disabled={!!openingInbox}
+                            onclick={() => void openInbox(email)}
+                          />
                         {/if}
                       </ButtonGroup>
                     </div>
@@ -386,26 +466,38 @@ async function clearRejectedDomains(domain: string) {
             {/if}
             {#if site.identities.length}
               <div>
-                <p class="text-label-md text-md-on-surface-variant mb-1">{$t('savedLoginInfo.identity')}</p>
+                <p class="text-label-md text-md-on-surface-variant mb-1">
+                  {$t('savedLoginInfo.identity')}
+                </p>
                 <p class="text-sm text-md-on-surface">{site.identities.join(', ')}</p>
               </div>
             {/if}
             {#if site.rules.length}
               <div>
-                <p class="text-label-md text-md-on-surface-variant mb-1">{$t('intelligence.rulesTitle')}</p>
+                <p class="text-label-md text-md-on-surface-variant mb-1">
+                  {$t('intelligence.rulesTitle')}
+                </p>
                 <div class="flex flex-wrap gap-1.5">
                   {#each site.rules as rule (rule.id)}
-                    <span class="rounded-full bg-md-primary/10 px-2 py-1 text-xs text-md-primary">{rule.name || rule.domainPattern}</span>
+                    <span class="rounded-full bg-md-primary/10 px-2 py-1 text-xs text-md-primary"
+                      >{rule.name || rule.domainPattern}</span
+                    >
                   {/each}
                 </div>
               </div>
             {/if}
             <div class="flex flex-wrap gap-1.5">
               {#if site.webmcp}
-                <span class="rounded-full bg-md-tertiary-container px-2 py-1 text-xs text-md-on-tertiary-container">{$t('savedLoginInfo.sitesWebmcpEnabled')}</span>
+                <span
+                  class="rounded-full bg-md-tertiary-container px-2 py-1 text-xs text-md-on-tertiary-container"
+                  >{$t('savedLoginInfo.sitesWebmcpEnabled')}</span
+                >
               {/if}
               {#if site.hasMemory}
-                <span class="rounded-full bg-md-surface-container-high px-2 py-1 text-xs text-md-on-surface-variant">{$t('savedLoginInfo.sitesSiteMemory')}</span>
+                <span
+                  class="rounded-full bg-md-surface-container-high px-2 py-1 text-xs text-md-on-surface-variant"
+                  >{$t('savedLoginInfo.sitesSiteMemory')}</span
+                >
               {/if}
             </div>
             {#if site.logins.length}
@@ -425,5 +517,15 @@ async function clearRejectedDomains(domain: string) {
   {/if}
 </div>
 {#if WorkspaceDialog && (workspaceDomain || archiveOnly)}
-  <WorkspaceDialog domain={workspaceDomain} {archiveOnly} logins={savedLogins} addresses={allAddresses} onOpenInbox={openInbox} onClose={() => { workspaceDomain = ''; archiveOnly = false; }} />
+  <WorkspaceDialog
+    domain={workspaceDomain}
+    {archiveOnly}
+    logins={savedLogins}
+    addresses={allAddresses}
+    onOpenInbox={openInbox}
+    onClose={() => {
+      workspaceDomain = '';
+      archiveOnly = false;
+    }}
+  />
 {/if}

@@ -23,11 +23,26 @@ const choices: { icon: KnownIconName; labelKey: string }[] = [
   { icon: 'archive', labelKey: 'labelIcons.archive' },
 ];
 </script>
+
 <fieldset class="dialog-field min-w-0 mt-2" data-label-icon-picker>
-  <legend class="dialog-field-label">{$t('labelIcons.choose', { values: { name: name || $t('labelIcons.label') } })}</legend>
+  <legend class="dialog-field-label"
+    >{$t('labelIcons.choose', { values: { name: name || $t('labelIcons.label') } })}</legend
+  >
   <div class="grid gap-1" style="grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));">
     {#each choices as choice (choice.icon)}
-      <button type="button" class="min-h-11 min-w-11 rounded-lg flex items-center justify-center text-md-on-surface {controlSurface(value === choice.icon)}" aria-label={$t(choice.labelKey)} title={$t(choice.labelKey)} aria-pressed={value === choice.icon} onclick={(event) => { event.stopPropagation(); value = choice.icon; }}>
+      <button
+        type="button"
+        class="min-h-11 min-w-11 rounded-lg flex items-center justify-center text-md-on-surface {controlSurface(
+          value === choice.icon
+        )}"
+        aria-label={$t(choice.labelKey)}
+        title={$t(choice.labelKey)}
+        aria-pressed={value === choice.icon}
+        onclick={(event) => {
+          event.stopPropagation();
+          value = choice.icon;
+        }}
+      >
         <Icon name={choice.icon} class="w-5 h-5" />
       </button>
     {/each}

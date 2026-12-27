@@ -38,7 +38,9 @@ const current = $derived(copy[kind]);
 </script>
 
 <div
-  class="flex-1 flex flex-col items-center justify-center px-6 text-center gap-3 bg-md-surface-container-low/40 {overlay ? 'pointer-events-none' : ''}"
+  class="flex-1 flex flex-col items-center justify-center px-6 text-center gap-3 bg-md-surface-container-low/40 {overlay
+    ? 'pointer-events-none'
+    : ''}"
   data-autofill-split-placeholder={overlay || undefined}
 >
   <Icon name={current.icon} class="w-12 h-12 text-md-on-surface/20" />

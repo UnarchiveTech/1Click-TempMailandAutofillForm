@@ -13,6 +13,11 @@ let {
 setContext('workspace-visible', () => active);
 </script>
 
-<div class="min-h-0 flex-1 flex-col overflow-hidden" style:display={active ? 'flex' : 'none'} inert={!active} data-utility-page={view}>
+<div
+  class="min-h-0 flex-1 flex-col overflow-hidden"
+  style:display={active ? 'flex' : 'none'}
+  inert={!active}
+  data-utility-page={view}
+>
   {@render children()}
 </div>

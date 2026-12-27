@@ -301,7 +301,9 @@ onDestroy(() => {
 
 <div class="relative {className}">
   {#if label}
-    <span id={`${listId}-label`} class="block text-sm text-md-on-surface-variant mb-1 px-1">{label}</span>
+    <span id={`${listId}-label`} class="block text-sm text-md-on-surface-variant mb-1 px-1"
+      >{label}</span
+    >
   {/if}
   <button
     bind:this={triggerEl}
@@ -316,7 +318,7 @@ onDestroy(() => {
     aria-labelledby={!ariaLabel && label ? `${listId}-label` : undefined}
     aria-describedby={error ? `${listId}-error` : undefined}
     aria-invalid={!!error}
-    disabled={disabled}
+    {disabled}
     class={fieldClass}
     onclick={(e) => {
       e.stopPropagation();
@@ -365,7 +367,9 @@ onDestroy(() => {
         aria-selected={option.value === value}
         aria-disabled={option.disabled || undefined}
         disabled={option.disabled}
-        class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start {rowSurface({ active: i === highlight && !option.disabled })} {option.disabled ? 'is-disabled' : ''}"
+        class="menu-list-item w-full flex items-center gap-3 px-3 min-h-12 text-sm text-start {rowSurface(
+          { active: i === highlight && !option.disabled }
+        )} {option.disabled ? 'is-disabled' : ''}"
         onpointerdown={(e) => {
           // The combobox owns keyboard focus; its options are active descendants.
           if (e.button === 0) e.preventDefault();

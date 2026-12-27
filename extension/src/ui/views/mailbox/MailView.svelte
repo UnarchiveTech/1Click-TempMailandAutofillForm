@@ -1265,24 +1265,69 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
 
 {#if mediaPrompt}
   {@const prompt = mediaPrompt}
-  <ModalDialog open={true} activityDialogKey="dialog:other" maxWidth="sm" onClose={() => { mediaPrompt = null; }} title={prompt.kind === 'global' ? $t('messageMedia.globalTitle') : $t('messageMedia.domainTitle')}>
-    <p class="text-body-md text-md-on-surface-variant">{prompt.kind === 'global' ? $t('messageMedia.globalDescription') : $t('messageMedia.domainDescription', { values: { domain: messageMediaDomain(prompt.message.from) ?? '' } })}</p>
+  <ModalDialog
+    open={true}
+    activityDialogKey="dialog:other"
+    maxWidth="sm"
+    onClose={() => {
+      mediaPrompt = null;
+    }}
+    title={prompt.kind === 'global'
+      ? $t('messageMedia.globalTitle')
+      : $t('messageMedia.domainTitle')}
+  >
+    <p class="text-body-md text-md-on-surface-variant">
+      {prompt.kind === 'global'
+        ? $t('messageMedia.globalDescription')
+        : $t('messageMedia.domainDescription', {
+            values: { domain: messageMediaDomain(prompt.message.from) ?? '' },
+          })}
+    </p>
     {#snippet footer()}
       <div class="flex flex-wrap gap-2 justify-end">
         {#if prompt.kind === 'domain'}
-          <Btn variant="ghost" onclick={(event) => { event.stopPropagation(); mediaPrompt = null; }}>{$t('messageMedia.keepBlocked')}</Btn>
+          <Btn
+            variant="ghost"
+            onclick={(event) => {
+              event.stopPropagation();
+              mediaPrompt = null;
+            }}>{$t('messageMedia.keepBlocked')}</Btn
+          >
         {/if}
-        <Btn variant="tonal" onclick={(event) => { event.stopPropagation(); void showMessageMedia(prompt.message, 'once'); }}>{$t('messageMedia.once')}</Btn>
-        <Btn variant="primary" onclick={(event) => { event.stopPropagation(); void showMessageMedia(prompt.message, prompt.kind === 'global' ? 'all' : 'domain'); }}>{prompt.kind === 'global' ? $t('messageMedia.alwaysAll') : $t('messageMedia.alwaysDomain')}</Btn>
+        <Btn
+          variant="tonal"
+          onclick={(event) => {
+            event.stopPropagation();
+            void showMessageMedia(prompt.message, 'once');
+          }}>{$t('messageMedia.once')}</Btn
+        >
+        <Btn
+          variant="primary"
+          onclick={(event) => {
+            event.stopPropagation();
+            void showMessageMedia(prompt.message, prompt.kind === 'global' ? 'all' : 'domain');
+          }}
+          >{prompt.kind === 'global'
+            ? $t('messageMedia.alwaysAll')
+            : $t('messageMedia.alwaysDomain')}</Btn
+        >
       </div>
     {/snippet}
   </ModalDialog>
 {/if}
 
 {#if currentMessage}
-<div bind:this={messageHeader} data-message-header class="sticky top-0 bg-md-surface-container-low z-10">
-  <!-- Subject header -->
-  <div class="bg-md-surface-container-low rounded-xl mx-0.5 mt-2 p-4" role="presentation" oncontextmenu={(e) => e.preventDefault()}>
+  <div
+    bind:this={messageHeader}
+    data-message-header
+    class="sticky top-0 bg-md-surface-container-low z-10"
+  >
+    <!-- Subject header -->
+    <div
+      class="bg-md-surface-container-low rounded-xl mx-0.5 mt-2 p-4"
+      role="presentation"
+      oncontextmenu={(e) => e.preventDefault()}
+    >
       <div class="flex items-start justify-between gap-2">
         <div
           class="font-semibold text-base leading-snug cursor-pointer select-text min-w-0 line-clamp-2"
@@ -1291,8 +1336,15 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
           title={currentMessage.subject || $t('activity.noSubject')}
           ondblclick={copySubject}
           ontouchend={copySubject}
-          onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void copySubject(); } }}
-        >{currentMessage.subject}</div>
+          onkeydown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              void copySubject();
+            }
+          }}
+        >
+          {currentMessage.subject}
+        </div>
       </div>
       <div class="text-xs text-md-on-surface/60 mt-2 flex items-center gap-1.5">
         <div
@@ -1301,7 +1353,12 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
           tabindex="0"
           title={$t('common.copy')}
           onclick={copySender}
-          onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void copySender(); } }}
+          onkeydown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              void copySender();
+            }
+          }}
         >
           {$t('mailTimestamp.sender')}:
           <FaviconImage
@@ -1310,14 +1367,29 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
             class="rounded-full"
             fallbackLetter={avatarInitial(currentMessage.from)}
           />
-          <span class="min-w-0 break-all" data-sender-address title={senderOtherCount > 0 ? $t('inbox.senderStatsTooltip', { values: { here: senderHereCount, other: senderOtherCount } }) : $t('inbox.senderStatsHere', { values: { here: senderHereCount } })}>{currentMessage.from}</span></div>
+          <span
+            class="min-w-0 break-all"
+            data-sender-address
+            title={senderOtherCount > 0
+              ? $t('inbox.senderStatsTooltip', {
+                  values: { here: senderHereCount, other: senderOtherCount },
+                })
+              : $t('inbox.senderStatsHere', { values: { here: senderHereCount } })}
+            >{currentMessage.from}</span
+          >
+        </div>
         {#if onCreateRule}
-          <IconButton icon="automation" size="sm"
+          <IconButton
+            icon="automation"
+            size="sm"
             ariaLabel={$t('inbox.emailActions.createRuleFromEmail')}
             title={$t('inbox.emailActions.createRuleFromEmail')}
             onclick={(event) => {
               event.stopPropagation();
-              onCreateRule?.(currentMessage?.from, currentMessage?.original_inbox || mailboxAddress);
+              onCreateRule?.(
+                currentMessage?.from,
+                currentMessage?.original_inbox || mailboxAddress
+              );
             }}
           />
         {/if}
@@ -1329,423 +1401,560 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
           {$t('inbox.messagesInThread', { values: { n: selectedThread.length } })}
         </div>
       {/if}
+    </div>
   </div>
-</div>
 {/if}
 
 {#if selectedThread.length > 0}
-<div class="relative flex-1 flex flex-col min-h-0">
-  <div class="scroll-body message-body-scroll flex-1 min-h-0 min-w-0 mt-3 mx-0.5 rounded-xl bg-md-surface-container-low flex flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain"
-    style:margin-block-end={`calc(var(--bottom-safe-area, 0px) + ${detailToolbarHeightPx}px + 12px)`}
-    bind:this={messageBody} data-message-scroll data-message-scroll-key={mountedScrollKey} onscroll={() => { if (scrollReady && messageBody && mountedScrollKey) onScrollTopChange(mountedScrollKey, messageBody.scrollTop); }}>
-    {#each selectedThread as msg, idx (msg.id)}
-      <div class="bg-md-surface-container-low rounded-xl flex-shrink-0">
-        {#if isThread}
-          <div class="flex items-center justify-between px-3 pt-2">
-            <div class="flex items-center gap-2">
-              <FaviconImage
-                email={msg.from}
-                size="sm"
-                class="rounded-full"
-                fallbackLetter={avatarInitial(msg.from)}
-              />
-              <div class="text-xs font-semibold text-md-on-surface/60">
-                {idx === 0 ? $t('inbox.latest') : `#${selectedThread.length - idx}`}
-              </div>
-            </div>
-            <div class="text-xs text-md-on-surface/50 flex items-center gap-1.5">
-              <MailTimestamp mail={msg} />
-            </div>
-          </div>
-        {/if}
-        <div class="px-3 pb-3 pt-2">
-          {#if isThread && msg.id !== currentMessage?.id}
-            {@render messagePills(msg, false)}
-          {/if}
-          {#if isThread}
-            <div class="text-xs text-md-on-surface/60 mb-1.5 flex items-center gap-1.5">
-              <span class="font-semibold text-md-on-surface">{msg.from || msg.from_name || $t('activity.unknownSender')}</span>
-            </div>
-          {/if}
-          {#if Array.isArray(msg.attachments) && msg.attachments.length > 0}
-            <div id={attachmentPanelId + "-" + msg.id} class="mb-2 space-y-1" role="group" tabindex="-1" aria-label={$t('inbox.attachments')}>
-              <div class="text-label-sm text-md-on-surface/50">{$t('inbox.attachments')}</div>
-              <div class="flex flex-wrap gap-1.5">
-                {#each msg.attachments as att, attIndex (att.filename || att.partNumber || att.mimeType)}
-                  {#if safeDownloadHref(att.downloadUrl)}
-                    <a
-                      href={safeDownloadHref(att.downloadUrl)}
-                      download={att.filename || true}
-                      target="_blank"
-                      rel="noreferrer"
-                      class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 hover:text-md-primary transition-colors max-w-full"
-                      title={att.filename || att.mimeType}
-                    >
-                      <Icon name="download" class="w-3 h-3 shrink-0" />
-                      <span class="truncate">{att.filename || att.mimeType}</span>
-                    </a>
-                  {:else}
-                    <span
-                      class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-lg bg-md-surface-variant/70 text-md-on-surface/60 border border-md-outline-variant/40 max-w-full cursor-help"
-                      title={$t('inbox.attachmentsNoDownload')}
-                    >
-                      <Icon name="downloadForOffline" class="w-3 h-3 shrink-0" />
-                      <span class="truncate">{att.filename || att.mimeType}</span>
-                    </span>
-                  {/if}
-                  <AttachmentReputation message={msg} index={attIndex} inbox={msg.original_inbox || mailboxAddress} />
-                {/each}
-              </div>
-            </div>
-          {/if}
-          <!-- Email body renders inside a Shadow DOM root for full style isolation;
-               the sanitizer (sanitize-html) remains the security boundary. -->
-          {#key JSON.stringify([msg.original_inbox || mailboxAddress, msg.id])}
-            <MessageFacts message={msg} inbox={msg.original_inbox || mailboxAddress} />
-          {/key}
-          <EmailBody html={bodiesById[msg.id]} pending={bodiesById[msg.id] === undefined} onRendered={restoreRenderedScroll} />
-
-        </div>
-      </div>
-    {/each}
-  </div>
-
-  <div
-    class="absolute inset-x-0 {PORTAL_Z_CLASS.chrome} flex items-center justify-center gap-1.5 px-2 pointer-events-none"
-    style="bottom: calc(var(--bottom-safe-area, 0px) + 4px);"
-  >
+  <div class="relative flex-1 flex flex-col min-h-0">
     <div
-      bind:this={detailToolbarEl}
-      use:responsiveButtonLayout
-      data-action-tier="XS"
-      class="{DETAIL_TOOLBAR_STRIP}"
+      class="scroll-body message-body-scroll flex-1 min-h-0 min-w-0 mt-3 mx-0.5 rounded-xl bg-md-surface-container-low flex flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain"
+      style:margin-block-end={`calc(var(--bottom-safe-area, 0px) + ${detailToolbarHeightPx}px + 12px)`}
+      bind:this={messageBody}
+      data-message-scroll
+      data-message-scroll-key={mountedScrollKey}
+      onscroll={() => {
+        if (scrollReady && messageBody && mountedScrollKey)
+          onScrollTopChange(mountedScrollKey, messageBody.scrollTop);
+      }}
     >
-      {#if toolbarVisibility.archive}
-      <button
-        type="button"
-        id="button-archive-detail"
-        class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
-        aria-label={$t('common.archive')}
-        title={$t('common.archive')}
-        onclick={(e) => {
-          e.stopPropagation();
-          onArchive();
-        }}
-      >
-        <Icon name="archive" class="w-4 h-4 shrink-0" />
-        {#if showToolbarLabels}<span>{$t('common.archive')}</span>{/if}
-      </button>
-      {/if}
-      {#if toolbarVisibility.delete}
-      <button
-        type="button"
-        id="button-delete-detail"
-        class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_DANGER}"
-        aria-label={$t('common.delete')}
-        title={$t('common.delete')}
-        onclick={(e) => {
-          e.stopPropagation();
-          onDelete();
-        }}
-      >
-        <Icon name="delete" class="w-4 h-4 shrink-0" />
-        {#if showToolbarLabels}<span>{$t('common.delete')}</span>{/if}
-      </button>
-      {/if}
-      {#if toolbarVisibility.download}
-      <button
-        type="button"
-        id="button-download"
-        class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
-        aria-label={$t('inbox.emailActions.download')}
-        title={$t('inbox.emailActions.download')}
-        onclick={(e) => {
-          e.stopPropagation();
-          downloadDialogOpen = true;
-        }}
-      >
-        <Icon name="download" class="w-4 h-4 shrink-0" />
-        {#if showToolbarLabels}<span>{$t('inbox.emailActions.download')}</span>{/if}
-      </button>
-      {/if}
-      {#if toolbarVisibility.print}
-      <button
-        type="button"
-        id="button-print-detail"
-        class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_ACCENT}"
-        aria-label={$t('inbox.emailActions.print')}
-        title={$t('inbox.emailActions.print')}
-        onclick={(e) => {
-          e.stopPropagation();
-          printEmail();
-        }}
-      >
-        <Icon name="print" class="w-4 h-4 shrink-0" />
-        {#if showToolbarLabels}<span>{$t('inbox.emailActions.print')}</span>{/if}
-      </button>
-      {/if}
-      {#if toolbarVisibility.forward}
-      <button
-        type="button"
-        id="button-forward"
-        class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
-        aria-label={$t('inbox.emailActions.forward')}
-        title={$t('inbox.emailActions.forward')}
-        onclick={(e) => {
-          e.stopPropagation();
-          _forwardMessage();
-        }}
-      >
-        <Icon name="forward" class="w-4 h-4 shrink-0 rtl-flip" />
-        {#if showToolbarLabels}<span>{$t('inbox.emailActions.forwardShort')}</span>{/if}
-      </button>
-      {/if}
-      {#if toolbarVisibility.markUnread}
-      <button
-        type="button"
-        id="button-mark-unread"
-        class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
-        aria-label={$t('inbox.emailActions.markUnread')}
-        title={$t('inbox.emailActions.markUnread')}
-        onclick={(e) => {
-          e.stopPropagation();
-          onMarkUnread();
-        }}
-      >
-        <Icon name="mark_email_unread" class="w-4 h-4 shrink-0" />
-        {#if showToolbarLabels}<span>{$t('inbox.emailActions.markUnreadShort')}</span>{/if}
-      </button>
-      {/if}
-      {#if currentSender}
-      <button type="button" class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
-        aria-label={$t('inbox.emailActions.notSpam')} title={$t('inbox.emailActions.notSpam')}
-        aria-pressed={senderProtected} disabled={notSpamBusy}
-        onclick={(event) => { event.stopPropagation(); void toggleNotSpam(); }}>
-        <Icon name="shield" class="w-4 h-4 shrink-0" filled={senderProtected} />
-        {#if showToolbarLabels}<span>{$t('inbox.emailActions.notSpam')}</span>{/if}
-      </button>
-      {/if}
-      {#if toolbarVisibility.star}
-      <button
-        type="button"
-        id="button-star-message"
-        aria-pressed={isStarred}
-        class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_ACCENT}"
-        aria-label={$t('inbox.emailActions.star')}
-        title={$t('inbox.emailActions.star')}
-        onclick={(e) => {
-          e.stopPropagation();
-          void toggleStar();
-        }}
-      >
-        <Icon name="star" class="w-4 h-4 shrink-0" filled={isStarred} />
-        {#if showToolbarLabels}<span>{$t('inbox.emailActions.star')}</span>{/if}
-      </button>
-      {/if}
-    </div>
-  </div>
-
-  <!-- Left Chevron Button -->
-  <button
-    class="absolute start-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full flex items-center justify-center bg-md-surface-container-high/70 backdrop-blur-sm border border-md-outline-variant/30 text-md-primary {ELEVATION.level2} transition-all opacity-40 hover:opacity-100 hover:scale-105 active:scale-95 disabled:opacity-15 disabled:cursor-not-allowed disabled:scale-100"
-    onclick={(e) => { e.stopPropagation(); onPrev(); }}
-    disabled={!hasPrev}
-    data-tooltip={hasPrev ? `${$t('inbox.emailActions.prevEmail')}:\n${(prevMessage && emailSubjectText(prevMessage)) || $t('activity.noSubject')}` : $t('inbox.emailActions.noPrevEmail')}
-    aria-label={$t('inbox.emailActions.prevEmail')}
-  >
-    <Icon name="chevronLeft" class="w-5 h-5 rtl-flip" />
-  </button>
-
-  <!-- End-side chevron (next) -->
-  <button
-    class="absolute end-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full flex items-center justify-center bg-md-surface-container-high/70 backdrop-blur-sm border border-md-outline-variant/30 text-md-primary {ELEVATION.level2} transition-all opacity-40 hover:opacity-100 hover:scale-105 active:scale-95 disabled:opacity-15 disabled:cursor-not-allowed disabled:scale-100"
-    onclick={(e) => { e.stopPropagation(); onNext(); }}
-    disabled={!hasNext}
-    data-tooltip={hasNext ? `${$t('inbox.emailActions.nextEmail')}:\n${(nextMessage && emailSubjectText(nextMessage)) || $t('activity.noSubject')}` : $t('inbox.emailActions.noNextEmail')}
-    aria-label={$t('inbox.emailActions.nextEmail')}
-  >
-    <Icon name="chevronRight" class="w-5 h-5 rtl-flip" />
-  </button>
-
-  {#if linksDialogMessage && linksDialogLinks.length > 0}
-    <ModalDialog
-      open={true}
-      activityDialogKey="dialog:other"
-      onClose={() => (linksDialogMessageId = null)}
-      maxWidth="md"
-      title={linksDialogIsMedia ? `${$t('inbox.mediaLinks')} (${linksDialogLinks.length})` : $t('inbox.linksInEmail', { values: { n: linksDialogLinks.length } })}
-    >
-      {#snippet headerActions()}
-        <IconButton
-          icon="contentCopy"
-          size="sm"
-          ariaLabel={$t('inbox.copyAllLinks')}
-          title={$t('inbox.copyAllLinks')}
-          onclick={() => { void copyAllLinks(linksDialogLinks); }}
-        />
-      {/snippet}
-      <div class="scroll-body max-h-[min(65vh,28rem)] space-y-2 overflow-y-auto">
-        {#each linksDialogGroups as group (group.title)}
-          <section class={linksDialogIsMedia ? 'grid grid-cols-2 gap-2' : 'space-y-2'} aria-label={group.title} data-media-gallery={linksDialogIsMedia ? '' : undefined}>
-            {#if !linksDialogIsMedia}<h3 class="ui-label text-md-on-surface-variant">{group.title} <span class="tabular-nums">({group.links.length})</span></h3>{/if}
-        {#each group.links as link (link.url)}
-          {@const media = linksDialogIsMedia ? mediaCard(link) : null}
-          <div class="flex min-w-0 gap-3 rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-2 {linksDialogIsMedia ? 'flex-col items-stretch' : 'items-center'}" data-email-link>
-            {#if linksDialogIsMedia}
-              <div class="aspect-video rounded-lg bg-md-surface-container-high flex items-center justify-center text-md-primary" aria-hidden="true"><Icon name={media?.icon || 'image'} class="w-8 h-8" /></div>
-            {:else}
-            <FaviconImage
-              domain={link.host}
-              size="row"
-              class="shrink-0"
-              fallbackLetter={(link.host[0] || '?').toUpperCase()}
-            />
+      {#each selectedThread as msg, idx (msg.id)}
+        <div class="bg-md-surface-container-low rounded-xl flex-shrink-0">
+          {#if isThread}
+            <div class="flex items-center justify-between px-3 pt-2">
+              <div class="flex items-center gap-2">
+                <FaviconImage
+                  email={msg.from}
+                  size="sm"
+                  class="rounded-full"
+                  fallbackLetter={avatarInitial(msg.from)}
+                />
+                <div class="text-xs font-semibold text-md-on-surface/60">
+                  {idx === 0 ? $t('inbox.latest') : `#${selectedThread.length - idx}`}
+                </div>
+              </div>
+              <div class="text-xs text-md-on-surface/50 flex items-center gap-1.5">
+                <MailTimestamp mail={msg} />
+              </div>
+            </div>
+          {/if}
+          <div class="px-3 pb-3 pt-2">
+            {#if isThread && msg.id !== currentMessage?.id}
+              {@render messagePills(msg, false)}
             {/if}
-            <div class="min-w-0 flex-1">
-              <div class="truncate text-sm font-semibold text-md-on-surface" title={media?.label || link.label}>{media?.label || link.label}</div>
-              <div class="truncate text-xs text-md-on-surface-variant" title={link.url}>{link.url}</div>
-            </div>
-            <div class="flex shrink-0 items-center gap-1 {linksDialogIsMedia ? 'justify-end' : ''}">
-              <IconButton
-                icon="openInNew"
-                size="sm"
-                ariaLabel={$t('inbox.openLink')}
-                title={$t('inbox.openLink')}
-                onclick={() => { void openMessageLink(link.url); }}
-              />
-              <IconButton
-                icon="contentCopy"
-                size="sm"
-                ariaLabel={$t('inbox.copyLink')}
-                title={$t('inbox.copyLink')}
-                onclick={() => { void copyMagicLink(link.url); }}
-              />
-            </div>
+            {#if isThread}
+              <div class="text-xs text-md-on-surface/60 mb-1.5 flex items-center gap-1.5">
+                <span class="font-semibold text-md-on-surface"
+                  >{msg.from || msg.from_name || $t('activity.unknownSender')}</span
+                >
+              </div>
+            {/if}
+            {#if Array.isArray(msg.attachments) && msg.attachments.length > 0}
+              <div
+                id={attachmentPanelId + '-' + msg.id}
+                class="mb-2 space-y-1"
+                role="group"
+                tabindex="-1"
+                aria-label={$t('inbox.attachments')}
+              >
+                <div class="text-label-sm text-md-on-surface/50">{$t('inbox.attachments')}</div>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each msg.attachments as att, attIndex (att.filename || att.partNumber || att.mimeType)}
+                    {#if safeDownloadHref(att.downloadUrl)}
+                      <a
+                        href={safeDownloadHref(att.downloadUrl)}
+                        download={att.filename || true}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-lg bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 hover:text-md-primary transition-colors max-w-full"
+                        title={att.filename || att.mimeType}
+                      >
+                        <Icon name="download" class="w-3 h-3 shrink-0" />
+                        <span class="truncate">{att.filename || att.mimeType}</span>
+                      </a>
+                    {:else}
+                      <span
+                        class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-lg bg-md-surface-variant/70 text-md-on-surface/60 border border-md-outline-variant/40 max-w-full cursor-help"
+                        title={$t('inbox.attachmentsNoDownload')}
+                      >
+                        <Icon name="downloadForOffline" class="w-3 h-3 shrink-0" />
+                        <span class="truncate">{att.filename || att.mimeType}</span>
+                      </span>
+                    {/if}
+                    <AttachmentReputation
+                      message={msg}
+                      index={attIndex}
+                      inbox={msg.original_inbox || mailboxAddress}
+                    />
+                  {/each}
+                </div>
+              </div>
+            {/if}
+            <!-- Email body renders inside a Shadow DOM root for full style isolation;
+               the sanitizer (sanitize-html) remains the security boundary. -->
+            {#key JSON.stringify([msg.original_inbox || mailboxAddress, msg.id])}
+              <MessageFacts message={msg} inbox={msg.original_inbox || mailboxAddress} />
+            {/key}
+            <EmailBody
+              html={bodiesById[msg.id]}
+              pending={bodiesById[msg.id] === undefined}
+              onRendered={restoreRenderedScroll}
+            />
           </div>
-        {/each}
-          </section>
-        {/each}
-      </div>
-    </ModalDialog>
-  {/if}
+        </div>
+      {/each}
+    </div>
 
-  <!-- Label dialog: absolute so it stays inside this detail pane only -->
-  {#if labelDialogOpen}
-    <!-- Portaled to document.body via ModalDialog (PORTAL_Z.dialog) - an in-pane
-         absolute overlay would be trapped by the pane's stacking context. -->
-    <ModalDialog
-      open={labelDialogOpen}
-      activityDialogKey="dialog:label"
-      onClose={closeLabelDialog}
-      maxWidth="xs"
-      title={$t('inbox.emailActions.labelDialogTitle')}
+    <div
+      class="absolute inset-x-0 {PORTAL_Z_CLASS.chrome} flex items-center justify-center gap-1.5 px-2 pointer-events-none"
+      style="bottom: calc(var(--bottom-safe-area, 0px) + 4px);"
     >
-      {#snippet headerActions()}
-        <IconButton
-          icon="settings"
-          size="sm"
-          ariaLabel={$t('nav.labelManagement')}
-          title={$t('nav.labelManagement')}
-          onclick={() => {
-            closeLabelDialog();
-            onManageLabels();
-          }}
-        />
-      {/snippet}
-      <p class="text-xs text-md-on-surface/60 mb-2">{$t('inbox.labelDialogHint')}</p>
-      <input
-        type="text"
-        class="w-full px-3 py-2 text-sm rounded-lg border border-md-outline-variant bg-md-surface-container-low focus:outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
-        placeholder={$t('inbox.labelDialogPlaceholder')}
-        bind:value={labelDialogInput}
-        onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void saveEmailLabels(); } }}
-      />
-      {#if allEmailLabels.length > 0}
-        <div class="flex flex-wrap gap-1.5 mt-2">
-          {#each allEmailLabels as label (label)}
-            <button
-              type="button"
-              class="px-2 py-0.5 text-xs rounded-full transition-colors hover:opacity-80"
-              style="background-color: {hexToRgba(labelColor(label), 0.12)}; color: {labelColor(label)};"
-              disabled={selectedLabelNames.has(label.toLowerCase())}
-              onclick={(e) => { e.stopPropagation(); labelDialogInput = parseLabelSelection(`${labelDialogInput},${label}`).join(', '); }}
-            >{label}</button>
+      <div
+        bind:this={detailToolbarEl}
+        use:responsiveButtonLayout
+        data-action-tier="XS"
+        class={DETAIL_TOOLBAR_STRIP}
+      >
+        {#if toolbarVisibility.archive}
+          <button
+            type="button"
+            id="button-archive-detail"
+            class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
+            aria-label={$t('common.archive')}
+            title={$t('common.archive')}
+            onclick={(e) => {
+              e.stopPropagation();
+              onArchive();
+            }}
+          >
+            <Icon name="archive" class="w-4 h-4 shrink-0" />
+            {#if showToolbarLabels}<span>{$t('common.archive')}</span>{/if}
+          </button>
+        {/if}
+        {#if toolbarVisibility.delete}
+          <button
+            type="button"
+            id="button-delete-detail"
+            class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_DANGER}"
+            aria-label={$t('common.delete')}
+            title={$t('common.delete')}
+            onclick={(e) => {
+              e.stopPropagation();
+              onDelete();
+            }}
+          >
+            <Icon name="delete" class="w-4 h-4 shrink-0" />
+            {#if showToolbarLabels}<span>{$t('common.delete')}</span>{/if}
+          </button>
+        {/if}
+        {#if toolbarVisibility.download}
+          <button
+            type="button"
+            id="button-download"
+            class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
+            aria-label={$t('inbox.emailActions.download')}
+            title={$t('inbox.emailActions.download')}
+            onclick={(e) => {
+              e.stopPropagation();
+              downloadDialogOpen = true;
+            }}
+          >
+            <Icon name="download" class="w-4 h-4 shrink-0" />
+            {#if showToolbarLabels}<span>{$t('inbox.emailActions.download')}</span>{/if}
+          </button>
+        {/if}
+        {#if toolbarVisibility.print}
+          <button
+            type="button"
+            id="button-print-detail"
+            class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_ACCENT}"
+            aria-label={$t('inbox.emailActions.print')}
+            title={$t('inbox.emailActions.print')}
+            onclick={(e) => {
+              e.stopPropagation();
+              printEmail();
+            }}
+          >
+            <Icon name="print" class="w-4 h-4 shrink-0" />
+            {#if showToolbarLabels}<span>{$t('inbox.emailActions.print')}</span>{/if}
+          </button>
+        {/if}
+        {#if toolbarVisibility.forward}
+          <button
+            type="button"
+            id="button-forward"
+            class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
+            aria-label={$t('inbox.emailActions.forward')}
+            title={$t('inbox.emailActions.forward')}
+            onclick={(e) => {
+              e.stopPropagation();
+              _forwardMessage();
+            }}
+          >
+            <Icon name="forward" class="w-4 h-4 shrink-0 rtl-flip" />
+            {#if showToolbarLabels}<span>{$t('inbox.emailActions.forwardShort')}</span>{/if}
+          </button>
+        {/if}
+        {#if toolbarVisibility.markUnread}
+          <button
+            type="button"
+            id="button-mark-unread"
+            class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
+            aria-label={$t('inbox.emailActions.markUnread')}
+            title={$t('inbox.emailActions.markUnread')}
+            onclick={(e) => {
+              e.stopPropagation();
+              onMarkUnread();
+            }}
+          >
+            <Icon name="mark_email_unread" class="w-4 h-4 shrink-0" />
+            {#if showToolbarLabels}<span>{$t('inbox.emailActions.markUnreadShort')}</span>{/if}
+          </button>
+        {/if}
+        {#if currentSender}
+          <button
+            type="button"
+            class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
+            aria-label={$t('inbox.emailActions.notSpam')}
+            title={$t('inbox.emailActions.notSpam')}
+            aria-pressed={senderProtected}
+            disabled={notSpamBusy}
+            onclick={(event) => {
+              event.stopPropagation();
+              void toggleNotSpam();
+            }}
+          >
+            <Icon name="shield" class="w-4 h-4 shrink-0" filled={senderProtected} />
+            {#if showToolbarLabels}<span>{$t('inbox.emailActions.notSpam')}</span>{/if}
+          </button>
+        {/if}
+        {#if toolbarVisibility.star}
+          <button
+            type="button"
+            id="button-star-message"
+            aria-pressed={isStarred}
+            class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_ACCENT}"
+            aria-label={$t('inbox.emailActions.star')}
+            title={$t('inbox.emailActions.star')}
+            onclick={(e) => {
+              e.stopPropagation();
+              void toggleStar();
+            }}
+          >
+            <Icon name="star" class="w-4 h-4 shrink-0" filled={isStarred} />
+            {#if showToolbarLabels}<span>{$t('inbox.emailActions.star')}</span>{/if}
+          </button>
+        {/if}
+      </div>
+    </div>
+
+    <!-- Left Chevron Button -->
+    <button
+      class="absolute start-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full flex items-center justify-center bg-md-surface-container-high/70 backdrop-blur-sm border border-md-outline-variant/30 text-md-primary {ELEVATION.level2} transition-all opacity-40 hover:opacity-100 hover:scale-105 active:scale-95 disabled:opacity-15 disabled:cursor-not-allowed disabled:scale-100"
+      onclick={(e) => {
+        e.stopPropagation();
+        onPrev();
+      }}
+      disabled={!hasPrev}
+      data-tooltip={hasPrev
+        ? `${$t('inbox.emailActions.prevEmail')}:\n${(prevMessage && emailSubjectText(prevMessage)) || $t('activity.noSubject')}`
+        : $t('inbox.emailActions.noPrevEmail')}
+      aria-label={$t('inbox.emailActions.prevEmail')}
+    >
+      <Icon name="chevronLeft" class="w-5 h-5 rtl-flip" />
+    </button>
+
+    <!-- End-side chevron (next) -->
+    <button
+      class="absolute end-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full flex items-center justify-center bg-md-surface-container-high/70 backdrop-blur-sm border border-md-outline-variant/30 text-md-primary {ELEVATION.level2} transition-all opacity-40 hover:opacity-100 hover:scale-105 active:scale-95 disabled:opacity-15 disabled:cursor-not-allowed disabled:scale-100"
+      onclick={(e) => {
+        e.stopPropagation();
+        onNext();
+      }}
+      disabled={!hasNext}
+      data-tooltip={hasNext
+        ? `${$t('inbox.emailActions.nextEmail')}:\n${(nextMessage && emailSubjectText(nextMessage)) || $t('activity.noSubject')}`
+        : $t('inbox.emailActions.noNextEmail')}
+      aria-label={$t('inbox.emailActions.nextEmail')}
+    >
+      <Icon name="chevronRight" class="w-5 h-5 rtl-flip" />
+    </button>
+
+    {#if linksDialogMessage && linksDialogLinks.length > 0}
+      <ModalDialog
+        open={true}
+        activityDialogKey="dialog:other"
+        onClose={() => (linksDialogMessageId = null)}
+        maxWidth="md"
+        title={linksDialogIsMedia
+          ? `${$t('inbox.mediaLinks')} (${linksDialogLinks.length})`
+          : $t('inbox.linksInEmail', { values: { n: linksDialogLinks.length } })}
+      >
+        {#snippet headerActions()}
+          <IconButton
+            icon="contentCopy"
+            size="sm"
+            ariaLabel={$t('inbox.copyAllLinks')}
+            title={$t('inbox.copyAllLinks')}
+            onclick={() => {
+              void copyAllLinks(linksDialogLinks);
+            }}
+          />
+        {/snippet}
+        <div class="scroll-body max-h-[min(65vh,28rem)] space-y-2 overflow-y-auto">
+          {#each linksDialogGroups as group (group.title)}
+            <section
+              class={linksDialogIsMedia ? 'grid grid-cols-2 gap-2' : 'space-y-2'}
+              aria-label={group.title}
+              data-media-gallery={linksDialogIsMedia ? '' : undefined}
+            >
+              {#if !linksDialogIsMedia}<h3 class="ui-label text-md-on-surface-variant">
+                  {group.title} <span class="tabular-nums">({group.links.length})</span>
+                </h3>{/if}
+              {#each group.links as link (link.url)}
+                {@const media = linksDialogIsMedia ? mediaCard(link) : null}
+                <div
+                  class="flex min-w-0 gap-3 rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-2 {linksDialogIsMedia
+                    ? 'flex-col items-stretch'
+                    : 'items-center'}"
+                  data-email-link
+                >
+                  {#if linksDialogIsMedia}
+                    <div
+                      class="aspect-video rounded-lg bg-md-surface-container-high flex items-center justify-center text-md-primary"
+                      aria-hidden="true"
+                    >
+                      <Icon name={media?.icon || 'image'} class="w-8 h-8" />
+                    </div>
+                  {:else}
+                    <FaviconImage
+                      domain={link.host}
+                      size="row"
+                      class="shrink-0"
+                      fallbackLetter={(link.host[0] || '?').toUpperCase()}
+                    />
+                  {/if}
+                  <div class="min-w-0 flex-1">
+                    <div
+                      class="truncate text-sm font-semibold text-md-on-surface"
+                      title={media?.label || link.label}
+                    >
+                      {media?.label || link.label}
+                    </div>
+                    <div class="truncate text-xs text-md-on-surface-variant" title={link.url}>
+                      {link.url}
+                    </div>
+                  </div>
+                  <div
+                    class="flex shrink-0 items-center gap-1 {linksDialogIsMedia
+                      ? 'justify-end'
+                      : ''}"
+                  >
+                    <IconButton
+                      icon="openInNew"
+                      size="sm"
+                      ariaLabel={$t('inbox.openLink')}
+                      title={$t('inbox.openLink')}
+                      onclick={() => {
+                        void openMessageLink(link.url);
+                      }}
+                    />
+                    <IconButton
+                      icon="contentCopy"
+                      size="sm"
+                      ariaLabel={$t('inbox.copyLink')}
+                      title={$t('inbox.copyLink')}
+                      onclick={() => {
+                        void copyMagicLink(link.url);
+                      }}
+                    />
+                  </div>
+                </div>
+              {/each}
+            </section>
           {/each}
         </div>
-      {/if}
-      {#if dialogNewLabels.length > 0}
-        <div class="flex items-center gap-2 mt-2">
-          <input
-            type="color"
-            class="w-7 h-7 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
-            bind:value={labelDialogColor}
-            oninput={() => {
-              labelDialogColorTouched = true;
-            }}
-            aria-label={$t('inbox.labelDialogNewColor')}
-            title={$t('inbox.labelDialogNewColor')}
-          />
-          <span class="text-sm text-md-on-surface-variant">{$t('inbox.labelDialogNewColor')}</span>
-        </div>
-        {#each dialogNewLabels as name (name)}
-          <LabelIconPicker bind:value={() => labelDialogIcons[name] || 'label', (value) => { labelDialogIcons[name] = value; }} {name} />
-        {/each}
-      {/if}
-      {#snippet footer()}
-        <Btn variant="secondary" size="md" onclick={closeLabelDialog}>{$t('common.cancel')}</Btn>
-        <Btn variant="primary" size="md" disabled={labelSaveBusy} onclick={() => { void saveEmailLabels(); }}>{$t('common.save')}</Btn>
-      {/snippet}
-    </ModalDialog>
-  {/if}
+      </ModalDialog>
+    {/if}
 
-  <!-- Download format dialog: EML / Markdown / PDF (portaled via ModalDialog) -->
-  {#if downloadDialogOpen}
-    <ModalDialog
-      open={downloadDialogOpen}
-      activityDialogKey="dialog:other"
-      onClose={() => (downloadDialogOpen = false)}
-      maxWidth="xs"
-      title={$t('inbox.emailActions.downloadDialogTitle')}
-    >
-      <p class="text-xs text-md-on-surface/60 mb-2">{$t('inbox.emailActions.downloadDialogHint')}</p>
-      <div class="space-y-2">
+    <!-- Label dialog: absolute so it stays inside this detail pane only -->
+    {#if labelDialogOpen}
+      <!-- Portaled to document.body via ModalDialog (PORTAL_Z.dialog) - an in-pane
+         absolute overlay would be trapped by the pane's stacking context. -->
+      <ModalDialog
+        open={labelDialogOpen}
+        activityDialogKey="dialog:label"
+        onClose={closeLabelDialog}
+        maxWidth="xs"
+        title={$t('inbox.emailActions.labelDialogTitle')}
+      >
+        {#snippet headerActions()}
+          <IconButton
+            icon="settings"
+            size="sm"
+            ariaLabel={$t('nav.labelManagement')}
+            title={$t('nav.labelManagement')}
+            onclick={() => {
+              closeLabelDialog();
+              onManageLabels();
+            }}
+          />
+        {/snippet}
+        <p class="text-xs text-md-on-surface/60 mb-2">{$t('inbox.labelDialogHint')}</p>
+        <input
+          type="text"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-md-outline-variant bg-md-surface-container-low focus:outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
+          placeholder={$t('inbox.labelDialogPlaceholder')}
+          bind:value={labelDialogInput}
+          onkeydown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void saveEmailLabels();
+            }
+          }}
+        />
+        {#if allEmailLabels.length > 0}
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            {#each allEmailLabels as label (label)}
+              <button
+                type="button"
+                class="px-2 py-0.5 text-xs rounded-full transition-colors hover:opacity-80"
+                style="background-color: {hexToRgba(labelColor(label), 0.12)}; color: {labelColor(
+                  label
+                )};"
+                disabled={selectedLabelNames.has(label.toLowerCase())}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  labelDialogInput = parseLabelSelection(`${labelDialogInput},${label}`).join(', ');
+                }}>{label}</button
+              >
+            {/each}
+          </div>
+        {/if}
+        {#if dialogNewLabels.length > 0}
+          <div class="flex items-center gap-2 mt-2">
+            <input
+              type="color"
+              class="w-7 h-7 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
+              bind:value={labelDialogColor}
+              oninput={() => {
+                labelDialogColorTouched = true;
+              }}
+              aria-label={$t('inbox.labelDialogNewColor')}
+              title={$t('inbox.labelDialogNewColor')}
+            />
+            <span class="text-sm text-md-on-surface-variant">{$t('inbox.labelDialogNewColor')}</span
+            >
+          </div>
+          {#each dialogNewLabels as name (name)}
+            <LabelIconPicker
+              bind:value={
+                () => labelDialogIcons[name] || 'label',
+                (value) => {
+                  labelDialogIcons[name] = value;
+                }
+              }
+              {name}
+            />
+          {/each}
+        {/if}
+        {#snippet footer()}
+          <Btn variant="secondary" size="md" onclick={closeLabelDialog}>{$t('common.cancel')}</Btn>
+          <Btn
+            variant="primary"
+            size="md"
+            disabled={labelSaveBusy}
+            onclick={() => {
+              void saveEmailLabels();
+            }}>{$t('common.save')}</Btn
+          >
+        {/snippet}
+      </ModalDialog>
+    {/if}
+
+    <!-- Download format dialog: EML / Markdown / PDF (portaled via ModalDialog) -->
+    {#if downloadDialogOpen}
+      <ModalDialog
+        open={downloadDialogOpen}
+        activityDialogKey="dialog:other"
+        onClose={() => (downloadDialogOpen = false)}
+        maxWidth="xs"
+        title={$t('inbox.emailActions.downloadDialogTitle')}
+      >
+        <p class="text-xs text-md-on-surface/60 mb-2">
+          {$t('inbox.emailActions.downloadDialogHint')}
+        </p>
+        <div class="space-y-2">
           <button
             type="button"
             class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low hover:bg-md-primary/10 active:bg-md-primary/30 hover:border-md-primary transition-colors text-start"
-            onclick={(e) => { e.stopPropagation(); downloadDialogOpen = false; void _downloadAsEML(); }}
+            onclick={(e) => {
+              e.stopPropagation();
+              downloadDialogOpen = false;
+              void _downloadAsEML();
+            }}
           >
-            <span class="w-9 h-9 rounded-lg bg-md-primary-container text-md-on-primary-container flex items-center justify-center shrink-0"><Icon name="mail" class="w-4 h-4" /></span>
+            <span
+              class="w-9 h-9 rounded-lg bg-md-primary-container text-md-on-primary-container flex items-center justify-center shrink-0"
+              ><Icon name="mail" class="w-4 h-4" /></span
+            >
             <span class="min-w-0">
-              <span class="block text-sm font-semibold text-md-on-surface">{$t('inbox.emailActions.downloadEml')}</span>
-              <span class="block text-xs text-md-on-surface/50 truncate">{$t('inbox.emailActions.downloadEmlHint')}</span>
+              <span class="block text-sm font-semibold text-md-on-surface"
+                >{$t('inbox.emailActions.downloadEml')}</span
+              >
+              <span class="block text-xs text-md-on-surface/50 truncate"
+                >{$t('inbox.emailActions.downloadEmlHint')}</span
+              >
             </span>
           </button>
           <button
             type="button"
             class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low hover:bg-md-primary/10 active:bg-md-primary/30 hover:border-md-primary transition-colors text-start"
-            onclick={(e) => { e.stopPropagation(); downloadDialogOpen = false; downloadAsMarkdown(); }}
+            onclick={(e) => {
+              e.stopPropagation();
+              downloadDialogOpen = false;
+              downloadAsMarkdown();
+            }}
           >
-            <span class="w-9 h-9 rounded-lg bg-md-secondary-container text-md-on-secondary-container flex items-center justify-center shrink-0"><Icon name="description" class="w-4 h-4" /></span>
+            <span
+              class="w-9 h-9 rounded-lg bg-md-secondary-container text-md-on-secondary-container flex items-center justify-center shrink-0"
+              ><Icon name="description" class="w-4 h-4" /></span
+            >
             <span class="min-w-0">
-              <span class="block text-sm font-semibold text-md-on-surface">{$t('inbox.emailActions.downloadMarkdown')}</span>
-              <span class="block text-xs text-md-on-surface/50 truncate">{$t('inbox.emailActions.downloadMarkdownHint')}</span>
+              <span class="block text-sm font-semibold text-md-on-surface"
+                >{$t('inbox.emailActions.downloadMarkdown')}</span
+              >
+              <span class="block text-xs text-md-on-surface/50 truncate"
+                >{$t('inbox.emailActions.downloadMarkdownHint')}</span
+              >
             </span>
           </button>
           <button
             type="button"
             class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low hover:bg-md-primary/10 active:bg-md-primary/30 hover:border-md-primary transition-colors text-start"
-            onclick={(e) => { e.stopPropagation(); downloadDialogOpen = false; printEmail(); }}
+            onclick={(e) => {
+              e.stopPropagation();
+              downloadDialogOpen = false;
+              printEmail();
+            }}
           >
-            <span class="w-9 h-9 rounded-lg bg-md-tertiary-container text-md-on-tertiary-container flex items-center justify-center shrink-0"><Icon name="print" class="w-4 h-4" /></span>
+            <span
+              class="w-9 h-9 rounded-lg bg-md-tertiary-container text-md-on-tertiary-container flex items-center justify-center shrink-0"
+              ><Icon name="print" class="w-4 h-4" /></span
+            >
             <span class="min-w-0">
-              <span class="block text-sm font-semibold text-md-on-surface">{$t('inbox.emailActions.downloadPdf')}</span>
-              <span class="block text-xs text-md-on-surface/50 truncate">{$t('inbox.emailActions.downloadPdfHint')}</span>
+              <span class="block text-sm font-semibold text-md-on-surface"
+                >{$t('inbox.emailActions.downloadPdf')}</span
+              >
+              <span class="block text-xs text-md-on-surface/50 truncate"
+                >{$t('inbox.emailActions.downloadPdfHint')}</span
+              >
             </span>
           </button>
         </div>
-    </ModalDialog>
-  {/if}
-</div>
+      </ModalDialog>
+    {/if}
+  </div>
 {:else}
   <EmptyState
     compact
@@ -1759,41 +1968,85 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
   {@const links = linksById[msg.id] ?? []}
   {@const domains = linkDomainsById[msg.id] ?? []}
   {@const magicLink = msg.magicLinks?.[0]}
-  <div class="message-pills flex flex-wrap items-center gap-1.5 mt-2.5" data-thread-message-badges={!isCurrent ? '' : undefined}>
+  <div
+    class="message-pills flex flex-wrap items-center gap-1.5 mt-2.5"
+    data-thread-message-badges={!isCurrent ? '' : undefined}
+  >
     {#each visibleEmailLabels(msg, mailboxAddress, emailLabelsMap, inheritedLabels) as label (label)}
-      {@const tagColor = inheritedLabels.get((msg.original_inbox || mailboxAddress).toLowerCase())?.get(label)}
-      <Badge variant="label" size="sm" icon={tagColor ? 'tag' : labelIconFor(labelCatalog, label)} label={label} customColor={tagColor ?? labelColor(label)} />
+      {@const tagColor = inheritedLabels
+        .get((msg.original_inbox || mailboxAddress).toLowerCase())
+        ?.get(label)}
+      <Badge
+        variant="label"
+        size="sm"
+        icon={tagColor ? 'tag' : labelIconFor(labelCatalog, label)}
+        {label}
+        customColor={tagColor ?? labelColor(label)}
+      />
     {/each}
     {#if links.length}
-      <button type="button" class="message-pill-action" aria-haspopup="dialog"
+      <button
+        type="button"
+        class="message-pill-action"
+        aria-haspopup="dialog"
         aria-label={$t('inbox.linksInEmail', { values: { n: links.length } })}
         title={$t('inbox.linksInEmail', { values: { n: links.length } })}
-        onclick={(event) => { event.stopPropagation(); linksDialogMessageId = msg.id; linksDialogIsMedia = false; }}
+        onclick={(event) => {
+          event.stopPropagation();
+          linksDialogMessageId = msg.id;
+          linksDialogIsMedia = false;
+        }}
       >
         {$t('inbox.linksPill')}
         <span class="flex shrink-0 items-center -space-x-1" aria-hidden="true">
           {#each domains.slice(0, 3) as host (host)}
-            <FaviconImage domain={host} size="xs" class="rounded-full ring-1 ring-md-secondary-container" fallbackLetter={(host[0] || '?').toUpperCase()} />
+            <FaviconImage
+              domain={host}
+              size="xs"
+              class="rounded-full ring-1 ring-md-secondary-container"
+              fallbackLetter={(host[0] || '?').toUpperCase()}
+            />
           {/each}
         </span>
         {#if domains.length > 3}<span aria-hidden="true">+{domains.length - 3}</span>{/if}
       </button>
     {/if}
     {#if mediaById[msg.id]?.length}
-      <button type="button" class="message-pill-action" aria-haspopup="dialog" onclick={(event) => { event.stopPropagation(); linksDialogMessageId = msg.id; linksDialogIsMedia = true; }}>
+      <button
+        type="button"
+        class="message-pill-action"
+        aria-haspopup="dialog"
+        onclick={(event) => {
+          event.stopPropagation();
+          linksDialogMessageId = msg.id;
+          linksDialogIsMedia = true;
+        }}
+      >
         <Icon name="image" class="size-3 shrink-0" />{$t('inbox.mediaLinks')}
       </button>
     {/if}
     {#if msg.attachments?.length}
-      <button type="button" class="message-pill-action" aria-controls={attachmentPanelId + "-" + msg.id} onclick={(event) => {
-        event.stopPropagation();
-        document.getElementById(attachmentPanelId + "-" + msg.id)?.focus();
-      }}>{$t('inbox.attachments')}</button>
+      <button
+        type="button"
+        class="message-pill-action"
+        aria-controls={attachmentPanelId + '-' + msg.id}
+        onclick={(event) => {
+          event.stopPropagation();
+          document.getElementById(attachmentPanelId + '-' + msg.id)?.focus();
+        }}>{$t('inbox.attachments')}</button
+      >
     {/if}
     <MessageCodeBadges email={msg} onCopyOtp={(code) => void copyOtpFromMessage(code, msg)}>
       {#snippet afterCode()}
         {#if magicLink}
-          <button type="button" class="message-pill-action" onclick={(event) => { event.stopPropagation(); void openMagicLink(magicLink.url); }}>
+          <button
+            type="button"
+            class="message-pill-action"
+            onclick={(event) => {
+              event.stopPropagation();
+              void openMagicLink(magicLink.url);
+            }}
+          >
             <Icon name="link" class="size-3 shrink-0" />{$t('inbox.detailMagicLinkPill')}
           </button>
         {/if}
@@ -1801,12 +2054,26 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
     </MessageCodeBadges>
     <MessageUnsubscribeBadge email={msg} />
     {#if isCurrent}
-      <button type="button" class="message-pill-action add-label-pill" onclick={(event) => { event.stopPropagation(); openLabelDialog(); }}>
+      <button
+        type="button"
+        class="message-pill-action add-label-pill"
+        onclick={(event) => {
+          event.stopPropagation();
+          openLabelDialog();
+        }}
+      >
         <Icon name="newLabel" class="size-3 shrink-0" />{$t('inbox.emailActions.addLabel')}
       </button>
     {/if}
     {#if shouldShowLoadImagesChip(msg)}
-      <button type="button" class="message-pill-action" onclick={(event) => { event.stopPropagation(); void requestMessageMedia(msg); }}>
+      <button
+        type="button"
+        class="message-pill-action"
+        onclick={(event) => {
+          event.stopPropagation();
+          void requestMessageMedia(msg);
+        }}
+      >
         <Icon name="globe" class="size-3 shrink-0" />{$t('messageMedia.display')}
       </button>
     {/if}
@@ -1822,7 +2089,14 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
     aria-label={$t('common.copy')}
     data-message-selection-toolbar
     onpointerdown={(event) => event.preventDefault()}
-    onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); selectedText = ''; selectionPopupPos = null; } }}
+    onkeydown={(event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        selectedText = '';
+        selectionPopupPos = null;
+      }
+    }}
     class="fixed {PORTAL_Z_CLASS.accountMenu} flex flex-nowrap items-center gap-1 p-1 max-w-[calc(100vw-1rem)] rounded-full bg-md-surface-container-high border border-md-outline-variant/40 {ELEVATION.level2} backdrop-blur-md"
     style="left: {selectionPopupPos.x}px; top: {selectionPopupPos.y}px;"
   >
@@ -1868,35 +2142,37 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
 {/if}
 
 <style>
-  .message-body-scroll {
-    scrollbar-width: thin;
-    scrollbar-color: var(--md-on-surface-variant) var(--md-surface-container-low);
-  }
+.message-body-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--md-on-surface-variant) var(--md-surface-container-low);
+}
 
-  .message-pills > :global(*),
-  .message-pills > :global([data-unsubscribe-badge] > span) {
-    box-sizing: border-box;
-    height: 24px;
-    min-height: 24px;
-    font-size: var(--md-type-label-small-size);
-    line-height: 1;
-  }
+.message-pills > :global(*),
+.message-pills > :global([data-unsubscribe-badge] > span) {
+  box-sizing: border-box;
+  height: 24px;
+  min-height: 24px;
+  font-size: var(--md-type-label-small-size);
+  line-height: 1;
+}
 
-  .message-pill-action {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    border-radius: 999px;
-    padding-inline: 8px;
-    background: var(--md-secondary-container);
-    color: var(--md-on-secondary-container);
-    font-weight: 500;
-  }
+.message-pill-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding-inline: 8px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-weight: 500;
+}
 
-  .message-pill-action:hover { filter: brightness(0.95); }
-  .add-label-pill {
-    border: 1px dashed var(--md-outline-variant);
-    background: transparent;
-    color: var(--md-on-surface-variant);
-  }
+.message-pill-action:hover {
+  filter: brightness(0.95);
+}
+.add-label-pill {
+  border: 1px dashed var(--md-outline-variant);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+}
 </style>

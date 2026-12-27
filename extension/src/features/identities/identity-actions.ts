@@ -349,9 +349,8 @@ export async function deleteIdentities(
       // hygiene rather than a correctness fix). Best-effort: a purge failure
       // must never fail the delete itself.
       try {
-        const { forgetIdentitiesFromIntelligence } = await import(
-          '@/features/intelligence/storage.js'
-        );
+        const { forgetIdentitiesFromIntelligence } =
+          await import('@/features/intelligence/storage.js');
         await forgetIdentitiesFromIntelligence([...ids]);
       } catch (intelligenceError) {
         logError(

@@ -1,4 +1,3 @@
-
 <script lang="ts">
 /**
  * Autofill manager hub - identities, saved logins, and site information.
@@ -211,78 +210,78 @@ function openIdentityCredentials(identityId: string) {
       />
     </div>
   {:else}
-  <div class="shrink-0 pt-2 pb-1 border-b border-md-outline-variant/30">
-    <Tabs
-      tabs={tabItems}
-      bind:activeTab
-      idPrefix={tabsIdPrefix}
-      ariaLabel={$t('nav.autofill')}
-      showInSidebar={true}
-      sidebarView="autofill"
-      variant="pill"
-      fullWidth={true}
-    />
-    <FloatingAction
-      kind={activeTab === 'profiles' ? 'createIdentity' : 'ghostLogin'}
-      onclick={() => {
-        if (activeTab === 'profiles') {
-          localCreateSignal += 1;
-        } else if (activeTab === 'sites') {
-          activeTab = 'credentials';
-        }
-      }}
-    />
-  </div>
+    <div class="shrink-0 pt-2 pb-1 border-b border-md-outline-variant/30">
+      <Tabs
+        tabs={tabItems}
+        bind:activeTab
+        idPrefix={tabsIdPrefix}
+        ariaLabel={$t('nav.autofill')}
+        showInSidebar={true}
+        sidebarView="autofill"
+        variant="pill"
+        fullWidth={true}
+      />
+      <FloatingAction
+        kind={activeTab === 'profiles' ? 'createIdentity' : 'ghostLogin'}
+        onclick={() => {
+          if (activeTab === 'profiles') {
+            localCreateSignal += 1;
+          } else if (activeTab === 'sites') {
+            activeTab = 'credentials';
+          }
+        }}
+      />
+    </div>
 
-  <div
-    id="{tabsIdPrefix}-panel-{activeTab}"
-    class="flex-1 min-h-0 overflow-hidden"
-    role="tabpanel"
-    aria-labelledby="{tabsIdPrefix}-tab-{activeTab}"
-    tabindex="0"
-  >
-    {#if activeTab === 'profiles'}
-      <IdentitiesView
-        {context}
-        savedLogins={savedLogins}
-        {mailboxAddresses}
-        {activeMailboxAddress}
-        onOpenSavedLogins={openIdentityCredentials}
-        initialEmailFilter={identitiesEmailFilter}
-        createSignal={createSignal + localCreateSignal}
-        editIdSignal={editIdSignal}
-        useSplitEditor={layoutSplit}
-        splitHostId={splitHostId}
-        splitHostRef={splitHostRef}
-        {showConfirm}
-      />
-    {:else if activeTab === 'credentials'}
-      <SavedLoginsView
-        {context}
-        {savedLogins}
-        {allAddresses}
-        {identities}
-        initialEmailFilter={identityCredentialsContext ? '' : loginInfoEmailFilter}
-        bind:filterIdentityId={loginIdentityFilterId}
-        initialWebsiteFilter={siteSearchDomain}
-        websiteFilterSignal={siteSearchSignal}
-        {focusSearchSignal}
-        {vaultLockSignal}
-        onDelete={onDeleteLogin}
-        onReorder={onReorderLogin}
-        {showToast}
-      />
-    {:else}
-      <SitesView
-        initialDomain={initialSiteDomain}
-        {savedLogins}
-        {identities}
-        {allAddresses}
-        onOpenCredentials={openSiteCredentials}
-        {onOpenInbox}
-        {focusSearchSignal}
-      />
-    {/if}
-  </div>
+    <div
+      id="{tabsIdPrefix}-panel-{activeTab}"
+      class="flex-1 min-h-0 overflow-hidden"
+      role="tabpanel"
+      aria-labelledby="{tabsIdPrefix}-tab-{activeTab}"
+      tabindex="0"
+    >
+      {#if activeTab === 'profiles'}
+        <IdentitiesView
+          {context}
+          {savedLogins}
+          {mailboxAddresses}
+          {activeMailboxAddress}
+          onOpenSavedLogins={openIdentityCredentials}
+          initialEmailFilter={identitiesEmailFilter}
+          createSignal={createSignal + localCreateSignal}
+          {editIdSignal}
+          useSplitEditor={layoutSplit}
+          {splitHostId}
+          {splitHostRef}
+          {showConfirm}
+        />
+      {:else if activeTab === 'credentials'}
+        <SavedLoginsView
+          {context}
+          {savedLogins}
+          {allAddresses}
+          {identities}
+          initialEmailFilter={identityCredentialsContext ? '' : loginInfoEmailFilter}
+          bind:filterIdentityId={loginIdentityFilterId}
+          initialWebsiteFilter={siteSearchDomain}
+          websiteFilterSignal={siteSearchSignal}
+          {focusSearchSignal}
+          {vaultLockSignal}
+          onDelete={onDeleteLogin}
+          onReorder={onReorderLogin}
+          {showToast}
+        />
+      {:else}
+        <SitesView
+          initialDomain={initialSiteDomain}
+          {savedLogins}
+          {identities}
+          {allAddresses}
+          onOpenCredentials={openSiteCredentials}
+          {onOpenInbox}
+          {focusSearchSignal}
+        />
+      {/if}
+    </div>
   {/if}
 </div>

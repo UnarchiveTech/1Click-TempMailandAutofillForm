@@ -47,9 +47,8 @@ mock.module('wxt/browser', () => ({
   },
 }));
 
-const { clearCachedMasterKey, decryptWithKey, encryptWithKey, MASTER_KEY_ID } = await import(
-  '@/utils/security/crypto.js'
-);
+const { clearCachedMasterKey, decryptWithKey, encryptWithKey, MASTER_KEY_ID } =
+  await import('@/utils/security/crypto.js');
 const { commitFreshKeyToSession, createFreshKeyAndMigrateStores, stashVaultRekeyRollback } =
   await import('@/utils/storage/vault-lock.js');
 

@@ -200,6 +200,9 @@ jobs:
         # `bun run audit`); release must not be the path that lets them back.
         run: bun x biome check --error-on-warnings
 
+      - name: Check formatting
+        run: bun fmt --no-script --check . ../demo ../docs ../scripts
+
       - name: Run TypeScript type check
         run: bun run typecheck
 

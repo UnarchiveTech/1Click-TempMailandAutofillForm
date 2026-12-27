@@ -27,7 +27,7 @@ test('WebMCP-unavailable engines leave signup usable without registration errors
     const supported = await page.evaluate(() =>
       Boolean(
         (document as unknown as { modelContext?: unknown }).modelContext ??
-          (navigator as unknown as { modelContext?: unknown }).modelContext
+        (navigator as unknown as { modelContext?: unknown }).modelContext
       )
     );
     test.skip(

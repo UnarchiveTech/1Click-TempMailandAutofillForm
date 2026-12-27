@@ -47,8 +47,7 @@ async function resetAll() {
 const buttonsList: Array<{
   key: keyof ToolbarButtonVisibility;
   labelKey:
-    | `common.${keyof typeof en.common}`
-    | `inbox.emailActions.${keyof typeof en.inbox.emailActions}`;
+    `common.${keyof typeof en.common}` | `inbox.emailActions.${keyof typeof en.inbox.emailActions}`;
   icon: KnownIconName;
 }> = [
   { key: 'star', labelKey: 'inbox.emailActions.star', icon: 'star' },
@@ -62,21 +61,25 @@ const buttonsList: Array<{
 </script>
 
 <SubpageShell
-  onBack={onBack}
+  {onBack}
   title={$t('settings.toolbarButtonsTitle')}
   hint={$t('settings.toolbarButtonsHint')}
   resetLabel={$t('common.reset')}
   onReset={resetAll}
 >
-    <!-- Message Detail Toolbar section -->
-    <div class="space-y-2">
-      <div class="flex items-center gap-2 mb-1">
-        <Icon name="gridView" class="w-4 h-4 text-md-primary" />
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('settings.mailViewToolbar')}</span>
-      </div>
-      <div class="grid gap-2">
+  <!-- Message Detail Toolbar section -->
+  <div class="space-y-2">
+    <div class="flex items-center gap-2 mb-1">
+      <Icon name="gridView" class="w-4 h-4 text-md-primary" />
+      <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+        >{$t('settings.mailViewToolbar')}</span
+      >
+    </div>
+    <div class="grid gap-2">
       {#each buttonsList as btn (btn.key)}
-        <label class="flex items-center justify-between bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 cursor-pointer">
+        <label
+          class="flex items-center justify-between bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 cursor-pointer"
+        >
           <div class="flex items-center gap-2.5">
             <Icon name={btn.icon} class="w-4 h-4 text-md-primary" />
             <span class="text-sm font-medium text-md-on-surface">{$t(btn.labelKey)}</span>
@@ -90,5 +93,4 @@ const buttonsList: Array<{
       {/each}
     </div>
   </div>
-
 </SubpageShell>

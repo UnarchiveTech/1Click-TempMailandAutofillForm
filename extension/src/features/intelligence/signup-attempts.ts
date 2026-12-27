@@ -470,9 +470,8 @@ export async function openSignupVerificationLink(url: string, addressId?: string
 }
 
 async function isCurrentVerificationLink(message: Email, target: URL): Promise<boolean> {
-  const { normalizeVerificationPreferences, verificationExpiresAt } = await import(
-    '@/utils/otp/verification-policy.js'
-  );
+  const { normalizeVerificationPreferences, verificationExpiresAt } =
+    await import('@/utils/otp/verification-policy.js');
   const { verificationPreferences } = await browser.storage.local.get('verificationPreferences');
   const { maxAgeMinutes } = normalizeVerificationPreferences(verificationPreferences);
   const link = message.magicLinks?.find((item) => item.url === target.href);

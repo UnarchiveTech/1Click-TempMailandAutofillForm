@@ -65,10 +65,14 @@ const faviconDomain = $derived.by(() => {
 </script>
 
 <span
-  class="inline-flex items-center gap-1 text-xs font-medium min-w-0 {variant === 'pill' ? 'px-2.5 py-1 rounded-full bg-md-surface-variant text-md-on-surface' : 'leading-tight'}"
+  class="inline-flex items-center gap-1 text-xs font-medium min-w-0 {variant === 'pill'
+    ? 'px-2.5 py-1 rounded-full bg-md-surface-variant text-md-on-surface'
+    : 'leading-tight'}"
   title={instanceLabel ? `${providerName} (${instanceLabel})` : providerName}
 >
-  <span class="{AVATAR_BOX.xs} rounded-full flex items-center justify-center overflow-hidden bg-md-surface flex-shrink-0">
+  <span
+    class="{AVATAR_BOX.xs} rounded-full flex items-center justify-center overflow-hidden bg-md-surface flex-shrink-0"
+  >
     <FaviconImage
       domain={faviconDomain}
       size="xs"
@@ -78,6 +82,8 @@ const faviconDomain = $derived.by(() => {
   </span>
   <span class="truncate min-w-0">{providerName}</span>
   {#if instanceLabel}
-    <span class="{variant === 'pill' ? 'text-md-on-surface/50 shrink-0' : 'truncate min-w-0'}">({instanceLabel})</span>
+    <span class={variant === 'pill' ? 'text-md-on-surface/50 shrink-0' : 'truncate min-w-0'}
+      >({instanceLabel})</span
+    >
   {/if}
 </span>

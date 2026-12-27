@@ -17,9 +17,8 @@ mock.module('@/features/intelligence/provider-health.js', () => ({
     return [{ score: 70, health: { fetchSuccesses: 1, createSuccesses: 0 } }];
   },
 }));
-const { evaluateProviderFailoverAfterRefresh } = await import(
-  '@/features/address/provider-failover.js'
-);
+const { evaluateProviderFailoverAfterRefresh } =
+  await import('@/features/address/provider-failover.js');
 let address: Address;
 let activeId: string;
 const setHint = mock(() => {});

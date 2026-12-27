@@ -1209,9 +1209,8 @@ export function startContentRuntime(): void {
       if (runtimeMessage.type === 'collectPerfMarks') {
         void (async () => {
           try {
-            const { getPerfReport, getMessageCountReport } = await import(
-              '@/utils/perf/perf-marks.js'
-            );
+            const { getPerfReport, getMessageCountReport } =
+              await import('@/utils/perf/perf-marks.js');
             sendResponse({ ok: true, marks: getPerfReport(), counts: getMessageCountReport() });
           } catch {
             sendResponse({ ok: false });

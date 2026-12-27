@@ -835,7 +835,11 @@ async function cycleDomain() {
     bind:this={containerEl}
     onpointerdown={onPillPointerDown}
     onpointerup={onPillPointerUp}
-    onpointercancel={() => { pillSwiping = false; touchStart = undefined; previousBlankTap = undefined; }}
+    onpointercancel={() => {
+      pillSwiping = false;
+      touchStart = undefined;
+      previousBlankTap = undefined;
+    }}
     onwheel={onPillWheel}
     ondblclick={(event) => {
       const button = (event.target as Element)?.closest('button');
@@ -845,7 +849,10 @@ async function cycleDomain() {
     }}
   >
     {#if currentAddress && currentLifecycleStatus !== 'deleted'}
-      <svg class="absolute inset-0 w-full h-full pointer-events-none" style="overflow:visible; z-index:0;">
+      <svg
+        class="absolute inset-0 w-full h-full pointer-events-none"
+        style="overflow:visible; z-index:0;"
+      >
         <path
           class="track"
           fill="none"
@@ -872,16 +879,29 @@ async function cycleDomain() {
     {/if}
     <div
       style="position:relative; z-index:1;"
-      class="flex items-center gap-0 px-1 py-1.5 rounded-full border {currentLifecycleStatus === 'active' ? 'border-transparent' : (currentLifecycleStatus === 'expired' || currentLifecycleStatus === 'deleted') ? 'border-md-error/30' : 'border-md-outline-variant'} {(currentLifecycleStatus === 'expired' || currentLifecycleStatus === 'deleted') ? 'bg-md-error/10' : 'bg-transparent'} flex-1 min-w-0 overflow-hidden"
+      class="flex items-center gap-0 px-1 py-1.5 rounded-full border {currentLifecycleStatus ===
+      'active'
+        ? 'border-transparent'
+        : currentLifecycleStatus === 'expired' || currentLifecycleStatus === 'deleted'
+          ? 'border-md-error/30'
+          : 'border-md-outline-variant'} {currentLifecycleStatus === 'expired' ||
+      currentLifecycleStatus === 'deleted'
+        ? 'bg-md-error/10'
+        : 'bg-transparent'} flex-1 min-w-0 overflow-hidden"
     >
       <!-- Prev button -->
       <button
         id="button-prev-address"
         class="shrink-0 w-6 h-6 flex items-center justify-center rounded text-md-primary hover:text-md-primary/80 transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
-        onclick={(e) => { e.stopPropagation(); goToPrev(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          goToPrev();
+        }}
         disabled={currentIndexInStatus <= 0}
         aria-label={$t('address.prevAddress')}
-        title={currentIndexInStatus > 0 ? currentStatusAddresses[currentIndexInStatus - 1].address : undefined}
+        title={currentIndexInStatus > 0
+          ? currentStatusAddresses[currentIndexInStatus - 1].address
+          : undefined}
       >
         <Icon name="chevronLeft" class="w-3.5 h-3.5 rtl-flip" />
       </button>
@@ -902,10 +922,21 @@ async function cycleDomain() {
           title={username && domain
             ? `${String(username).trim()}@${String(domain).trim()}\n${$t('address.tooltipClickOpen')}\n${$t('address.tooltipDoubleTapCopy')}`
             : (selectedEmail || '').replace(/\s+@/g, '@').replace(/@\s+/g, '@')}
-          onclick={(e) => { e.stopPropagation(); handleSingleClick(e); }}
+          onclick={(e) => {
+            e.stopPropagation();
+            handleSingleClick(e);
+          }}
         >
-          <span bind:this={addressTextBox} class="relative flex w-full min-w-0 font-medium text-sm text-md-on-surface select-none pointer-events-none">
-            <span bind:this={naturalAddressText} aria-hidden="true" class="invisible absolute start-0 top-0 w-max whitespace-nowrap">{isMultiDomain ? username : `${username}@${domain}`}</span>
+          <span
+            bind:this={addressTextBox}
+            class="relative flex w-full min-w-0 font-medium text-sm text-md-on-surface select-none pointer-events-none"
+          >
+            <span
+              bind:this={naturalAddressText}
+              aria-hidden="true"
+              class="invisible absolute start-0 top-0 w-max whitespace-nowrap"
+              >{isMultiDomain ? username : `${username}@${domain}`}</span
+            >
             {#if addressFits || isMultiDomain}
               <span class="truncate">{isMultiDomain ? username : `${username}@${domain}`}</span>
             {:else}
@@ -919,8 +950,12 @@ async function cycleDomain() {
             type="button"
             class="inline-flex items-center gap-1 pe-1 py-0.5 text-xs font-medium rounded-md bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 transition-colors cursor-pointer overflow-hidden min-w-[calc(5ch+1.5rem)] select-none"
             style="direction: ltr;"
-            title={(multiDomainList || []).map((d) => `@${d}`).join('\n') || $t('address.cycleDomain')}
-            onclick={(e) => { e.stopPropagation(); cycleDomain(); }}
+            title={(multiDomainList || []).map((d) => `@${d}`).join('\n') ||
+              $t('address.cycleDomain')}
+            onclick={(e) => {
+              e.stopPropagation();
+              cycleDomain();
+            }}
             aria-label={$t('address.cycleDomain')}
           >
             <span class="truncate flex-1 min-w-0 select-none">@{domain}</span>
@@ -931,17 +966,27 @@ async function cycleDomain() {
 
       <!-- +N badge -->
       {#if liveAddressesCount > 1}
-        <Badge variant="primary" size="sm" class="shrink-0 font-semibold" label={$t('common.plusN', { values: { n: liveAddressesCount - 1 } })} />
+        <Badge
+          variant="primary"
+          size="sm"
+          class="shrink-0 font-semibold"
+          label={$t('common.plusN', { values: { n: liveAddressesCount - 1 } })}
+        />
       {/if}
 
       <!-- Next button -->
       <button
         id="button-next-address"
         class="shrink-0 w-6 h-6 flex items-center justify-center rounded text-md-primary hover:text-md-primary/80 transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
-        onclick={(e) => { e.stopPropagation(); goToNext(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          goToNext();
+        }}
         disabled={currentIndexInStatus >= currentStatusAddresses.length - 1}
         aria-label={$t('address.nextAddress')}
-        title={currentIndexInStatus < currentStatusAddresses.length - 1 ? currentStatusAddresses[currentIndexInStatus + 1].address : undefined}
+        title={currentIndexInStatus < currentStatusAddresses.length - 1
+          ? currentStatusAddresses[currentIndexInStatus + 1].address
+          : undefined}
       >
         <Icon name="chevronRight" class="w-3.5 h-3.5 rtl-flip" />
       </button>
@@ -953,7 +998,10 @@ async function cycleDomain() {
       <button
         id="button-open-dropdown"
         class="shrink-0 w-6 h-6 flex items-center justify-center text-md-primary hover:text-md-primary/80 transition-colors"
-        onclick={(e) => { e.stopPropagation(); onDropdownOpenChange(!dropdownOpen); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          onDropdownOpenChange(!dropdownOpen);
+        }}
         oncontextmenu={openAddressMenu}
         aria-label={$t('address.openAddressList')}
         aria-haspopup="dialog"
@@ -965,15 +1013,28 @@ async function cycleDomain() {
 
     {#if currentAddress && currentLifecycleStatus !== 'deleted'}
       <div
-        class="notch absolute z-[2] pointer-events-none whitespace-nowrap px-0.5 text-xs font-medium tracking-wide leading-none inline-flex items-center justify-center text-center select-none {currentLifecycleStatus === 'active' ? 'text-md-success' : currentLifecycleStatus === 'expired' ? 'text-md-error' : 'text-md-on-surface/50'}"
+        class="notch absolute z-[2] pointer-events-none whitespace-nowrap px-0.5 text-xs font-medium tracking-wide leading-none inline-flex items-center justify-center text-center select-none {currentLifecycleStatus ===
+        'active'
+          ? 'text-md-success'
+          : currentLifecycleStatus === 'expired'
+            ? 'text-md-error'
+            : 'text-md-on-surface/50'}"
         style="top: 1px; transform: translate(-50%, -50%);"
       >
         {#if currentLifecycleStatus === 'active'}
-          <span class="inline-block w-1.5 h-1.5 rounded-full bg-md-success me-1 ring-2 ring-md-success/15"></span>
+          <span
+            class="inline-block w-1.5 h-1.5 rounded-full bg-md-success me-1 ring-2 ring-md-success/15"
+          ></span>
         {/if}
         <span data-optical-text>
           {#if renewalInProgress}
-            {@const pcfg = (() => { try { return loadProviderConfig(currentAddress.provider); } catch { return null; } })()}
+            {@const pcfg = (() => {
+              try {
+                return loadProviderConfig(currentAddress.provider);
+              } catch {
+                return null;
+              }
+            })()}
             {#if pcfg?.expiry?.renewalLabel === 'autoExtend'}
               {$t('address.statusExtending')}
             {:else}
@@ -981,38 +1042,76 @@ async function cycleDomain() {
             {/if}
           {:else if currentLifecycleStatus === 'active'}
             {#if currentAddress.expiresAt}
-              {@const pcfg = (() => { try { return loadProviderConfig(currentAddress.provider); } catch { return null; } })()}
+              {@const pcfg = (() => {
+                try {
+                  return loadProviderConfig(currentAddress.provider);
+                } catch {
+                  return null;
+                }
+              })()}
               {@const renewable = !!(pcfg?.expiry?.renewable || pcfg?.capabilities?.supportsRenew)}
               {@const renewalLabel = pcfg?.expiry?.renewalLabel ?? 'autoRenew'}
               {$t('address.statusLive')} · {#if renewable && currentAddress.autoExtend && renewalLabel === 'autoExtend'}
-                {$t('address.autoExtendIn', { values: { time: formatDurationRemaining(remainingMinutes) } })}
+                {$t('address.autoExtendIn', {
+                  values: { time: formatDurationRemaining(remainingMinutes) },
+                })}
               {:else if renewable && currentAddress.autoExtend}
-                {$t('address.autoRenewIn', { values: { time: formatDurationRemaining(remainingMinutes) } })}
+                {$t('address.autoRenewIn', {
+                  values: { time: formatDurationRemaining(remainingMinutes) },
+                })}
               {:else}
-                {$t('address.expiresIn', { values: { time: formatDurationRemaining(remainingMinutes) } })}
+                {$t('address.expiresIn', {
+                  values: { time: formatDurationRemaining(remainingMinutes) },
+                })}
               {/if}
             {:else}
-              {$t('address.statusLive')} · <span aria-hidden="true">∞</span> {$t('address.statusNoExpiry')}
+              {$t('address.statusLive')} · <span aria-hidden="true">∞</span>
+              {$t('address.statusNoExpiry')}
             {/if}
           {:else if currentLifecycleStatus === 'expired'}
             {$t('address.expiredStatus')} {formatTimeAgo(expiredAgoMinutes)}
           {:else if currentAddress.accountStatus === 'archived' && !currentAddress.expiresAt}
             {$t('address.statusArchivedNoExpiry')}
           {:else if currentAddress.archiveReason === 'auto-renew-failed' && currentAddress.lastFailureAt && currentAddress.autoExtend && currentAddress.nextRetryAt}
-            {$t('address.statusAutoArchivedRenewFailedRetry', { values: { failedTime: formatTimeAgo(archivedAgoMinutes), retryTime: formatDurationRemaining(renewalRetryMinutes) } })}
+            {$t('address.statusAutoArchivedRenewFailedRetry', {
+              values: {
+                failedTime: formatTimeAgo(archivedAgoMinutes),
+                retryTime: formatDurationRemaining(renewalRetryMinutes),
+              },
+            })}
           {:else if currentAddress.archiveReason === 'auto-extend-failed' && currentAddress.lastFailureAt && currentAddress.autoExtend && currentAddress.nextRetryAt}
-            {$t('address.statusAutoArchivedExtendFailedRetry', { values: { failedTime: formatTimeAgo(archivedAgoMinutes), retryTime: formatDurationRemaining(renewalRetryMinutes) } })}
+            {$t('address.statusAutoArchivedExtendFailedRetry', {
+              values: {
+                failedTime: formatTimeAgo(archivedAgoMinutes),
+                retryTime: formatDurationRemaining(renewalRetryMinutes),
+              },
+            })}
           {:else if currentAddress.archiveReason === 'manual' && currentAddress.autoExtend && currentAddress.lastFailureAt && currentAddress.nextRetryAt}
-            {@const pcfg = (() => { try { return loadProviderConfig(currentAddress.provider); } catch { return null; } })()}
+            {@const pcfg = (() => {
+              try {
+                return loadProviderConfig(currentAddress.provider);
+              } catch {
+                return null;
+              }
+            })()}
             {@const renewalLabel = pcfg?.expiry?.renewalLabel ?? 'autoRenew'}
-            {@const values = { failedTime: formatTimeAgo(archivedAgoMinutes), retryTime: formatDurationRemaining(renewalRetryMinutes) }}
+            {@const values = {
+              failedTime: formatTimeAgo(archivedAgoMinutes),
+              retryTime: formatDurationRemaining(renewalRetryMinutes),
+            }}
             {#if renewalLabel === 'autoExtend'}
               {$t('address.statusManualExtendFailedRetry', { values })}
             {:else}
               {$t('address.statusManualRenewFailedRetry', { values })}
             {/if}
           {:else if currentAddress.accountStatus === 'archived' && currentAddress.autoExtend}
-            {@const pcfg = (() => { try { return loadProviderConfig(currentAddress.provider); } catch { return null; } })()}
+            {@const pcfg = (() => {
+              try {
+                return loadProviderConfig(currentAddress.provider);
+              } catch {
+                return null;
+              }
+            })()}
             {@const renewalLabel = pcfg?.expiry?.renewalLabel ?? 'autoRenew'}
             {@const time = formatDurationRemaining(renewalRetryMinutes)}
             {#if renewalLabel === 'autoExtend'}
@@ -1021,39 +1120,73 @@ async function cycleDomain() {
               {$t('address.statusArchivedAutoRenewIn', { values: { time } })}
             {/if}
           {:else if currentAddress.archiveReason === 'expired'}
-            {@const pcfg = (() => { try { return loadProviderConfig(currentAddress.provider); } catch { return null; } })()}
-            {@const renewable = !!(pcfg?.expiry?.renewable || pcfg?.capabilities?.supportsRenew) && !!pcfg?.expiry?.renewalMethod}
+            {@const pcfg = (() => {
+              try {
+                return loadProviderConfig(currentAddress.provider);
+              } catch {
+                return null;
+              }
+            })()}
+            {@const renewable =
+              !!(pcfg?.expiry?.renewable || pcfg?.capabilities?.supportsRenew) &&
+              !!pcfg?.expiry?.renewalMethod}
             {@const renewalLabel = pcfg?.expiry?.renewalLabel ?? 'autoRenew'}
             {#if renewable && renewalLabel === 'autoExtend'}
-              {$t('address.statusAutoArchivedExpiredEnableExtend', { values: { time: formatTimeAgo(expiredAgoMinutes) } })}
+              {$t('address.statusAutoArchivedExpiredEnableExtend', {
+                values: { time: formatTimeAgo(expiredAgoMinutes) },
+              })}
             {:else if renewable}
-              {$t('address.statusAutoArchivedExpiredEnableRenew', { values: { time: formatTimeAgo(expiredAgoMinutes) } })}
+              {$t('address.statusAutoArchivedExpiredEnableRenew', {
+                values: { time: formatTimeAgo(expiredAgoMinutes) },
+              })}
             {:else}
-              {$t('address.statusAutoArchivedExpired', { values: { time: formatTimeAgo(expiredAgoMinutes) } })}
+              {$t('address.statusAutoArchivedExpired', {
+                values: { time: formatTimeAgo(expiredAgoMinutes) },
+              })}
             {/if}
           {:else if currentAddress.archiveReason === 'auto-renew-failed' && currentAddress.lastFailureAt}
-            {$t('address.statusAutoArchivedRenewFailed', { values: { time: formatTimeAgo(archivedAgoMinutes) } })}
+            {$t('address.statusAutoArchivedRenewFailed', {
+              values: { time: formatTimeAgo(archivedAgoMinutes) },
+            })}
           {:else if currentAddress.archiveReason === 'auto-extend-failed' && currentAddress.lastFailureAt}
-            {$t('address.statusAutoArchivedExtendFailed', { values: { time: formatTimeAgo(archivedAgoMinutes) } })}
+            {$t('address.statusAutoArchivedExtendFailed', {
+              values: { time: formatTimeAgo(archivedAgoMinutes) },
+            })}
           {:else if currentAddress.archiveReason === 'manual' && currentAddress.expiresAt && currentAddress.expiresAt <= currentTime}
-            {@const pcfg = (() => { try { return loadProviderConfig(currentAddress.provider); } catch { return null; } })()}
-            {@const renewable = !!(pcfg?.expiry?.renewable || pcfg?.capabilities?.supportsRenew) && !!pcfg?.expiry?.renewalMethod}
+            {@const pcfg = (() => {
+              try {
+                return loadProviderConfig(currentAddress.provider);
+              } catch {
+                return null;
+              }
+            })()}
+            {@const renewable =
+              !!(pcfg?.expiry?.renewable || pcfg?.capabilities?.supportsRenew) &&
+              !!pcfg?.expiry?.renewalMethod}
             {@const renewalLabel = pcfg?.expiry?.renewalLabel ?? 'autoRenew'}
             {#if renewable && renewalLabel === 'autoExtend'}
-              {$t('address.statusArchivedExpiredEnableExtend', { values: { time: formatTimeAgo(expiredAgoMinutes) } })}
+              {$t('address.statusArchivedExpiredEnableExtend', {
+                values: { time: formatTimeAgo(expiredAgoMinutes) },
+              })}
             {:else if renewable}
-              {$t('address.statusArchivedExpiredEnableRenew', { values: { time: formatTimeAgo(expiredAgoMinutes) } })}
+              {$t('address.statusArchivedExpiredEnableRenew', {
+                values: { time: formatTimeAgo(expiredAgoMinutes) },
+              })}
             {:else}
-              {$t('address.statusArchived')} · {$t('address.expiredStatus')} {formatTimeAgo(expiredAgoMinutes)}
+              {$t('address.statusArchived')} · {$t('address.expiredStatus')}
+              {formatTimeAgo(expiredAgoMinutes)}
             {/if}
           {:else if currentAddress.expiresAt && currentAddress.expiresAt > currentTime}
-            {$t('address.statusArchivedExpiresIn', { values: { time: formatDurationRemaining(remainingMinutes) } })}
+            {$t('address.statusArchivedExpiresIn', {
+              values: { time: formatDurationRemaining(remainingMinutes) },
+            })}
           {:else if !currentAddress.expiresAt}
             {$t('address.statusArchivedNoExpiry')}
           {:else}
             {$t('address.statusArchived')}
           {/if}
-          <span data-optical-baseline aria-hidden="true" class="inline-block w-0 h-0 align-baseline"></span>
+          <span data-optical-baseline aria-hidden="true" class="inline-block w-0 h-0 align-baseline"
+          ></span>
         </span>
       </div>
     {/if}
@@ -1068,10 +1201,15 @@ async function cycleDomain() {
     aria-haspopup="menu"
     aria-expanded={providerMenuPoint !== null}
     oncontextmenu={openProviderMenu}
-    onkeydown={(event) => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) openProviderMenu(event); }}
-    onclick={(event) => { event.stopPropagation(); onCreateAddress(); }}
-  ><Icon name="add" class="size-4" /></button>
-
+    onkeydown={(event) => {
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+        openProviderMenu(event);
+    }}
+    onclick={(event) => {
+      event.stopPropagation();
+      onCreateAddress();
+    }}><Icon name="add" class="size-4" /></button
+  >
 </div>
 
 {#if providerMenuPoint}
@@ -1114,32 +1252,32 @@ async function cycleDomain() {
 />
 
 <style>
-  .account-selector-outer {
-    position: relative;
-    display: flex;
-    border-radius: 9999px;
-  }
+.account-selector-outer {
+  position: relative;
+  display: flex;
+  border-radius: 9999px;
+}
 
+:global(.notch[data-ticker='true'] [data-optical-text]) {
+  display: inline-block;
+  width: max-content;
+  animation: address-status-ticker var(--ticker-duration, 8s) ease-in-out infinite alternate;
+}
+
+@keyframes address-status-ticker {
+  0%,
+  18% {
+    transform: translateX(0);
+  }
+  82%,
+  100% {
+    transform: translateX(calc(-1 * var(--ticker-distance, 0px)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   :global(.notch[data-ticker='true'] [data-optical-text]) {
-    display: inline-block;
-    width: max-content;
-    animation: address-status-ticker var(--ticker-duration, 8s) ease-in-out infinite alternate;
+    animation: none;
   }
-
-  @keyframes address-status-ticker {
-    0%,
-    18% {
-      transform: translateX(0);
-    }
-    82%,
-    100% {
-      transform: translateX(calc(-1 * var(--ticker-distance, 0px)));
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global(.notch[data-ticker='true'] [data-optical-text]) {
-      animation: none;
-    }
-  }
+}
 </style>

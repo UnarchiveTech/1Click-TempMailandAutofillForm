@@ -181,18 +181,18 @@ let {
   />
   {#if addressViewTagDialogOpen && (layoutSplit || layoutVerticalSplit) && addressViewTagTarget?.id !== currentEmailDetail?.id}
     {#if tagDialog.component}
-    {@const TagDialog = tagDialog.component}
-    <TagDialog
-      open={addressViewTagDialogOpen}
-      currentTags={addressViewTagTargets.length > 1 ? [] : addressTagsList(addressViewTagTarget)}
-      existingTags={allExistingTags}
-      tagColors={allTagColors}
-      tagAddresses={allTagAddresses}
-      onClose={onCloseTagDialog}
-      onManageTags={onManageTags}
-      onSaveTags={onSaveTags}
-      portal={false}
-    />
+      {@const TagDialog = tagDialog.component}
+      <TagDialog
+        open={addressViewTagDialogOpen}
+        currentTags={addressViewTagTargets.length > 1 ? [] : addressTagsList(addressViewTagTarget)}
+        existingTags={allExistingTags}
+        tagColors={allTagColors}
+        tagAddresses={allTagAddresses}
+        onClose={onCloseTagDialog}
+        {onManageTags}
+        {onSaveTags}
+        portal={false}
+      />
     {:else}<LazyOverlayFallback failed={tagDialog.failed} onClose={onCloseTagDialog} />{/if}
   {/if}
 {/snippet}
@@ -206,39 +206,41 @@ let {
       {savedLogins}
       {loading}
       onBack={onDetailBack}
-      onNavigateToMailbox={onNavigateToMailbox}
-      onOpenMessageDetail={onOpenMessageDetail}
-      onRefreshMessages={onRefreshMessages}
-      onExportEmail={onExportEmail}
-      onAddressDomainChanged={onAddressDomainChanged}
-      onArchiveAddress={onArchiveAddress}
-      onUnarchiveAddress={onUnarchiveAddress}
-      onRemoveAddress={onRemoveAddress}
+      {onNavigateToMailbox}
+      {onOpenMessageDetail}
+      {onRefreshMessages}
+      {onExportEmail}
+      {onAddressDomainChanged}
+      {onArchiveAddress}
+      {onUnarchiveAddress}
+      {onRemoveAddress}
       onToggleAutoExtend={onToggleDetailAutoExtend}
       onExtendAddress={onExtendDetailAddress}
       onOpenTagDialog={onOpenDetailTagDialog}
-      onOpenQrDialog={onOpenQrDialog}
-      onOpenSavedLogins={onOpenSavedLogins}
+      {onOpenQrDialog}
+      {onOpenSavedLogins}
       {onOpenSite}
-      onOpenIdentities={onOpenIdentities}
+      {onOpenIdentities}
       tagUsage={allTagAddresses}
       tagColors={allTagColors}
       {showToast}
     />
     {#if addressViewTagDialogOpen && addressViewTagTarget?.id === currentEmailDetail?.id}
       {#if tagDialog.component}
-      {@const TagDialog = tagDialog.component}
-      <TagDialog
-        open={addressViewTagDialogOpen}
-        currentTags={addressViewTagTargets.length > 1 ? [] : addressTagsList(addressViewTagTarget)}
-        existingTags={allExistingTags}
-        tagColors={allTagColors}
-      tagAddresses={allTagAddresses}
-        onClose={onCloseTagDialog}
-        onManageTags={onManageTags}
-        onSaveTags={onSaveTags}
-        portal={false}
-      />
+        {@const TagDialog = tagDialog.component}
+        <TagDialog
+          open={addressViewTagDialogOpen}
+          currentTags={addressViewTagTargets.length > 1
+            ? []
+            : addressTagsList(addressViewTagTarget)}
+          existingTags={allExistingTags}
+          tagColors={allTagColors}
+          tagAddresses={allTagAddresses}
+          onClose={onCloseTagDialog}
+          {onManageTags}
+          {onSaveTags}
+          portal={false}
+        />
       {:else}<LazyOverlayFallback failed={tagDialog.failed} onClose={onCloseTagDialog} />{/if}
     {/if}
   {:else}
@@ -259,7 +261,7 @@ let {
   detailMinWidth={360}
   main={mainPane}
   detail={detailPane}
-  onToggleSplitPane={onToggleSplitPane}
-  onWidthChange={onWidthChange}
-  onExpandSplitPane={onExpandSplitPane}
+  {onToggleSplitPane}
+  {onWidthChange}
+  {onExpandSplitPane}
 />

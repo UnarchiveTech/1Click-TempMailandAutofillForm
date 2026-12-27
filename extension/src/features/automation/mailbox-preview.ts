@@ -643,13 +643,11 @@ export async function previewMailboxDraft(
         ) {
           let trusted = true;
           if (selected.openVerificationSite) {
-            const { verificationSiteUrl } = await import(
-              '@/features/intelligence/rule-validation.js'
-            );
+            const { verificationSiteUrl } =
+              await import('@/features/intelligence/rule-validation.js');
             const url = verificationSiteUrl(selected.openVerificationSite);
-            const { hasPendingVerificationSite } = await import(
-              '@/features/intelligence/signup-attempts.js'
-            );
+            const { hasPendingVerificationSite } =
+              await import('@/features/intelligence/signup-attempts.js');
             trusted =
               !!url && (await hasPendingVerificationSite(email, inbox.address, url.hostname));
             if (trusted) receipt.push('site');

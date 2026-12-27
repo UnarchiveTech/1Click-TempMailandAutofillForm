@@ -51,16 +51,29 @@ async function copy(value: string, otp: boolean) {
 
 {#if !hideOtp && code}
   <span
-    id={id}
+    {id}
     data-otp-uncertain={uncertain || undefined}
     role="button"
     tabindex="0"
-    class="inline-flex min-h-6 max-w-full shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs {uncertain ? 'bg-md-warning/15 text-md-warning hover:bg-md-warning/25 active:bg-md-warning/35' : 'bg-md-primary/20 text-md-primary hover:bg-md-primary/30 active:bg-md-primary/50'} transition-colors"
-    aria-label={uncertain ? $t('inbox.uncertainOtp', { values: { otp: code } }) : $t('common.otpValue', { values: { otp: code } })}
+    class="inline-flex min-h-6 max-w-full shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs {uncertain
+      ? 'bg-md-warning/15 text-md-warning hover:bg-md-warning/25 active:bg-md-warning/35'
+      : 'bg-md-primary/20 text-md-primary hover:bg-md-primary/30 active:bg-md-primary/50'} transition-colors"
+    aria-label={uncertain
+      ? $t('inbox.uncertainOtp', { values: { otp: code } })
+      : $t('common.otpValue', { values: { otp: code } })}
     title={uncertain ? $t('inbox.uncertainOtpHint') : $t('inbox.copyOtpAria')}
     onmousedown={(event) => event.stopPropagation()}
-    onclick={(event) => { event.stopPropagation(); void copy(code, true); }}
-    onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); void copy(code, true); } }}
+    onclick={(event) => {
+      event.stopPropagation();
+      void copy(code, true);
+    }}
+    onkeydown={(event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        void copy(code, true);
+      }
+    }}
   >
     {#if uncertain}<Icon name="warning" class="h-3.5 w-3.5 shrink-0" />{/if}
     <span class="truncate">{$t('activity.code')}: {code}</span>
@@ -76,8 +89,17 @@ async function copy(value: string, otp: boolean) {
     aria-label={$t('inbox.copyCoupon', { values: { code: coupon } })}
     title={$t('inbox.copyCoupon', { values: { code: coupon } })}
     onmousedown={(event) => event.stopPropagation()}
-    onclick={(event) => { event.stopPropagation(); void copy(coupon, false); }}
-    onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); void copy(coupon, false); } }}
+    onclick={(event) => {
+      event.stopPropagation();
+      void copy(coupon, false);
+    }}
+    onkeydown={(event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        void copy(coupon, false);
+      }
+    }}
   >
     <Icon name="localActivity" class="h-3.5 w-3.5 shrink-0" />
     <span class="truncate">{$t('inbox.couponLabel')}: {coupon}</span>
@@ -100,5 +122,11 @@ async function copy(value: string, otp: boolean) {
   </Badge>
 {/if}
 {#if email.isNewsletter}
-  <Badge class="message-newsletter-badge" variant="neutral" size="sm" icon="mail" label={$t('inbox.newsletterLabel')} />
+  <Badge
+    class="message-newsletter-badge"
+    variant="neutral"
+    size="sm"
+    icon="mail"
+    label={$t('inbox.newsletterLabel')}
+  />
 {/if}

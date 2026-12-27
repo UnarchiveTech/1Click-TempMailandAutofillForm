@@ -1007,10 +1007,14 @@ function statusLabel(s: Status): string {
 
 <div class="scroll-frame flex flex-col h-full min-h-0">
   <!-- Title + actions - back lives in app header on this deep page -->
-  <div class="scroll-edge py-3 border-b border-md-outline-variant/30 flex items-center gap-2 shrink-0">
+  <div
+    class="scroll-edge py-3 border-b border-md-outline-variant/30 flex items-center gap-2 shrink-0"
+  >
     <h2 class="flex-1 min-w-0 text-sm font-bold text-md-on-surface">
       {$t('diagnostics.title')}
-      <span class="block text-xs font-normal text-md-on-surface/50">{$t('diagnostics.subtitle')}</span>
+      <span class="block text-xs font-normal text-md-on-surface/50"
+        >{$t('diagnostics.subtitle')}</span
+      >
     </h2>
     <button
       type="button"
@@ -1023,7 +1027,9 @@ function statusLabel(s: Status): string {
   </div>
 
   <div class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-2">
-    <div class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-3 space-y-2">
+    <div
+      class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-3 space-y-2"
+    >
       <div class="flex items-center gap-2">
         <Icon name="info" class="w-4 h-4 shrink-0 text-md-on-surface/50" />
         <span class="text-xs font-bold text-md-on-surface/50 flex-1">
@@ -1126,7 +1132,9 @@ function statusLabel(s: Status): string {
     </section>
 
     <!-- Live layout / breakpoint ladder readout -->
-    <div class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-3 space-y-2">
+    <div
+      class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-3 space-y-2"
+    >
       <div class="flex items-center gap-2">
         <Icon name="monitor" class="w-4 h-4 shrink-0 text-md-on-surface/50" />
         <span class="text-xs font-bold text-md-on-surface/50 flex-1">
@@ -1147,21 +1155,27 @@ function statusLabel(s: Status): string {
         <div class="text-md-on-surface text-end" aria-live="polite">{navStageLabel}</div>
         <div class="text-md-on-surface/50">{$t('diagnostics.layoutWide')}</div>
         <div
-          class="text-end font-semibold {metrics.layoutWide ? 'text-md-success' : 'text-md-on-surface/60'}"
+          class="text-end font-semibold {metrics.layoutWide
+            ? 'text-md-success'
+            : 'text-md-on-surface/60'}"
           aria-live="polite"
         >
           {metrics.layoutWide ? $t('common.on') : $t('common.off')}
         </div>
         <div class="text-md-on-surface/50">{$t('diagnostics.layoutSplit')}</div>
         <div
-          class="text-end font-semibold {metrics.layoutSplit ? 'text-md-success' : 'text-md-on-surface/60'}"
+          class="text-end font-semibold {metrics.layoutSplit
+            ? 'text-md-success'
+            : 'text-md-on-surface/60'}"
           aria-live="polite"
         >
           {metrics.layoutSplit ? $t('common.on') : $t('common.off')}
         </div>
         <div class="text-md-on-surface/50">{$t('diagnostics.layoutVerticalSplit')}</div>
         <div
-          class="text-end font-semibold {metrics.layoutVerticalSplit ? 'text-md-success' : 'text-md-on-surface/60'}"
+          class="text-end font-semibold {metrics.layoutVerticalSplit
+            ? 'text-md-success'
+            : 'text-md-on-surface/60'}"
           aria-live="polite"
         >
           {metrics.layoutVerticalSplit ? $t('common.on') : $t('common.off')}
@@ -1182,7 +1196,9 @@ function statusLabel(s: Status): string {
 
     {#if PERF_ENABLED}
       <!-- Dev-only: perf marks from the SW + active tab ring buffers -->
-      <div class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-3 space-y-2">
+      <div
+        class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-3 space-y-2"
+      >
         <div class="flex items-center gap-2">
           <Icon name="barChart" class="w-4 h-4 shrink-0 text-md-on-surface/50" />
           <span class="text-xs font-bold text-md-on-surface/50 flex-1">
@@ -1271,7 +1287,9 @@ function statusLabel(s: Status): string {
     {/if}
 
     <!-- Manual feature tests -->
-    <div class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-3 space-y-2.5">
+    <div
+      class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-3 space-y-2.5"
+    >
       <div class="text-xs font-bold text-md-on-surface/50">
         {$t('diagnostics.testsTitle')}
       </div>
@@ -1298,7 +1316,9 @@ function statusLabel(s: Status): string {
               <Icon name="chevronRight" class="w-3.5 h-3.5 shrink-0" />
             </button>
           {:else}
-            <p class="ui-support text-md-on-surface-variant px-1" aria-live="polite">{testNotifyResult}</p>
+            <p class="ui-support text-md-on-surface-variant px-1" aria-live="polite">
+              {testNotifyResult}
+            </p>
           {/if}
         {/if}
 
@@ -1322,13 +1342,17 @@ function statusLabel(s: Status): string {
         {#if voiceResult}
           <p class="ui-support text-md-on-surface-variant px-1 break-words">{voiceResult}</p>
         {:else if !voiceSupported}
-          <p class="ui-support text-md-on-surface-variant px-1">{$t('diagnostics.voiceUnsupported')}</p>
+          <p class="ui-support text-md-on-surface-variant px-1">
+            {$t('diagnostics.voiceUnsupported')}
+          </p>
         {/if}
       </div>
     </div>
 
     {#each checks as c (c.id)}
-      <div class="rounded-xl bg-md-surface-container-low px-3 py-2.5 border border-md-outline-variant/20">
+      <div
+        class="rounded-xl bg-md-surface-container-low px-3 py-2.5 border border-md-outline-variant/20"
+      >
         <div class="flex items-center gap-2 mb-0.5">
           <span class="text-xs font-semibold text-md-on-surface flex-1">{c.label}</span>
           <span class="text-xs font-bold {statusColor(c.status)}">{statusLabel(c.status)}</span>
@@ -1375,7 +1399,9 @@ function statusLabel(s: Status): string {
     {/each}
     {#if lastRun}
       <p class="text-xs text-md-on-surface/40 text-center pt-2">
-        {$t('diagnostics.lastRun', { values: { time: new Date(lastRun).toLocaleTimeString($locale || 'en') } })}
+        {$t('diagnostics.lastRun', {
+          values: { time: new Date(lastRun).toLocaleTimeString($locale || 'en') },
+        })}
       </p>
     {/if}
   </div>

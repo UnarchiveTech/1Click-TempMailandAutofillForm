@@ -85,8 +85,7 @@ export function createBrowserNotification(
 ): void {
   try {
     const notifications = getApi('notifications').notifications as
-      | typeof wxtBrowser.notifications
-      | undefined;
+      typeof wxtBrowser.notifications | undefined;
     if (typeof notifications?.create !== 'function') {
       logWarn('Notifications API unavailable; skipping notification', {
         notificationId,

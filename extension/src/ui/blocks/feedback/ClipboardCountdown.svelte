@@ -89,12 +89,21 @@ $effect(() => {
 </script>
 
 {#if latest && presentation !== 'controller'}
-  <div class="px-3 py-2 bg-md-surface-container-high text-xs text-md-on-surface-variant border-b border-md-outline-variant" data-clipboard-countdown>
+  <div
+    class="px-3 py-2 bg-md-surface-container-high text-xs text-md-on-surface-variant border-b border-md-outline-variant"
+    data-clipboard-countdown
+  >
     <!-- A schedule is not proof of erasure. Unverified wipes stay visible. -->
     {#if waiting}
       <span role="status">{$t('clipboardControls.waiting')}</span>
     {:else}
-      <span role="timer" aria-live="off">{$t('clipboardControls.countdown', { values: { time: formatCompactDuration(Math.ceil((latest.purgeAt - clock) / 1000) * 1000) } })}</span>
+      <span role="timer" aria-live="off"
+        >{$t('clipboardControls.countdown', {
+          values: {
+            time: formatCompactDuration(Math.ceil((latest.purgeAt - clock) / 1000) * 1000),
+          },
+        })}</span
+      >
     {/if}
   </div>
 {/if}

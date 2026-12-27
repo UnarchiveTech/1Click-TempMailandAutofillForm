@@ -36,20 +36,47 @@ function move(index: number, delta: number) {
   void onChange(next);
 }
 </script>
+
 <ModalDialog {open} title={$t('activityExplorer.dashboard')} {onClose}>
   <div class="dialog-section">
     {#each cards as card, index (card.id)}
       <div class="flex items-center gap-2 min-w-0">
-        <Checkbox checked={card.visible} disabled={saving} ariaLabel={$t(labels[card.id])} onchange={(event) => { void onChange(cards.map((item) => item.id === card.id ? { ...item, visible: event.currentTarget.checked } : item)); }} />
+        <Checkbox
+          checked={card.visible}
+          disabled={saving}
+          ariaLabel={$t(labels[card.id])}
+          onchange={(event) => {
+            void onChange(
+              cards.map((item) =>
+                item.id === card.id ? { ...item, visible: event.currentTarget.checked } : item
+              )
+            );
+          }}
+        />
         <span class="flex-1 min-w-0 ui-label">{$t(labels[card.id])}</span>
-        <IconButton icon="chevronUp" ariaLabel={$t('common.moveUp')} disabled={saving || index === 0} onclick={() => move(index, -1)} />
-        <IconButton icon="chevronDown" ariaLabel={$t('common.moveDown')} disabled={saving || index === cards.length - 1} onclick={() => move(index, 1)} />
+        <IconButton
+          icon="chevronUp"
+          ariaLabel={$t('common.moveUp')}
+          disabled={saving || index === 0}
+          onclick={() => move(index, -1)}
+        />
+        <IconButton
+          icon="chevronDown"
+          ariaLabel={$t('common.moveDown')}
+          disabled={saving || index === cards.length - 1}
+          onclick={() => move(index, 1)}
+        />
       </div>
     {/each}
   </div>
   {#snippet footer()}
     <ButtonGroup class="gap-2">
-      <Btn variant="ghost" disabled={saving} onclick={() => void onChange(normalizeActivityCards(null))}>{$t('common.resetToDefaults')}</Btn>
+      <Btn
+        variant="ghost"
+        disabled={saving}
+        onclick={() => void onChange(normalizeActivityCards(null))}
+        >{$t('common.resetToDefaults')}</Btn
+      >
       <Btn variant="primary" disabled={saving} onclick={onClose}>{$t('common.done')}</Btn>
     </ButtonGroup>
   {/snippet}

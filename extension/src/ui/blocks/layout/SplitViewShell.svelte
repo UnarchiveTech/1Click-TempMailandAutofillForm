@@ -228,61 +228,12 @@ function beginDrag(event: PointerEvent) {
 $effect(() => () => stopDrag());
 </script>
 
-<style>
-  /* Split pane divider column (portrait/horizontal layout) */
-  .split-divider-col {
-    position: relative;
-  }
-  .split-divider-col::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    left: 50%;
-    width: 1px;
-    background: var(--md-outline-variant, rgba(0, 0, 0, 0.12));
-    opacity: 0.4;
-    /* Decorative only - as a positioned element it paints ABOVE the static
-       resize-handle button, so without this it swallows every pointer event
-       along the exact column centerline and the divider can't be grabbed. */
-    pointer-events: none;
-  }
-
-  /* Collapse toggle button - appears on hover for discoverability */
-  .split-collapse-btn {
-    opacity: 0;
-    transition: opacity 150ms ease, transform 150ms ease;
-  }
-  .split-divider-col:hover .split-collapse-btn,
-  .split-divider-row:hover .split-collapse-btn,
-  .split-collapse-btn:focus-visible {
-    opacity: 1;
-  }
-
-  .split-divider-row {
-    position: relative;
-  }
-  .split-divider-row::before {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    top: 50%;
-    height: 1px;
-    background: var(--md-outline-variant, rgba(0, 0, 0, 0.12));
-    opacity: 0.4;
-    pointer-events: none;
-  }
-
-  /* Re-expand strip (shown when split pane collapsed) */
-  .split-reexpand-strip {
-    opacity: 0.6;
-    transition: opacity 150ms ease, background-color 150ms ease;
-  }
-  .split-reexpand-strip:hover {
-    opacity: 1;
-  }
-</style>
-
-<div bind:this={splitRoot} class="flex flex-1 min-h-0 overflow-hidden {layoutClass} {splitModeFlash ? 'split-mode-flash' : ''}">
+<div
+  bind:this={splitRoot}
+  class="flex flex-1 min-h-0 overflow-hidden {layoutClass} {splitModeFlash
+    ? 'split-mode-flash'
+    : ''}"
+>
   <div
     data-mainview
     class="{mainPaneRelative ? 'relative ' : ''}{layoutSplit
@@ -301,14 +252,19 @@ $effect(() => () => stopDrag());
 
   {#if renderSplitPane}
     {#if layoutSplit && !hideDetailForSearch}
-      <div class="split-divider-col shrink-0 flex flex-col items-center relative z-10" style="width: 20px;">
+      <div
+        class="split-divider-col shrink-0 flex flex-col items-center relative z-10"
+        style="width: 20px;"
+      >
         <button
           type="button"
           class="split-collapse-btn absolute top-1/2 -translate-y-1/2 z-20 flex items-center justify-center
             w-6 h-10 rounded-full bg-md-surface-container border border-md-outline-variant/40
             text-md-on-surface-variant hover:bg-md-secondary-container active:bg-md-secondary-container-pressed hover:text-md-on-secondary-container
             hover:border-md-secondary transition-all {ELEVATION.level1}"
-          aria-label={splitPaneCollapsed ? $t('common.expandDetailPane') : $t('common.collapseDetailPane')}
+          aria-label={splitPaneCollapsed
+            ? $t('common.expandDetailPane')
+            : $t('common.collapseDetailPane')}
           onclick={onToggleSplitPane}
         >
           <Icon name={splitPaneCollapsed ? 'chevronRight' : 'chevronLeft'} class="w-3 h-3" />
@@ -392,3 +348,61 @@ $effect(() => () => stopDrag());
     </button>
   {/if}
 </div>
+
+<style>
+/* Split pane divider column (portrait/horizontal layout) */
+.split-divider-col {
+  position: relative;
+}
+.split-divider-col::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--md-outline-variant, rgba(0, 0, 0, 0.12));
+  opacity: 0.4;
+  /* Decorative only - as a positioned element it paints ABOVE the static
+       resize-handle button, so without this it swallows every pointer event
+       along the exact column centerline and the divider can't be grabbed. */
+  pointer-events: none;
+}
+
+/* Collapse toggle button - appears on hover for discoverability */
+.split-collapse-btn {
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+.split-divider-col:hover .split-collapse-btn,
+.split-divider-row:hover .split-collapse-btn,
+.split-collapse-btn:focus-visible {
+  opacity: 1;
+}
+
+.split-divider-row {
+  position: relative;
+}
+.split-divider-row::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--md-outline-variant, rgba(0, 0, 0, 0.12));
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* Re-expand strip (shown when split pane collapsed) */
+.split-reexpand-strip {
+  opacity: 0.6;
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease;
+}
+.split-reexpand-strip:hover {
+  opacity: 1;
+}
+</style>

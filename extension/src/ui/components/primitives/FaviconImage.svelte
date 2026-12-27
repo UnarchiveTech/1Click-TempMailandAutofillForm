@@ -325,7 +325,7 @@ function advanceFromCachedError() {
        Hidden once a cached favicon is visible (see hasVisibleFavicon) to kill the flash. -->
   {#if !hasVisibleFavicon}
     <Avatar
-      size={size}
+      {size}
       letter={fallbackLetter}
       email={email || resolvedDomain}
       color={resolvedFallbackColor}

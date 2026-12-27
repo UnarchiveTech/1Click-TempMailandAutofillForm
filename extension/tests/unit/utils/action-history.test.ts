@@ -34,9 +34,8 @@ const mockBrowser = {
 (globalThis as unknown as { browser?: unknown }).browser = mockBrowser;
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
 
-const { revertLastAction, saveLastGoodSnapshot } = await import(
-  '@/utils/activity/action-history.js'
-);
+const { revertLastAction, saveLastGoodSnapshot } =
+  await import('@/utils/activity/action-history.js');
 
 const address = (id: string, value: string) => ({ id, address: value });
 

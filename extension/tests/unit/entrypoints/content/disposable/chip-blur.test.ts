@@ -38,9 +38,8 @@ mock.module('@/entrypoints/content/dom/shadow-dom.js', () => ({
   getOrCreateShadowRoot: () => shadowRoot,
 }));
 
-const { attachDisposableHint } = await import(
-  '@/entrypoints/content/disposable/disposable-detector.js'
-);
+const { attachDisposableHint } =
+  await import('@/entrypoints/content/disposable/disposable-detector.js');
 
 beforeEach(() => {
   dom?.window.close();

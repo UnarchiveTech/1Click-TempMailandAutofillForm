@@ -120,8 +120,7 @@ export async function checkAttachmentReputation(
         return { ...cached, sha256, cached: true };
       const day = new Date(now).toISOString().slice(0, 10);
       const quota = latest.virusTotalQuota as
-        | { day?: string; count?: number; lastAt?: number }
-        | undefined;
+        { day?: string; count?: number; lastAt?: number } | undefined;
       const count = quota?.day === day ? quota.count || 0 : 0;
       if (count >= 500 || (quota?.lastAt && now - quota.lastAt < 15_100))
         return { status: 'rateLimited', sha256 };

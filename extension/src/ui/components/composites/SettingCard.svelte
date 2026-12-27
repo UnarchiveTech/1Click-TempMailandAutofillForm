@@ -48,27 +48,29 @@ let {
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         {#if icon}
-          <div class="w-8 h-8 rounded-xl bg-md-primary/10 text-md-primary flex items-center justify-center shrink-0">
+          <div
+            class="w-8 h-8 rounded-xl bg-md-primary/10 text-md-primary flex items-center justify-center shrink-0"
+          >
             <Icon name={icon} class="w-4 h-4" />
           </div>
         {/if}
         <div class="min-w-0">
           {#if title}
             <div
-              class="{titleClass ||
+              class={titleClass ||
                 (variant === 'row'
                   ? 'text-sm font-medium text-md-on-surface'
-                  : 'text-sm font-bold text-md-on-surface truncate')}"
+                  : 'text-sm font-bold text-md-on-surface truncate')}
             >
               {title}
             </div>
           {/if}
           {#if description}
             <div
-              class="{descriptionClass ||
+              class={descriptionClass ||
                 (variant === 'row'
                   ? 'text-xs text-md-on-surface/50'
-                  : 'text-xs text-md-on-surface/60 truncate')}"
+                  : 'text-xs text-md-on-surface/60 truncate')}
             >
               {description}
             </div>

@@ -620,9 +620,9 @@ const read = (relativePath: string): string =>
 
 /** Declarations of one CSS rule, so a scan can't match a different selector. */
 function cssBlock(source: string, selector: string): string {
-  const start = source.indexOf(`\n  ${selector} {`);
+  const start = source.indexOf(`\n${selector} {`);
   if (start === -1) throw new Error(`CSS rule not found: ${selector}`);
-  const end = source.indexOf('\n  }', start);
+  const end = source.indexOf('\n}', start);
   return source.slice(start, end);
 }
 
@@ -679,7 +679,7 @@ describe('floating pill geometry - one source per number', () => {
     expect(src).toContain('anchor="label"');
     expect(src).toContain('isActive && (countText || labelDot');
     expect(src).toContain('!isActive && (countText || labelDot');
-    expect(sidebar.match(/<NavIconIndicator /g)?.length).toBe(2);
+    expect(sidebar.match(/<NavIconIndicator\s/g)?.length).toBe(2);
     expect(src).toContain('extraChromePx');
     expect(src).not.toContain('width: calc(var(--nav-icon-size) + 8px)');
     expect(src).not.toContain('margin-right: calc(var(--nav-icon-gap) + 8px)');

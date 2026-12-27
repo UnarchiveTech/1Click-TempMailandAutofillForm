@@ -107,7 +107,11 @@ function runAction(action: SelectionActionId, e: DragEvent | MouseEvent) {
       data-selection-strip
       aria-label={$t('address.selectedCount', { values: { n: current.state.count } })}
     >
-      <div class="w-full flex flex-nowrap items-center gap-3" use:responsiveButtonLayout data-action-tier="S">
+      <div
+        class="w-full flex flex-nowrap items-center gap-3"
+        use:responsiveButtonLayout
+        data-action-tier="S"
+      >
         <button
           type="button"
           class="flex-1 min-w-0 h-10 px-4 rounded-lg text-sm font-bold whitespace-nowrap bg-md-surface/80 text-md-on-surface active:brightness-95"
@@ -127,39 +131,48 @@ function runAction(action: SelectionActionId, e: DragEvent | MouseEvent) {
             e.stopPropagation();
             current?.api.deselectAll();
           }}
-        ><span class="btn-label">{$t('inbox.emailActions.deselectAll')} ({current.state.count})</span></button>
+          ><span class="btn-label"
+            >{$t('inbox.emailActions.deselectAll')} ({current.state.count})</span
+          ></button
+        >
       </div>
 
       {#if current.state.actions.length > 0}
         {#each actionRows as actions, row (row)}
-        <div class="w-full flex flex-nowrap items-center gap-2 border-t border-md-outline-variant/25 pt-1.5" use:responsiveButtonLayout data-action-tier="XS">
-          {#each actions as action (action)}
-            {@const meta = selectionActionMeta(current.surface, action)}
-            <button
-              type="button"
-              class="{SELECTION_ACTION_CLASS[meta.variant]} flex-1 min-w-0 h-8 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1 whitespace-nowrap"
-              title={meta.titleKey ? $t(meta.titleKey) : $t(meta.labelKey)}
-              aria-label={$t(meta.labelKey)}
-              data-keytip-shortcut={action === 'delete' ? 'Del' : undefined}
-              data-drop-action={meta.dropAction}
-              data-drag-target={$t(meta.labelKey)}
-              data-drag-mode="action"
-              data-drag-surface={current.surface}
-              ondragover={(e) => {
-                onStripDragOver(e);
-                if (e.dataTransfer) e.dataTransfer.dropEffect = meta.dropEffect;
-              }}
-              ondragenter={(e) => {
-                e.preventDefault();
-              }}
-              ondrop={(e) => runAction(action, e)}
-              onclick={(e) => runAction(action, e)}
-            >
-              <Icon name={meta.icon} class="w-5 h-5" />
-              <span class="btn-label">{$t(meta.labelKey)}</span>
-            </button>
-          {/each}
-        </div>
+          <div
+            class="w-full flex flex-nowrap items-center gap-2 border-t border-md-outline-variant/25 pt-1.5"
+            use:responsiveButtonLayout
+            data-action-tier="XS"
+          >
+            {#each actions as action (action)}
+              {@const meta = selectionActionMeta(current.surface, action)}
+              <button
+                type="button"
+                class="{SELECTION_ACTION_CLASS[
+                  meta.variant
+                ]} flex-1 min-w-0 h-8 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1 whitespace-nowrap"
+                title={meta.titleKey ? $t(meta.titleKey) : $t(meta.labelKey)}
+                aria-label={$t(meta.labelKey)}
+                data-keytip-shortcut={action === 'delete' ? 'Del' : undefined}
+                data-drop-action={meta.dropAction}
+                data-drag-target={$t(meta.labelKey)}
+                data-drag-mode="action"
+                data-drag-surface={current.surface}
+                ondragover={(e) => {
+                  onStripDragOver(e);
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = meta.dropEffect;
+                }}
+                ondragenter={(e) => {
+                  e.preventDefault();
+                }}
+                ondrop={(e) => runAction(action, e)}
+                onclick={(e) => runAction(action, e)}
+              >
+                <Icon name={meta.icon} class="w-5 h-5" />
+                <span class="btn-label">{$t(meta.labelKey)}</span>
+              </button>
+            {/each}
+          </div>
         {/each}
       {/if}
     </div>

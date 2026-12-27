@@ -136,15 +136,12 @@ mock.module('@/features/backup/webdav-sync.js', () => ({
 }));
 afterAll(() => mock.restore());
 
-const { commitReadOperations, drainReadJournal, READ_JOURNAL_KEY } = await import(
-  '@/features/automation/read-journal.js'
-);
-const { applyMailboxRulesToNewMessages, ruleMatchesMessage, upsertMailboxRule } = await import(
-  '@/features/address/mailbox-rules.js'
-);
-const { storedEmailsByAddressKey, updateEmailLabelsMap } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { commitReadOperations, drainReadJournal, READ_JOURNAL_KEY } =
+  await import('@/features/automation/read-journal.js');
+const { applyMailboxRulesToNewMessages, ruleMatchesMessage, upsertMailboxRule } =
+  await import('@/features/address/mailbox-rules.js');
+const { storedEmailsByAddressKey, updateEmailLabelsMap } =
+  await import('@/utils/storage/storage-keys.js');
 
 const inbox = {
   id: 'mailbox-1',
@@ -269,9 +266,8 @@ test('action guards gate individual actions in draft preview and execution', asy
 });
 
 test('address guard conditions apply independently to tags and local inbox changes', async () => {
-  const { applyAddressTagRules, previewAddressTagRule } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { applyAddressTagRules, previewAddressTagRule } =
+    await import('@/features/address/address-automation.js');
   const rule = {
     tag: 'Invoices',
     color: '#123456',
@@ -294,9 +290,8 @@ test('address guard conditions apply independently to tags and local inbox chang
 });
 
 test('nested address guards agree in preview and execution and disabled rules stay inert', async () => {
-  const { applyAddressTagRules, previewAddressTagRule } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { applyAddressTagRules, previewAddressTagRule } =
+    await import('@/features/address/address-automation.js');
   const rule = {
     tag: 'Invoices',
     color: '#123456',
@@ -368,9 +363,8 @@ test('catalog v3 recipe 53 labels repeated threads only for the same sender in t
 test.each([44, 53] as const)(
   'catalog v3 recipe %i matches retained sender history in preview and receipt execution',
   async (recipe) => {
-    const { runDurableIncomingMailboxRules } = await import(
-      '@/features/automation/read-journal.js'
-    );
+    const { runDurableIncomingMailboxRules } =
+      await import('@/features/automation/read-journal.js');
     const { previewMailboxDraft } = await import('@/features/automation/mailbox-preview.js');
     const { archivedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
     const label = recipe === 44 ? 'Noisy' : 'Duplicate';
@@ -417,9 +411,8 @@ test.each([44, 53] as const)(
 test.each([13, 57] as const)(
   'catalog v3 recipe %i archives the classified receipt only after its other actions',
   async (recipe) => {
-    const { runDurableIncomingMailboxRules } = await import(
-      '@/features/automation/read-journal.js'
-    );
+    const { runDurableIncomingMailboxRules } =
+      await import('@/features/automation/read-journal.js');
     const { getStoredEmailsForAddress } = await import('@/utils/storage/storage-keys.js');
     await upsertMailboxRule({
       contains: recipe === 57 ? 'survey' : '',
@@ -467,9 +460,8 @@ test.each([13, 57] as const)(
 test.each([14, 16] as const)(
   'catalog v3 recipe %i respects its evidence threshold',
   async (recipe) => {
-    const { runDurableIncomingMailboxRules } = await import(
-      '@/features/automation/read-journal.js'
-    );
+    const { runDurableIncomingMailboxRules } =
+      await import('@/features/automation/read-journal.js');
     const isDeal = recipe === 14;
     const label = isDeal ? 'Deals/Hot' : 'Bulk';
     await upsertMailboxRule({
@@ -519,9 +511,8 @@ test.each([14, 16] as const)(
 );
 
 test('catalog v3 recipe 15 labels and exports PDF intake, excluding other attachments', async () => {
-  const { drainRuleEffects, runDurableIncomingMailboxRules } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { drainRuleEffects, runDurableIncomingMailboxRules } =
+    await import('@/features/automation/read-journal.js');
   await upsertMailboxRule({
     contains: '',
     field: 'subject',
@@ -623,9 +614,8 @@ test('catalog v3 recipe 8 archives only magic links older than the configured me
 test.each([9, 19] as const)(
   'catalog v3 recipe %i commits receipt archive or star with the cursor and scopes the message to its inbox',
   async (recipe) => {
-    const { runDurableIncomingMailboxRules, recoverIncomingMailboxRules } = await import(
-      '@/features/automation/read-journal.js'
-    );
+    const { runDurableIncomingMailboxRules, recoverIncomingMailboxRules } =
+      await import('@/features/automation/read-journal.js');
     const rule = await upsertMailboxRule({
       contains: 'invoice',
       field: 'subject',
@@ -668,9 +658,8 @@ test.each([9, 19] as const)(
 );
 
 test('an incoming matching message queues one revision-pinned review without executing the playbook', async () => {
-  const { runDurableIncomingMailboxRules, recoverIncomingMailboxRules } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { runDurableIncomingMailboxRules, recoverIncomingMailboxRules } =
+    await import('@/features/automation/read-journal.js');
   storage.accountWorkspace_v1 = {
     workflows: [
       {
@@ -777,9 +766,8 @@ test.each(['label', 'addressTag', 'forwardTo'] as const)(
   'ordered intake recovers after a durable step without guessing a lost acknowledgement (%s)',
   async (interruptedAction) => {
     const lostAcknowledgement = interruptedAction === 'forwardTo';
-    const { runDurableIncomingMailboxRules, recoverIncomingMailboxRules } = await import(
-      '@/features/automation/read-journal.js'
-    );
+    const { runDurableIncomingMailboxRules, recoverIncomingMailboxRules } =
+      await import('@/features/automation/read-journal.js');
     const rule = await upsertMailboxRule({
       contains: 'invoice',
       field: 'subject',
@@ -835,9 +823,8 @@ test.each(['label', 'addressTag', 'forwardTo'] as const)(
 );
 
 test('queued delivery waits for the incoming run and uses its pre-action conditions', async () => {
-  const { completeIncomingMailboxRules, drainRuleEffects } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { completeIncomingMailboxRules, drainRuleEffects } =
+    await import('@/features/automation/read-journal.js');
   const { readRuleEffects } = await import('@/features/automation/effects.js');
   await upsertMailboxRule({
     contains: 'invoice',
@@ -863,9 +850,8 @@ test('queued delivery waits for the incoming run and uses its pre-action conditi
 });
 
 test('an explicitly ordered export runs before the label and is never replayed by the queue', async () => {
-  const { completeIncomingMailboxRules, drainRuleEffects } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { completeIncomingMailboxRules, drainRuleEffects } =
+    await import('@/features/automation/read-journal.js');
   await upsertMailboxRule({
     contains: 'invoice',
     field: 'subject',
@@ -1041,9 +1027,8 @@ test('the verification lifetime condition uses advertised link and code deadline
 });
 
 test('stop-on-error and interrupted receipt handoffs do not release queued exports', async () => {
-  const { completeIncomingMailboxRules, drainRuleEffects } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { completeIncomingMailboxRules, drainRuleEffects } =
+    await import('@/features/automation/read-journal.js');
   await upsertMailboxRule({
     contains: 'invoice',
     field: 'subject',
@@ -1934,9 +1919,8 @@ const { updateEmailLocalState } = await import('@/features/address/email-local-a
 const { mailboxScheduleSlots } = await import('@/features/automation/mailbox-schedule.js');
 const { editEmailLabel } = await import('@/utils/email/email-label-catalog.js');
 const { previewStoredMailboxRule } = await import('@/features/address/mailbox-rules.js');
-const { getAutomationWorkflowReviews, dismissAutomationWorkflowReview } = await import(
-  '@/features/automation/read-journal.js'
-);
+const { getAutomationWorkflowReviews, dismissAutomationWorkflowReview } =
+  await import('@/features/automation/read-journal.js');
 const otherKey = `${other.address}_${message.id}`;
 
 test('a weekly UTC slot crosses midnight without replaying older slots', () => {
@@ -2341,9 +2325,8 @@ test('Activity undo preserves a newer label edit', async () => {
 });
 
 test('address rules apply only on their lifecycle event, with idempotent expiry per lease', async () => {
-  const { applyAddressExpiryRules, applyAddressTagRules } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { applyAddressExpiryRules, applyAddressTagRules } =
+    await import('@/features/address/address-automation.js');
   const rule = {
     tag: 'Review',
     color: '#123456',
@@ -2485,9 +2468,8 @@ async function makeCrossEntityRun() {
 }
 
 test('undo restores labels, inbox tags and unopened review together', async () => {
-  const { undoAutomationRun, getAutomationWorkflowReviews } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { undoAutomationRun, getAutomationWorkflowReviews } =
+    await import('@/features/automation/read-journal.js');
   const run = await makeCrossEntityRun();
   expect(storage.emailLabels).toEqual({ [key]: ['Automation label'] });
   expect(await getAutomationWorkflowReviews()).toHaveLength(1);
@@ -2607,9 +2589,8 @@ test('deferred record actions use only the exact retained source message', async
 });
 
 test('batch completion names only created inboxes and can disable their renewal without tagging', async () => {
-  const { applyAddressTagRules, runAddressBatch } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { applyAddressTagRules, runAddressBatch } =
+    await import('@/features/address/address-automation.js');
   const rule = {
     tag: 'Batch',
     terms: 'example.test',
@@ -2777,9 +2758,8 @@ test('magic-link expiry warns once and keeps the link out of the durable journal
 });
 
 test('scheduled archiving and journal drain complete together and apply the address archive rule', async () => {
-  const { upsertSiteRule, scheduleArchiveFromRule, SITE_RULE_ARCHIVE_ALARM } = await import(
-    '@/features/intelligence/site-rules.js'
-  );
+  const { upsertSiteRule, scheduleArchiveFromRule, SITE_RULE_ARCHIVE_ALARM } =
+    await import('@/features/intelligence/site-rules.js');
   await import('@/entrypoints/background/address/periodic-checks.js');
   const realNow = Date.now;
   let now = Date.UTC(2026, 10, 25, 2);
@@ -2811,9 +2791,8 @@ test('scheduled archiving and journal drain complete together and apply the addr
 });
 
 test('an address rule requests one earlier poll without restarting an existing deadline or creating a poll loop', async () => {
-  const { applyAddressTagRules, isAddressTagRule } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { applyAddressTagRules, isAddressTagRule } =
+    await import('@/features/address/address-automation.js');
   const now = Date.now();
   const live: Address = { ...inbox, accountStatus: 'active', expiresAt: now + 3_600_000 };
   const rule = {
@@ -2865,12 +2844,10 @@ test('address and mailbox conditions use the current device-local hour and weekd
 });
 
 test('a scheduled archive retries acknowledgement after restart without replaying its actions', async () => {
-  const { upsertSiteRule, scheduleArchiveFromRule, loadArchiveSchedule } = await import(
-    '@/features/intelligence/site-rules.js'
-  );
-  const { archiveDueAddresses } = await import(
-    '@/entrypoints/background/address/periodic-checks.js'
-  );
+  const { upsertSiteRule, scheduleArchiveFromRule, loadArchiveSchedule } =
+    await import('@/features/intelligence/site-rules.js');
+  const { archiveDueAddresses } =
+    await import('@/entrypoints/background/address/periodic-checks.js');
   const realNow = Date.now;
   let now = Date.UTC(2026, 10, 25, 2);
   Date.now = () => now;
@@ -3100,9 +3077,8 @@ test('quiet hours defer an action and once-per-message survives a new matching t
 });
 
 test('address rules pin locally and queue a review that can be claimed only once', async () => {
-  const { claimAddressAutomationReview, applyAddressTagRules } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { claimAddressAutomationReview, applyAddressTagRules } =
+    await import('@/features/address/address-automation.js');
   const { orderAddressList } = await import('@/features/address/address-list-order.js');
   const rule = {
     tag: 'Review',
@@ -3131,9 +3107,8 @@ test('address rules pin locally and queue a review that can be claimed only once
 });
 
 test('a confirmed batch preserves an existing schedule and commits a new job with its claim', async () => {
-  const { claimAddressAutomationReview, applyAddressTagRules } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { claimAddressAutomationReview, applyAddressTagRules } =
+    await import('@/features/address/address-automation.js');
   const rule = {
     tag: 'Review batch',
     color: '#123456',
@@ -3161,9 +3136,8 @@ test('a confirmed batch preserves an existing schedule and commits a new job wit
 });
 
 test('copy and share proposals bind to the exact inbox and cannot be replayed', async () => {
-  const { applyAddressTagRules, claimAddressAutomationReview } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { applyAddressTagRules, claimAddressAutomationReview } =
+    await import('@/features/address/address-automation.js');
   for (const action of ['copy', 'share'] as const) {
     const rule = { tag: 'Review', color: '#123456', terms: 'example.test', reviewAction: action };
     const proposed = applyAddressTagRules(inbox, [rule]);
@@ -3219,9 +3193,8 @@ test('condition operators match exact values, attachment collections, counts and
 });
 
 test('inherited labels are searchable per inbox and leave the durable map unchanged', async () => {
-  const { visibleEmailLabels, virtualLabelsByInbox } = await import(
-    '@/utils/email/virtual-email-labels.js'
-  );
+  const { visibleEmailLabels, virtualLabelsByInbox } =
+    await import('@/utils/email/virtual-email-labels.js');
   const { matchesAutomationSearch } = await import('@/features/automation/saved-search.js');
   const tagged = { ...inbox, tags: [{ name: 'Banking', color: '#123456' }] };
   const labels = { [key]: ['Receipts'] };
@@ -3463,9 +3436,8 @@ test('gallery 10 labels first contact across archived inbox history and matching
 });
 
 test('provider fallback is confirmed once and atomically changes only the default', async () => {
-  const { applyAddressTagRules, claimAddressAutomationReview } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { applyAddressTagRules, claimAddressAutomationReview } =
+    await import('@/features/address/address-automation.js');
   const rule = {
     tag: 'Provider fallback',
     color: '#123456',
@@ -3506,9 +3478,8 @@ test('provider fallback is confirmed once and atomically changes only the defaul
 });
 
 test('regex exclusions and None groups require a definite non-match', async () => {
-  const { MAX_REGEX_INPUT, MAX_REGEX_VALUES } = await import(
-    '@/features/intelligence/rule-regex.js'
-  );
+  const { MAX_REGEX_INPUT, MAX_REGEX_VALUES } =
+    await import('@/features/intelligence/rule-regex.js');
   const subject = { field: 'subject', text: 'Receipt', operator: 'regex' } as const;
   const exception = await upsertMailboxRule({
     contains: 'notice',
@@ -4385,9 +4356,8 @@ test('mailbox rules can match a learned sender without extending trust to its do
 
 test('gallery 44 records qualifying receipts atomically and survives loss of stored mail', async () => {
   const { runDurableIncomingMailboxRules } = await import('@/features/automation/read-journal.js');
-  const { SENDER_MATCH_HISTORY_KEY } = await import(
-    '@/features/automation/sender-match-history.js'
-  );
+  const { SENDER_MATCH_HISTORY_KEY } =
+    await import('@/features/automation/sender-match-history.js');
   const time = Date.UTC(2026, 10, 28, 8);
   const clock = Date.now;
   let now = time;
@@ -4486,9 +4456,8 @@ test('address rule undo restores local changes once and refuses a newer user edi
 });
 
 test('a scheduled health report includes current address and site failures and ignores stale revisions', async () => {
-  const { saveAddressTagRule, loadAddressTagRules, addressRuleIdentity } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { saveAddressTagRule, loadAddressTagRules, addressRuleIdentity } =
+    await import('@/features/address/address-automation.js');
   const { upsertSiteRule } = await import('@/features/intelligence/site-rules.js');
   const { recordImmediateAutomationRun } = await import('@/features/automation/run-history.js');
   const clock = Date.now;
@@ -4583,9 +4552,8 @@ test('gallery 15 preview uses ordered, eligible actions and does not run side ef
 });
 
 test('a site blocklist rule can be undone without overwriting a later blocklist edit', async () => {
-  const { applySiteVisitBlocklist, upsertSiteRule } = await import(
-    '@/features/intelligence/site-rules.js'
-  );
+  const { applySiteVisitBlocklist, upsertSiteRule } =
+    await import('@/features/intelligence/site-rules.js');
   const { undoAutomationRun } = await import('@/features/automation/read-journal.js');
   await upsertSiteRule({ domainPattern: 'example.com', blocklist: 'add' });
   const latest = () => (storage.automationRuns as { id: string }[])[0].id;
@@ -4600,9 +4568,8 @@ test('a site blocklist rule can be undone without overwriting a later blocklist 
 });
 
 test('queued read and star changes can be undone together once on the exact delivery', async () => {
-  const { drainRuleEffects, undoAutomationRun } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { drainRuleEffects, undoAutomationRun } =
+    await import('@/features/automation/read-journal.js');
   const { isEmailStarred } = await import('@/utils/email/email-star-key.js');
   await upsertMailboxRule({
     trigger: 'mail.read',
@@ -4627,9 +4594,8 @@ test('queued read and star changes can be undone together once on the exact deli
 
 test('immediate policies share quota math while keeping mailbox, address, and site counters separate', async () => {
   const { executeStoredSiteRule } = await import('@/features/intelligence/site-rules.js');
-  const { commitAddressRuleChanges, previewAddressTagRule } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { commitAddressRuleChanges, previewAddressTagRule } =
+    await import('@/features/address/address-automation.js');
   const { previewMailboxDraft } = await import('@/features/automation/mailbox-preview.js');
   const clock = Date.now;
   let now = Date.UTC(2026, 10, 28, 8);
@@ -4913,9 +4879,8 @@ test('gallery 42 applies a sender-domain tag to the receiving inbox only', async
 });
 
 test('archive undo refuses a restored and re-archived delivery, including another inbox with the same ID', async () => {
-  const { drainRuleEffects, undoAutomationRun } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { drainRuleEffects, undoAutomationRun } =
+    await import('@/features/automation/read-journal.js');
   const { updateEmailLocalState } = await import('@/features/address/email-local-action.js');
   const { getStoredEmailsForAddress } = await import('@/utils/storage/storage-keys.js');
   await upsertMailboxRule({
@@ -5030,9 +4995,8 @@ test('gallery 55 a dated campaign runs only inside its configured dates', async 
 });
 
 test('gallery 9 receipt labels and archives publish undo with the intake cursor', async () => {
-  const { runDurableIncomingMailboxRules, undoAutomationRun } = await import(
-    '@/features/automation/read-journal.js'
-  );
+  const { runDurableIncomingMailboxRules, undoAutomationRun } =
+    await import('@/features/automation/read-journal.js');
   const { getStoredEmailsForAddress } = await import('@/utils/storage/storage-keys.js');
   const { saveAccountWorkflow } = await import('@/features/accounts/account-workspace.js');
   const { readWorkflowReviews } = await import('@/features/automation/workflow-reviews.js');
@@ -5375,9 +5339,8 @@ test('gallery 4 previews and schedules only a retained OTP from a tagged inbox',
 });
 
 test('site preview follows per-site, daily and edited rule scopes without charging them', async () => {
-  const { executeStoredSiteRule, previewSiteRule, upsertSiteRule } = await import(
-    '@/features/intelligence/site-rules.js'
-  );
+  const { executeStoredSiteRule, previewSiteRule, upsertSiteRule } =
+    await import('@/features/intelligence/site-rules.js');
   const clock = Date.now;
   let now = Date.UTC(2026, 10, 29, 23, 59);
   Date.now = () => now;
@@ -5476,9 +5439,8 @@ test('gallery 30 applies a bank root opt-out while the blocklist affects only vi
 });
 
 test('gallery 35 saves a domain-specific field override and previews its matching scope', async () => {
-  const { executeStoredSiteRule, previewSiteRule, upsertSiteRule } = await import(
-    '@/features/intelligence/site-rules.js'
-  );
+  const { executeStoredSiteRule, previewSiteRule, upsertSiteRule } =
+    await import('@/features/intelligence/site-rules.js');
   const rule = await upsertSiteRule({
     domainPattern: 'linkedin.com',
     includeSubdomains: false,

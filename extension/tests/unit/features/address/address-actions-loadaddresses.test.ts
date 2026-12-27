@@ -59,9 +59,8 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { checkMessages, loadAddresses, selectAddress } = await import(
-  '@/features/address/address-actions.js'
-);
+const { checkMessages, loadAddresses, selectAddress } =
+  await import('@/features/address/address-actions.js');
 
 test('address selection paints immediately then refreshes without reclassifying unchanged records', async () => {
   const record = {

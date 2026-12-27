@@ -60,9 +60,8 @@ await import('@/utils/i18n/i18n.js');
 const { t, waitLocale } = await import('svelte-i18n');
 await waitLocale();
 
-const { cleanupDom, renderComponent, unmountComponent } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { cleanupDom, renderComponent, unmountComponent } =
+  await import('../../helpers/svelte-harness.js');
 
 interface DialogCase {
   name: string;

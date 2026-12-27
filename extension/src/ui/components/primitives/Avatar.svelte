@@ -82,5 +82,7 @@ let sizeStyle = $derived(hasSizeClass ? '' : `width:${px}px;height:${px}px;`);
   style={sizeStyle}
   aria-hidden="true"
 >
-  <span class="font-bold uppercase leading-none select-none {letterClass}" style={letterStyle}>{ch}</span>
+  <span class="font-bold uppercase leading-none select-none {letterClass}" style={letterStyle}
+    >{ch}</span
+  >
 </div>

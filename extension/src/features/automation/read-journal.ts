@@ -1421,9 +1421,8 @@ export async function withActivityThresholdReviews<T>(
 ): Promise<T> {
   if (!types.some(isAutomationActivityType) || !(await isFeatureEnabled('automation')))
     return apply(() => ({}));
-  const { loadMailboxRules, rulePassesRecipientAllowlist } = await import(
-    '@/features/address/mailbox-rules.js'
-  );
+  const { loadMailboxRules, rulePassesRecipientAllowlist } =
+    await import('@/features/address/mailbox-rules.js');
   const subscribed = (await loadMailboxRules()).some(
     (rule) =>
       rule.enabled &&
@@ -2601,9 +2600,8 @@ async function applyLocalEffect(
           })),
         });
         if (job.kind === 'cleanup' && (rule.scheduledCleanup || rule.scheduledPromoCleanup)) {
-          const { rulePassesRecipientAllowlist } = await import(
-            '@/features/address/mailbox-rules.js'
-          );
+          const { rulePassesRecipientAllowlist } =
+            await import('@/features/address/mailbox-rules.js');
           if (!rulePassesRecipientAllowlist(rule, job.address)) return false;
           return mailPurgeReviewsWhileLocked((reviewPatch) =>
             cleanupScheduledInbox(
@@ -2616,9 +2614,8 @@ async function applyLocalEffect(
           );
         }
         if (job.kind === 'binCleanup' && rule.scheduledBinCleanup) {
-          const { rulePassesRecipientAllowlist } = await import(
-            '@/features/address/mailbox-rules.js'
-          );
+          const { rulePassesRecipientAllowlist } =
+            await import('@/features/address/mailbox-rules.js');
           if (
             rule.contains.trim() ||
             rule.conditions?.length ||
@@ -2707,9 +2704,8 @@ async function applyLocalEffect(
             job.messageState === rule.messageState &&
             (job.messageState !== 'archive' || !message.local_archived)
           ) {
-            const { updateEmailLocalState } = await import(
-              '@/features/address/email-local-action.js'
-            );
+            const { updateEmailLocalState } =
+              await import('@/features/address/email-local-action.js');
             const result = await updateEmailLocalState(
               [{ ...message, original_inbox: target.address }],
               job.messageState,
@@ -3135,9 +3131,8 @@ export async function undoAutomationRun(id: string): Promise<boolean> {
           if (flags.archivedState) {
             if (!message.local_archived || message.local_automation_state !== flags.archivedState)
               return false;
-            const { updateEmailLocalState } = await import(
-              '@/features/address/email-local-action.js'
-            );
+            const { updateEmailLocalState } =
+              await import('@/features/address/email-local-action.js');
             if (addresses) {
               patch.addresses = await prepareAddresses(addresses);
               patch[UNDO_GENERATION_KEY] = crypto.randomUUID();
@@ -3162,9 +3157,8 @@ export async function undoAutomationRun(id: string): Promise<boolean> {
     )
   );
   if (blocklistChanged) {
-    const { notifyAutofillBlocklistChanged } = await import(
-      '@/utils/content/autofill-blocklist.js'
-    );
+    const { notifyAutofillBlocklistChanged } =
+      await import('@/utils/content/autofill-blocklist.js');
     await notifyAutofillBlocklistChanged();
   }
   return undone;
@@ -3183,9 +3177,8 @@ async function scheduleReadRecovery(): Promise<void> {
     for (const { expiresAt } of expiries)
       when = Math.min(when, expiresAt > now ? expiresAt : retryAt);
     if (enabled) {
-      const { hasPendingAddressBackup, nextDelayedAddressRuleAt } = await import(
-        '@/features/address/address-automation.js'
-      );
+      const { hasPendingAddressBackup, nextDelayedAddressRuleAt } =
+        await import('@/features/address/address-automation.js');
       if (await hasPendingAddressBackup()) when = Math.min(when, retryAt);
       const delayedAddressRuleAt = await nextDelayedAddressRuleAt(now);
       when = Math.min(when, delayedAddressRuleAt > now ? delayedAddressRuleAt : retryAt);
@@ -3250,13 +3243,11 @@ export function setupReadAutomation(): void {
         await drainReadJournal(undefined, recheckPolicy);
         await drainRuleEffects();
         if (await isFeatureEnabled('automation')) {
-          const { drainAddressBackups, drainDelayedAddressRules } = await import(
-            '@/features/address/address-automation.js'
-          );
+          const { drainAddressBackups, drainDelayedAddressRules } =
+            await import('@/features/address/address-automation.js');
           await drainDelayedAddressRules();
-          const { drainDelayedSiteWorkflows } = await import(
-            '@/features/intelligence/site-rules.js'
-          );
+          const { drainDelayedSiteWorkflows } =
+            await import('@/features/intelligence/site-rules.js');
           await drainDelayedSiteWorkflows();
           await drainAddressBackups();
         }

@@ -113,23 +113,58 @@ const tooltip = $derived(
     .join('\n')
 );
 </script>
+
 {#if details}
   <div class="space-y-1 tabular-nums {className}">
     {#if received !== null}
-      <p><time datetime={new Date(received).toISOString()}>{$t('mailTimestamp.detailReceived', { values: { date: detailedMailTime(received, $mailTimeFormat), age: relativeMailTime(received, displayClock, lang) } })}</time></p>
+      <p>
+        <time datetime={new Date(received).toISOString()}
+          >{$t('mailTimestamp.detailReceived', {
+            values: {
+              date: detailedMailTime(received, $mailTimeFormat),
+              age: relativeMailTime(received, displayClock, lang),
+            },
+          })}</time
+        >
+      </p>
     {:else}
       <p>{$t('mailTimestamp.unknown')}</p>
     {/if}
     {#if deleted !== null && (received === null || deleted >= received) && deleted <= displayClock}
-      <p><time datetime={new Date(deleted).toISOString()}>{$t('mailTimestamp.detailDeleted', { values: { date: detailedMailTime(deleted, $mailTimeFormat), age: relativeMailTime(deleted, displayClock, lang), reason: $t(deletionReasonKey) } })}</time></p>
+      <p>
+        <time datetime={new Date(deleted).toISOString()}
+          >{$t('mailTimestamp.detailDeleted', {
+            values: {
+              date: detailedMailTime(deleted, $mailTimeFormat),
+              age: relativeMailTime(deleted, displayClock, lang),
+              reason: $t(deletionReasonKey),
+            },
+          })}</time
+        >
+      </p>
     {/if}
   </div>
 {:else}
-<span class="inline-flex items-center gap-1 shrink-0 tabular-nums cursor-help {className}" data-mail-timestamp data-tooltip={tooltip}>
-  {#if mail.local_only}<span class="sr-only">{$t('inbox.localOnlyBadge')}</span><Icon name="cloudOff" class="w-3 h-3 shrink-0" />{/if}
-  <time datetime={received === null ? undefined : new Date(received).toISOString()} aria-label={tooltip}>{label}</time>
-  {#if showUnread && mail.unread}
-    <span class="w-1.5 h-1.5 rounded-full bg-current shrink-0" data-mail-unread-dot role="img" aria-label={$t('inbox.emailActions.markUnreadShort')}></span>
-  {/if}
-</span>
+  <span
+    class="inline-flex items-center gap-1 shrink-0 tabular-nums cursor-help {className}"
+    data-mail-timestamp
+    data-tooltip={tooltip}
+  >
+    {#if mail.local_only}<span class="sr-only">{$t('inbox.localOnlyBadge')}</span><Icon
+        name="cloudOff"
+        class="w-3 h-3 shrink-0"
+      />{/if}
+    <time
+      datetime={received === null ? undefined : new Date(received).toISOString()}
+      aria-label={tooltip}>{label}</time
+    >
+    {#if showUnread && mail.unread}
+      <span
+        class="w-1.5 h-1.5 rounded-full bg-current shrink-0"
+        data-mail-unread-dot
+        role="img"
+        aria-label={$t('inbox.emailActions.markUnreadShort')}
+      ></span>
+    {/if}
+  </span>
 {/if}

@@ -48,12 +48,10 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { __clearStoredObjectChainsForTests, parseNumberRecord, updateStoredObject } = await import(
-  '@/utils/storage/rmw.js'
-);
-const { parseNotificationSettings, DEFAULT_NOTIFICATION_SETTINGS } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { __clearStoredObjectChainsForTests, parseNumberRecord, updateStoredObject } =
+  await import('@/utils/storage/rmw.js');
+const { parseNotificationSettings, DEFAULT_NOTIFICATION_SETTINGS } =
+  await import('@/utils/storage/storage-keys.js');
 const { toggleNotifications } = await import('@/features/address/address-actions.js');
 
 const setters = {

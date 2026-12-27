@@ -1710,8 +1710,7 @@ export async function updateEmailLabelsMap(
   targets?: readonly UserLabelTarget[],
   expiryUndo?: Pick<NonNullable<Parameters<typeof labelExpiryPatch>[1]>, 'capture' | 'restore'>,
   additionalStorageData?:
-    | Record<string, unknown>
-    | ((revision: string) => Promise<Record<string, unknown>>)
+    Record<string, unknown> | ((revision: string) => Promise<Record<string, unknown>>)
 ): Promise<string | null> {
   return withManualLabelJournal(targets ?? [], (journalPatch) =>
     withLock('email_labels_lock', async () => {

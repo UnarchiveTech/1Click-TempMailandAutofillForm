@@ -152,7 +152,9 @@ $effect(() => {
     <div
       bind:this={dialogRef}
       style="--input-label-surface: var(--md-surface-container);"
-      class="dialog-surface {compact ? 'dialog-compact' : ''} scroll-frame w-full {maxWidthClasses[maxWidth]} rounded-t-2xl bg-md-surface-container {ELEVATION.level3} border-t border-x border-md-outline-variant/20 relative z-10 flex flex-col max-h-[85vh] {surfaceClass}"
+      class="dialog-surface {compact ? 'dialog-compact' : ''} scroll-frame w-full {maxWidthClasses[
+        maxWidth
+      ]} rounded-t-2xl bg-md-surface-container {ELEVATION.level3} border-t border-x border-md-outline-variant/20 relative z-10 flex flex-col max-h-[85vh] {surfaceClass}"
       tabindex="-1"
     >
       <!-- Drag handle affordance -->
@@ -162,12 +164,19 @@ $effect(() => {
 
       <!-- Header -->
       {#if title || subtitle || showCloseButton || headerActions}
-        <div class="dialog-header dialog-inset scroll-edge shrink-0 pb-2 border-b border-md-outline-variant/15">
+        <div
+          class="dialog-header dialog-inset scroll-edge shrink-0 pb-2 border-b border-md-outline-variant/15"
+        >
           {#if title || headerActions || (showCloseButton && dismissible)}
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex-1">
                 {#if title}
-                  <h2 id={`${instanceId}-title`} class="dialog-heading {wrapTitle ? 'break-words' : 'truncate'}">{title}</h2>
+                  <h2
+                    id={`${instanceId}-title`}
+                    class="dialog-heading {wrapTitle ? 'break-words' : 'truncate'}"
+                  >
+                    {title}
+                  </h2>
                 {/if}
               </div>
               <div class="flex shrink-0 items-center gap-1 ms-2">
@@ -201,14 +210,20 @@ $effect(() => {
 
       <!-- Body Content -->
       {#if children}
-        <div class="dialog-inset dialog-body-padding min-w-0 min-h-0 {bodyScroll ? 'scroll-body scroll-body-framed overflow-y-auto' : 'flex flex-col overflow-hidden'} {contentClass}">
+        <div
+          class="dialog-inset dialog-body-padding min-w-0 min-h-0 {bodyScroll
+            ? 'scroll-body scroll-body-framed overflow-y-auto'
+            : 'flex flex-col overflow-hidden'} {contentClass}"
+        >
           {@render children()}
         </div>
       {/if}
 
       <!-- Footer -->
       {#if footer}
-        <div class="dialog-inset dialog-body-padding scroll-edge shrink-0 border-t border-md-outline-variant/15 flex items-center justify-end gap-2">
+        <div
+          class="dialog-inset dialog-body-padding scroll-edge shrink-0 border-t border-md-outline-variant/15 flex items-center justify-end gap-2"
+        >
           {@render footer()}
         </div>
       {/if}

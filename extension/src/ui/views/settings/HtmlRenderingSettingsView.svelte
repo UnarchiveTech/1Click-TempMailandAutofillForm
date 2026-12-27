@@ -159,7 +159,9 @@ const tagOptions: {
 
 <div class="scroll-frame h-full flex flex-col min-h-0 bg-md-surface text-md-on-surface">
   <!-- Top bar -->
-  <div class="scroll-edge flex items-center justify-between py-3 border-b border-md-outline-variant/20 shrink-0">
+  <div
+    class="scroll-edge flex items-center justify-between py-3 border-b border-md-outline-variant/20 shrink-0"
+  >
     <div class="flex items-center gap-2">
       {#if onBack}
         <button
@@ -172,7 +174,9 @@ const tagOptions: {
         </button>
       {/if}
       <div>
-        <h2 class="text-sm font-semibold text-md-on-surface">{$t('settings.htmlRenderingTitle')}</h2>
+        <h2 class="text-sm font-semibold text-md-on-surface">
+          {$t('settings.htmlRenderingTitle')}
+        </h2>
         <p class="text-xs text-md-on-surface/50">{$t('settings.htmlRenderingSubtitle')}</p>
       </div>
     </div>
@@ -186,7 +190,10 @@ const tagOptions: {
   </div>
 
   <!-- Content list -->
-  <div bind:this={settingsListEl} class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-4">
+  <div
+    bind:this={settingsListEl}
+    class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-4"
+  >
     {#if loading}
       <div class="space-y-3">
         {#each Array(settingsSkeletonCount) as _, i (i)}
@@ -196,7 +203,9 @@ const tagOptions: {
     {:else}
       <div class="grid grid-cols-1 gap-2.5">
         {#each tagOptions as opt (opt.key)}
-          <div class="flex items-center justify-between bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20">
+          <div
+            class="flex items-center justify-between bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20"
+          >
             <div class="flex items-start gap-3 min-w-0 pr-2">
               <div class="p-2 rounded-lg bg-md-surface text-md-primary shrink-0 mt-0.5">
                 <Icon name={opt.icon} class="w-4 h-4" />

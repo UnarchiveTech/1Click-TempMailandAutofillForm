@@ -167,26 +167,92 @@ async function download(entry: LibraryAttachment) {
 }
 </script>
 
-<ModalDialog open={true} title={$t('attachmentLibrary.title')} subtitle={$t('attachmentLibrary.description')} maxWidth="xl" {onClose}>
-  <div bind:this={listElement} style:display={source ? 'none' : undefined} class="dialog-content-stack" data-attachment-library>
-    <SearchFilterHeader bind:value={query} placeholder={$t('attachmentLibrary.search')} ariaLabel={$t('attachmentLibrary.search')} scope="attachmentLibrary"
+<ModalDialog
+  open={true}
+  title={$t('attachmentLibrary.title')}
+  subtitle={$t('attachmentLibrary.description')}
+  maxWidth="xl"
+  {onClose}
+>
+  <div
+    bind:this={listElement}
+    style:display={source ? 'none' : undefined}
+    class="dialog-content-stack"
+    data-attachment-library
+  >
+    <SearchFilterHeader
+      bind:value={query}
+      placeholder={$t('attachmentLibrary.search')}
+      ariaLabel={$t('attachmentLibrary.search')}
+      scope="attachmentLibrary"
       refinements={fileType || inbox ? JSON.stringify({ fileType, inbox }) : undefined}
       onApplyRefinements={(preset) => {
-        ({ fileType, inbox } = restoreScopedRefinements(preset, {fileType:'', inbox:''}));
-      }} showVoiceSearch={false} borderBottom={false} paddingClass="p-0" class="bg-transparent! backdrop-blur-none!" onInputRef={(input) => { searchInput = input; }} />
+        ({ fileType, inbox } = restoreScopedRefinements(preset, { fileType: '', inbox: '' }));
+      }}
+      showVoiceSearch={false}
+      borderBottom={false}
+      paddingClass="p-0"
+      class="bg-transparent! backdrop-blur-none!"
+      onInputRef={(input) => {
+        searchInput = input;
+      }}
+    />
     <div class="grid grid-cols-2 gap-3">
-      <Dropdown bind:value={fileType} options={typeOptions} label={$t('attachmentLibrary.fileType')} class="min-w-0" zIndex={PORTAL_Z.dialogMenu} />
-      <Dropdown bind:value={inbox} options={inboxOptions} label={$t('attachmentLibrary.inbox')} class="min-w-0" zIndex={PORTAL_Z.dialogMenu} />
+      <Dropdown
+        bind:value={fileType}
+        options={typeOptions}
+        label={$t('attachmentLibrary.fileType')}
+        class="min-w-0"
+        zIndex={PORTAL_Z.dialogMenu}
+      />
+      <Dropdown
+        bind:value={inbox}
+        options={inboxOptions}
+        label={$t('attachmentLibrary.inbox')}
+        class="min-w-0"
+        zIndex={PORTAL_Z.dialogMenu}
+      />
     </div>
-    <ActiveFilterChips filters={activeFilters} onRemove={(id) => { if (id === 'query') query = ''; else if (id === 'fileType') fileType = ''; else inbox = ''; }} onClear={clearFilters} onEmpty={() => searchInput?.focus()} />
+    <ActiveFilterChips
+      filters={activeFilters}
+      onRemove={(id) => {
+        if (id === 'query') query = '';
+        else if (id === 'fileType') fileType = '';
+        else inbox = '';
+      }}
+      onClear={clearFilters}
+      onEmpty={() => searchInput?.focus()}
+    />
     {#if loading}
       <AppLoadingSkeleton className="h-48 flex flex-col gap-3" ariaLabel={$t('common.loading')} />
     {:else if failed}
-      <EmptyState compact icon="description" title={$t('attachmentLibrary.loadFailed')} actionLabel={$t('common.retry')} onAction={() => void refresh()} />
+      <EmptyState
+        compact
+        icon="description"
+        title={$t('attachmentLibrary.loadFailed')}
+        actionLabel={$t('common.retry')}
+        onAction={() => void refresh()}
+      />
     {:else}
-      <p class="text-xs text-md-on-surface-variant" role="status">{$t('common.showingCount', { values: { n: filtered.length, m: entries.length } })}</p>
+      <p class="text-xs text-md-on-surface-variant" role="status">
+        {$t('common.showingCount', { values: { n: filtered.length, m: entries.length } })}
+      </p>
       {#if filtered.length === 0}
-        <EmptyState compact icon="description" title={entries.length ? $t('attachmentLibrary.empty') : $t('attachmentLibrary.noAttachments')} description={entries.length ? $t('attachmentLibrary.emptyHint') : $t('attachmentLibrary.noAttachmentsHint')} actionLabel={activeFilters.length ? $t('savedLoginInfo.clearFilters') : undefined} onAction={() => { clearFilters(); searchInput?.focus(); }} />
+        <EmptyState
+          compact
+          icon="description"
+          title={entries.length
+            ? $t('attachmentLibrary.empty')
+            : $t('attachmentLibrary.noAttachments')}
+          description={entries.length
+            ? $t('attachmentLibrary.emptyHint')
+            : $t('attachmentLibrary.noAttachmentsHint')}
+          actionLabel={activeFilters.length ? $t('savedLoginInfo.clearFilters') : undefined}
+          onAction={() => {
+            clearFilters();
+            searchInput?.focus();
+          }}
+        />
       {:else}
         <ul class="space-y-3">
           {#each filtered.slice(0, limit) as entry (entry.key)}
@@ -194,36 +260,89 @@ async function download(entry: LibraryAttachment) {
               <div class="flex items-start gap-2">
                 <Icon name="description" class="w-5 h-5 shrink-0 text-md-primary" />
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-medium text-md-on-surface break-words">{entry.attachment?.filename || $t('attachmentLibrary.unknownFilename')}</p>
-                  <p class="text-xs text-md-on-surface-variant break-words">{entry.message.from_name || entry.message.from || $t('attachmentLibrary.unknownSender')}{entry.message.from_name && entry.message.from ? ` · ${entry.message.from}` : ''}</p>
+                  <p class="text-sm font-medium text-md-on-surface break-words">
+                    {entry.attachment?.filename || $t('attachmentLibrary.unknownFilename')}
+                  </p>
+                  <p class="text-xs text-md-on-surface-variant break-words">
+                    {entry.message.from_name ||
+                      entry.message.from ||
+                      $t('attachmentLibrary.unknownSender')}{entry.message.from_name &&
+                    entry.message.from
+                      ? ` · ${entry.message.from}`
+                      : ''}
+                  </p>
                 </div>
                 {#if entry.archived}<Badge variant="neutral">{$t('common.archived')}</Badge>{/if}
               </div>
-              <p class="text-xs text-md-on-surface-variant break-words">{entry.inbox} · {absoluteMailTime(entry.message.received_at, $locale || 'en', $mailTimeFormat)}</p>
-              {#if entry.fileType}<p class="text-xs text-md-on-surface-variant break-all">{attachmentTypeLabel(entry.fileType)}</p>{/if}
-              {#if entry.message.subject}<p class="text-sm text-md-on-surface break-words">{entry.message.subject}</p>{/if}
+              <p class="text-xs text-md-on-surface-variant break-words">
+                {entry.inbox} · {absoluteMailTime(
+                  entry.message.received_at,
+                  $locale || 'en',
+                  $mailTimeFormat
+                )}
+              </p>
+              {#if entry.fileType}<p class="text-xs text-md-on-surface-variant break-all">
+                  {attachmentTypeLabel(entry.fileType)}
+                </p>{/if}
+              {#if entry.message.subject}<p class="text-sm text-md-on-surface break-words">
+                  {entry.message.subject}
+                </p>{/if}
               {#if !attachmentDownloadUrl(entry.attachment?.downloadUrl)}
-                <p class="text-xs text-md-on-surface-variant">{$t(entry.attachment ? 'attachmentLibrary.noDownload' : 'attachmentLibrary.metadataMissing')}</p>
+                <p class="text-xs text-md-on-surface-variant">
+                  {$t(
+                    entry.attachment
+                      ? 'attachmentLibrary.noDownload'
+                      : 'attachmentLibrary.metadataMissing'
+                  )}
+                </p>
               {/if}
               <ButtonGroup>
-                <Btn variant="tonal" icon="mail" label={$t('attachmentLibrary.viewMessage')} onclick={(event) => void viewMessage(entry.key, event)} />
+                <Btn
+                  variant="tonal"
+                  icon="mail"
+                  label={$t('attachmentLibrary.viewMessage')}
+                  onclick={(event) => void viewMessage(entry.key, event)}
+                />
                 {#if attachmentDownloadUrl(entry.attachment?.downloadUrl)}
-                  <Btn variant="primary" icon="download" label={$t('inbox.emailActions.download')} onclick={() => void download(entry)} />
+                  <Btn
+                    variant="primary"
+                    icon="download"
+                    label={$t('inbox.emailActions.download')}
+                    onclick={() => void download(entry)}
+                  />
                 {/if}
               </ButtonGroup>
-                {#if entry.attachment}
-                  <AttachmentReputation message={entry.message} inbox={entry.inbox} index={(entry.message.attachments || []).indexOf(entry.attachment)} />
-                {/if}
+              {#if entry.attachment}
+                <AttachmentReputation
+                  message={entry.message}
+                  inbox={entry.inbox}
+                  index={(entry.message.attachments || []).indexOf(entry.attachment)}
+                />
+              {/if}
             </li>
           {/each}
         </ul>
         {#if limit < filtered.length}
-          <Btn variant="tonal" label={$t('attachmentLibrary.showMore')} class="w-full" onclick={() => { limit += 40; }} />
+          <Btn
+            variant="tonal"
+            label={$t('attachmentLibrary.showMore')}
+            class="w-full"
+            onclick={() => {
+              limit += 40;
+            }}
+          />
         {/if}
       {/if}
     {/if}
   </div>
   {#if source}
-    <div data-attachment-source><MessageSourcePreview message={source.message} inbox={source.inbox} body={sourceBody} onBack={() => void backToResults()} /></div>
+    <div data-attachment-source>
+      <MessageSourcePreview
+        message={source.message}
+        inbox={source.inbox}
+        body={sourceBody}
+        onBack={() => void backToResults()}
+      />
+    </div>
   {/if}
 </ModalDialog>

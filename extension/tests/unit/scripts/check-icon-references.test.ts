@@ -367,7 +367,7 @@ describe('against the live tree: bindings handed to an `<Icon>`', () => {
     // live call site: if either stops matching, this test fails rather than the
     // verdict below going quietly empty.
     const text = readFileSync(join(REPO_ROOT, 'src/ui/blocks/layout/Header.svelte'), 'utf8');
-    expect(text).toContain('<Icon name={effectivePageIcon}');
+    expect(text).toMatch(/<Icon\s+name=\{effectivePageIcon\}/);
     const binding = scanIconBindings(text).find((row) => row.name === 'effectivePageIcon');
     expect(binding?.line).toBeGreaterThan(0);
     // It is inferred from typed sources (`pageIcon` is `KnownIconName`), which

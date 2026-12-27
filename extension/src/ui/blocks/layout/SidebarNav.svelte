@@ -490,11 +490,15 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
 </script>
 
 <aside
-  class="sidebar-nav flex flex-col shrink-0 h-full min-h-0 pt-2 {position === 'left' ? 'border-r' : 'border-l'} border-md-outline-variant/30 bg-md-surface-container-low/80
+  class="sidebar-nav flex flex-col shrink-0 h-full min-h-0 pt-2 {position === 'left'
+    ? 'border-r'
+    : 'border-l'} border-md-outline-variant/30 bg-md-surface-container-low/80
     {iconRail ? 'w-[60px]' : 'w-[228px]'}"
   onpointerenter={(event) => {
     if (collapsedByPreference && event.pointerType === 'mouse') {
-      hoverTimer = setTimeout(() => { hoverExpanded = true; }, 140);
+      hoverTimer = setTimeout(() => {
+        hoverExpanded = true;
+      }, 140);
     }
   }}
   onpointerleave={endHoverPreview}
@@ -556,29 +560,37 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
       </div>
     {/if}
 
-    <nav class="sidebar-destinations flex-1 min-h-0 overflow-y-auto px-1.5 pb-2" aria-label={$t('nav.mainNav')}>
+    <nav
+      class="sidebar-destinations flex-1 min-h-0 overflow-y-auto px-1.5 pb-2"
+      aria-label={$t('nav.mainNav')}
+    >
       {#each primary as item (item.view)}
         {@const active = isActive(item.view)}
         <div role="group" aria-label={$t(item.labelKey)}>
-        <button
-          type="button"
-          data-sidebar-destination={item.view}
-          class="sidebar-control w-full h-10 flex items-center justify-center rounded-xl {rowSurface({ selected: active })} {active
-            ? 'text-md-on-secondary-container'
-            : 'text-md-on-surface-variant'}"
-          aria-current={active ? 'page' : undefined}
-          aria-label={item.view === 'mailbox' && totalUnread > 0 ? $t('nav.mailboxUnread', { values: { n: totalUnread } }) : $t(item.labelKey)}
-          title={$t(item.labelKey)}
-          onclick={() => onNavigate(item.view)}
-        >
-          <!-- MD3 active-destination rule: filled glyph on the current page. -->
-          <span class="relative inline-flex w-4 h-4 shrink-0 text-sm" aria-hidden="true">
-            <Icon name={item.iconName} class="w-full h-full" filled={active} />
-            {#if item.view === 'mailbox' && totalUnread > 0}
-              <NavIconIndicator countText={totalUnread > 99 ? '99+' : String(totalUnread)} iconSizePx={16} />
-            {/if}
-          </span>
-        </button>
+          <button
+            type="button"
+            data-sidebar-destination={item.view}
+            class="sidebar-control w-full h-10 flex items-center justify-center rounded-xl {rowSurface(
+              { selected: active }
+            )} {active ? 'text-md-on-secondary-container' : 'text-md-on-surface-variant'}"
+            aria-current={active ? 'page' : undefined}
+            aria-label={item.view === 'mailbox' && totalUnread > 0
+              ? $t('nav.mailboxUnread', { values: { n: totalUnread } })
+              : $t(item.labelKey)}
+            title={$t(item.labelKey)}
+            onclick={() => onNavigate(item.view)}
+          >
+            <!-- MD3 active-destination rule: filled glyph on the current page. -->
+            <span class="relative inline-flex w-4 h-4 shrink-0 text-sm" aria-hidden="true">
+              <Icon name={item.iconName} class="w-full h-full" filled={active} />
+              {#if item.view === 'mailbox' && totalUnread > 0}
+                <NavIconIndicator
+                  countText={totalUnread > 99 ? '99+' : String(totalUnread)}
+                  iconSizePx={16}
+                />
+              {/if}
+            </span>
+          </button>
         </div>
       {/each}
       {@render utilityLinks()}
@@ -602,234 +614,248 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
       {@render sidebarCollapseControl()}
     </div>
   {:else}
-  <!-- Primary action CTA (create address / identity / etc.) -->
-  {#if fabKind !== 'none'}
-    <div class="px-2 pb-2">
-      <button
-        type="button"
-        id="sidebar-create-cta"
-        onkeydown={onProviderMenuKeydown}
-        class="sidebar-control md-action w-full min-h-10 flex items-center justify-center gap-2 px-3 py-2 rounded-xl ui-row-primary
-          bg-md-primary text-md-on-primary transition-colors
-          disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2"
-        aria-label={fabLabel}
-        title={fabLabel}
-        disabled={isFabActionDisabled(fabKind, loading)}
-        oncontextmenu={(e) => {
-          if (fabKind === 'createAddress') openProviderMenu(e);
-          else {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-        }}
-        onclick={(e) => {
-          e.stopPropagation();
-          if (dynamicFab?.onclick) {
-            dynamicFab.onclick();
-          } else {
-            onFabClick(fabKind);
-          }
-        }}
-      >
-        <Icon
-          name={providerMenuOpen && fabKind === 'createAddress' ? 'chevronDown' : fabIcon}
-          class="w-4 h-4 shrink-0 {loading && fabKind === 'refresh' ? 'animate-spin' : ''}"
-        />
-        <span class="truncate">{fabLabel}</span>
-      </button>
-    </div>
-  {/if}
-
-  <nav
-    class="sidebar-destinations flex-1 min-h-0 overflow-y-auto px-2 pb-2"
-  >
-    {#each primary as item (item.view)}
-      {@const active = isActive(item.view)}
-      {@const nested = nestedByView.get(item.view) ?? []}
-      {@const sectionOpen = expandedSections[item.view] ?? active}
-      <div
-        data-sidebar-nav-item={item.view}
-        role="group"
-        aria-label={$t(item.labelKey)}
-      >
-        <div class="flex items-center min-w-0">
+    <!-- Primary action CTA (create address / identity / etc.) -->
+    {#if fabKind !== 'none'}
+      <div class="px-2 pb-2">
         <button
           type="button"
-          data-sidebar-destination={item.view}
-          class="sidebar-control flex-1 min-w-0 min-h-10 flex items-center gap-2.5 px-2.5 py-2 rounded-xl ui-row-primary text-start {rowSurface({ selected: active })}
-            {active ? 'text-md-on-secondary-container' : 'text-md-on-surface-variant hover:text-md-on-surface'}"
-          aria-current={active ? 'page' : undefined}
-          aria-label={item.view === 'mailbox' && totalUnread > 0 ? $t('nav.mailboxUnread', { values: { n: totalUnread } }) : $t(item.labelKey)}
-          onclick={(event) => {
-            event.stopPropagation();
-            expandedSections[item.view] = true;
-            onNavigate(item.view);
+          id="sidebar-create-cta"
+          onkeydown={onProviderMenuKeydown}
+          class="sidebar-control md-action w-full min-h-10 flex items-center justify-center gap-2 px-3 py-2 rounded-xl ui-row-primary
+          bg-md-primary text-md-on-primary transition-colors
+          disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2"
+          aria-label={fabLabel}
+          title={fabLabel}
+          disabled={isFabActionDisabled(fabKind, loading)}
+          oncontextmenu={(e) => {
+            if (fabKind === 'createAddress') openProviderMenu(e);
+            else {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+          onclick={(e) => {
+            e.stopPropagation();
+            if (dynamicFab?.onclick) {
+              dynamicFab.onclick();
+            } else {
+              onFabClick(fabKind);
+            }
           }}
         >
-          <!-- MD3 active-destination rule: filled glyph on the current page. -->
-          <span class="relative inline-flex w-4 h-4 shrink-0" aria-hidden="true">
-            <Icon name={item.iconName} class="w-full h-full" filled={active} />
-            {#if item.view === 'mailbox' && totalUnread > 0}
-              <NavIconIndicator countText={totalUnread > 99 ? '99+' : String(totalUnread)} iconSizePx={16} />
-            {/if}
-          </span>
-          <span class="truncate flex-1">{$t(item.labelKey)}</span>
+          <Icon
+            name={providerMenuOpen && fabKind === 'createAddress' ? 'chevronDown' : fabIcon}
+            class="w-4 h-4 shrink-0 {loading && fabKind === 'refresh' ? 'animate-spin' : ''}"
+          />
+          <span class="truncate">{fabLabel}</span>
         </button>
-        {#if nested.length > 0}
-          <button
-            type="button"
-            data-sidebar-disclosure
-            class="sidebar-control md-action shrink-0 w-8 h-10 rounded-xl flex items-center justify-center text-md-on-surface-variant"
-            aria-label={$t(item.labelKey)}
-            title={sectionOpen ? $t('common.collapse') : $t('common.expand')}
-            aria-expanded={sectionOpen}
-            aria-controls="sidebar-submenu-{item.view}"
-            onclick={(event) => {
-              event.stopPropagation();
-              expandedSections[item.view] = !sectionOpen;
-            }}
-          >
-            <Icon name={sectionOpen ? 'chevronUp' : 'chevronDown'} class="w-4 h-4" />
-          </button>
-        {/if}
-        </div>
-        {#if active && sectionOpen && item.view === 'mailbox' && selectedEmail}
-          <button
-            type="button"
-            bind:this={addressPickerTrigger}
-            class="sidebar-control ms-4 mt-0.5 w-[calc(100%-1rem)] min-h-10 text-start px-2 py-1 rounded-lg ui-support text-md-primary {rowSurface()} flex items-center gap-1"
-            title={selectedEmail}
-            aria-expanded={addressPickerOpen}
-            aria-controls="sidebar-address-picker"
-            onclick={(e) => {
-              e.stopPropagation();
-              void toggleAddressPicker();
-            }}
-          >
-            <bdi dir="ltr" class="truncate flex-1">{selectedEmail}</bdi>
-            <Icon name="chevronRight" class="w-4 h-4 shrink-0" />
-          </button>
-          {#if addressPickerOpen}
-            <SidebarAddressPicker
-              anchor={addressPickerTrigger}
-              placement={position === 'right' ? 'inline-start' : 'inline-end'}
-              {allAddresses}
-              {selectedEmail}
-              {unreadByAddress}
-              onClose={closeAddressPicker}
-              onPick={(address) => {
-                onSelectAddress(address);
-                closeAddressPicker();
-                onNavigate('mailbox');
+      </div>
+    {/if}
+
+    <nav class="sidebar-destinations flex-1 min-h-0 overflow-y-auto px-2 pb-2">
+      {#each primary as item (item.view)}
+        {@const active = isActive(item.view)}
+        {@const nested = nestedByView.get(item.view) ?? []}
+        {@const sectionOpen = expandedSections[item.view] ?? active}
+        <div data-sidebar-nav-item={item.view} role="group" aria-label={$t(item.labelKey)}>
+          <div class="flex items-center min-w-0">
+            <button
+              type="button"
+              data-sidebar-destination={item.view}
+              class="sidebar-control flex-1 min-w-0 min-h-10 flex items-center gap-2.5 px-2.5 py-2 rounded-xl ui-row-primary text-start {rowSurface(
+                { selected: active }
+              )}
+            {active
+                ? 'text-md-on-secondary-container'
+                : 'text-md-on-surface-variant hover:text-md-on-surface'}"
+              aria-current={active ? 'page' : undefined}
+              aria-label={item.view === 'mailbox' && totalUnread > 0
+                ? $t('nav.mailboxUnread', { values: { n: totalUnread } })
+                : $t(item.labelKey)}
+              onclick={(event) => {
+                event.stopPropagation();
+                expandedSections[item.view] = true;
+                onNavigate(item.view);
               }}
-            />
-          {/if}
-        {/if}
-        {#if nested.length > 0 && sectionOpen}
-          <div
-            class="ms-4 mt-0.5 mb-1 space-y-0.5 border-s border-md-outline-variant/40 ps-2"
-            id="sidebar-submenu-{item.view}"
-            data-sidebar-submenu={item.view}
-            role="group"
-            aria-label={$t(item.labelKey)}
-          >
-            {#each nested as child (child.id)}
-              {@const childActive = isNestedActive(item.view, child)}
+            >
+              <!-- MD3 active-destination rule: filled glyph on the current page. -->
+              <span class="relative inline-flex w-4 h-4 shrink-0" aria-hidden="true">
+                <Icon name={item.iconName} class="w-full h-full" filled={active} />
+                {#if item.view === 'mailbox' && totalUnread > 0}
+                  <NavIconIndicator
+                    countText={totalUnread > 99 ? '99+' : String(totalUnread)}
+                    iconSizePx={16}
+                  />
+                {/if}
+              </span>
+              <span class="truncate flex-1">{$t(item.labelKey)}</span>
+            </button>
+            {#if nested.length > 0}
               <button
                 type="button"
-                class="sidebar-control w-full min-h-10 text-start px-2 py-2 rounded-lg ui-label {rowSurface({ active: active && childActive })}
-                  {active && childActive ? 'text-md-on-secondary-container' : 'text-md-on-surface-variant'}"
-                aria-current={active && childActive ? 'page' : undefined}
-                onkeydown={(event) => handleSectionKeydown(item.view, event)}
+                data-sidebar-disclosure
+                class="sidebar-control md-action shrink-0 w-8 h-10 rounded-xl flex items-center justify-center text-md-on-surface-variant"
+                aria-label={$t(item.labelKey)}
+                title={sectionOpen ? $t('common.collapse') : $t('common.expand')}
+                aria-expanded={sectionOpen}
+                aria-controls="sidebar-submenu-{item.view}"
                 onclick={(event) => {
                   event.stopPropagation();
-                  handleNested(item.view, child);
-                }}
-                oncontextmenu={(event) => {
-                  if (item.view !== 'mailbox' || !child.tab?.startsWith('label:')) return;
-                  event.preventDefault(); event.stopPropagation();
-                  onEditMailboxLabel(child.tab.slice(6));
-                }}
-                title={child.description || child.subtitle || nestedLabelBase(child)}
-                data-drag-target={item.view === 'mailbox' && child.tab ? nestedLabelBase(child) : undefined}
-                data-drag-mode={child.tab?.startsWith('label:') ? 'action' : 'move'}
-                data-drag-surface="mailbox"
-                ondragover={(e) => {
-                  if (item.view !== 'mailbox' || !child.tab) return;
-                  e.preventDefault();
-                  if (e.dataTransfer) {
-                    e.dataTransfer.dropEffect = child.tab.startsWith('label:') ? 'copy' : 'move';
-                  }
-                }}
-                ondrop={(e) => {
-                  if (item.view !== 'mailbox' || !child.tab) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (child.tab.startsWith('label:')) {
-                    onMailboxLabelDrop(child.tab.slice(6));
-                  } else {
-                    onMailboxFolderDrop(child.tab);
-                  }
+                  expandedSections[item.view] = !sectionOpen;
                 }}
               >
-                <div class="flex items-center justify-between gap-1 w-full min-w-0">
-                  <span class="flex items-center gap-2 min-w-0">
-                    {#if child.icon}<Icon name={child.icon} class="w-4 h-4 shrink-0" />{/if}
-                    <span class="truncate">{nestedLabelBase(child)}</span>
-                  </span>
-                  {#if typeof child.count === 'number'}
-                    <span class="shrink-0 px-1.5 py-0.5 rounded-full text-label-sm font-bold bg-md-primary/15 text-md-primary tabular-nums min-w-[18px] text-center">{child.count}</span>
-                  {/if}
-                </div>
+                <Icon name={sectionOpen ? 'chevronUp' : 'chevronDown'} class="w-4 h-4" />
               </button>
-            {/each}
+            {/if}
           </div>
-        {/if}
-      </div>
-    {/each}
-    {@render utilityLinks()}
-  </nav>
+          {#if active && sectionOpen && item.view === 'mailbox' && selectedEmail}
+            <button
+              type="button"
+              bind:this={addressPickerTrigger}
+              class="sidebar-control ms-4 mt-0.5 w-[calc(100%-1rem)] min-h-10 text-start px-2 py-1 rounded-lg ui-support text-md-primary {rowSurface()} flex items-center gap-1"
+              title={selectedEmail}
+              aria-expanded={addressPickerOpen}
+              aria-controls="sidebar-address-picker"
+              onclick={(e) => {
+                e.stopPropagation();
+                void toggleAddressPicker();
+              }}
+            >
+              <bdi dir="ltr" class="truncate flex-1">{selectedEmail}</bdi>
+              <Icon name="chevronRight" class="w-4 h-4 shrink-0" />
+            </button>
+            {#if addressPickerOpen}
+              <SidebarAddressPicker
+                anchor={addressPickerTrigger}
+                placement={position === 'right' ? 'inline-start' : 'inline-end'}
+                {allAddresses}
+                {selectedEmail}
+                {unreadByAddress}
+                onClose={closeAddressPicker}
+                onPick={(address) => {
+                  onSelectAddress(address);
+                  closeAddressPicker();
+                  onNavigate('mailbox');
+                }}
+              />
+            {/if}
+          {/if}
+          {#if nested.length > 0 && sectionOpen}
+            <div
+              class="ms-4 mt-0.5 mb-1 space-y-0.5 border-s border-md-outline-variant/40 ps-2"
+              id="sidebar-submenu-{item.view}"
+              data-sidebar-submenu={item.view}
+              role="group"
+              aria-label={$t(item.labelKey)}
+            >
+              {#each nested as child (child.id)}
+                {@const childActive = isNestedActive(item.view, child)}
+                <button
+                  type="button"
+                  class="sidebar-control w-full min-h-10 text-start px-2 py-2 rounded-lg ui-label {rowSurface(
+                    { active: active && childActive }
+                  )}
+                  {active && childActive
+                    ? 'text-md-on-secondary-container'
+                    : 'text-md-on-surface-variant'}"
+                  aria-current={active && childActive ? 'page' : undefined}
+                  onkeydown={(event) => handleSectionKeydown(item.view, event)}
+                  onclick={(event) => {
+                    event.stopPropagation();
+                    handleNested(item.view, child);
+                  }}
+                  oncontextmenu={(event) => {
+                    if (item.view !== 'mailbox' || !child.tab?.startsWith('label:')) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onEditMailboxLabel(child.tab.slice(6));
+                  }}
+                  title={child.description || child.subtitle || nestedLabelBase(child)}
+                  data-drag-target={item.view === 'mailbox' && child.tab
+                    ? nestedLabelBase(child)
+                    : undefined}
+                  data-drag-mode={child.tab?.startsWith('label:') ? 'action' : 'move'}
+                  data-drag-surface="mailbox"
+                  ondragover={(e) => {
+                    if (item.view !== 'mailbox' || !child.tab) return;
+                    e.preventDefault();
+                    if (e.dataTransfer) {
+                      e.dataTransfer.dropEffect = child.tab.startsWith('label:') ? 'copy' : 'move';
+                    }
+                  }}
+                  ondrop={(e) => {
+                    if (item.view !== 'mailbox' || !child.tab) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (child.tab.startsWith('label:')) {
+                      onMailboxLabelDrop(child.tab.slice(6));
+                    } else {
+                      onMailboxFolderDrop(child.tab);
+                    }
+                  }}
+                >
+                  <div class="flex items-center justify-between gap-1 w-full min-w-0">
+                    <span class="flex items-center gap-2 min-w-0">
+                      {#if child.icon}<Icon name={child.icon} class="w-4 h-4 shrink-0" />{/if}
+                      <span class="truncate">{nestedLabelBase(child)}</span>
+                    </span>
+                    {#if typeof child.count === 'number'}
+                      <span
+                        class="shrink-0 px-1.5 py-0.5 rounded-full text-label-sm font-bold bg-md-primary/15 text-md-primary tabular-nums min-w-[18px] text-center"
+                        >{child.count}</span
+                      >
+                    {/if}
+                  </div>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/each}
+      {@render utilityLinks()}
+    </nav>
 
-  <!-- Far bottom: Open Full Page and collapse -->
-  <div
-    class="mt-auto shrink-0 px-2 py-2.5 flex flex-col gap-1.5"
-  >
-    {#if context !== 'app'}
-      <button
-        type="button"
-        class="sidebar-control md-action w-full min-h-10 flex items-center gap-2.5 px-3 py-2 ui-support text-md-on-surface-variant rounded-xl"
-        onclick={(event) => {
-          event.stopPropagation();
-          void expandApp();
-        }}
-        title={$t('navigation.openFullApp')}
-      >
-        <Icon name="expand" class="w-4 h-4 shrink-0" />
-        <span class="truncate">{$t('navigation.openFullApp')}</span>
-      </button>
-    {/if}
-    {@render sidebarCollapseControl()}
-  </div>
-{/if}
+    <!-- Far bottom: Open Full Page and collapse -->
+    <div class="mt-auto shrink-0 px-2 py-2.5 flex flex-col gap-1.5">
+      {#if context !== 'app'}
+        <button
+          type="button"
+          class="sidebar-control md-action w-full min-h-10 flex items-center gap-2.5 px-3 py-2 ui-support text-md-on-surface-variant rounded-xl"
+          onclick={(event) => {
+            event.stopPropagation();
+            void expandApp();
+          }}
+          title={$t('navigation.openFullApp')}
+        >
+          <Icon name="expand" class="w-4 h-4 shrink-0" />
+          <span class="truncate">{$t('navigation.openFullApp')}</span>
+        </button>
+      {/if}
+      {@render sidebarCollapseControl()}
+    </div>
+  {/if}
   {#if (providerMenuOpen && fabKind === 'createAddress') || providerMenu.resolved}
-  {#if providerMenu.component}
-  {@const ProviderCreateMenu = providerMenu.component}
-  <ProviderCreateMenu
-    open={providerMenuOpen && fabKind === 'createAddress'}
-    x={providerMenuPos.x}
-    y={providerMenuPos.y}
-    {providerInstances}
-    onClose={() => (providerMenuOpen = false)}
-    onPick={(pid, iid) => {
-      providerMenuOpen = false;
-      onCreateAddressWithProvider(pid, iid);
-    }}
-    onOpenProviderSettings={() => {
-      providerMenuOpen = false;
-      onOpenProviderSettings();
-    }}
-  />
-  {:else if providerMenuOpen && fabKind === 'createAddress'}<LazyOverlayFallback failed={providerMenu.failed} onClose={() => (providerMenuOpen = false)} />{/if}
+    {#if providerMenu.component}
+      {@const ProviderCreateMenu = providerMenu.component}
+      <ProviderCreateMenu
+        open={providerMenuOpen && fabKind === 'createAddress'}
+        x={providerMenuPos.x}
+        y={providerMenuPos.y}
+        {providerInstances}
+        onClose={() => (providerMenuOpen = false)}
+        onPick={(pid, iid) => {
+          providerMenuOpen = false;
+          onCreateAddressWithProvider(pid, iid);
+        }}
+        onOpenProviderSettings={() => {
+          providerMenuOpen = false;
+          onOpenProviderSettings();
+        }}
+      />
+    {:else if providerMenuOpen && fabKind === 'createAddress'}<LazyOverlayFallback
+        failed={providerMenu.failed}
+        onClose={() => (providerMenuOpen = false)}
+      />{/if}
   {/if}
 </aside>
 
@@ -839,18 +865,23 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
       {#each utilities as item (item.view)}
         {@const active = isActive(item.view)}
         <div data-sidebar-nav-item={item.view} data-sidebar-utility="true">
-        <button
-          type="button"
-          data-sidebar-destination={item.view}
-          class="sidebar-control w-full min-w-0 min-h-10 flex items-center gap-1 px-1.5 rounded-xl ui-label {iconRail ? 'justify-center' : ''} {rowSurface({ selected: active })}"
-          aria-current={active ? 'page' : undefined}
-          aria-label={$t(item.labelKey)}
-          title={$t(item.labelKey)}
-          onclick={(event) => { event.stopPropagation(); onNavigate(item.view); }}
-        >
-          <Icon name={item.iconName} class="size-4 shrink-0" filled={active} />
-          {#if !iconRail}<span class="truncate">{$t(item.labelKey)}</span>{/if}
-        </button>
+          <button
+            type="button"
+            data-sidebar-destination={item.view}
+            class="sidebar-control w-full min-w-0 min-h-10 flex items-center gap-1 px-1.5 rounded-xl ui-label {iconRail
+              ? 'justify-center'
+              : ''} {rowSurface({ selected: active })}"
+            aria-current={active ? 'page' : undefined}
+            aria-label={$t(item.labelKey)}
+            title={$t(item.labelKey)}
+            onclick={(event) => {
+              event.stopPropagation();
+              onNavigate(item.view);
+            }}
+          >
+            <Icon name={item.iconName} class="size-4 shrink-0" filled={active} />
+            {#if !iconRail}<span class="truncate">{$t(item.labelKey)}</span>{/if}
+          </button>
         </div>
       {/each}
     </div>
@@ -879,26 +910,41 @@ function onProviderMenuKeydown(event: KeyboardEvent) {
 {/snippet}
 
 <style>
-  .sidebar-destinations { display: flex; flex-direction: column; gap: 2px; }
-  .sidebar-destinations > div { flex-shrink: 0; }
-  .sidebar-utilities {
-    display: grid;
-    direction: ltr;
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 95px), 1fr));
-    gap: 2px;
-    margin-top: auto;
-    padding-block: 8px;
-    border-block: 1px solid color-mix(in srgb, var(--md-outline-variant) 40%, transparent);
+.sidebar-destinations {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sidebar-destinations > div {
+  flex-shrink: 0;
+}
+.sidebar-utilities {
+  display: grid;
+  direction: ltr;
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 95px), 1fr));
+  gap: 2px;
+  margin-top: auto;
+  padding-block: 8px;
+  border-block: 1px solid color-mix(in srgb, var(--md-outline-variant) 40%, transparent);
+}
+:global(html[dir='rtl']) .sidebar-utilities > div {
+  direction: rtl;
+}
+.sidebar-utilities button {
+  text-align: start;
+}
+.sidebar-nav :global(button:focus-visible) {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .sidebar-nav[data-icon-rail='true'] {
+    width: 64px;
   }
-  :global(html[dir="rtl"]) .sidebar-utilities > div { direction: rtl; }
-  .sidebar-utilities button { text-align: start; }
-  .sidebar-nav :global(button:focus-visible) {
-    outline: 2px solid var(--md-primary);
-    outline-offset: -2px;
+  .sidebar-control {
+    min-height: 48px;
+    min-width: 48px;
   }
-  @media (pointer: coarse) {
-    .sidebar-nav[data-icon-rail='true'] { width: 64px; }
-    .sidebar-control { min-height: 48px; min-width: 48px; }
-  }
+}
 </style>

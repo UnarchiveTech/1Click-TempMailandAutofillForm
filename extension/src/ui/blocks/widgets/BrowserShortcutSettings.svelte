@@ -63,17 +63,35 @@ onMount(() => {
 });
 </script>
 
-<SettingCard title={$t('keyboardShortcuts.browserTitle')} description={$t('keyboardShortcuts.browserHint')}>
+<SettingCard
+  title={$t('keyboardShortcuts.browserTitle')}
+  description={$t('keyboardShortcuts.browserHint')}
+>
   {#each commands as command (command.name)}
     {#if command.name}
       <div class="flex flex-col gap-2 min-w-0">
         {#if canUpdate}
-          <InputField label={command.description || command.name} value={drafts[command.name]} oninput={(event) => { drafts[command.name] = event.currentTarget.value; }} disabled={saving} />
-          <ButtonGroup tier="XS"><Btn label={$t('common.save')} onclick={() => void save(command.name)} disabled={saving || drafts[command.name] === (command.shortcut ?? '')} /></ButtonGroup>
+          <InputField
+            label={command.description || command.name}
+            value={drafts[command.name]}
+            oninput={(event) => {
+              drafts[command.name] = event.currentTarget.value;
+            }}
+            disabled={saving}
+          />
+          <ButtonGroup tier="XS"
+            ><Btn
+              label={$t('common.save')}
+              onclick={() => void save(command.name)}
+              disabled={saving || drafts[command.name] === (command.shortcut ?? '')}
+            /></ButtonGroup
+          >
         {:else}
           <div class="flex items-center justify-between gap-2 text-sm">
             <span>{command.description || command.name}</span>
-            <kbd class="text-xs font-mono shrink-0">{command.shortcut || $t('keyboardShortcuts.browserUnassigned')}</kbd>
+            <kbd class="text-xs font-mono shrink-0"
+              >{command.shortcut || $t('keyboardShortcuts.browserUnassigned')}</kbd
+            >
           </div>
         {/if}
       </div>
@@ -81,6 +99,10 @@ onMount(() => {
   {/each}
   <ButtonGroup tier="XS">
     <Btn variant="tonal" label={$t('common.refresh')} onclick={() => void reload()} />
-    {#if chromium && !canUpdate}<Btn label={$t('keyboardShortcuts.browserSettings')} icon="openInNew" onclick={() => void openBrowserSettings()} />{/if}
+    {#if chromium && !canUpdate}<Btn
+        label={$t('keyboardShortcuts.browserSettings')}
+        icon="openInNew"
+        onclick={() => void openBrowserSettings()}
+      />{/if}
   </ButtonGroup>
 </SettingCard>

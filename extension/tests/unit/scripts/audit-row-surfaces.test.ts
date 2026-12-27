@@ -103,6 +103,18 @@ describe('findSites - which arm pairs get measured', () => {
     expect(findControlSites('probe.svelte', src)).toEqual([{ file: 'probe.svelte', line: 1 }]);
   });
 
+  test('reads a condition that the formatter wrapped', () => {
+    const src = [
+      `<button class=${QUOTE}rounded-full {activeFilter ===`,
+      '  label',
+      "    ? 'bg-md-primary text-md-on-primary'",
+      `    : 'bg-md-surface-variant/40'}${QUOTE}>`,
+    ].join('\n');
+    const [found] = findSites('probe.svelte', src);
+
+    expect(found.condition).toBe('activeFilter === label');
+  });
+
   test('reads a pair whose condition sits on an earlier line', () => {
     const src = [
       `<button class=${QUOTE}w-full px-3 py-2 text-start {isActiveTab`,

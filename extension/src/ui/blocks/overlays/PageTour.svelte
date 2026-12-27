@@ -136,6 +136,19 @@ $effect(() => {
 {#if openId === guide.id || productTour.resolved}
   {#if productTour.component}
     {@const ProductTour = productTour.component}
-    <ProductTour open={openId === guide.id} steps={guide.steps} {currentView} onComplete={() => { openId = ''; }} onSkip={() => { openId = ''; }} />
-  {:else if openId === guide.id}<LazyOverlayFallback failed={productTour.failed} onClose={() => (openId = '')} />{/if}
+    <ProductTour
+      open={openId === guide.id}
+      steps={guide.steps}
+      {currentView}
+      onComplete={() => {
+        openId = '';
+      }}
+      onSkip={() => {
+        openId = '';
+      }}
+    />
+  {:else if openId === guide.id}<LazyOverlayFallback
+      failed={productTour.failed}
+      onClose={() => (openId = '')}
+    />{/if}
 {/if}

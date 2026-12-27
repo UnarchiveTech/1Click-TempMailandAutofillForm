@@ -74,9 +74,8 @@ mock.module('@/utils/email/email-service.js', () => ({
 }));
 
 const { restoreImportUndo, IMPORT_UNDO_KEY } = await import('@/utils/storage/storage-snapshot.js');
-const { __resetUndoGenerationForTests, isUndoCurrent, markAddressMutation } = await import(
-  '@/utils/storage/undo-generation.js'
-);
+const { __resetUndoGenerationForTests, isUndoCurrent, markAddressMutation } =
+  await import('@/utils/storage/undo-generation.js');
 const { importBackup } = await import('@/features/settings/backup-actions.js');
 
 const NOW = Date.now();

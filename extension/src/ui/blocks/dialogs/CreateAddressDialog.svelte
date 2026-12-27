@@ -128,7 +128,12 @@ function handleClose() {
   bind:dialogRef
 >
   <div class="dialog-content-stack">
-    <label class="flex items-center gap-3 p-3 rounded-xl border-2 border-md-outline-variant bg-md-surface-container-low cursor-pointer {controlSurface(inboxType === 'random', 'border')}">
+    <label
+      class="flex items-center gap-3 p-3 rounded-xl border-2 border-md-outline-variant bg-md-surface-container-low cursor-pointer {controlSurface(
+        inboxType === 'random',
+        'border'
+      )}"
+    >
       <Radio
         size="sm"
         checked={inboxType === 'random'}
@@ -138,84 +143,99 @@ function handleClose() {
         }}
       />
       <div class="flex-1 min-w-0">
-        <p class="text-sm font-semibold text-md-on-surface">{$t('inbox.randomEmail', { values: { provider: displayName } })}</p>
+        <p class="text-sm font-semibold text-md-on-surface">
+          {$t('inbox.randomEmail', { values: { provider: displayName } })}
+        </p>
         <p class="text-xs text-md-on-surface-variant">{$t('inbox.randomEmailHint')}</p>
       </div>
     </label>
 
     {#if supportsCustomEmail}
-    <div
-      role="none"
-      class="flex flex-col gap-2 p-3 rounded-xl border-2 border-md-outline-variant bg-md-surface-container-low cursor-pointer {controlSurface(inboxType === 'custom', 'border')}"
-      onclick={() => { inboxType = 'custom'; }}
-      onkeydown={(e) => { if (e.key === ' ' || e.key === 'Enter') inboxType = 'custom'; }}
-    >
-      <div class="flex items-center gap-3">
-        <Radio
-          size="sm"
-          checked={inboxType === 'custom'}
-          ariaLabel={$t('inbox.customEmail')}
-          onchange={() => {
-            inboxType = 'custom';
-          }}
-        />
-        <span class="text-sm font-semibold text-md-on-surface">{$t('inbox.customEmail')}</span>
-      </div>
-      {#if inboxType === 'custom'}
-        <div
-          role="none"
-          class="flex items-stretch gap-1.5 ms-0 sm:ms-7 min-w-0"
-          onclick={(e) => e.stopPropagation()}
-          onkeydown={(e) => e.stopPropagation()}
-        >
-          <input
-            type="text"
-            class="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-xl border border-md-outline-variant bg-md-surface-container-low outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
-            placeholder={$t('inbox.customUsernamePlaceholder')}
-            aria-label={$t('inbox.customEmail')}
-            bind:value={customUsername}
-            oninput={() => validationError = ''}
-            onkeydown={(e) => {
-              if (e.key === 'Enter' && customUsername.trim()) handleCreate();
-              else if (e.key === 'Escape') handleClose();
+      <div
+        role="none"
+        class="flex flex-col gap-2 p-3 rounded-xl border-2 border-md-outline-variant bg-md-surface-container-low cursor-pointer {controlSurface(
+          inboxType === 'custom',
+          'border'
+        )}"
+        onclick={() => {
+          inboxType = 'custom';
+        }}
+        onkeydown={(e) => {
+          if (e.key === ' ' || e.key === 'Enter') inboxType = 'custom';
+        }}
+      >
+        <div class="flex items-center gap-3">
+          <Radio
+            size="sm"
+            checked={inboxType === 'custom'}
+            ariaLabel={$t('inbox.customEmail')}
+            onchange={() => {
+              inboxType = 'custom';
             }}
           />
-          <span class="text-xs text-md-on-surface/50 self-center shrink-0">@</span>
-          {#if domains.length > 1}
-            <Dropdown
-              class="max-w-[42%] min-w-0"
-              size="xs"
-              variant="outlined"
-              zIndex={PORTAL_Z.dialogMenu}
-              ariaLabel={$t('inbox.emailDomain')}
-              bind:value={selectedDomain}
-              onchange={() => { domainTouched = true; }}
-              options={domains.map((d) => ({ value: d, label: d }))}
-            />
-          {:else}
-            <span
-              class="text-xs text-md-on-surface-variant self-center max-w-[42%] truncate"
-              title={activeDomain}
-            >{activeDomain}</span>
-          {/if}
+          <span class="text-sm font-semibold text-md-on-surface">{$t('inbox.customEmail')}</span>
         </div>
-        {#if domains.length > 1}
-          <p class="text-xs text-md-on-surface/40 ms-0 sm:ms-7">
-            {$t('inbox.chooseDomainHint')}
-          </p>
+        {#if inboxType === 'custom'}
+          <div
+            role="none"
+            class="flex items-stretch gap-1.5 ms-0 sm:ms-7 min-w-0"
+            onclick={(e) => e.stopPropagation()}
+            onkeydown={(e) => e.stopPropagation()}
+          >
+            <input
+              type="text"
+              class="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-xl border border-md-outline-variant bg-md-surface-container-low outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
+              placeholder={$t('inbox.customUsernamePlaceholder')}
+              aria-label={$t('inbox.customEmail')}
+              bind:value={customUsername}
+              oninput={() => (validationError = '')}
+              onkeydown={(e) => {
+                if (e.key === 'Enter' && customUsername.trim()) handleCreate();
+                else if (e.key === 'Escape') handleClose();
+              }}
+            />
+            <span class="text-xs text-md-on-surface/50 self-center shrink-0">@</span>
+            {#if domains.length > 1}
+              <Dropdown
+                class="max-w-[42%] min-w-0"
+                size="xs"
+                variant="outlined"
+                zIndex={PORTAL_Z.dialogMenu}
+                ariaLabel={$t('inbox.emailDomain')}
+                bind:value={selectedDomain}
+                onchange={() => {
+                  domainTouched = true;
+                }}
+                options={domains.map((d) => ({ value: d, label: d }))}
+              />
+            {:else}
+              <span
+                class="text-xs text-md-on-surface-variant self-center max-w-[42%] truncate"
+                title={activeDomain}>{activeDomain}</span
+              >
+            {/if}
+          </div>
+          {#if domains.length > 1}
+            <p class="text-xs text-md-on-surface/40 ms-0 sm:ms-7">
+              {$t('inbox.chooseDomainHint')}
+            </p>
+          {/if}
+          {#if validationError}
+            <p class="text-xs text-md-error ms-0 sm:ms-7">{validationError}</p>
+          {:else}
+            <p class="text-xs text-md-on-surface/40 ms-0 sm:ms-7">
+              {$t('inbox.customUsernameRules')}
+            </p>
+          {/if}
         {/if}
-        {#if validationError}
-          <p class="text-xs text-md-error ms-0 sm:ms-7">{validationError}</p>
-        {:else}
-          <p class="text-xs text-md-on-surface/40 ms-0 sm:ms-7">{$t('inbox.customUsernameRules')}</p>
-        {/if}
-      {/if}
-    </div>
+      </div>
     {/if}
 
     {#if domains.length > 1 && inboxType === 'random'}
       <div class="dialog-field">
-        <label class="text-sm font-medium text-md-on-surface-variant" for="create-domain-random">{$t('disposable.preferredDomain')}</label>
+        <label class="text-sm font-medium text-md-on-surface-variant" for="create-domain-random"
+          >{$t('disposable.preferredDomain')}</label
+        >
         <Dropdown
           id="create-domain-random"
           size="xs"
@@ -223,7 +243,9 @@ function handleClose() {
           zIndex={PORTAL_Z.dialogMenu}
           ariaLabel={$t('inbox.emailDomain')}
           bind:value={selectedDomain}
-          onchange={() => { domainTouched = true; }}
+          onchange={() => {
+            domainTouched = true;
+          }}
           options={domains.map((d) => ({ value: d, label: d }))}
         />
       </div>
@@ -231,14 +253,20 @@ function handleClose() {
   </div>
 
   {#snippet footer()}
-    <div class="w-full flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="S">
+    <div
+      class="w-full flex flex-nowrap items-center gap-2"
+      use:responsiveButtonLayout
+      data-action-tier="S"
+    >
       <button
         type="button"
         class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-secondary text-md-on-secondary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
         aria-label={$t('inbox.createAddressCancelAria')}
         onclick={handleClose}
       >
-        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.cancel')}</span>
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.cancel')}</span
+        >
       </button>
       <button
         type="button"
@@ -247,7 +275,9 @@ function handleClose() {
         onclick={handleCreate}
         disabled={domainLoading || (inboxType === 'custom' && !customUsername.trim())}
       >
-        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.create')}</span>
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.create')}</span
+        >
       </button>
     </div>
   {/snippet}

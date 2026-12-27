@@ -863,9 +863,8 @@ $effect(() => {
   let active = true;
   void (async () => {
     try {
-      const { suggestLifecycleActions, recomputeLifecycleFromStorage } = await import(
-        '@/features/intelligence/inbox-lifecycle.js'
-      );
+      const { suggestLifecycleActions, recomputeLifecycleFromStorage } =
+        await import('@/features/intelligence/inbox-lifecycle.js');
       await recomputeLifecycleFromStorage(list as import('@/utils/types.js').Address[]);
       if (!active || generation !== lifecycleHintsGeneration) return;
       const suggestions = await suggestLifecycleActions(
@@ -3599,260 +3598,343 @@ onDestroy(() => {
 });
 </script>
 
-<svelte:window bind:innerWidth={windowWidth} bind:innerHeight={windowHeight}
+<svelte:window
+  bind:innerWidth={windowWidth}
+  bind:innerHeight={windowHeight}
   onkeydown={(event) => {
-    if (event.target instanceof Node && listRootEl?.contains(event.target) && ['ArrowUp', 'PageUp', 'Home'].includes(event.key)) restoreAddressBarForUpwardIntent();
-  }} />
-
-<div class="relative flex flex-col flex-1 min-h-0 h-full w-full {searchMode ? 'max-w-[720px] mx-auto' : ''}" style="--strips-reserve: {stripReservePx}px;" role="none" onkeydowncapture={(event) => {
-  // A dialog may not have taken focus yet; Escape belongs to it, not to search.
-  if (searchMode && event.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) {
-    event.preventDefault(); event.stopPropagation();
-    if (searchAddressMenuOpen) searchAddressMenuOpen = false;
-    else void closeMailboxSearch(true);
-  }
-}}>
-<div
-  hidden={searchMode}
-  class="account-selector-container relative shrink-0 {containerBgClass} rounded-2xl transition-[max-height,opacity,margin,padding] duration-200 ease-out motion-reduce:transition-none {addressBarCollapsed ? 'max-h-0 overflow-hidden opacity-0 pointer-events-none p-0 m-0' : 'max-h-screen overflow-visible opacity-100 p-2 my-2'}"
-  inert={addressBarCollapsed}
-  role="none"
->
-<div
-  role="none"
-  onmouseenter={() => { accountSelectorHovered = true; }}
-  onmouseleave={() => { accountSelectorHovered = false; }}
->
-<AddressSelector
-  {selectedEmail}
-  bind:displayedEmail
-  {accounts}
-  {defaultDomain}
-  {allAddresses}
-  {dropdownOpen}
-  {onDropdownOpenChange}
-  onSelectAddress={onSelectAddress}
-  onEditAddress={onEditAddress}
-  onManageTags={onManageTags}
-  onToggleAutoExtend={onToggleAutoExtend}
-  onArchiveAddress={onArchiveAddress}
-  onUnarchiveAddress={onUnarchiveAddress}
-  onRemoveAddress={onRemoveAddress}
-  onRestoreAddress={onRestoreAddress}
-  {onAddressDrop}
-  {onCreateAddress}
-  {onCreateAddressWithProvider}
-  {onOpenProviderSettings}
-  {providerInstances}
-  onNavigateToManage={onNavigateToManage}
-  onReloadAddresses={onReloadAddresses}
-  onMarkAllRead={async (account) => {
-    try {
-      const [stored, archived] = await Promise.all([
-        getStoredEmailsForAddress(account.id, account.address),
-        getArchivedEmailsForAddress(account.id, account.address),
-      ]);
-      const bag = [...stored, ...archived];
-      // Queue + flush (not a bare get→set): a queued single-read flush for an
-      // overlapping open would otherwise clobber this write, or vice versa.
-      queueEmailReadStates(
-        bag.map((e) => ({
-          emailId: e.id,
-          casings: [account.address, e.original_inbox],
-          read: true,
-        }))
-      );
-      await flushQueuedEmailReadState();
-      await refreshEmailStorageMetadataForAddress(
-        account.id,
-        account.address,
-        readStateOverrides(bag, account.address, true)
-      );
-      showToast($t('addressView.markAllRead'));
-      await onReloadAddresses();
-    } catch {
-      showToast($t('toasts.operationFailed'), 'error');
-    }
+    if (
+      event.target instanceof Node &&
+      listRootEl?.contains(event.target) &&
+      ['ArrowUp', 'PageUp', 'Home'].includes(event.key)
+    )
+      restoreAddressBarForUpwardIntent();
   }}
-  onMarkAllUnread={async (account) => {
-    try {
-      const [stored, archived] = await Promise.all([
-        getStoredEmailsForAddress(account.id, account.address),
-        getArchivedEmailsForAddress(account.id, account.address),
-      ]);
-      const bag = [...stored, ...archived];
-      queueEmailReadStates(
-        bag.map((e) => ({
-          emailId: e.id,
-          casings: [account.address, e.original_inbox],
-          read: false,
-        }))
-      );
-      await flushQueuedEmailReadState();
-      await refreshEmailStorageMetadataForAddress(
-        account.id,
-        account.address,
-        readStateOverrides(bag, account.address, false)
-      );
-      showToast($t('addressView.markAllUnread'));
-      await onReloadAddresses();
-    } catch {
-      showToast($t('toasts.operationFailed'), 'error');
-    }
-  }}
-  {showToast}
-  gesturesEnabled={gesturesEnabled}
 />
-</div>
 
-<!-- Primary address actions use S; keep their 40px targets and 12px baseline gap. -->
-{#if !addressBarCollapsed && !searchBarFocused && !selectionActive && (!actionRowCollapsed || accountSelectorHovered || actionRowHovered || addressShareMenuOpen)}
-<ButtonGroup
-  class="mailbox-action-row pt-2 pb-2 transition-[opacity,transform] duration-300 ease-in-out"
-  style="opacity: {actionRowCollapsed && !accountSelectorHovered && !actionRowHovered && !addressShareMenuOpen ? '0' : '1'}; transform: {actionRowCollapsed && !accountSelectorHovered && !actionRowHovered && !addressShareMenuOpen ? 'translateY(-10px)' : 'translateY(0)'};"
-  onmouseenter={() => { actionRowHovered = true; }}
-  onmouseleave={() => { actionRowHovered = false; }}
+<div
+  class="relative flex flex-col flex-1 min-h-0 h-full w-full {searchMode
+    ? 'max-w-[720px] mx-auto'
+    : ''}"
+  style="--strips-reserve: {stripReservePx}px;"
   role="none"
+  onkeydowncapture={(event) => {
+    // A dialog may not have taken focus yet; Escape belongs to it, not to search.
+    if (searchMode && event.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (searchAddressMenuOpen) searchAddressMenuOpen = false;
+      else void closeMailboxSearch(true);
+    }
+  }}
 >
-  <div data-responsive-button-unit class="address-copy-split flex items-stretch h-10">
-  <Btn
-    id="button-copy-email"
-    variant="primary"
-    icon={copiedAddress ? 'check' : 'contentCopy'}
-    class="address-copy-main"
-    label={$t('common.copy')}
-    aria-label={$t('inbox.copyEmailAria')}
-    title={$t('inbox.copyEmailAria')}
-    onclick={async (e) => { e.stopPropagation(); if (await onCopyEmail()) { copiedAddress = true; clearTimeout(addressCopyTimer); addressCopyTimer = setTimeout(() => { copiedAddress = false; }, 1500); } }}
-  />
-    <button
-      type="button"
-      bind:this={addressShareTrigger}
-      class="address-copy-arrow md-action flex shrink-0 w-8 items-center justify-center bg-md-primary text-md-on-primary"
-      aria-label={$t('inbox.sharingOptions')}
-      title={$t('inbox.sharingOptions')}
-      aria-haspopup="menu"
-      aria-expanded={addressShareMenuOpen}
-      aria-controls={addressShareMenuOpen ? addressShareMenuId : undefined}
-      disabled={!addressShareData.text}
-      onclick={(event) => { event.stopPropagation(); void openAddressShareMenu(); }}
-      onkeydown={(event) => {
-        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (!addressShareMenuOpen) void openAddressShareMenu();
-      }}
-    >
-      <Icon name="chevronDown" class="w-4 h-4 transition-transform duration-150 motion-reduce:transition-none {addressShareMenuOpen ? 'rotate-180' : ''}" />
-    </button>
-  </div>
-
-  <!-- QR Code -->
-  <Btn
-    id="button-qr-code"
-    variant="secondary"
-    icon="qrCode2"
-    label="QR"
-    aria-label={$t('inbox.showQrAria')}
-    title={$t('inbox.showQrAria')}
-    onclick={(e) => { e.stopPropagation(); onOpenQrDialog(); }}
-  />
-
-  <!-- Archive/Unarchive -->
-  {#if currentAddress}
-    {#if currentAddress.accountStatus === 'archived'}
-      <Btn
-        id="button-unarchive"
-        variant="tertiary"
-        icon="unarchive"
-        label={$t('common.unarchive')}
-        aria-label={$t('inbox.unarchiveEmailAria')}
-        title={canUnarchiveCurrent
-          ? $t('inbox.unarchiveEmailAria')
-          : $t('address.unarchiveNotAvailable')}
-        disabled={!canUnarchiveCurrent}
-        aria-disabled={!canUnarchiveCurrent}
-        onclick={(e) => {
-          e.stopPropagation();
-          if (!canUnarchiveCurrent || !currentAddress) return;
-          onUnarchiveAddress(currentAddress);
-        }}
-      />
-    {:else}
-      <Btn
-        id="button-archive"
-        variant="tertiary"
-        icon="archive"
-        label={$t('common.archive')}
-        aria-label={$t('inbox.archiveEmailAria')}
-        title={$t('inbox.archiveEmailAria')}
-        onclick={(e) => { e.stopPropagation(); onArchiveAddress(currentAddress); }}
-      />
-    {/if}
-
-    <!-- Forget Me / Restore -->
-    {#if currentAddress.accountStatus === 'deleted'}
-      <Btn
-        id="button-restore"
-        variant="danger"
-        icon="back"
-        label={$t('common.restore')}
-        aria-label={$t('inbox.restoreEmailAria')}
-        title={$t('inbox.restoreEmailAria')}
-        onclick={(e) => { e.stopPropagation(); onRestoreAddress(currentAddress.address); }}
-      />
-    {:else}
-      <Btn
-        id="button-delete"
-        variant="dangerOutline"
-        icon="delete"
-        label={$t('common.delete')}
-        aria-label={$t('inbox.deleteEmailAria')}
-        title={$t('inbox.deleteEmailAria')}
-        onclick={(e) => { e.stopPropagation(); onRemoveAddress(currentAddress.address); }}
-      />
-    {/if}
-  {/if}
-
-</ButtonGroup>
-{#if addressShareMenuOpen && addressShareTrigger}
-  <MenuList
-    id={addressShareMenuId}
-    ariaLabel={$t('inbox.sharingOptions')}
-    class="w-max max-w-[calc(100vw-16px)]"
-    floating={{ anchor: addressShareTrigger, placement: 'bottom-start', onClose: closeAddressShareMenu }}
+  <div
+    hidden={searchMode}
+    class="account-selector-container relative shrink-0 {containerBgClass} rounded-2xl transition-[max-height,opacity,margin,padding] duration-200 ease-out motion-reduce:transition-none {addressBarCollapsed
+      ? 'max-h-0 overflow-hidden opacity-0 pointer-events-none p-0 m-0'
+      : 'max-h-screen overflow-visible opacity-100 p-2 my-2'}"
+    inert={addressBarCollapsed}
+    role="none"
   >
-    <button
-      type="button"
-      role="menuitem"
-      bind:this={addressShareItem}
-      aria-disabled={!addressShareAvailable}
-      class="menu-list-item flex w-full items-center gap-3 px-3 min-h-12 text-start text-sm"
-      onclick={(event) => { event.stopPropagation(); void shareMailboxAddress(); }}
-      onkeydown={(event) => {
-        if (event.key === 'Tab') {
-          addressShareTrigger?.focus({ preventScroll: true });
-          closeAddressShareMenu();
-        } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
+    <div
+      role="none"
+      onmouseenter={() => {
+        accountSelectorHovered = true;
+      }}
+      onmouseleave={() => {
+        accountSelectorHovered = false;
       }}
     >
-      <Icon name="share" class="w-5 h-5 shrink-0" />
-      <span class="min-w-0">{addressShareAvailable ? $t('inbox.shareAddress') : $t('inbox.shareUnavailable')}</span>
-    </button>
-  </MenuList>
-{/if}
-{/if}
+      <AddressSelector
+        {selectedEmail}
+        bind:displayedEmail
+        {accounts}
+        {defaultDomain}
+        {allAddresses}
+        {dropdownOpen}
+        {onDropdownOpenChange}
+        {onSelectAddress}
+        {onEditAddress}
+        {onManageTags}
+        {onToggleAutoExtend}
+        {onArchiveAddress}
+        {onUnarchiveAddress}
+        {onRemoveAddress}
+        {onRestoreAddress}
+        {onAddressDrop}
+        {onCreateAddress}
+        {onCreateAddressWithProvider}
+        {onOpenProviderSettings}
+        {providerInstances}
+        {onNavigateToManage}
+        {onReloadAddresses}
+        onMarkAllRead={async (account) => {
+          try {
+            const [stored, archived] = await Promise.all([
+              getStoredEmailsForAddress(account.id, account.address),
+              getArchivedEmailsForAddress(account.id, account.address),
+            ]);
+            const bag = [...stored, ...archived];
+            // Queue + flush (not a bare get→set): a queued single-read flush for an
+            // overlapping open would otherwise clobber this write, or vice versa.
+            queueEmailReadStates(
+              bag.map((e) => ({
+                emailId: e.id,
+                casings: [account.address, e.original_inbox],
+                read: true,
+              }))
+            );
+            await flushQueuedEmailReadState();
+            await refreshEmailStorageMetadataForAddress(
+              account.id,
+              account.address,
+              readStateOverrides(bag, account.address, true)
+            );
+            showToast($t('addressView.markAllRead'));
+            await onReloadAddresses();
+          } catch {
+            showToast($t('toasts.operationFailed'), 'error');
+          }
+        }}
+        onMarkAllUnread={async (account) => {
+          try {
+            const [stored, archived] = await Promise.all([
+              getStoredEmailsForAddress(account.id, account.address),
+              getArchivedEmailsForAddress(account.id, account.address),
+            ]);
+            const bag = [...stored, ...archived];
+            queueEmailReadStates(
+              bag.map((e) => ({
+                emailId: e.id,
+                casings: [account.address, e.original_inbox],
+                read: false,
+              }))
+            );
+            await flushQueuedEmailReadState();
+            await refreshEmailStorageMetadataForAddress(
+              account.id,
+              account.address,
+              readStateOverrides(bag, account.address, false)
+            );
+            showToast($t('addressView.markAllUnread'));
+            await onReloadAddresses();
+          } catch {
+            showToast($t('toasts.operationFailed'), 'error');
+          }
+        }}
+        {showToast}
+        {gesturesEnabled}
+      />
+    </div>
+
+    <!-- Primary address actions use S; keep their 40px targets and 12px baseline gap. -->
+    {#if !addressBarCollapsed && !searchBarFocused && !selectionActive && (!actionRowCollapsed || accountSelectorHovered || actionRowHovered || addressShareMenuOpen)}
+      <ButtonGroup
+        class="mailbox-action-row pt-2 pb-2 transition-[opacity,transform] duration-300 ease-in-out"
+        style="opacity: {actionRowCollapsed &&
+        !accountSelectorHovered &&
+        !actionRowHovered &&
+        !addressShareMenuOpen
+          ? '0'
+          : '1'}; transform: {actionRowCollapsed &&
+        !accountSelectorHovered &&
+        !actionRowHovered &&
+        !addressShareMenuOpen
+          ? 'translateY(-10px)'
+          : 'translateY(0)'};"
+        onmouseenter={() => {
+          actionRowHovered = true;
+        }}
+        onmouseleave={() => {
+          actionRowHovered = false;
+        }}
+        role="none"
+      >
+        <div data-responsive-button-unit class="address-copy-split flex items-stretch h-10">
+          <Btn
+            id="button-copy-email"
+            variant="primary"
+            icon={copiedAddress ? 'check' : 'contentCopy'}
+            class="address-copy-main"
+            label={$t('common.copy')}
+            aria-label={$t('inbox.copyEmailAria')}
+            title={$t('inbox.copyEmailAria')}
+            onclick={async (e) => {
+              e.stopPropagation();
+              if (await onCopyEmail()) {
+                copiedAddress = true;
+                clearTimeout(addressCopyTimer);
+                addressCopyTimer = setTimeout(() => {
+                  copiedAddress = false;
+                }, 1500);
+              }
+            }}
+          />
+          <button
+            type="button"
+            bind:this={addressShareTrigger}
+            class="address-copy-arrow md-action flex shrink-0 w-8 items-center justify-center bg-md-primary text-md-on-primary"
+            aria-label={$t('inbox.sharingOptions')}
+            title={$t('inbox.sharingOptions')}
+            aria-haspopup="menu"
+            aria-expanded={addressShareMenuOpen}
+            aria-controls={addressShareMenuOpen ? addressShareMenuId : undefined}
+            disabled={!addressShareData.text}
+            onclick={(event) => {
+              event.stopPropagation();
+              void openAddressShareMenu();
+            }}
+            onkeydown={(event) => {
+              if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (!addressShareMenuOpen) void openAddressShareMenu();
+            }}
+          >
+            <Icon
+              name="chevronDown"
+              class="w-4 h-4 transition-transform duration-150 motion-reduce:transition-none {addressShareMenuOpen
+                ? 'rotate-180'
+                : ''}"
+            />
+          </button>
+        </div>
+
+        <!-- QR Code -->
+        <Btn
+          id="button-qr-code"
+          variant="secondary"
+          icon="qrCode2"
+          label="QR"
+          aria-label={$t('inbox.showQrAria')}
+          title={$t('inbox.showQrAria')}
+          onclick={(e) => {
+            e.stopPropagation();
+            onOpenQrDialog();
+          }}
+        />
+
+        <!-- Archive/Unarchive -->
+        {#if currentAddress}
+          {#if currentAddress.accountStatus === 'archived'}
+            <Btn
+              id="button-unarchive"
+              variant="tertiary"
+              icon="unarchive"
+              label={$t('common.unarchive')}
+              aria-label={$t('inbox.unarchiveEmailAria')}
+              title={canUnarchiveCurrent
+                ? $t('inbox.unarchiveEmailAria')
+                : $t('address.unarchiveNotAvailable')}
+              disabled={!canUnarchiveCurrent}
+              aria-disabled={!canUnarchiveCurrent}
+              onclick={(e) => {
+                e.stopPropagation();
+                if (!canUnarchiveCurrent || !currentAddress) return;
+                onUnarchiveAddress(currentAddress);
+              }}
+            />
+          {:else}
+            <Btn
+              id="button-archive"
+              variant="tertiary"
+              icon="archive"
+              label={$t('common.archive')}
+              aria-label={$t('inbox.archiveEmailAria')}
+              title={$t('inbox.archiveEmailAria')}
+              onclick={(e) => {
+                e.stopPropagation();
+                onArchiveAddress(currentAddress);
+              }}
+            />
+          {/if}
+
+          <!-- Forget Me / Restore -->
+          {#if currentAddress.accountStatus === 'deleted'}
+            <Btn
+              id="button-restore"
+              variant="danger"
+              icon="back"
+              label={$t('common.restore')}
+              aria-label={$t('inbox.restoreEmailAria')}
+              title={$t('inbox.restoreEmailAria')}
+              onclick={(e) => {
+                e.stopPropagation();
+                onRestoreAddress(currentAddress.address);
+              }}
+            />
+          {:else}
+            <Btn
+              id="button-delete"
+              variant="dangerOutline"
+              icon="delete"
+              label={$t('common.delete')}
+              aria-label={$t('inbox.deleteEmailAria')}
+              title={$t('inbox.deleteEmailAria')}
+              onclick={(e) => {
+                e.stopPropagation();
+                onRemoveAddress(currentAddress.address);
+              }}
+            />
+          {/if}
+        {/if}
+      </ButtonGroup>
+      {#if addressShareMenuOpen && addressShareTrigger}
+        <MenuList
+          id={addressShareMenuId}
+          ariaLabel={$t('inbox.sharingOptions')}
+          class="w-max max-w-[calc(100vw-16px)]"
+          floating={{
+            anchor: addressShareTrigger,
+            placement: 'bottom-start',
+            onClose: closeAddressShareMenu,
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            bind:this={addressShareItem}
+            aria-disabled={!addressShareAvailable}
+            class="menu-list-item flex w-full items-center gap-3 px-3 min-h-12 text-start text-sm"
+            onclick={(event) => {
+              event.stopPropagation();
+              void shareMailboxAddress();
+            }}
+            onkeydown={(event) => {
+              if (event.key === 'Tab') {
+                addressShareTrigger?.focus({ preventScroll: true });
+                closeAddressShareMenu();
+              } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            }}
+          >
+            <Icon name="share" class="w-5 h-5 shrink-0" />
+            <span class="min-w-0"
+              >{addressShareAvailable
+                ? $t('inbox.shareAddress')
+                : $t('inbox.shareUnavailable')}</span
+            >
+          </button>
+        </MenuList>
+      {/if}
+    {/if}
 
     <!-- Collapsible action row (auto-renew toggle + tag pill) -->
     {#if currentAddress && !searchBarFocused && !selectionActive && (!actionRowCollapsed || accountSelectorHovered || actionRowHovered)}
       <div
         class="transition-all duration-300 ease-in-out"
-        style="opacity: {actionRowCollapsed && !accountSelectorHovered && !actionRowHovered ? '0' : '1'}; transform: {actionRowCollapsed && !accountSelectorHovered && !actionRowHovered ? 'translateY(-10px)' : 'translateY(0)'};"
-        onmouseenter={() => { actionRowHovered = true; }}
-        onmouseleave={() => { actionRowHovered = false; }}
+        style="opacity: {actionRowCollapsed && !accountSelectorHovered && !actionRowHovered
+          ? '0'
+          : '1'}; transform: {actionRowCollapsed && !accountSelectorHovered && !actionRowHovered
+          ? 'translateY(-10px)'
+          : 'translateY(0)'};"
+        onmouseenter={() => {
+          actionRowHovered = true;
+        }}
+        onmouseleave={() => {
+          actionRowHovered = false;
+        }}
         role="none"
       >
         <div class="flex w-full min-w-0 items-center gap-2 pe-8">
@@ -3862,19 +3944,22 @@ onDestroy(() => {
               <AutoRenewToggle
                 autoRenew={currentAddress.autoExtend || false}
                 showStateText={false}
-                label={loadProviderConfig(currentAddress.provider).expiry?.renewalLabel === 'autoExtend' ? $t('activity.autoExtend') : $t('address.autoRenew')}
+                label={loadProviderConfig(currentAddress.provider).expiry?.renewalLabel ===
+                'autoExtend'
+                  ? $t('activity.autoExtend')
+                  : $t('address.autoRenew')}
                 onToggle={() => onToggleAutoExtend(currentAddress)}
               />
             </div>
           {/if}
 
           {#if hasFeature($featureMode, 'organize')}
-          <ResponsiveMailboxTags
-            account={currentAddress}
-            {tagColors}
-            tagAddresses={tagAddressUsage}
-            onClick={openTagDialog}
-          />
+            <ResponsiveMailboxTags
+              account={currentAddress}
+              {tagColors}
+              tagAddresses={tagAddressUsage}
+              onClick={openTagDialog}
+            />
           {/if}
           <IconButton
             icon="description"
@@ -3882,7 +3967,9 @@ onDestroy(() => {
             ariaLabel={$t('attachmentLibrary.title')}
             title={$t('attachmentLibrary.title')}
             aria-haspopup="dialog"
-            onclick={() => { attachmentLibraryOpen = true; }}
+            onclick={() => {
+              attachmentLibraryOpen = true;
+            }}
           />
         </div>
       </div>
@@ -3890,127 +3977,208 @@ onDestroy(() => {
 
     <!-- Pin / Unpin: icon-only, inset bottom-end of account container - respects rounded-2xl -->
     {#if !searchBarFocused && !selectionActive}
-    <button
-      id="button-collapse-toggle"
-      type="button"
-      class="reveal-toggle absolute end-0 bottom-0 z-10 m-0 w-7 h-7 flex items-center justify-center cursor-pointer rounded-full border border-md-outline-variant/60 {ELEVATION.level1} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-md-surface {actionRowCollapsed ? 'bg-md-primary text-md-on-primary hover:bg-md-primary/90 active:bg-md-primary/80' : 'bg-md-surface-container-high text-md-on-surface hover:bg-md-surface-container-highest active:bg-md-surface-variant'}"
-      style="margin: 0; inset-inline-end: 6px; bottom: 6px;"
-      onclick={(e) => { e.stopPropagation(); handleActionRowToggle(); }}
-      onmouseenter={() => { actionRowHovered = true; }}
-      onmouseleave={() => { actionRowHovered = false; }}
-      aria-label={!actionRowCollapsed ? $t('inbox.hideActionRow') : $t('inbox.alwaysShowActionRow')}
-      data-tooltip={!actionRowCollapsed ? $t('inbox.hideActionRow') : $t('inbox.alwaysShowActionRow')}
-      aria-pressed={!actionRowCollapsed}
-    >
-      <Icon name={actionRowCollapsed ? 'keep' : 'keepOff'} class="w-4 h-4" />
-    </button>
-    {/if}
-</div>
-
-{#if hideHintDialogOpen}
-  <ModalDialog
-    open={true}
-    title={$t('inbox.hideActionRowTitle')}
-    maxWidth="xs"
-    onClose={() => void dismissHideHint(false)}
-  >
-    <div class="space-y-3">
-      <p class="text-sm text-md-on-surface-variant leading-relaxed">{$t('inbox.hideActionRowBody')}</p>
-      <label class="flex items-center gap-2 text-sm text-md-on-surface-variant cursor-pointer select-none">
-        <Checkbox bind:checked={hideHintDontShow} />
-        {$t('inbox.dontShowAgain')}
-      </label>
       <button
+        id="button-collapse-toggle"
         type="button"
-        class="w-full h-10 rounded-xl text-sm font-semibold bg-md-primary text-md-on-primary"
-        onclick={() => void dismissHideHint(hideHintDontShow)}
-      >{$t('common.confirm')}</button>
-    </div>
-  </ModalDialog>
-{/if}
-
-
-{#if searchMode}
-  <div class="relative shrink-0 pb-2 flex items-center gap-1 text-sm" data-search-address-scope>
-    <span class="shrink-0 text-md-on-surface-variant">{$t('inbox.searchIn')}</span>
-    <button type="button" class="min-w-0 min-h-10 flex items-center gap-1 text-start text-md-primary bg-transparent" aria-expanded={searchAddressMenuOpen} aria-haspopup="true" onclick={() => (searchAddressMenuOpen = !searchAddressMenuOpen)}>
-      <span class="min-w-0 truncate underline underline-offset-4"><bdi>{searchScopeLabel}</bdi>{#if searchAddresses !== null && searchAddresses.size > 1} {$t('common.plusN', { values: { n: searchAddresses.size - 1 } })}{/if}</span>
-      <Icon name="arrowDropDown" class="w-5 h-5 shrink-0" />
-    </button>
-    {#if searchAddressMenuOpen}
-      <div class="absolute top-full inset-x-0 z-20 rounded-xl border border-md-outline-variant bg-md-surface-container-high p-2 {ELEVATION.level2}">
-        <input class="w-full rounded-lg border border-md-outline-variant bg-md-surface px-3 py-2 text-sm" aria-label={$t('address.searchAddresses')} placeholder={$t('address.searchAddresses')} bind:value={searchAddressQuery} />
-        <div class="max-h-48 overflow-y-auto">
-          <label class="flex items-center gap-2 min-h-10 px-2 text-sm cursor-pointer"><Checkbox checked={searchAddresses === null} onchange={(event) => (searchAddresses = event.currentTarget.checked ? null : new Set())} />{$t('inbox.searchAllAddresses')}</label>
-          {#each allAddresses.filter((item) => item.address && item.address.toLowerCase().includes(searchAddressQuery.trim().toLowerCase())) as item (item.id)}
-            <label class="flex items-center gap-2 min-h-10 px-2 text-sm cursor-pointer"><Checkbox checked={searchAddresses === null || searchAddresses.has(item.address.toLowerCase())} onchange={(event) => {
-              const next = searchAddresses === null ? new Set(allAddresses.map((address) => address.address.toLowerCase())) : new Set(searchAddresses);
-              if (event.currentTarget.checked) next.add(item.address.toLowerCase()); else next.delete(item.address.toLowerCase());
-              searchAddresses = next;
-            }} /><span class="min-w-0 truncate">{item.address}</span></label>
-          {/each}
-        </div>
-      </div>
+        class="reveal-toggle absolute end-0 bottom-0 z-10 m-0 w-7 h-7 flex items-center justify-center cursor-pointer rounded-full border border-md-outline-variant/60 {ELEVATION.level1} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-md-surface {actionRowCollapsed
+          ? 'bg-md-primary text-md-on-primary hover:bg-md-primary/90 active:bg-md-primary/80'
+          : 'bg-md-surface-container-high text-md-on-surface hover:bg-md-surface-container-highest active:bg-md-surface-variant'}"
+        style="margin: 0; inset-inline-end: 6px; bottom: 6px;"
+        onclick={(e) => {
+          e.stopPropagation();
+          handleActionRowToggle();
+        }}
+        onmouseenter={() => {
+          actionRowHovered = true;
+        }}
+        onmouseleave={() => {
+          actionRowHovered = false;
+        }}
+        aria-label={!actionRowCollapsed
+          ? $t('inbox.hideActionRow')
+          : $t('inbox.alwaysShowActionRow')}
+        data-tooltip={!actionRowCollapsed
+          ? $t('inbox.hideActionRow')
+          : $t('inbox.alwaysShowActionRow')}
+        aria-pressed={!actionRowCollapsed}
+      >
+        <Icon name={actionRowCollapsed ? 'keep' : 'keepOff'} class="w-4 h-4" />
+      </button>
     {/if}
   </div>
-{/if}
-{#snippet mailboxFilters(compactActions?: Snippet)}
-<FilterList
-  {compactActions}
-  expanded={searchMode}
-  clearGeneration={searchClearGeneration}
-  searchQuery={searchQuery}
-  sortBy={sortBy}
-  otpOnly={otpOnly}
-  unreadOnly={unreadOnly}
-  hasAttachment={hasAttachment}
-  senderDomain={senderDomain}
-  senderEmail={senderEmail}
-  recipient={recipient}
-  subject={subject}
-  notSenderDomain={notSenderDomain}
-  notSenderEmail={notSenderEmail}
-  notRecipient={notRecipient}
-  notSubject={notSubject}
-  selectedSenders={selectedSenders}
-  emails={emails}
-  dateFrom={dateFrom}
-  dateTo={dateTo}
-  savedSearchFilters={savedSearchFilters}
-  onSearchChange={(value: string) => onSearchChange(value)}
-  onSortChange={(value: string) => { handleSortChange(value); }}
-  onOtpOnlyChange={(value: boolean) => { onOtpOnlyChange(value); }}
-  onUnreadOnlyChange={(value: boolean) => { onUnreadOnlyChange(value); }}
-  onHasAttachmentChange={(value: boolean) => { onHasAttachmentChange(value); }}
-  onSenderDomainChange={(value: string) => { onSenderDomainChange(value); }}
-  onSelectedSendersChange={(value: string[]) => { onSelectedSendersChange(value); }}
-  onDateFromChange={(value: string) => { onDateFromChange(value); }}
-  onDateToChange={(value: string) => { onDateToChange(value); }}
-  onClearFilters={onClearFilters}
-  onSaveFilter={async (name: string, sq: string, otp: boolean, att: boolean, sd: string, df: string, dt: string, senders: string[], sort: string, rec: string, subj: string, unread: boolean) => {
-    await onSaveFilter(name, sq, otp, att, sd, df, dt, senders, sort, rec, subj, unread);
-  }}
-  onLoadFilter={onLoadFilter}
-  onRenameFilter={onRenameFilter}
-  onDeleteFilter={onDeleteFilter}
-  onSearchActivate={activateMailboxSearch}
-  onSearchFocus={() => {
-    if (!searchMode) return;
-    setSearchFocus(true);
-  }}
-  onSearchBlur={() => setSearchFocus(false)}
-  onFilterClick={() => { /* filter menu only - do not focus search */ }}
-  currentAddress={currentAddress?.address || selectedEmail || ''}
-/>
-{/snippet}
 
-{#if searchMode && !workspaceSearch}
-<div class="shrink-0" data-tour="search-filter">
-  {@render mailboxFilters()}
-</div>
-{/if}
+  {#if hideHintDialogOpen}
+    <ModalDialog
+      open={true}
+      title={$t('inbox.hideActionRowTitle')}
+      maxWidth="xs"
+      onClose={() => void dismissHideHint(false)}
+    >
+      <div class="space-y-3">
+        <p class="text-sm text-md-on-surface-variant leading-relaxed">
+          {$t('inbox.hideActionRowBody')}
+        </p>
+        <label
+          class="flex items-center gap-2 text-sm text-md-on-surface-variant cursor-pointer select-none"
+        >
+          <Checkbox bind:checked={hideHintDontShow} />
+          {$t('inbox.dontShowAgain')}
+        </label>
+        <button
+          type="button"
+          class="w-full h-10 rounded-xl text-sm font-semibold bg-md-primary text-md-on-primary"
+          onclick={() => void dismissHideHint(hideHintDontShow)}>{$t('common.confirm')}</button
+        >
+      </div>
+    </ModalDialog>
+  {/if}
 
-{#snippet layoutMenu()}
+  {#if searchMode}
+    <div class="relative shrink-0 pb-2 flex items-center gap-1 text-sm" data-search-address-scope>
+      <span class="shrink-0 text-md-on-surface-variant">{$t('inbox.searchIn')}</span>
+      <button
+        type="button"
+        class="min-w-0 min-h-10 flex items-center gap-1 text-start text-md-primary bg-transparent"
+        aria-expanded={searchAddressMenuOpen}
+        aria-haspopup="true"
+        onclick={() => (searchAddressMenuOpen = !searchAddressMenuOpen)}
+      >
+        <span class="min-w-0 truncate underline underline-offset-4"
+          ><bdi>{searchScopeLabel}</bdi>{#if searchAddresses !== null && searchAddresses.size > 1}
+            {$t('common.plusN', { values: { n: searchAddresses.size - 1 } })}{/if}</span
+        >
+        <Icon name="arrowDropDown" class="w-5 h-5 shrink-0" />
+      </button>
+      {#if searchAddressMenuOpen}
+        <div
+          class="absolute top-full inset-x-0 z-20 rounded-xl border border-md-outline-variant bg-md-surface-container-high p-2 {ELEVATION.level2}"
+        >
+          <input
+            class="w-full rounded-lg border border-md-outline-variant bg-md-surface px-3 py-2 text-sm"
+            aria-label={$t('address.searchAddresses')}
+            placeholder={$t('address.searchAddresses')}
+            bind:value={searchAddressQuery}
+          />
+          <div class="max-h-48 overflow-y-auto">
+            <label class="flex items-center gap-2 min-h-10 px-2 text-sm cursor-pointer"
+              ><Checkbox
+                checked={searchAddresses === null}
+                onchange={(event) =>
+                  (searchAddresses = event.currentTarget.checked ? null : new Set())}
+              />{$t('inbox.searchAllAddresses')}</label
+            >
+            {#each allAddresses.filter((item) => item.address && item.address
+                  .toLowerCase()
+                  .includes(searchAddressQuery.trim().toLowerCase())) as item (item.id)}
+              <label class="flex items-center gap-2 min-h-10 px-2 text-sm cursor-pointer"
+                ><Checkbox
+                  checked={searchAddresses === null ||
+                    searchAddresses.has(item.address.toLowerCase())}
+                  onchange={(event) => {
+                    const next =
+                      searchAddresses === null
+                        ? new Set(allAddresses.map((address) => address.address.toLowerCase()))
+                        : new Set(searchAddresses);
+                    if (event.currentTarget.checked) next.add(item.address.toLowerCase());
+                    else next.delete(item.address.toLowerCase());
+                    searchAddresses = next;
+                  }}
+                /><span class="min-w-0 truncate">{item.address}</span></label
+              >
+            {/each}
+          </div>
+        </div>
+      {/if}
+    </div>
+  {/if}
+  {#snippet mailboxFilters(compactActions?: Snippet)}
+    <FilterList
+      {compactActions}
+      expanded={searchMode}
+      clearGeneration={searchClearGeneration}
+      {searchQuery}
+      {sortBy}
+      {otpOnly}
+      {unreadOnly}
+      {hasAttachment}
+      {senderDomain}
+      {senderEmail}
+      {recipient}
+      {subject}
+      {notSenderDomain}
+      {notSenderEmail}
+      {notRecipient}
+      {notSubject}
+      {selectedSenders}
+      {emails}
+      {dateFrom}
+      {dateTo}
+      {savedSearchFilters}
+      onSearchChange={(value: string) => onSearchChange(value)}
+      onSortChange={(value: string) => {
+        handleSortChange(value);
+      }}
+      onOtpOnlyChange={(value: boolean) => {
+        onOtpOnlyChange(value);
+      }}
+      onUnreadOnlyChange={(value: boolean) => {
+        onUnreadOnlyChange(value);
+      }}
+      onHasAttachmentChange={(value: boolean) => {
+        onHasAttachmentChange(value);
+      }}
+      onSenderDomainChange={(value: string) => {
+        onSenderDomainChange(value);
+      }}
+      onSelectedSendersChange={(value: string[]) => {
+        onSelectedSendersChange(value);
+      }}
+      onDateFromChange={(value: string) => {
+        onDateFromChange(value);
+      }}
+      onDateToChange={(value: string) => {
+        onDateToChange(value);
+      }}
+      {onClearFilters}
+      onSaveFilter={async (
+        name: string,
+        sq: string,
+        otp: boolean,
+        att: boolean,
+        sd: string,
+        df: string,
+        dt: string,
+        senders: string[],
+        sort: string,
+        rec: string,
+        subj: string,
+        unread: boolean
+      ) => {
+        await onSaveFilter(name, sq, otp, att, sd, df, dt, senders, sort, rec, subj, unread);
+      }}
+      {onLoadFilter}
+      {onRenameFilter}
+      {onDeleteFilter}
+      onSearchActivate={activateMailboxSearch}
+      onSearchFocus={() => {
+        if (!searchMode) return;
+        setSearchFocus(true);
+      }}
+      onSearchBlur={() => setSearchFocus(false)}
+      onFilterClick={() => {
+        /* filter menu only - do not focus search */
+      }}
+      currentAddress={currentAddress?.address || selectedEmail || ''}
+    />
+  {/snippet}
+
+  {#if searchMode && !workspaceSearch}
+    <div class="shrink-0" data-tour="search-filter">
+      {@render mailboxFilters()}
+    </div>
+  {/if}
+
+  {#snippet layoutMenu()}
     <div class="relative shrink-0">
       <button
         type="button"
@@ -4037,7 +4205,11 @@ onDestroy(() => {
       </button>
       {#if viewDropdownOpen}
         <div
-          use:anchoredFlyout={{ anchor: () => viewMenuBtnEl, placement: 'top-end', onClose: closeViewLayoutMenu }}
+          use:anchoredFlyout={{
+            anchor: () => viewMenuBtnEl,
+            placement: 'top-end',
+            onClose: closeViewLayoutMenu,
+          }}
           class="menu-list fixed bg-md-surface-container-low border border-md-outline-variant/50 rounded-xl {ELEVATION.level2} {PORTAL_Z_CLASS.dialog} overflow-visible min-w-[210px] max-h-[70vh] overflow-y-auto"
           role="menu"
           tabindex="-1"
@@ -4055,7 +4227,10 @@ onDestroy(() => {
               onChange={(v) => (showFavicons = v)}
             />
           </div>
-          <div class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface" data-menu-item>
+          <div
+            class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface"
+            data-menu-item
+          >
             <Icon name="label" class="w-3.5 h-3.5 shrink-0 text-md-on-surface-variant" />
             <span class="flex-1">{$t('inbox.viewOptions.showLabels')}</span>
             <Toggle
@@ -4065,7 +4240,10 @@ onDestroy(() => {
               onChange={(v) => (hideLabels = !v)}
             />
           </div>
-          <div class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface" data-menu-item>
+          <div
+            class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface"
+            data-menu-item
+          >
             <Icon name="lock" class="w-3.5 h-3.5 shrink-0 text-md-on-surface-variant" />
             <span class="flex-1">{$t('inbox.viewOptions.showOtpLabels')}</span>
             <Toggle
@@ -4075,7 +4253,10 @@ onDestroy(() => {
               onChange={(v) => (hideOtpLabels = !v)}
             />
           </div>
-          <div class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface" data-menu-item>
+          <div
+            class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface"
+            data-menu-item
+          >
             <Icon name="download" class="w-3.5 h-3.5 shrink-0 text-md-on-surface-variant" />
             <span class="flex-1">{$t('inbox.viewOptions.showAttachmentBadges')}</span>
             <Toggle
@@ -4085,7 +4266,10 @@ onDestroy(() => {
               onChange={(v) => (hideAttachmentBadges = !v)}
             />
           </div>
-          <div class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface" data-menu-item>
+          <div
+            class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface"
+            data-menu-item
+          >
             <Icon name="threads" class="w-3.5 h-3.5 shrink-0 text-md-on-surface-variant" />
             <span class="flex-1">{$t('inbox.viewOptions.groupThreads')}</span>
             <Toggle
@@ -4099,7 +4283,10 @@ onDestroy(() => {
               }}
             />
           </div>
-          <div class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface" data-menu-item>
+          <div
+            class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface"
+            data-menu-item
+          >
             <Icon name="star" class="w-3.5 h-3.5 shrink-0 text-md-tertiary" />
             <span class="flex-1">{$t('inbox.viewOptions.starredOnly')}</span>
             <Toggle
@@ -4111,8 +4298,13 @@ onDestroy(() => {
           </div>
 
           <div class="border-t border-md-outline-variant/40 my-1"></div>
-          <div class="px-3 py-1 text-xs font-bold text-md-on-surface/40">{$t('inbox.viewOptions.stripsSection')}</div>
-          <div class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface" data-menu-item>
+          <div class="px-3 py-1 text-xs font-bold text-md-on-surface/40">
+            {$t('inbox.viewOptions.stripsSection')}
+          </div>
+          <div
+            class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface"
+            data-menu-item
+          >
             <Icon name="shield" class="w-3.5 h-3.5 shrink-0 text-md-on-surface-variant" />
             <span class="flex-1">{$t('inbox.viewOptions.showVerificationStrip')}</span>
             <Toggle
@@ -4125,7 +4317,10 @@ onDestroy(() => {
               }}
             />
           </div>
-          <div class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface" data-menu-item>
+          <div
+            class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface"
+            data-menu-item
+          >
             <Icon name="edit" class="w-3.5 h-3.5 shrink-0 text-md-on-surface-variant" />
             <span class="flex-1">{$t('inbox.viewOptions.showAutofillStrip')}</span>
             <Toggle
@@ -4143,12 +4338,20 @@ onDestroy(() => {
           <div
             class="relative"
             role="none"
-            onmouseenter={(e) => { if (hasInlineFlyoutSpace(e.currentTarget, 140)) { viewShowSubOpen = true; viewSortSubOpen = false; } }}
+            onmouseenter={(e) => {
+              if (hasInlineFlyoutSpace(e.currentTarget, 140)) {
+                viewShowSubOpen = true;
+                viewSortSubOpen = false;
+              }
+            }}
           >
             <button
               type="button"
               class="w-full flex items-center gap-2 px-3 min-h-12 text-sm text-start hover:bg-md-surface-variant active:brightness-95 transition-colors text-md-on-surface"
-              onclick={() => { viewShowSubOpen = !viewShowSubOpen; viewSortSubOpen = false; }}
+              onclick={() => {
+                viewShowSubOpen = !viewShowSubOpen;
+                viewSortSubOpen = false;
+              }}
             >
               <Icon name="chevronLeft" class="w-3.5 h-3.5 shrink-0 opacity-50 rtl-flip" />
               <Icon name="inbox" class="w-3.5 h-3.5 shrink-0" />
@@ -4157,16 +4360,35 @@ onDestroy(() => {
             </button>
             {#if viewShowSubOpen}
               <div
-                use:anchoredFlyout={{ placement: 'inline-start', onClose: () => { viewShowSubOpen = false; } }}
+                use:anchoredFlyout={{
+                  placement: 'inline-start',
+                  onClose: () => {
+                    viewShowSubOpen = false;
+                  },
+                }}
                 class="absolute top-0 end-full me-1 bg-md-surface-container border border-md-outline-variant rounded-xl {ELEVATION.level2} {PORTAL_Z_CLASS.accountMenu} min-w-[140px] overflow-hidden"
                 role="menu"
               >
-                <button type="button" class="md-action w-full text-start p-2 text-sm text-md-primary" onclick={() => { viewShowSubOpen = false; }}><Icon name="back" class="inline w-4 h-4 rtl-flip" /> {$t('common.back')}</button>
+                <button
+                  type="button"
+                  class="md-action w-full text-start p-2 text-sm text-md-primary"
+                  onclick={() => {
+                    viewShowSubOpen = false;
+                  }}
+                  ><Icon name="back" class="inline w-4 h-4 rtl-flip" /> {$t('common.back')}</button
+                >
                 {#each PAGE_SIZE_OPTIONS as n (n)}
                   <button
                     type="button"
-                    class="w-full flex items-center gap-2 px-3 min-h-12 text-sm text-start hover:bg-md-surface-variant active:brightness-95 {pageSize === n ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
-                    onclick={() => { void setPageSize(n); viewDropdownOpen = false; viewShowSubOpen = false; }}
+                    class="w-full flex items-center gap-2 px-3 min-h-12 text-sm text-start hover:bg-md-surface-variant active:brightness-95 {pageSize ===
+                    n
+                      ? 'text-md-primary font-medium'
+                      : 'text-md-on-surface'}"
+                    onclick={() => {
+                      void setPageSize(n);
+                      viewDropdownOpen = false;
+                      viewShowSubOpen = false;
+                    }}
                   >
                     <span class="flex-1">{$t('inbox.pageSizeOption', { values: { n } })}</span>
                     {#if pageSize === n}<Icon name="check" class="w-3.5 h-3.5 shrink-0" />{/if}
@@ -4179,12 +4401,20 @@ onDestroy(() => {
           <div
             class="relative"
             role="none"
-            onmouseenter={(e) => { if (hasInlineFlyoutSpace(e.currentTarget, 240)) { viewSortSubOpen = true; viewShowSubOpen = false; } }}
+            onmouseenter={(e) => {
+              if (hasInlineFlyoutSpace(e.currentTarget, 240)) {
+                viewSortSubOpen = true;
+                viewShowSubOpen = false;
+              }
+            }}
           >
             <button
               type="button"
               class="w-full flex items-center gap-2 px-3 min-h-12 text-sm text-start hover:bg-md-surface-variant active:brightness-95 transition-colors text-md-on-surface"
-              onclick={() => { viewSortSubOpen = !viewSortSubOpen; viewShowSubOpen = false; }}
+              onclick={() => {
+                viewSortSubOpen = !viewSortSubOpen;
+                viewShowSubOpen = false;
+              }}
             >
               <Icon name="chevronLeft" class="w-3.5 h-3.5 shrink-0 opacity-50 rtl-flip" />
               <Icon name="schedule" class="w-3.5 h-3.5 shrink-0" />
@@ -4192,77 +4422,157 @@ onDestroy(() => {
             </button>
             {#if viewSortSubOpen}
               <div
-                use:anchoredFlyout={{ placement: 'inline-start', onClose: () => { viewSortSubOpen = false; } }}
+                use:anchoredFlyout={{
+                  placement: 'inline-start',
+                  onClose: () => {
+                    viewSortSubOpen = false;
+                  },
+                }}
                 class="absolute top-0 end-full me-1 bg-md-surface-container border border-md-outline-variant rounded-xl {ELEVATION.level2} {PORTAL_Z_CLASS.accountMenu} min-w-[240px] overflow-hidden p-1.5 space-y-1"
                 role="menu"
               >
-                <button type="button" class="md-action w-full text-start p-2 text-sm text-md-primary" onclick={() => { viewSortSubOpen = false; }}><Icon name="back" class="inline w-4 h-4 rtl-flip" /> {$t('common.back')}</button>
+                <button
+                  type="button"
+                  class="md-action w-full text-start p-2 text-sm text-md-primary"
+                  onclick={() => {
+                    viewSortSubOpen = false;
+                  }}
+                  ><Icon name="back" class="inline w-4 h-4 rtl-flip" /> {$t('common.back')}</button
+                >
                 <div class="flex items-center gap-2 px-1.5 py-1 rounded-lg">
                   <Icon name="schedule" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate">{$t('inbox.viewOptions.sortByDate')}</span>
-                  <div class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0">
+                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate"
+                    >{$t('inbox.viewOptions.sortByDate')}</span
+                  >
+                  <div
+                    class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0"
+                  >
                     <button
                       type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'newest' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => { handleSortChange('newest'); viewDropdownOpen = false; viewSortSubOpen = false; }}
-                    >{$t('inbox.viewOptions.sortNewestShort')}</button>
+                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'newest'
+                        ? 'bg-md-primary text-md-on-primary'
+                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+                      onclick={() => {
+                        handleSortChange('newest');
+                        viewDropdownOpen = false;
+                        viewSortSubOpen = false;
+                      }}>{$t('inbox.viewOptions.sortNewestShort')}</button
+                    >
                     <span class="w-px bg-md-outline-variant/60 shrink-0" aria-hidden="true"></span>
                     <button
                       type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'oldest' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => { handleSortChange('oldest'); viewDropdownOpen = false; viewSortSubOpen = false; }}
-                    >{$t('inbox.viewOptions.sortOldestShort')}</button>
+                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'oldest'
+                        ? 'bg-md-primary text-md-on-primary'
+                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+                      onclick={() => {
+                        handleSortChange('oldest');
+                        viewDropdownOpen = false;
+                        viewSortSubOpen = false;
+                      }}>{$t('inbox.viewOptions.sortOldestShort')}</button
+                    >
                   </div>
                 </div>
                 <div class="flex items-center gap-2 px-1.5 py-1 rounded-lg">
                   <Icon name="person" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate">{$t('inbox.viewOptions.sortBySenderName')}</span>
-                  <div class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0">
+                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate"
+                    >{$t('inbox.viewOptions.sortBySenderName')}</span
+                  >
+                  <div
+                    class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0"
+                  >
                     <button
                       type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'senderNameAsc' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => { handleSortChange('senderNameAsc'); viewDropdownOpen = false; viewSortSubOpen = false; }}
-                    >{$t('inbox.viewOptions.sortAscShort')}</button>
+                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy ===
+                      'senderNameAsc'
+                        ? 'bg-md-primary text-md-on-primary'
+                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+                      onclick={() => {
+                        handleSortChange('senderNameAsc');
+                        viewDropdownOpen = false;
+                        viewSortSubOpen = false;
+                      }}>{$t('inbox.viewOptions.sortAscShort')}</button
+                    >
                     <span class="w-px bg-md-outline-variant/60 shrink-0" aria-hidden="true"></span>
                     <button
                       type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'senderNameDesc' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => { handleSortChange('senderNameDesc'); viewDropdownOpen = false; viewSortSubOpen = false; }}
-                    >{$t('inbox.viewOptions.sortDescShort')}</button>
+                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy ===
+                      'senderNameDesc'
+                        ? 'bg-md-primary text-md-on-primary'
+                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+                      onclick={() => {
+                        handleSortChange('senderNameDesc');
+                        viewDropdownOpen = false;
+                        viewSortSubOpen = false;
+                      }}>{$t('inbox.viewOptions.sortDescShort')}</button
+                    >
                   </div>
                 </div>
                 <div class="flex items-center gap-2 px-1.5 py-1 rounded-lg">
                   <Icon name="mail" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate">{$t('inbox.viewOptions.sortBySenderEmail')}</span>
-                  <div class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0">
+                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate"
+                    >{$t('inbox.viewOptions.sortBySenderEmail')}</span
+                  >
+                  <div
+                    class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0"
+                  >
                     <button
                       type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'senderEmailAsc' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => { handleSortChange('senderEmailAsc'); viewDropdownOpen = false; viewSortSubOpen = false; }}
-                    >{$t('inbox.viewOptions.sortAscShort')}</button>
+                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy ===
+                      'senderEmailAsc'
+                        ? 'bg-md-primary text-md-on-primary'
+                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+                      onclick={() => {
+                        handleSortChange('senderEmailAsc');
+                        viewDropdownOpen = false;
+                        viewSortSubOpen = false;
+                      }}>{$t('inbox.viewOptions.sortAscShort')}</button
+                    >
                     <span class="w-px bg-md-outline-variant/60 shrink-0" aria-hidden="true"></span>
                     <button
                       type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'senderEmailDesc' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => { handleSortChange('senderEmailDesc'); viewDropdownOpen = false; viewSortSubOpen = false; }}
-                    >{$t('inbox.viewOptions.sortDescShort')}</button>
+                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy ===
+                      'senderEmailDesc'
+                        ? 'bg-md-primary text-md-on-primary'
+                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+                      onclick={() => {
+                        handleSortChange('senderEmailDesc');
+                        viewDropdownOpen = false;
+                        viewSortSubOpen = false;
+                      }}>{$t('inbox.viewOptions.sortDescShort')}</button
+                    >
                   </div>
                 </div>
                 <div class="flex items-center gap-2 px-1.5 py-1 rounded-lg">
                   <Icon name="mail" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate">{$t('inbox.viewOptions.sortBySubject')}</span>
-                  <div class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0">
+                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate"
+                    >{$t('inbox.viewOptions.sortBySubject')}</span
+                  >
+                  <div
+                    class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0"
+                  >
                     <button
                       type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'subjectAsc' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => { handleSortChange('subjectAsc'); viewDropdownOpen = false; viewSortSubOpen = false; }}
-                    >{$t('inbox.viewOptions.sortAscShort')}</button>
+                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'subjectAsc'
+                        ? 'bg-md-primary text-md-on-primary'
+                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+                      onclick={() => {
+                        handleSortChange('subjectAsc');
+                        viewDropdownOpen = false;
+                        viewSortSubOpen = false;
+                      }}>{$t('inbox.viewOptions.sortAscShort')}</button
+                    >
                     <span class="w-px bg-md-outline-variant/60 shrink-0" aria-hidden="true"></span>
                     <button
                       type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'subjectDesc' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => { handleSortChange('subjectDesc'); viewDropdownOpen = false; viewSortSubOpen = false; }}
-                    >{$t('inbox.viewOptions.sortDescShort')}</button>
+                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'subjectDesc'
+                        ? 'bg-md-primary text-md-on-primary'
+                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+                      onclick={() => {
+                        handleSortChange('subjectDesc');
+                        viewDropdownOpen = false;
+                        viewSortSubOpen = false;
+                      }}>{$t('inbox.viewOptions.sortDescShort')}</button
+                    >
                   </div>
                 </div>
               </div>
@@ -4280,1466 +4590,2257 @@ onDestroy(() => {
         </div>
       {/if}
     </div>
-{/snippet}
+  {/snippet}
 
-<!-- Status tabs + labels: hidden when sidebar owns them (except during search) -->
-<div class="flex min-w-0 shrink-0 items-start gap-1">
-{#if !$sidebarTabsVisible && !searchMode}
-<div class="flex-1 min-w-0 px-0 py-1" style:padding-block-start="4px" data-tour="email-list-tabs">
-  {#if true}
-    {@const chip =
-      'text-xs px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors'}
-    {@const tabOn = 'bg-md-secondary-container text-md-on-secondary-container'}
-    {@const tabOff =
-      'border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low hover:bg-md-secondary-container hover:text-md-on-secondary-container'}
-    {@const maxInlineLabels = 6}
-    {@const inlineLabels = availableLabels.slice(0, maxInlineLabels)}
-    {@const overflowLabels = availableLabels.slice(maxInlineLabels)}
-    <div class="relative flex gap-1 items-center overflow-x-auto" role="tablist" aria-label={$t('inbox.listTabs.tabAria')} use:selectScrolledTab>
-      <button
-        id="button-tab-all"
-        role="tab"
-        aria-selected={emailListTab === 'all'}
-        aria-label={$t('inbox.listTabs.allMails', { values: { count: tabCounts.all } })}
-        class="{chip} {emailListTab === 'all' ? tabOn : tabOff}"
-        onclick={() => { emailListTab = 'all'; activeLabelFilter = null; }}
-        ondragover={(e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }}
-        ondrop={(e) => {
-          e.preventDefault();
-          if (!selectionActive) return;
-          emailListTab = 'all';
-          activeLabelFilter = null;
-        }}
-      >
-        {$t('inbox.listTabs.allMails', { values: { count: tabCounts.all } })}
-      </button>
-      <button
-        id="button-tab-inbox"
-        data-drag-target={$t('inbox.listTabs.inboxShort')} data-drag-mode="move" data-drag-surface="mailbox"
-        role="tab"
-        aria-selected={emailListTab === 'inbox'}
-        aria-label={$t('inbox.listTabs.inbox', { values: { count: tabCounts.inbox } })}
-        class="{chip} {emailListTab === 'inbox' ? tabOn : tabOff}"
-        onclick={() => { emailListTab = 'inbox'; activeLabelFilter = null; }}
-        ondragover={(e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }}
-        ondrop={(e) => {
-          e.preventDefault();
-          if (!captureMailDrop()) return;
-          if (emailListTab === 'archived' || emailListTab === 'deleted') performRestore();
-          emailListTab = 'inbox';
-          activeLabelFilter = null;
-        }}
-      >
-        {$t('inbox.listTabs.inbox', { values: { count: tabCounts.inbox } })}
-      </button>
-      <button
-        id="button-tab-archived"
-        data-drag-target={$t('inbox.listTabs.archivedShort')} data-drag-mode="move" data-drag-surface="mailbox"
-        role="tab"
-        aria-selected={emailListTab === 'archived'}
-        aria-label={$t('inbox.listTabs.archived', { values: { count: tabCounts.archived } })}
-        class="{chip} {emailListTab === 'archived' ? tabOn : tabOff}"
-        onclick={() => { emailListTab = 'archived'; activeLabelFilter = null; }}
-        ondragover={(e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }}
-        ondrop={(e) => {
-          e.preventDefault();
-          if (!captureMailDrop()) return;
-          if (emailListTab !== 'archived') performArchive();
-          emailListTab = 'archived';
-          activeLabelFilter = null;
-        }}
-      >
-        {$t('inbox.listTabs.archived', { values: { count: tabCounts.archived } })}
-      </button>
-      <button
-        id="button-tab-deleted"
-        data-drag-target={$t('inbox.listTabs.deletedShort')} data-drag-mode="move" data-drag-surface="mailbox"
-        role="tab"
-        aria-selected={emailListTab === 'deleted'}
-        aria-label={$t('inbox.listTabs.deleted', { values: { count: tabCounts.deleted } })}
-        class="{chip} {emailListTab === 'deleted' ? tabOn : tabOff}"
-        onclick={() => { emailListTab = 'deleted'; activeLabelFilter = null; }}
-        ondragover={(e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }}
-        ondrop={(e) => {
-          e.preventDefault();
-          if (!captureMailDrop()) return;
-          if (emailListTab !== 'deleted') performDelete();
-          emailListTab = 'deleted';
-          activeLabelFilter = null;
-        }}
-      >
-        {$t('inbox.listTabs.deleted', { values: { count: tabCounts.deleted } })}
-      </button>
-
-      {#if tabCounts.storedLocally > 0}
-        <button
-          id="button-tab-stored-locally"
-          role="tab"
-          aria-selected={emailListTab === 'storedLocally'}
-          aria-label={$t('inbox.listTabs.storedLocally', { values: { count: tabCounts.storedLocally } })}
-          class="{chip} {emailListTab === 'storedLocally' ? tabOn : tabOff}"
-          onclick={() => { emailListTab = 'storedLocally'; activeLabelFilter = null; }}
-        >
-          {$t('inbox.listTabs.storedLocally', { values: { count: tabCounts.storedLocally } })}
-        </button>
-      {/if}
-
-      {#each inlineLabels as lab (lab)}
-        {@const labCount = labelCountInStatusTab(lab)}
-        <button
-          type="button"
-          data-tab-scroll-filter
-          class="text-xs px-2 py-1 rounded-full max-w-[120px] truncate whitespace-nowrap shrink-0 {activeLabelFilter === lab ? 'bg-md-tertiary text-md-on-tertiary' : 'bg-md-tertiary-container text-md-on-tertiary-container'} hover:opacity-90 transition-colors"
-          title={`${labelFilterName(lab)} (${labCount})`}
-          data-drag-target={editableLabelFilters.has(lab) ? lab : undefined} data-drag-mode="action" data-drag-surface="mailbox"
-          onclick={() => { activeLabelFilter = activeLabelFilter === lab ? null : lab; }}
-          oncontextmenu={(event) => { event.preventDefault(); event.stopPropagation(); if (editableLabelFilters.has(lab)) onEditMailboxLabel(lab); }}
-          ondragover={(e) => { if (!editableLabelFilters.has(lab)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; }}
-          ondrop={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (!editableLabelFilters.has(lab) || !captureMailDrop()) return;
-            void applyLabelToSelected(lab);
-            activeLabelFilter = lab;
-          }}
-        ><span class="inline-block w-2 h-2 rounded-full me-1 align-middle shrink-0" style="background-color: {labelColor(lab)};"></span>{labelFilterName(lab)} ({labCount})</button>
-      {/each}
-
-      {#if overflowLabels.length > 0}
-        <div class="relative shrink-0" data-tab-scroll-filter>
-          <button
-            type="button"
-            class="text-xs px-2 py-1 rounded-full whitespace-nowrap font-semibold {overflowLabels.includes(activeLabelFilter || '') ? 'bg-md-tertiary text-md-on-tertiary' : 'bg-md-tertiary-container text-md-on-tertiary-container'} hover:opacity-90"
-            aria-expanded={labelOverflowOpen}
-            aria-label={$t('inbox.moreLabels', { values: { n: overflowLabels.length } })}
-            onclick={(e) => {
-              e.stopPropagation();
-              labelOverflowOpen = !labelOverflowOpen;
-            }}
-          >{$t('common.plusN', { values: { n: overflowLabels.length } })}</button>
-          {#if labelOverflowOpen}
-            <button
-              type="button"
-              class="fixed inset-0 {PORTAL_Z_CLASS.navMenu} bg-transparent cursor-default"
-              aria-label={$t('common.close')}
-              onclick={() => (labelOverflowOpen = false)}
-            ></button>
-            <div use:anchoredFlyout={{ onClose: () => { labelOverflowOpen = false; } }} class="absolute start-0 top-full mt-1 {PORTAL_Z_CLASS.accountMenu} min-w-[120px] max-h-48 overflow-y-auto rounded-xl border border-md-outline-variant bg-md-surface {ELEVATION.level2} p-1">
-              {#each overflowLabels as lab (lab)}
-                {@const labCount = labelCountInStatusTab(lab)}
-                <button
-                  type="button"
-                  class="w-full text-start px-2.5 py-1.5 text-sm rounded-lg truncate {rowSurface({ active: activeLabelFilter === lab })}
-                    {activeLabelFilter === lab ? 'text-md-tertiary font-semibold' : 'text-md-on-surface'}"
-                  title={`${labelFilterName(lab)} (${labCount})`}
-                  data-drag-target={editableLabelFilters.has(lab) ? lab : undefined} data-drag-mode="action" data-drag-surface="mailbox"
-                  onclick={() => {
-                    activeLabelFilter = activeLabelFilter === lab ? null : lab;
-                    labelOverflowOpen = false;
-                  }}
-                  oncontextmenu={(event) => { event.preventDefault(); event.stopPropagation(); if (!editableLabelFilters.has(lab)) return; labelOverflowOpen = false; onEditMailboxLabel(lab); }}
-                  ondragover={(e) => { if (!editableLabelFilters.has(lab)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; }}
-                  ondrop={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (!editableLabelFilters.has(lab) || !captureMailDrop()) return;
-                    void applyLabelToSelected(lab);
-                    activeLabelFilter = lab;
-                    labelOverflowOpen = false;
-                  }}
-                >{labelFilterName(lab)} ({labCount})</button>
-              {/each}
-            </div>
-          {/if}
-        </div>
-      {/if}
-
-      {#if activeLabelFilter}
-        <button
-          type="button"
-          class="text-xs text-md-on-surface/50 hover:text-md-primary px-0.5 shrink-0"
-          aria-label={$t('inbox.clearLabelFilter')}
-          title={$t('inbox.clearLabelFilter')}
-          onclick={() => { activeLabelFilter = null; }}
-        >×</button>
-      {/if}
-    </div>
-  {/if}
-</div>
-{/if}
-
-</div>
-
-<!-- Email list: flex-1, full height - strips and nav float over it. End-of-list spacer inside EmailList handles clearance. -->
-<div class="flex-1 min-h-0 h-full w-full flex flex-col relative">
-{#if crossMailboxSearchActive}
-  <div class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-2" style:padding-block-start="0px">
-    {#each crossMailboxGroups as group (group.address)}
-      {@const visibleKey = group.address.toLowerCase()}
-      {@const visibleCount = crossMailboxVisibleCounts[visibleKey] || CROSS_MAILBOX_INITIAL_ROWS}
-      <div class="rounded-xl border border-md-outline-variant/40 overflow-hidden bg-md-surface-container-low">
-        <button
-          type="button"
-          class="w-full flex items-center gap-2 px-3 py-2 text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 transition-colors"
-          onclick={() => {
-            const key = group.address.toLowerCase();
-            const next = new Set(collapsedCrossMailboxes);
-            if (next.has(key)) next.delete(key);
-            else next.add(key);
-            collapsedCrossMailboxes = next;
-          }}
-        >
-          <Icon
-            name="chevronDown"
-            class="w-4 h-4 shrink-0 transition-transform {group.collapsed ? '-rotate-90' : ''}"
-          />
-          <span class="text-sm font-semibold text-md-on-surface truncate flex-1">
-            {group.address}
-            {#if group.isCurrent}
-              <span class="text-xs font-medium text-md-primary ms-1">({$t('inbox.currentMailbox')})</span>
-            {/if}
-          </span>
-          <span class="text-xs text-md-on-surface/50 tabular-nums">{group.emails.length}</span>
-        </button>
-        {#if !group.collapsed}
-          {#if group.emails.length === 0}
-            <p class="px-3 pb-2.5 text-xs text-md-on-surface/50">{$t('inbox.noMatchingResultsMailbox')}</p>
-          {:else}
-            <div class="scroll-body max-h-[40vh] overflow-y-auto border-t border-md-outline-variant/30">
-              <div class="space-y-1 p-1">
-                {#each group.emails.slice(0, visibleCount) as mail, i (mail.id)}
-                  {@const selectionKey = emailSelectionKey(mail)}
-                  {@const isSelected = selectedEmailIds.has(selectionKey)}
-                  <div
-                    use:horizontalRowScroll={mailWheelHandlers(mail)}
-                    data-marquee-id={selectionKey}
-                    data-selectable-row={selectionKey}
-                    data-selected={isSelected ? 'true' : 'false'}
-                    draggable={true}
-                    ondragstart={(event) => beginEmailDrag(event, mail)}
-                    ondragend={endItemDrag}
-                    class="mailbox-action-row mailbox-action-row-compact mailbox-row-enter flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer {mailRowSurfaceClass({ selected: isSelected, active: false, highlighted: false, unread: false })}"
-                    style="animation-delay: {Math.min(i * 15, 300)}ms"
-                    role="presentation"
-                    onclick={(e) => {
-                      // Star presses must not open the message - same guard as the main row.
-                      if ((e.target as HTMLElement)?.closest?.('[data-star-btn]')) return;
-                      if (selectionActive) {
-                        e.stopPropagation();
-                        toggleEmailSelection(selectionKey);
-                      } else {
-                        if (searchMode) void closeMailboxSearch().then(() => onOpenMessageDetail([mail]));
-                        else onOpenMessageDetail([mail]);
-                      }
-                    }}
-                    oncontextmenu={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      openContextMenu(mail, e.clientX, e.clientY);
-                    }}
-                  >                      <button
-                        type="button"
-                        class="{AVATAR_BOX.row} rounded-full [perspective:600px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-md-primary/30 shrink-0"
-                      aria-label={$t('inbox.emailActions.selectAll')}
-                      aria-pressed={selectedEmailIds.has(selectionKey)}
-                      onclick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        toggleEmailSelection(selectionKey);
-                      }}
-                    >
-                      <div
-                        class="flip-card w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {selectedEmailIds.has(selectionKey)
-                          ? '[transform:rotateY(180deg)]'
-                          : ''}"
-                      >
-                        {@render starredAvatar(mail, isSelected)}
-                        <!-- Front Face: letter avatar - single Avatar source -->
-                        <div
-                          class="absolute inset-0 [backface-visibility:hidden] rounded-full overflow-hidden"
-                        >
-                          <Avatar size="row" letter={avatarInitial(mail.from_name || mail.from, '?')} email={mail.from || mail.from_name || ''} />
-                        </div>
-                        <!-- Back Face: tick checkmark -->
-                        <div
-                          class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center"
-                        >
-                          <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
-                        </div>
-                      </div>
-                    </button>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center justify-between gap-2">
-                        <span data-mail-brand class="text-xs font-bold {isSelected ? SELECTED_ROW_INK.subject : 'text-md-on-surface'} truncate">{emailListSenderName(mail)}</span>
-                        <MailTimestamp {mail} showUnread provider={mailProviders.get(group.address.toLowerCase())} class="text-xs {isSelected ? SELECTED_ROW_INK.meta : 'text-md-on-surface/50'}" />
-                      </div>
-                    <div class="mail-row-content">
-                      <button type="button" data-row-primary data-mail-subject class="pt-0.5 -mt-0.5 pb-1.5 -mb-1.5 flex-1 min-w-0 text-start cursor-pointer text-xs {isSelected ? SELECTED_ROW_INK.subject : 'text-md-on-surface'} truncate" aria-label={$t('common.emailFromSubject', { values: { from: mail.from, subject: mail.subject } })}><MailSubject {mail} terms={highlightTerms} showBrandPrefix={false} fallback={$t('addressView.noSubject')} /></button>
-                    <!-- Star button: identical geometry to the main row star -
-                         20px glyph + p-0.5 = 24px box; spacing comes from the row gap. -->
-                    <button
-                      type="button"
-                      data-star-btn
-                      class="mail-row-star flex flex-shrink-0 self-center items-center justify-center p-0.5 rounded-full transition-colors hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 cursor-pointer border-0 bg-transparent {mailRowStarClass({ selected: isSelected, starred: isStarredMail(mail) })} {starPopId === mail.id ? 'star-pop' : ''}"
-                      onclick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        void toggleStar(mail);
-                      }}
-                      aria-pressed={isStarredMail(mail)}
-                      aria-label={$t('inbox.emailActions.star')}
-                      title={$t('inbox.emailActions.star')}
-                    >
-                      <Icon name="star" class="w-5 h-5 transition-colors duration-150 pointer-events-none" filled={isStarredMail(mail)} />
-                    </button>
-                    </div>
-                    </div>
-                  </div>
-                {/each}
-                {#if group.emails.length > visibleCount}
-                  <button
-                    type="button"
-                    class="w-full min-h-9 rounded-lg text-xs font-semibold text-md-primary hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70"
-                    onclick={() => loadMoreCrossMailbox(group.address)}
-                  >
-                    {$t('emailList.loadMore')} ({group.emails.length - visibleCount})
-                  </button>
-                {/if}
-              </div>
-            </div>
-          {/if}
-        {/if}
-      </div>
-    {:else}
-      <p class="text-center text-sm text-md-on-surface/50 py-8">{$t('inbox.noMatchingResults')}</p>
-    {/each}
-    <div
-      class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
-      style="height: {searchMode ? '0px' : `calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + ${totalBottomSpacerHeightPx}px + 12px)`};"
-      aria-hidden="true"
-    ></div>
-  </div>
-{:else}
-  <div class="relative flex flex-col flex-1 min-h-0">
-    {#if pullDistance > 0 || pullRefreshing}
-      {@const ready = pullDistance > 60 || pullRefreshing}
+  <!-- Status tabs + labels: hidden when sidebar owns them (except during search) -->
+  <div class="flex min-w-0 shrink-0 items-start gap-1">
+    {#if !$sidebarTabsVisible && !searchMode}
       <div
-        class="pull-refresh-band absolute top-0 inset-x-0 flex items-center justify-center py-2 z-10 pointer-events-none"
-        style="opacity: {pullRefreshing ? 1 : Math.min(pullDistance / 60, 1)}; transform: translateY({pullRefreshing ? 28 : Math.min(pullDistance * 0.55, 48)}px);"
+        class="flex-1 min-w-0 px-0 py-1"
+        style:padding-block-start="4px"
+        data-tour="email-list-tabs"
       >
-        <span
-          class="pull-refresh-icon {ready && !pullRefreshing ? 'is-ready' : ''} {pullRefreshing ? 'animate-spin' : ''}"
-          style={pullRefreshing ? '' : `transform: rotate(${refreshRotation}deg);`}
-        >
-          {#if ready && !pullRefreshing}
-            <Icon name="checkCircle" class="w-5 h-5 text-md-success" />
-          {:else}
-            <Icon name="refresh" class="w-5 h-5 text-md-primary" />
-          {/if}
-        </span>
-        <span class="text-xs font-semibold ms-2 {ready ? 'text-md-success' : 'text-md-primary'}">
-          {pullRefreshing
-            ? ($t('common.loading'))
-            : ready
-              ? ($t('emailList.releaseToRefresh'))
-              : ($t('emailList.pullToRefresh'))}
-        </span>
-      </div>
-    {/if}
-
-    <div
-      bind:this={listRootEl}
-      class="flex-1 min-h-0 h-full w-full px-0 border-t border-md-outline-variant/30 relative flex flex-col {displayedEmails.length === 0 && !loading ? 'overflow-hidden' : 'overflow-y-auto'}"
-      style:padding-block-start="0px"
-      onpointerdown={onMarqueePointerDown}
-      role="region"
-      aria-label={$t('common.emailList')}
-      onwheel={(event) => { if (event.deltaY < 0 && !event.ctrlKey) restoreAddressBarForUpwardIntent(); }}
-      ontouchstart={(event) => {
-        const touch = event.touches.length === 1 ? event.touches[0] : null;
-        listTouchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
-      }}
-      ontouchmove={(event) => {
-        const touch = event.touches.length === 1 ? event.touches[0] : null;
-        if (touch && listTouchStart) {
-          const vertical = touch.clientY - listTouchStart.y;
-          if (vertical > 8 && vertical > Math.abs(touch.clientX - listTouchStart.x)) restoreAddressBarForUpwardIntent();
-        }
-      }}
-      ontouchend={() => { listTouchStart = null; }}
-      ontouchcancel={() => { listTouchStart = null; }}
-      use:pullToRefresh={{
-        isRefreshing: () => pullRefreshing,
-        onProgress: (distance) => {
-          pullDistance = distance;
-        },
-        onRefresh: async () => {
-          pullRefreshing = true;
-          try {
-            await onRefreshMailbox();
-          } finally {
-            pullRefreshing = false;
-          }
-        },
-        onReset: () => {
-          pullDistance = 0;
-        },
-      }}
-      onscroll={(e) => {
-        handleMouseLeave();
-        const container = e.currentTarget as HTMLElement | null;
-        if (!container) return;
-        const scrollBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-        if (isVirtualized) {
-          virtualScrollTop = container.scrollTop;
-          virtualViewportHeight = container.clientHeight;
-        } else if (scrollBottom < 100 && displayedEmailCount < tabFilteredEmails.length) {
-          loadMoreEmails();
-        }
-        if (scrollRaf) cancelAnimationFrame(scrollRaf);
-        scrollRaf = requestAnimationFrame(() => {
-          const top = container.scrollTop;
-          const delta = top - lastScrollTop;
-          if (Math.abs(delta) > 8) {
-            const dir = delta > 0 && top > 24 ? 'down' : 'up';
-            handleAddressBarScroll(dir, top);
-            onScrollDirection(dir, top <= 24);
-            lastScrollTop = top;
-          }
-        });
-      }}
-    >
-      {#if loading && displayedEmails.length === 0}
-        <div class="py-2 space-y-2">
-          {#each Array(mailSkeletonCount) as _, i (i)}
-            <div class="py-2 border-b border-md-outline-variant/30 px-3">
-              <div class="flex justify-between mb-1">
-                <Skeleton width="6rem" height="0.75rem" />
-                <Skeleton width="3rem" height="0.75rem" />
-              </div>
-              <Skeleton width="75%" height="1rem" />
-            </div>
-          {/each}
-        </div>
-      {:else if displayedEmails.length === 0}
-        {#if noResultsRecovery}
-          <div class="flex items-center justify-center gap-2 px-3 py-2.5 text-xs" role="note">
-            <span class="text-md-on-surface/60">
-              {$t('inbox.noResultsTryWithout', {
-                values: { n: noResultsRecovery.count, pill: noResultsRecovery.lastPill },
-              })}
-            </span>
+        {#if true}
+          {@const chip =
+            'text-xs px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors'}
+          {@const tabOn = 'bg-md-secondary-container text-md-on-secondary-container'}
+          {@const tabOff =
+            'border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low hover:bg-md-secondary-container hover:text-md-on-secondary-container'}
+          {@const maxInlineLabels = 6}
+          {@const inlineLabels = availableLabels.slice(0, maxInlineLabels)}
+          {@const overflowLabels = availableLabels.slice(maxInlineLabels)}
+          <div
+            class="relative flex gap-1 items-center overflow-x-auto"
+            role="tablist"
+            aria-label={$t('inbox.listTabs.tabAria')}
+            use:selectScrolledTab
+          >
             <button
-              type="button"
-              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg font-semibold bg-md-error/15 text-md-error hover:bg-md-error/25 active:bg-md-error/45 transition-colors shrink-0"
+              id="button-tab-all"
+              role="tab"
+              aria-selected={emailListTab === 'all'}
+              aria-label={$t('inbox.listTabs.allMails', { values: { count: tabCounts.all } })}
+              class="{chip} {emailListTab === 'all' ? tabOn : tabOff}"
               onclick={() => {
-                // Keep chips in lockstep with the pill we're dropping (same
-                // rule as FilterList.removePill) so the filter actually clears.
-                const pill = noResultsRecovery.lastPill.toLowerCase();
-                if (pill === 'is:otp' || pill === '!is:otp') onOtpOnlyChange(false);
-                else if (pill === 'has:attachment' || pill === '!has:attachment')
-                  onHasAttachmentChange(false);
-                onSearchChange(noResultsRecovery.withoutLast);
+                emailListTab = 'all';
+                activeLabelFilter = null;
+              }}
+              ondragover={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              }}
+              ondrop={(e) => {
+                e.preventDefault();
+                if (!selectionActive) return;
+                emailListTab = 'all';
+                activeLabelFilter = null;
               }}
             >
-              <Icon name="close" class="w-3 h-3" />
-              {$t('inbox.noResultsRemovePill', { values: { pill: noResultsRecovery.lastPill } })}
+              {$t('inbox.listTabs.allMails', { values: { count: tabCounts.all } })}
             </button>
+            <button
+              id="button-tab-inbox"
+              data-drag-target={$t('inbox.listTabs.inboxShort')}
+              data-drag-mode="move"
+              data-drag-surface="mailbox"
+              role="tab"
+              aria-selected={emailListTab === 'inbox'}
+              aria-label={$t('inbox.listTabs.inbox', { values: { count: tabCounts.inbox } })}
+              class="{chip} {emailListTab === 'inbox' ? tabOn : tabOff}"
+              onclick={() => {
+                emailListTab = 'inbox';
+                activeLabelFilter = null;
+              }}
+              ondragover={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              }}
+              ondrop={(e) => {
+                e.preventDefault();
+                if (!captureMailDrop()) return;
+                if (emailListTab === 'archived' || emailListTab === 'deleted') performRestore();
+                emailListTab = 'inbox';
+                activeLabelFilter = null;
+              }}
+            >
+              {$t('inbox.listTabs.inbox', { values: { count: tabCounts.inbox } })}
+            </button>
+            <button
+              id="button-tab-archived"
+              data-drag-target={$t('inbox.listTabs.archivedShort')}
+              data-drag-mode="move"
+              data-drag-surface="mailbox"
+              role="tab"
+              aria-selected={emailListTab === 'archived'}
+              aria-label={$t('inbox.listTabs.archived', { values: { count: tabCounts.archived } })}
+              class="{chip} {emailListTab === 'archived' ? tabOn : tabOff}"
+              onclick={() => {
+                emailListTab = 'archived';
+                activeLabelFilter = null;
+              }}
+              ondragover={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              }}
+              ondrop={(e) => {
+                e.preventDefault();
+                if (!captureMailDrop()) return;
+                if (emailListTab !== 'archived') performArchive();
+                emailListTab = 'archived';
+                activeLabelFilter = null;
+              }}
+            >
+              {$t('inbox.listTabs.archived', { values: { count: tabCounts.archived } })}
+            </button>
+            <button
+              id="button-tab-deleted"
+              data-drag-target={$t('inbox.listTabs.deletedShort')}
+              data-drag-mode="move"
+              data-drag-surface="mailbox"
+              role="tab"
+              aria-selected={emailListTab === 'deleted'}
+              aria-label={$t('inbox.listTabs.deleted', { values: { count: tabCounts.deleted } })}
+              class="{chip} {emailListTab === 'deleted' ? tabOn : tabOff}"
+              onclick={() => {
+                emailListTab = 'deleted';
+                activeLabelFilter = null;
+              }}
+              ondragover={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              }}
+              ondrop={(e) => {
+                e.preventDefault();
+                if (!captureMailDrop()) return;
+                if (emailListTab !== 'deleted') performDelete();
+                emailListTab = 'deleted';
+                activeLabelFilter = null;
+              }}
+            >
+              {$t('inbox.listTabs.deleted', { values: { count: tabCounts.deleted } })}
+            </button>
+
+            {#if tabCounts.storedLocally > 0}
+              <button
+                id="button-tab-stored-locally"
+                role="tab"
+                aria-selected={emailListTab === 'storedLocally'}
+                aria-label={$t('inbox.listTabs.storedLocally', {
+                  values: { count: tabCounts.storedLocally },
+                })}
+                class="{chip} {emailListTab === 'storedLocally' ? tabOn : tabOff}"
+                onclick={() => {
+                  emailListTab = 'storedLocally';
+                  activeLabelFilter = null;
+                }}
+              >
+                {$t('inbox.listTabs.storedLocally', { values: { count: tabCounts.storedLocally } })}
+              </button>
+            {/if}
+
+            {#each inlineLabels as lab (lab)}
+              {@const labCount = labelCountInStatusTab(lab)}
+              <button
+                type="button"
+                data-tab-scroll-filter
+                class="text-xs px-2 py-1 rounded-full max-w-[120px] truncate whitespace-nowrap shrink-0 {activeLabelFilter ===
+                lab
+                  ? 'bg-md-tertiary text-md-on-tertiary'
+                  : 'bg-md-tertiary-container text-md-on-tertiary-container'} hover:opacity-90 transition-colors"
+                title={`${labelFilterName(lab)} (${labCount})`}
+                data-drag-target={editableLabelFilters.has(lab) ? lab : undefined}
+                data-drag-mode="action"
+                data-drag-surface="mailbox"
+                onclick={() => {
+                  activeLabelFilter = activeLabelFilter === lab ? null : lab;
+                }}
+                oncontextmenu={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (editableLabelFilters.has(lab)) onEditMailboxLabel(lab);
+                }}
+                ondragover={(e) => {
+                  if (!editableLabelFilters.has(lab)) return;
+                  e.preventDefault();
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+                }}
+                ondrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!editableLabelFilters.has(lab) || !captureMailDrop()) return;
+                  void applyLabelToSelected(lab);
+                  activeLabelFilter = lab;
+                }}
+                ><span
+                  class="inline-block w-2 h-2 rounded-full me-1 align-middle shrink-0"
+                  style="background-color: {labelColor(lab)};"
+                ></span>{labelFilterName(lab)} ({labCount})</button
+              >
+            {/each}
+
+            {#if overflowLabels.length > 0}
+              <div class="relative shrink-0" data-tab-scroll-filter>
+                <button
+                  type="button"
+                  class="text-xs px-2 py-1 rounded-full whitespace-nowrap font-semibold {overflowLabels.includes(
+                    activeLabelFilter || ''
+                  )
+                    ? 'bg-md-tertiary text-md-on-tertiary'
+                    : 'bg-md-tertiary-container text-md-on-tertiary-container'} hover:opacity-90"
+                  aria-expanded={labelOverflowOpen}
+                  aria-label={$t('inbox.moreLabels', { values: { n: overflowLabels.length } })}
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    labelOverflowOpen = !labelOverflowOpen;
+                  }}>{$t('common.plusN', { values: { n: overflowLabels.length } })}</button
+                >
+                {#if labelOverflowOpen}
+                  <button
+                    type="button"
+                    class="fixed inset-0 {PORTAL_Z_CLASS.navMenu} bg-transparent cursor-default"
+                    aria-label={$t('common.close')}
+                    onclick={() => (labelOverflowOpen = false)}
+                  ></button>
+                  <div
+                    use:anchoredFlyout={{
+                      onClose: () => {
+                        labelOverflowOpen = false;
+                      },
+                    }}
+                    class="absolute start-0 top-full mt-1 {PORTAL_Z_CLASS.accountMenu} min-w-[120px] max-h-48 overflow-y-auto rounded-xl border border-md-outline-variant bg-md-surface {ELEVATION.level2} p-1"
+                  >
+                    {#each overflowLabels as lab (lab)}
+                      {@const labCount = labelCountInStatusTab(lab)}
+                      <button
+                        type="button"
+                        class="w-full text-start px-2.5 py-1.5 text-sm rounded-lg truncate {rowSurface(
+                          { active: activeLabelFilter === lab }
+                        )}
+                    {activeLabelFilter === lab
+                          ? 'text-md-tertiary font-semibold'
+                          : 'text-md-on-surface'}"
+                        title={`${labelFilterName(lab)} (${labCount})`}
+                        data-drag-target={editableLabelFilters.has(lab) ? lab : undefined}
+                        data-drag-mode="action"
+                        data-drag-surface="mailbox"
+                        onclick={() => {
+                          activeLabelFilter = activeLabelFilter === lab ? null : lab;
+                          labelOverflowOpen = false;
+                        }}
+                        oncontextmenu={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          if (!editableLabelFilters.has(lab)) return;
+                          labelOverflowOpen = false;
+                          onEditMailboxLabel(lab);
+                        }}
+                        ondragover={(e) => {
+                          if (!editableLabelFilters.has(lab)) return;
+                          e.preventDefault();
+                          if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+                        }}
+                        ondrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!editableLabelFilters.has(lab) || !captureMailDrop()) return;
+                          void applyLabelToSelected(lab);
+                          activeLabelFilter = lab;
+                          labelOverflowOpen = false;
+                        }}>{labelFilterName(lab)} ({labCount})</button
+                      >
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {/if}
+
+            {#if activeLabelFilter}
+              <button
+                type="button"
+                class="text-xs text-md-on-surface/50 hover:text-md-primary px-0.5 shrink-0"
+                aria-label={$t('inbox.clearLabelFilter')}
+                title={$t('inbox.clearLabelFilter')}
+                onclick={() => {
+                  activeLabelFilter = null;
+                }}>×</button
+              >
+            {/if}
           </div>
         {/if}
-        <EmptyState
-          fillParent
-          icon={emailListTab === 'archived' ? 'archive' : emailListTab === 'deleted' ? 'delete' : 'mail'}
-          title={emailListTab === 'archived' ? $t('emailList.noArchived') : emailListTab === 'deleted' ? $t('emailList.noDeleted') : emailListTab === 'inbox' ? $t('emailList.inboxEmpty') : $t('emailList.noEmailsFound')}
-          description={emailListTab === 'archived' ? $t('emailList.swipeArchiveHint') : emailListTab === 'deleted' ? $t('emailList.swipeDeleteHint') : searchQuery || otpOnly || hasAttachment ? $t('emailList.adjustFiltersHint') : emailListTab === 'inbox' ? $t('emailList.emptyInboxHint') : $t('emailList.emptyInboxAllHint')}
-          actionLabel={(emailListTab === 'inbox' || emailListTab === 'all') && (searchQuery || otpOnly || hasAttachment) ? $t('emailList.clearFilters') : undefined}
-          onAction={(emailListTab === 'inbox' || emailListTab === 'all') && (searchQuery || otpOnly || hasAttachment) ? onClearFilters : undefined}
-        />
-      {:else}
-        {#if isVirtualized && virtualWindow.paddingBefore > 0}
+      </div>
+    {/if}
+  </div>
+
+  <!-- Email list: flex-1, full height - strips and nav float over it. End-of-list spacer inside EmailList handles clearance. -->
+  <div class="flex-1 min-h-0 h-full w-full flex flex-col relative">
+    {#if crossMailboxSearchActive}
+      <div class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-2" style:padding-block-start="0px">
+        {#each crossMailboxGroups as group (group.address)}
+          {@const visibleKey = group.address.toLowerCase()}
+          {@const visibleCount =
+            crossMailboxVisibleCounts[visibleKey] || CROSS_MAILBOX_INITIAL_ROWS}
           <div
-            class="shrink-0"
-            style="height: {virtualWindow.paddingBefore}px;"
-            aria-hidden="true"
-          ></div>
-        {/if}
-        {#each (isVirtualized ? virtualWindow.rows : emailsWithGaps) as row, index (row.kind === 'email' ? row.email.id : `gap-${isVirtualized ? virtualWindow.start + index : index}`)}
-          <div
-            data-virtual-row-index={isVirtualized ? virtualWindow.start + index : index}
-            class="shrink-0"
+            class="rounded-xl border border-md-outline-variant/40 overflow-hidden bg-md-surface-container-low"
           >
-          {#if row.kind === 'offlineGap'}
-            <div
-              class="shrink-0 flex items-center justify-center gap-2 px-2 py-1.5 text-label-sm text-md-on-surface-variant/70 bg-md-surface-variant/30 border-b border-md-outline-variant/30"
-              role="note"
-              aria-label={$t('inbox.offlineGapLabel', { values: { from: formatGapTime(row.fromTs), to: formatGapTime(row.toTs) } })}
+            <button
+              type="button"
+              class="w-full flex items-center gap-2 px-3 py-2 text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 transition-colors"
+              onclick={() => {
+                const key = group.address.toLowerCase();
+                const next = new Set(collapsedCrossMailboxes);
+                if (next.has(key)) next.delete(key);
+                else next.add(key);
+                collapsedCrossMailboxes = next;
+              }}
             >
-              <Icon name="wifiOff" class="w-3.5 h-3.5 shrink-0" />
-              <span class="truncate">
-                {$t('inbox.offlineGapLabel', {
-                  values: { from: formatGapTime(row.fromTs), to: formatGapTime(row.toTs) },
-                })}
+              <Icon
+                name="chevronDown"
+                class="w-4 h-4 shrink-0 transition-transform {group.collapsed ? '-rotate-90' : ''}"
+              />
+              <span class="text-sm font-semibold text-md-on-surface truncate flex-1">
+                {group.address}
+                {#if group.isCurrent}
+                  <span class="text-xs font-medium text-md-primary ms-1"
+                    >({$t('inbox.currentMailbox')})</span
+                  >
+                {/if}
               </span>
-            </div>
-          {:else}
-          {@const mail = row.email}
-          {@const isSelected = selectedEmailIds.has(mail.id)}
-          {@const rowInk = {
-            subject: isSelected ? SELECTED_ROW_INK.subject : mail.unread ? 'text-md-on-surface' : 'text-md-on-surface/70',
-            sender: isSelected ? SELECTED_ROW_INK.sender : mail.unread ? 'text-md-on-surface' : 'text-md-on-surface/50',
-            preview: isSelected ? SELECTED_ROW_INK.preview : 'text-md-on-surface/60',
-            meta: isSelected ? SELECTED_ROW_INK.meta : mail.unread ? 'text-md-on-surface/60' : 'text-md-on-surface/40',
+              <span class="text-xs text-md-on-surface/50 tabular-nums">{group.emails.length}</span>
+            </button>
+            {#if !group.collapsed}
+              {#if group.emails.length === 0}
+                <p class="px-3 pb-2.5 text-xs text-md-on-surface/50">
+                  {$t('inbox.noMatchingResultsMailbox')}
+                </p>
+              {:else}
+                <div
+                  class="scroll-body max-h-[40vh] overflow-y-auto border-t border-md-outline-variant/30"
+                >
+                  <div class="space-y-1 p-1">
+                    {#each group.emails.slice(0, visibleCount) as mail, i (mail.id)}
+                      {@const selectionKey = emailSelectionKey(mail)}
+                      {@const isSelected = selectedEmailIds.has(selectionKey)}
+                      <div
+                        use:horizontalRowScroll={mailWheelHandlers(mail)}
+                        data-marquee-id={selectionKey}
+                        data-selectable-row={selectionKey}
+                        data-selected={isSelected ? 'true' : 'false'}
+                        draggable={true}
+                        ondragstart={(event) => beginEmailDrag(event, mail)}
+                        ondragend={endItemDrag}
+                        class="mailbox-action-row mailbox-action-row-compact mailbox-row-enter flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer {mailRowSurfaceClass(
+                          { selected: isSelected, active: false, highlighted: false, unread: false }
+                        )}"
+                        style="animation-delay: {Math.min(i * 15, 300)}ms"
+                        role="presentation"
+                        onclick={(e) => {
+                          // Star presses must not open the message - same guard as the main row.
+                          if ((e.target as HTMLElement)?.closest?.('[data-star-btn]')) return;
+                          if (selectionActive) {
+                            e.stopPropagation();
+                            toggleEmailSelection(selectionKey);
+                          } else {
+                            if (searchMode)
+                              void closeMailboxSearch().then(() => onOpenMessageDetail([mail]));
+                            else onOpenMessageDetail([mail]);
+                          }
+                        }}
+                        oncontextmenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openContextMenu(mail, e.clientX, e.clientY);
+                        }}
+                      >
+                        <button
+                          type="button"
+                          class="{AVATAR_BOX.row} rounded-full [perspective:600px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-md-primary/30 shrink-0"
+                          aria-label={$t('inbox.emailActions.selectAll')}
+                          aria-pressed={selectedEmailIds.has(selectionKey)}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            toggleEmailSelection(selectionKey);
+                          }}
+                        >
+                          <div
+                            class="flip-card w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {selectedEmailIds.has(
+                              selectionKey
+                            )
+                              ? '[transform:rotateY(180deg)]'
+                              : ''}"
+                          >
+                            {@render starredAvatar(mail, isSelected)}
+                            <!-- Front Face: letter avatar - single Avatar source -->
+                            <div
+                              class="absolute inset-0 [backface-visibility:hidden] rounded-full overflow-hidden"
+                            >
+                              <Avatar
+                                size="row"
+                                letter={avatarInitial(mail.from_name || mail.from, '?')}
+                                email={mail.from || mail.from_name || ''}
+                              />
+                            </div>
+                            <!-- Back Face: tick checkmark -->
+                            <div
+                              class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center"
+                            >
+                              <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
+                            </div>
+                          </div>
+                        </button>
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center justify-between gap-2">
+                            <span
+                              data-mail-brand
+                              class="text-xs font-bold {isSelected
+                                ? SELECTED_ROW_INK.subject
+                                : 'text-md-on-surface'} truncate">{emailListSenderName(mail)}</span
+                            >
+                            <MailTimestamp
+                              {mail}
+                              showUnread
+                              provider={mailProviders.get(group.address.toLowerCase())}
+                              class="text-xs {isSelected
+                                ? SELECTED_ROW_INK.meta
+                                : 'text-md-on-surface/50'}"
+                            />
+                          </div>
+                          <div class="mail-row-content">
+                            <button
+                              type="button"
+                              data-row-primary
+                              data-mail-subject
+                              class="pt-0.5 -mt-0.5 pb-1.5 -mb-1.5 flex-1 min-w-0 text-start cursor-pointer text-xs {isSelected
+                                ? SELECTED_ROW_INK.subject
+                                : 'text-md-on-surface'} truncate"
+                              aria-label={$t('common.emailFromSubject', {
+                                values: { from: mail.from, subject: mail.subject },
+                              })}
+                              ><MailSubject
+                                {mail}
+                                terms={highlightTerms}
+                                showBrandPrefix={false}
+                                fallback={$t('addressView.noSubject')}
+                              /></button
+                            >
+                            <!-- Star button: identical geometry to the main row star -
+                         20px glyph + p-0.5 = 24px box; spacing comes from the row gap. -->
+                            <button
+                              type="button"
+                              data-star-btn
+                              class="mail-row-star flex flex-shrink-0 self-center items-center justify-center p-0.5 rounded-full transition-colors hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 cursor-pointer border-0 bg-transparent {mailRowStarClass(
+                                { selected: isSelected, starred: isStarredMail(mail) }
+                              )} {starPopId === mail.id ? 'star-pop' : ''}"
+                              onclick={(e) => {
+                                e.stopPropagation();
+                                e.preventDefault();
+                                void toggleStar(mail);
+                              }}
+                              aria-pressed={isStarredMail(mail)}
+                              aria-label={$t('inbox.emailActions.star')}
+                              title={$t('inbox.emailActions.star')}
+                            >
+                              <Icon
+                                name="star"
+                                class="w-5 h-5 transition-colors duration-150 pointer-events-none"
+                                filled={isStarredMail(mail)}
+                              />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    {/each}
+                    {#if group.emails.length > visibleCount}
+                      <button
+                        type="button"
+                        class="w-full min-h-9 rounded-lg text-xs font-semibold text-md-primary hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70"
+                        onclick={() => loadMoreCrossMailbox(group.address)}
+                      >
+                        {$t('emailList.loadMore')} ({group.emails.length - visibleCount})
+                      </button>
+                    {/if}
+                  </div>
+                </div>
+              {/if}
+            {/if}
+          </div>
+        {:else}
+          <p class="text-center text-sm text-md-on-surface/50 py-8">
+            {$t('inbox.noMatchingResults')}
+          </p>
+        {/each}
+        <div
+          class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
+          style="height: {searchMode
+            ? '0px'
+            : `calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + ${totalBottomSpacerHeightPx}px + 12px)`};"
+          aria-hidden="true"
+        ></div>
+      </div>
+    {:else}
+      <div class="relative flex flex-col flex-1 min-h-0">
+        {#if pullDistance > 0 || pullRefreshing}
+          {@const ready = pullDistance > 60 || pullRefreshing}
+          <div
+            class="pull-refresh-band absolute top-0 inset-x-0 flex items-center justify-center py-2 z-10 pointer-events-none"
+            style="opacity: {pullRefreshing
+              ? 1
+              : Math.min(pullDistance / 60, 1)}; transform: translateY({pullRefreshing
+              ? 28
+              : Math.min(pullDistance * 0.55, 48)}px);"
+          >
+            <span
+              class="pull-refresh-icon {ready && !pullRefreshing ? 'is-ready' : ''} {pullRefreshing
+                ? 'animate-spin'
+                : ''}"
+              style={pullRefreshing ? '' : `transform: rotate(${refreshRotation}deg);`}
+            >
+              {#if ready && !pullRefreshing}
+                <Icon name="checkCircle" class="w-5 h-5 text-md-success" />
+              {:else}
+                <Icon name="refresh" class="w-5 h-5 text-md-primary" />
+              {/if}
+            </span>
+            <span
+              class="text-xs font-semibold ms-2 {ready ? 'text-md-success' : 'text-md-primary'}"
+            >
+              {pullRefreshing
+                ? $t('common.loading')
+                : ready
+                  ? $t('emailList.releaseToRefresh')
+                  : $t('emailList.pullToRefresh')}
+            </span>
+          </div>
+        {/if}
+
+        <div
+          bind:this={listRootEl}
+          class="flex-1 min-h-0 h-full w-full px-0 border-t border-md-outline-variant/30 relative flex flex-col {displayedEmails.length ===
+            0 && !loading
+            ? 'overflow-hidden'
+            : 'overflow-y-auto'}"
+          style:padding-block-start="0px"
+          onpointerdown={onMarqueePointerDown}
+          role="region"
+          aria-label={$t('common.emailList')}
+          onwheel={(event) => {
+            if (event.deltaY < 0 && !event.ctrlKey) restoreAddressBarForUpwardIntent();
           }}
-          {#if threadGrouping}
-            {@const thread = emailThreadIndexes.byLatestEmailId.get(mail.id)}
-            {#if thread && thread.emails.length > 1}
-              <div class="flex items-center justify-between px-2 py-1 bg-md-secondary-container/40 border-b border-md-outline-variant/30">
-                <span class="text-xs font-semibold text-md-primary/80 truncate max-w-[65%]">
-                  {thread.normalizedSubject || $t('addressView.noSubject')}
+          ontouchstart={(event) => {
+            const touch = event.touches.length === 1 ? event.touches[0] : null;
+            listTouchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
+          }}
+          ontouchmove={(event) => {
+            const touch = event.touches.length === 1 ? event.touches[0] : null;
+            if (touch && listTouchStart) {
+              const vertical = touch.clientY - listTouchStart.y;
+              if (vertical > 8 && vertical > Math.abs(touch.clientX - listTouchStart.x))
+                restoreAddressBarForUpwardIntent();
+            }
+          }}
+          ontouchend={() => {
+            listTouchStart = null;
+          }}
+          ontouchcancel={() => {
+            listTouchStart = null;
+          }}
+          use:pullToRefresh={{
+            isRefreshing: () => pullRefreshing,
+            onProgress: (distance) => {
+              pullDistance = distance;
+            },
+            onRefresh: async () => {
+              pullRefreshing = true;
+              try {
+                await onRefreshMailbox();
+              } finally {
+                pullRefreshing = false;
+              }
+            },
+            onReset: () => {
+              pullDistance = 0;
+            },
+          }}
+          onscroll={(e) => {
+            handleMouseLeave();
+            const container = e.currentTarget as HTMLElement | null;
+            if (!container) return;
+            const scrollBottom =
+              container.scrollHeight - container.scrollTop - container.clientHeight;
+            if (isVirtualized) {
+              virtualScrollTop = container.scrollTop;
+              virtualViewportHeight = container.clientHeight;
+            } else if (scrollBottom < 100 && displayedEmailCount < tabFilteredEmails.length) {
+              loadMoreEmails();
+            }
+            if (scrollRaf) cancelAnimationFrame(scrollRaf);
+            scrollRaf = requestAnimationFrame(() => {
+              const top = container.scrollTop;
+              const delta = top - lastScrollTop;
+              if (Math.abs(delta) > 8) {
+                const dir = delta > 0 && top > 24 ? 'down' : 'up';
+                handleAddressBarScroll(dir, top);
+                onScrollDirection(dir, top <= 24);
+                lastScrollTop = top;
+              }
+            });
+          }}
+        >
+          {#if loading && displayedEmails.length === 0}
+            <div class="py-2 space-y-2">
+              {#each Array(mailSkeletonCount) as _, i (i)}
+                <div class="py-2 border-b border-md-outline-variant/30 px-3">
+                  <div class="flex justify-between mb-1">
+                    <Skeleton width="6rem" height="0.75rem" />
+                    <Skeleton width="3rem" height="0.75rem" />
+                  </div>
+                  <Skeleton width="75%" height="1rem" />
+                </div>
+              {/each}
+            </div>
+          {:else if displayedEmails.length === 0}
+            {#if noResultsRecovery}
+              <div class="flex items-center justify-center gap-2 px-3 py-2.5 text-xs" role="note">
+                <span class="text-md-on-surface/60">
+                  {$t('inbox.noResultsTryWithout', {
+                    values: { n: noResultsRecovery.count, pill: noResultsRecovery.lastPill },
+                  })}
                 </span>
                 <button
-                  class="flex items-center gap-1 text-xs text-md-on-surface/60 hover:text-md-primary transition-colors flex-shrink-0"
-                  onclick={(e) => { e.stopPropagation(); toggleThread(thread.id); }}
-                  aria-label={$t('common.toggleThread')}
+                  type="button"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg font-semibold bg-md-error/15 text-md-error hover:bg-md-error/25 active:bg-md-error/45 transition-colors shrink-0"
+                  onclick={() => {
+                    // Keep chips in lockstep with the pill we're dropping (same
+                    // rule as FilterList.removePill) so the filter actually clears.
+                    const pill = noResultsRecovery.lastPill.toLowerCase();
+                    if (pill === 'is:otp' || pill === '!is:otp') onOtpOnlyChange(false);
+                    else if (pill === 'has:attachment' || pill === '!has:attachment')
+                      onHasAttachmentChange(false);
+                    onSearchChange(noResultsRecovery.withoutLast);
+                  }}
                 >
-                  <span class="bg-md-primary/15 text-md-primary font-semibold px-1.5 py-0.5 rounded-full">{thread.emails.length}</span>
-                  {#if expandedThreadIds.has(thread.id)}
-                    <Icon name="chevronUp" class="w-3 h-3" />
-                  {:else}
-                    <Icon name="chevronDown" class="w-3 h-3" />
-                  {/if}
+                  <Icon name="close" class="w-3 h-3" />
+                  {$t('inbox.noResultsRemovePill', {
+                    values: { pill: noResultsRecovery.lastPill },
+                  })}
                 </button>
               </div>
             {/if}
-          {/if}
-          <div
-            class="relative shrink-0 min-h-[60px] overflow-hidden border-b border-md-outline-variant/50 density-row {exitingEmailIds.has(row.email.id) ? 'email-row-exit' : ''} {threadGrouping && emailThreadIndexes.byNestedEmailId.has(row.email.id) ? 'ps-3 bg-md-surface-variant/20' : ''} {emailPreviewMode === 'expanded' ? 'email-row-expandable' : ''}"
-            id="email-item-{row.email.id}"
-            use:horizontalRowScroll={mailWheelHandlers(mail)}
-            data-selectable-row={row.email.id}
-            tabindex="-1"
-          >
-            {#if swipingEmail === mail && swipeDirection}
-              {@const isRestoreTab = emailListTab === 'archived' || emailListTab === 'deleted'}
-              {@const rtl = isDocumentRtl()}
-              {@const isDeleteSwipe = !isRestoreTab && ((!rtl && swipeDirection === 'left') || (rtl && swipeDirection === 'right'))}
-              {@const isArchiveSwipe = !isRestoreTab && !isDeleteSwipe}
+            <EmptyState
+              fillParent
+              icon={emailListTab === 'archived'
+                ? 'archive'
+                : emailListTab === 'deleted'
+                  ? 'delete'
+                  : 'mail'}
+              title={emailListTab === 'archived'
+                ? $t('emailList.noArchived')
+                : emailListTab === 'deleted'
+                  ? $t('emailList.noDeleted')
+                  : emailListTab === 'inbox'
+                    ? $t('emailList.inboxEmpty')
+                    : $t('emailList.noEmailsFound')}
+              description={emailListTab === 'archived'
+                ? $t('emailList.swipeArchiveHint')
+                : emailListTab === 'deleted'
+                  ? $t('emailList.swipeDeleteHint')
+                  : searchQuery || otpOnly || hasAttachment
+                    ? $t('emailList.adjustFiltersHint')
+                    : emailListTab === 'inbox'
+                      ? $t('emailList.emptyInboxHint')
+                      : $t('emailList.emptyInboxAllHint')}
+              actionLabel={(emailListTab === 'inbox' || emailListTab === 'all') &&
+              (searchQuery || otpOnly || hasAttachment)
+                ? $t('emailList.clearFilters')
+                : undefined}
+              onAction={(emailListTab === 'inbox' || emailListTab === 'all') &&
+              (searchQuery || otpOnly || hasAttachment)
+                ? onClearFilters
+                : undefined}
+            />
+          {:else}
+            {#if isVirtualized && virtualWindow.paddingBefore > 0}
               <div
-                class="absolute inset-0 flex items-center gap-2 px-4 transition-colors duration-200 {isDeleteSwipe ? 'justify-end bg-md-error' : ''} {isArchiveSwipe ? 'justify-start bg-md-tertiary' : ''} {isRestoreTab ? (swipeDirection === 'left' ? 'justify-end' : 'justify-start') + ' bg-md-primary' : ''}"
-                style="opacity: {Math.abs(swipeDistance) / 120};"
-              >
-                {#if isRestoreTab}
-                  <Icon name="refresh" class="w-6 h-6 text-white" />
-                  <span class="text-white font-medium text-sm">{$t('common.restore')}</span>
-                {:else if isDeleteSwipe}
-                  <Icon name="delete" class="w-6 h-6 text-white" />
-                  <span class="text-white font-medium text-sm">{$t('common.delete')}</span>
-                {:else}
-                  <Icon name="archive" class="w-6 h-6 text-white" />
-                  <span class="text-white font-medium text-sm">{$t('common.archive')}</span>
-                {/if}
-              </div>
+                class="shrink-0"
+                style="height: {virtualWindow.paddingBefore}px;"
+                aria-hidden="true"
+              ></div>
             {/if}
-
-            <div
-              id="email-button-{mail.id}"
-              data-marquee-id={mail.id}
-              role="presentation"
-              class="mailbox-action-row w-full shrink-0 min-h-[60px] text-start border-0 focus:outline-none duration-150 {mailRowSurfaceClass({ selected: isSelected, active: mail.id === activeThreadMessageId && (mail.original_inbox || selectedEmail).toLowerCase() === (activeThreadInbox || selectedEmail).toLowerCase(), highlighted: mail.id === highlightedEmailId, unread: !!mail.unread })} {isSelected ? 'rounded-lg' : 'rounded-none'} py-2 px-2.5 flex items-center gap-2"
-              data-selected={isSelected ? 'true' : 'false'}
-              style="transform: translateX({swipingEmail === mail ? swipeDistance : 0}px); transition: {swipeActionTriggered ? 'transform 0.3s' : 'none'}; user-select: none;"
-              onmouseenter={(e) => handleMouseEnter(mail, e)}
-              onmouseleave={() => {
-                handleMouseLeave();
-                handleLongPressEnd();
-                handleSwipeEnd();
-              }}
-              onclick={(e) => {
-                if ((e.target as HTMLElement)?.closest?.('[data-star-btn]')) return;
-                if (marqueeActive || marqueeDidSelect) {
-                  marqueeDidSelect = false;
-                  return;
-                }
-                if (holdCtrl.isSuppressingClick()) return;
-                e.stopPropagation();
-                if (Math.abs(swipeDistance) > 5) return;
-                if (selectionActive) {
-                  toggleEmailSelection(mail.id);
-                } else {
-                  const thread = threadGrouping ? emailThreadIndexes.byEmailId.get(mail.id) : null;
-                  onOpenMessageDetail(thread ? thread.emails : [mail]);
-                }
-              }}
-              ontouchstart={(e) => {
-                handleLongPressStart(mail, e);
-                handleSwipeStart(mail, e);
-              }}
-              ontouchend={() => {
-                handleLongPressEnd();
-                handleSwipeEnd();
-              }}
-              ontouchmove={(e) => {
-                handleLongPressEnd();
-                handleSwipeMove(e);
-              }}
-              onmousedown={(e) => {
-                if ((e.target as HTMLElement)?.closest?.('[data-star-btn]')) return;
-                handleLongPressStart(mail, e);
-                handleSwipeStart(mail, e);
-              }}
-              onmouseup={() => {
-                handleLongPressEnd();
-                handleSwipeEnd();
-              }}
-              onmousemove={(e) => {
-                if (e.buttons === 1) handleSwipeMove(e);
-              }}
-              draggable={true}
-              ondragstart={(event) => beginEmailDrag(event, mail)}
-              ondragend={endItemDrag}
-              oncontextmenu={(e) => {
-                e.preventDefault();
-                const next = new Set(selectedEmailIds);
-                next.add(mail.id);
-                selectedEmailIds = next;
-              }}
-            >
-              <div class="mail-row-content mail-row-with-preview px-0 py-0.5 flex-1" style:--mail-pill-inset={mail.from ? `calc(${avatarPx('row') / 2}px + 0.5rem)` : '0px'}>
-                {#if mail.from}
-                  {@const letter = avatarInitial(mail.from_name || mail.from, '?')}
-                  {@const letterBg = mail.unread ? avatarColor(mail.from) : AVATAR_MUTED}
-                  <button
-                    type="button"
-                    data-mail-avatar
-                    class="flex-shrink-0 {AVATAR_BOX.row} rounded-full [perspective:600px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-md-primary/30 shrink-0"
-                    aria-label={$t('inbox.emailActions.selectAll')}
-                    aria-pressed={isSelected}
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      toggleEmailSelection(mail.id);
-                    }}
+            {#each isVirtualized ? virtualWindow.rows : emailsWithGaps as row, index (row.kind === 'email' ? row.email.id : `gap-${isVirtualized ? virtualWindow.start + index : index}`)}
+              <div
+                data-virtual-row-index={isVirtualized ? virtualWindow.start + index : index}
+                class="shrink-0"
+              >
+                {#if row.kind === 'offlineGap'}
+                  <div
+                    class="shrink-0 flex items-center justify-center gap-2 px-2 py-1.5 text-label-sm text-md-on-surface-variant/70 bg-md-surface-variant/30 border-b border-md-outline-variant/30"
+                    role="note"
+                    aria-label={$t('inbox.offlineGapLabel', {
+                      values: { from: formatGapTime(row.fromTs), to: formatGapTime(row.toTs) },
+                    })}
                   >
-                    <div
-                      class="flip-card w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {isSelected
-                        ? '[transform:rotateY(180deg)]'
-                        : ''}"
-                    >
-                      {@render starredAvatar(mail, isSelected)}
-                      <!-- Front Face: sender letter / favicon avatar -->
-                      <div
-                        class="absolute inset-0 [backface-visibility:hidden] rounded-full overflow-hidden {showFavicons ? '' : letterBg}"
-                      >
-                        {#if showFavicons}
-                          <!-- FaviconImage owns the fallback letter/bg - outer bg removed to avoid double paint.
-                               Both the row and this favicon take AVATAR_BOX.row, so the box
-                               and the painted size cannot disagree. -->
-                          <FaviconImage
-                            email={mail.from}
-                            size="row"
-                            enabled={showFavicons}
-                            class="pointer-events-none"
-                            fallbackLetter={letter}
-                            fallbackColor={letterBg}
-                          />
-                        {:else}
-                          <Avatar size="row" letter={letter} email={mail.from} color={letterBg} class="pointer-events-none" />
-                        {/if}
-                      </div>
-                      <!-- Back Face: tick checkmark -->
-                      <div
-                        class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center"
-                      >
-                        <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
-                      </div>
-                    </div>
-                  </button>
-                {/if}
-
-                  <div class="mail-row-sender flex items-center justify-between gap-1 mb-0.5 min-w-0">
-                    <span data-mail-brand class="text-sm font-bold {rowInk.subject} truncate leading-tight">{emailListSenderName(mail)}</span>
-                    <MailTimestamp {mail} showUnread provider={mailProviders.get((mail.original_inbox || selectedEmail).toLowerCase())} class="text-xs font-medium {rowInk.meta}" />
+                    <Icon name="wifiOff" class="w-3.5 h-3.5 shrink-0" />
+                    <span class="truncate">
+                      {$t('inbox.offlineGapLabel', {
+                        values: { from: formatGapTime(row.fromTs), to: formatGapTime(row.toTs) },
+                      })}
+                    </span>
                   </div>
-                  <div class="contents">
-                    <button type="button" data-row-primary data-mail-subject class="pt-0.5 -mt-0.5 pb-1.5 -mb-1.5 block w-full text-start cursor-pointer text-sm {rowInk.subject} truncate leading-tight" aria-label={$t('common.emailFromSubject', { values: { from: mail.from, subject: mail.subject } })}><MailSubject {mail} terms={highlightTerms} showBrandPrefix={false} fallback={$t('addressView.noSubject')} /></button>
-                  {#if true}
-                    {@const bodyPreview = emailBodyPreview(mail)}
-                    {@const showOtpPill = !hideOtpLabels && !!(mail.otp || mail.otpCandidate)}
-                    {@const showAttachmentPill =
-                      !hideAttachmentBadges &&
-                      ((Array.isArray(mail.attachments) && mail.attachments.length > 0) ||
-                        mail.hasAttachment)}
-                    {@const showMagicPill = !!(mail.hasMagicLink || (mail.magicLinks && mail.magicLinks.length > 0))}
-                    {@const labelList = !hideLabels ? labelsForRow(mail) : []}
-                    {@const maxRowTags = 1}
-                    {@const visibleLabels = labelList.slice(0, maxRowTags)}
-                    {@const overflowLabels = labelList.slice(maxRowTags)}
-                    {@const hasBadgeRow =
-                      showOtpPill || mail.couponCode || mail.couponCodes?.length || mail.isReminder || mail.isDeal || mail.isNewsletter || showMagicPill || showAttachmentPill || labelList.length > 0}
-                    {#if bodyPreview}
-                      <div class="flex items-center gap-1 mt-0.5 min-w-0 w-full">
-                        {#if bodyPreview}
-                          <p class="email-body-preview text-xs {rowInk.preview} truncate leading-tight min-w-0 flex-1">{bodyPreview}</p>
+                {:else}
+                  {@const mail = row.email}
+                  {@const isSelected = selectedEmailIds.has(mail.id)}
+                  {@const rowInk = {
+                    subject: isSelected
+                      ? SELECTED_ROW_INK.subject
+                      : mail.unread
+                        ? 'text-md-on-surface'
+                        : 'text-md-on-surface/70',
+                    sender: isSelected
+                      ? SELECTED_ROW_INK.sender
+                      : mail.unread
+                        ? 'text-md-on-surface'
+                        : 'text-md-on-surface/50',
+                    preview: isSelected ? SELECTED_ROW_INK.preview : 'text-md-on-surface/60',
+                    meta: isSelected
+                      ? SELECTED_ROW_INK.meta
+                      : mail.unread
+                        ? 'text-md-on-surface/60'
+                        : 'text-md-on-surface/40',
+                  }}
+                  {#if threadGrouping}
+                    {@const thread = emailThreadIndexes.byLatestEmailId.get(mail.id)}
+                    {#if thread && thread.emails.length > 1}
+                      <div
+                        class="flex items-center justify-between px-2 py-1 bg-md-secondary-container/40 border-b border-md-outline-variant/30"
+                      >
+                        <span class="text-xs font-semibold text-md-primary/80 truncate max-w-[65%]">
+                          {thread.normalizedSubject || $t('addressView.noSubject')}
+                        </span>
+                        <button
+                          class="flex items-center gap-1 text-xs text-md-on-surface/60 hover:text-md-primary transition-colors flex-shrink-0"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            toggleThread(thread.id);
+                          }}
+                          aria-label={$t('common.toggleThread')}
+                        >
+                          <span
+                            class="bg-md-primary/15 text-md-primary font-semibold px-1.5 py-0.5 rounded-full"
+                            >{thread.emails.length}</span
+                          >
+                          {#if expandedThreadIds.has(thread.id)}
+                            <Icon name="chevronUp" class="w-3 h-3" />
+                          {:else}
+                            <Icon name="chevronDown" class="w-3 h-3" />
+                          {/if}
+                        </button>
+                      </div>
+                    {/if}
+                  {/if}
+                  <div
+                    class="relative shrink-0 min-h-[60px] overflow-hidden border-b border-md-outline-variant/50 density-row {exitingEmailIds.has(
+                      row.email.id
+                    )
+                      ? 'email-row-exit'
+                      : ''} {threadGrouping && emailThreadIndexes.byNestedEmailId.has(row.email.id)
+                      ? 'ps-3 bg-md-surface-variant/20'
+                      : ''} {emailPreviewMode === 'expanded' ? 'email-row-expandable' : ''}"
+                    id="email-item-{row.email.id}"
+                    use:horizontalRowScroll={mailWheelHandlers(mail)}
+                    data-selectable-row={row.email.id}
+                    tabindex="-1"
+                  >
+                    {#if swipingEmail === mail && swipeDirection}
+                      {@const isRestoreTab =
+                        emailListTab === 'archived' || emailListTab === 'deleted'}
+                      {@const rtl = isDocumentRtl()}
+                      {@const isDeleteSwipe =
+                        !isRestoreTab &&
+                        ((!rtl && swipeDirection === 'left') ||
+                          (rtl && swipeDirection === 'right'))}
+                      {@const isArchiveSwipe = !isRestoreTab && !isDeleteSwipe}
+                      <div
+                        class="absolute inset-0 flex items-center gap-2 px-4 transition-colors duration-200 {isDeleteSwipe
+                          ? 'justify-end bg-md-error'
+                          : ''} {isArchiveSwipe ? 'justify-start bg-md-tertiary' : ''} {isRestoreTab
+                          ? (swipeDirection === 'left' ? 'justify-end' : 'justify-start') +
+                            ' bg-md-primary'
+                          : ''}"
+                        style="opacity: {Math.abs(swipeDistance) / 120};"
+                      >
+                        {#if isRestoreTab}
+                          <Icon name="refresh" class="w-6 h-6 text-white" />
+                          <span class="text-white font-medium text-sm">{$t('common.restore')}</span>
+                        {:else if isDeleteSwipe}
+                          <Icon name="delete" class="w-6 h-6 text-white" />
+                          <span class="text-white font-medium text-sm">{$t('common.delete')}</span>
+                        {:else}
+                          <Icon name="archive" class="w-6 h-6 text-white" />
+                          <span class="text-white font-medium text-sm">{$t('common.archive')}</span>
                         {/if}
                       </div>
                     {/if}
-                    {#if hasBadgeRow}
-                      <div data-wheel-scroll class="mail-pill-scroll flex flex-nowrap items-center gap-1 mt-1 min-w-0 overflow-x-auto">
-                            <MessageCodeBadges id="otp-badge-{mail.id}" email={mail} hideOtp={hideOtpLabels} onCopyOtp={(code) => onCopyOtpFromMessage(code, mail)} />
-                            {#if showAttachmentPill}
-                              {@const attList = mail.attachments || []}
-                              {@const attFirst = attList[0]}
-                              {@const attMeta = attachmentTypeMeta(attFirst?.filename || '')}              <span
-                id="attachment-badge-{mail.id}"
-                data-tour="attachment-badge"
-                class="px-1.5 py-0 text-xs rounded-full bg-md-tertiary-container text-md-on-tertiary-container shrink-0 cursor-help max-w-[6.5rem] truncate"
-                                title={attFirst?.filename
-                                  ? attList.length > 1
-                                    ? `${attFirst.filename} · ${$t('inbox.attachmentMore', { values: { n: attList.length - 1 } })}`
-                                    : `${attFirst.filename}${attFirst.mimeType ? ` · ${attFirst.mimeType}` : ''}`
-                                  : $t('inbox.attachments')}
-                                aria-label={$t('inbox.attachments')}
-                              >{attMeta.emoji} {attFirst?.filename || $t('inbox.attachments')}{attList.length > 1 ? ` +${attList.length - 1}` : ''}</span>
+
+                    <div
+                      id="email-button-{mail.id}"
+                      data-marquee-id={mail.id}
+                      role="presentation"
+                      class="mailbox-action-row w-full shrink-0 min-h-[60px] text-start border-0 focus:outline-none duration-150 {mailRowSurfaceClass(
+                        {
+                          selected: isSelected,
+                          active:
+                            mail.id === activeThreadMessageId &&
+                            (mail.original_inbox || selectedEmail).toLowerCase() ===
+                              (activeThreadInbox || selectedEmail).toLowerCase(),
+                          highlighted: mail.id === highlightedEmailId,
+                          unread: !!mail.unread,
+                        }
+                      )} {isSelected
+                        ? 'rounded-lg'
+                        : 'rounded-none'} py-2 px-2.5 flex items-center gap-2"
+                      data-selected={isSelected ? 'true' : 'false'}
+                      style="transform: translateX({swipingEmail === mail
+                        ? swipeDistance
+                        : 0}px); transition: {swipeActionTriggered
+                        ? 'transform 0.3s'
+                        : 'none'}; user-select: none;"
+                      onmouseenter={(e) => handleMouseEnter(mail, e)}
+                      onmouseleave={() => {
+                        handleMouseLeave();
+                        handleLongPressEnd();
+                        handleSwipeEnd();
+                      }}
+                      onclick={(e) => {
+                        if ((e.target as HTMLElement)?.closest?.('[data-star-btn]')) return;
+                        if (marqueeActive || marqueeDidSelect) {
+                          marqueeDidSelect = false;
+                          return;
+                        }
+                        if (holdCtrl.isSuppressingClick()) return;
+                        e.stopPropagation();
+                        if (Math.abs(swipeDistance) > 5) return;
+                        if (selectionActive) {
+                          toggleEmailSelection(mail.id);
+                        } else {
+                          const thread = threadGrouping
+                            ? emailThreadIndexes.byEmailId.get(mail.id)
+                            : null;
+                          onOpenMessageDetail(thread ? thread.emails : [mail]);
+                        }
+                      }}
+                      ontouchstart={(e) => {
+                        handleLongPressStart(mail, e);
+                        handleSwipeStart(mail, e);
+                      }}
+                      ontouchend={() => {
+                        handleLongPressEnd();
+                        handleSwipeEnd();
+                      }}
+                      ontouchmove={(e) => {
+                        handleLongPressEnd();
+                        handleSwipeMove(e);
+                      }}
+                      onmousedown={(e) => {
+                        if ((e.target as HTMLElement)?.closest?.('[data-star-btn]')) return;
+                        handleLongPressStart(mail, e);
+                        handleSwipeStart(mail, e);
+                      }}
+                      onmouseup={() => {
+                        handleLongPressEnd();
+                        handleSwipeEnd();
+                      }}
+                      onmousemove={(e) => {
+                        if (e.buttons === 1) handleSwipeMove(e);
+                      }}
+                      draggable={true}
+                      ondragstart={(event) => beginEmailDrag(event, mail)}
+                      ondragend={endItemDrag}
+                      oncontextmenu={(e) => {
+                        e.preventDefault();
+                        const next = new Set(selectedEmailIds);
+                        next.add(mail.id);
+                        selectedEmailIds = next;
+                      }}
+                    >
+                      <div
+                        class="mail-row-content mail-row-with-preview px-0 py-0.5 flex-1"
+                        style:--mail-pill-inset={mail.from
+                          ? `calc(${avatarPx('row') / 2}px + 0.5rem)`
+                          : '0px'}
+                      >
+                        {#if mail.from}
+                          {@const letter = avatarInitial(mail.from_name || mail.from, '?')}
+                          {@const letterBg = mail.unread ? avatarColor(mail.from) : AVATAR_MUTED}
+                          <button
+                            type="button"
+                            data-mail-avatar
+                            class="flex-shrink-0 {AVATAR_BOX.row} rounded-full [perspective:600px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-md-primary/30 shrink-0"
+                            aria-label={$t('inbox.emailActions.selectAll')}
+                            aria-pressed={isSelected}
+                            onclick={(e) => {
+                              e.stopPropagation();
+                              e.preventDefault();
+                              toggleEmailSelection(mail.id);
+                            }}
+                          >
+                            <div
+                              class="flip-card w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {isSelected
+                                ? '[transform:rotateY(180deg)]'
+                                : ''}"
+                            >
+                              {@render starredAvatar(mail, isSelected)}
+                              <!-- Front Face: sender letter / favicon avatar -->
+                              <div
+                                class="absolute inset-0 [backface-visibility:hidden] rounded-full overflow-hidden {showFavicons
+                                  ? ''
+                                  : letterBg}"
+                              >
+                                {#if showFavicons}
+                                  <!-- FaviconImage owns the fallback letter/bg - outer bg removed to avoid double paint.
+                               Both the row and this favicon take AVATAR_BOX.row, so the box
+                               and the painted size cannot disagree. -->
+                                  <FaviconImage
+                                    email={mail.from}
+                                    size="row"
+                                    enabled={showFavicons}
+                                    class="pointer-events-none"
+                                    fallbackLetter={letter}
+                                    fallbackColor={letterBg}
+                                  />
+                                {:else}
+                                  <Avatar
+                                    size="row"
+                                    {letter}
+                                    email={mail.from}
+                                    color={letterBg}
+                                    class="pointer-events-none"
+                                  />
+                                {/if}
+                              </div>
+                              <!-- Back Face: tick checkmark -->
+                              <div
+                                class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center"
+                              >
+                                <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
+                              </div>
+                            </div>
+                          </button>
+                        {/if}
+
+                        <div
+                          class="mail-row-sender flex items-center justify-between gap-1 mb-0.5 min-w-0"
+                        >
+                          <span
+                            data-mail-brand
+                            class="text-sm font-bold {rowInk.subject} truncate leading-tight"
+                            >{emailListSenderName(mail)}</span
+                          >
+                          <MailTimestamp
+                            {mail}
+                            showUnread
+                            provider={mailProviders.get(
+                              (mail.original_inbox || selectedEmail).toLowerCase()
+                            )}
+                            class="text-xs font-medium {rowInk.meta}"
+                          />
+                        </div>
+                        <div class="contents">
+                          <button
+                            type="button"
+                            data-row-primary
+                            data-mail-subject
+                            class="pt-0.5 -mt-0.5 pb-1.5 -mb-1.5 block w-full text-start cursor-pointer text-sm {rowInk.subject} truncate leading-tight"
+                            aria-label={$t('common.emailFromSubject', {
+                              values: { from: mail.from, subject: mail.subject },
+                            })}
+                            ><MailSubject
+                              {mail}
+                              terms={highlightTerms}
+                              showBrandPrefix={false}
+                              fallback={$t('addressView.noSubject')}
+                            /></button
+                          >
+                          {#if true}
+                            {@const bodyPreview = emailBodyPreview(mail)}
+                            {@const showOtpPill =
+                              !hideOtpLabels && !!(mail.otp || mail.otpCandidate)}
+                            {@const showAttachmentPill =
+                              !hideAttachmentBadges &&
+                              ((Array.isArray(mail.attachments) && mail.attachments.length > 0) ||
+                                mail.hasAttachment)}
+                            {@const showMagicPill = !!(
+                              mail.hasMagicLink ||
+                              (mail.magicLinks && mail.magicLinks.length > 0)
+                            )}
+                            {@const labelList = !hideLabels ? labelsForRow(mail) : []}
+                            {@const maxRowTags = 1}
+                            {@const visibleLabels = labelList.slice(0, maxRowTags)}
+                            {@const overflowLabels = labelList.slice(maxRowTags)}
+                            {@const hasBadgeRow =
+                              showOtpPill ||
+                              mail.couponCode ||
+                              mail.couponCodes?.length ||
+                              mail.isReminder ||
+                              mail.isDeal ||
+                              mail.isNewsletter ||
+                              showMagicPill ||
+                              showAttachmentPill ||
+                              labelList.length > 0}
+                            {#if bodyPreview}
+                              <div class="flex items-center gap-1 mt-0.5 min-w-0 w-full">
+                                {#if bodyPreview}
+                                  <p
+                                    class="email-body-preview text-xs {rowInk.preview} truncate leading-tight min-w-0 flex-1"
+                                  >
+                                    {bodyPreview}
+                                  </p>
+                                {/if}
+                              </div>
                             {/if}
-                            {#if showMagicPill}
-                              <span
-                                id="magic-link-badge-{mail.id}"
-                                class="inline-flex items-center gap-1 px-1.5 py-0 text-xs rounded-full bg-md-tertiary/20 text-md-tertiary shrink-0 max-w-[10rem]"
-                                title={mail.magicLinks?.[0]?.host || mail.magicLinks?.[0]?.url || $t('inbox.magicLinkDetected')}
-                              ><Icon name="link" class="w-3 h-3 shrink-0" /><span class="truncate">{magicLinkActionLabel(mail.magicLinks?.[0], $t('inbox.magicLinkPill'))}</span></span>
-                            {/if}
-                            {#each visibleLabels as label (label)}
-                              <button
-                                type="button"
-                                class="px-1.5 py-0 text-xs rounded-full cursor-pointer transition-opacity hover:opacity-80 shrink-0 max-w-[4rem] truncate"
-                                style="background-color: {hexToRgba(rowLabelColor(mail, label), 0.16)}; color: {rowLabelColor(mail, label)};"
-                                onmousedown={(e) => { e.stopPropagation(); e.preventDefault(); }}
-                                onclick={(e) => { e.stopPropagation(); filterByLabel(label); }}
-                                title={$t('inbox.filterByLabel', { values: { label } })}
-                                aria-label={$t('inbox.filterByLabel', { values: { label } })}
-                              ><Icon name={labelIconFor(labelCatalog, label)} class="inline-block w-3 h-3 align-middle me-0.5" />{label}</button>
-                            {/each}
-                            {#if overflowLabels.length > 0}
-                              <div class="relative shrink-0">
-                                <button
-                                  type="button"
-                                  class="px-1.5 py-0 text-xs rounded-full bg-md-surface-variant text-md-on-surface/70 font-semibold hover:bg-md-primary/15 active:bg-md-primary/35 hover:text-md-primary transition-colors"
-                                  aria-label={$t('inbox.moreLabels', { values: { n: overflowLabels.length } })}
-                                  title={overflowLabels.join(', ')}
-                                  onmousedown={(e) => { e.stopPropagation(); e.preventDefault(); }}
-                                  onclick={(e) => {
-                                    e.stopPropagation();
-                                    e.preventDefault();
-                                    rowLabelMenuId = rowLabelMenuId === mail.id ? null : mail.id;
-                                  }}
-                                >+{overflowLabels.length}</button>
-                                {#if rowLabelMenuId === mail.id}
+                            {#if hasBadgeRow}
+                              <div
+                                data-wheel-scroll
+                                class="mail-pill-scroll flex flex-nowrap items-center gap-1 mt-1 min-w-0 overflow-x-auto"
+                              >
+                                <MessageCodeBadges
+                                  id="otp-badge-{mail.id}"
+                                  email={mail}
+                                  hideOtp={hideOtpLabels}
+                                  onCopyOtp={(code) => onCopyOtpFromMessage(code, mail)}
+                                />
+                                {#if showAttachmentPill}
+                                  {@const attList = mail.attachments || []}
+                                  {@const attFirst = attList[0]}
+                                  {@const attMeta = attachmentTypeMeta(attFirst?.filename || '')}
+                                  <span
+                                    id="attachment-badge-{mail.id}"
+                                    data-tour="attachment-badge"
+                                    class="px-1.5 py-0 text-xs rounded-full bg-md-tertiary-container text-md-on-tertiary-container shrink-0 cursor-help max-w-[6.5rem] truncate"
+                                    title={attFirst?.filename
+                                      ? attList.length > 1
+                                        ? `${attFirst.filename} · ${$t('inbox.attachmentMore', { values: { n: attList.length - 1 } })}`
+                                        : `${attFirst.filename}${attFirst.mimeType ? ` · ${attFirst.mimeType}` : ''}`
+                                      : $t('inbox.attachments')}
+                                    aria-label={$t('inbox.attachments')}
+                                    >{attMeta.emoji}
+                                    {attFirst?.filename || $t('inbox.attachments')}{attList.length >
+                                    1
+                                      ? ` +${attList.length - 1}`
+                                      : ''}</span
+                                  >
+                                {/if}
+                                {#if showMagicPill}
+                                  <span
+                                    id="magic-link-badge-{mail.id}"
+                                    class="inline-flex items-center gap-1 px-1.5 py-0 text-xs rounded-full bg-md-tertiary/20 text-md-tertiary shrink-0 max-w-[10rem]"
+                                    title={mail.magicLinks?.[0]?.host ||
+                                      mail.magicLinks?.[0]?.url ||
+                                      $t('inbox.magicLinkDetected')}
+                                    ><Icon name="link" class="w-3 h-3 shrink-0" /><span
+                                      class="truncate"
+                                      >{magicLinkActionLabel(
+                                        mail.magicLinks?.[0],
+                                        $t('inbox.magicLinkPill')
+                                      )}</span
+                                    ></span
+                                  >
+                                {/if}
+                                {#each visibleLabels as label (label)}
                                   <button
                                     type="button"
-                                    class="fixed inset-0 {PORTAL_Z_CLASS.navMenu} bg-transparent cursor-default"
-                                    aria-label={$t('common.close')}
-                                    onmousedown={(e) => e.stopPropagation()}
-                                    onclick={(e) => { e.stopPropagation(); rowLabelMenuId = null; }}
-                                  ></button>
-                                  <div
-                                    use:anchoredFlyout={{ placement: 'bottom-end', onClose: () => { rowLabelMenuId = null; } }}
-                                    class="absolute end-0 top-full mt-1 {PORTAL_Z_CLASS.accountMenu} min-w-[100px] max-w-[160px] max-h-36 overflow-y-auto rounded-lg border border-md-outline-variant bg-md-surface {ELEVATION.level2} p-1"
-                                    role="menu"
+                                    class="px-1.5 py-0 text-xs rounded-full cursor-pointer transition-opacity hover:opacity-80 shrink-0 max-w-[4rem] truncate"
+                                    style="background-color: {hexToRgba(
+                                      rowLabelColor(mail, label),
+                                      0.16
+                                    )}; color: {rowLabelColor(mail, label)};"
+                                    onmousedown={(e) => {
+                                      e.stopPropagation();
+                                      e.preventDefault();
+                                    }}
+                                    onclick={(e) => {
+                                      e.stopPropagation();
+                                      filterByLabel(label);
+                                    }}
+                                    title={$t('inbox.filterByLabel', { values: { label } })}
+                                    aria-label={$t('inbox.filterByLabel', { values: { label } })}
+                                    ><Icon
+                                      name={labelIconFor(labelCatalog, label)}
+                                      class="inline-block w-3 h-3 align-middle me-0.5"
+                                    />{label}</button
                                   >
-                                    {#each overflowLabels as label (label)}
+                                {/each}
+                                {#if overflowLabels.length > 0}
+                                  <div class="relative shrink-0">
+                                    <button
+                                      type="button"
+                                      class="px-1.5 py-0 text-xs rounded-full bg-md-surface-variant text-md-on-surface/70 font-semibold hover:bg-md-primary/15 active:bg-md-primary/35 hover:text-md-primary transition-colors"
+                                      aria-label={$t('inbox.moreLabels', {
+                                        values: { n: overflowLabels.length },
+                                      })}
+                                      title={overflowLabels.join(', ')}
+                                      onmousedown={(e) => {
+                                        e.stopPropagation();
+                                        e.preventDefault();
+                                      }}
+                                      onclick={(e) => {
+                                        e.stopPropagation();
+                                        e.preventDefault();
+                                        rowLabelMenuId =
+                                          rowLabelMenuId === mail.id ? null : mail.id;
+                                      }}>+{overflowLabels.length}</button
+                                    >
+                                    {#if rowLabelMenuId === mail.id}
                                       <button
                                         type="button"
-                                        role="menuitem"
-                                        class="w-full text-start px-2 py-1 text-xs rounded-md truncate text-md-on-surface hover:bg-md-primary/10 active:bg-md-primary/30 hover:text-md-primary"
+                                        class="fixed inset-0 {PORTAL_Z_CLASS.navMenu} bg-transparent cursor-default"
+                                        aria-label={$t('common.close')}
                                         onmousedown={(e) => e.stopPropagation()}
                                         onclick={(e) => {
                                           e.stopPropagation();
-                                          filterByLabel(label);
                                           rowLabelMenuId = null;
                                         }}
-                                      ><Icon name={labelIconFor(labelCatalog, label)} class="inline-block w-3 h-3 align-middle me-0.5" />{label}</button>
-                                    {/each}
+                                      ></button>
+                                      <div
+                                        use:anchoredFlyout={{
+                                          placement: 'bottom-end',
+                                          onClose: () => {
+                                            rowLabelMenuId = null;
+                                          },
+                                        }}
+                                        class="absolute end-0 top-full mt-1 {PORTAL_Z_CLASS.accountMenu} min-w-[100px] max-w-[160px] max-h-36 overflow-y-auto rounded-lg border border-md-outline-variant bg-md-surface {ELEVATION.level2} p-1"
+                                        role="menu"
+                                      >
+                                        {#each overflowLabels as label (label)}
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            class="w-full text-start px-2 py-1 text-xs rounded-md truncate text-md-on-surface hover:bg-md-primary/10 active:bg-md-primary/30 hover:text-md-primary"
+                                            onmousedown={(e) => e.stopPropagation()}
+                                            onclick={(e) => {
+                                              e.stopPropagation();
+                                              filterByLabel(label);
+                                              rowLabelMenuId = null;
+                                            }}
+                                            ><Icon
+                                              name={labelIconFor(labelCatalog, label)}
+                                              class="inline-block w-3 h-3 align-middle me-0.5"
+                                            />{label}</button
+                                          >
+                                        {/each}
+                                      </div>
+                                    {/if}
                                   </div>
                                 {/if}
                               </div>
                             {/if}
+                          {/if}
+                        </div>
+
+                        <button
+                          type="button"
+                          data-star-btn
+                          id="star-button-{mail.id}"
+                          class="mail-row-star flex flex-shrink-0 self-center items-center justify-center p-0.5 rounded-full transition-colors hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 cursor-pointer border-0 bg-transparent {mailRowStarClass(
+                            { selected: isSelected, starred: isStarredMail(mail) }
+                          )} {starPopId === mail.id ? 'star-pop' : ''}"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            void toggleStar(mail);
+                          }}
+                          onpointerdown={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                          }}
+                          onmousedown={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                          }}
+                          onmouseup={(e) => e.stopPropagation()}
+                          aria-pressed={isStarredMail(mail)}
+                          aria-label={$t('inbox.emailActions.star')}
+                          title={$t('inbox.emailActions.star')}
+                        >
+                          <Icon
+                            name="star"
+                            class="w-5 h-5 transition-colors duration-150 pointer-events-none"
+                            filled={isStarredMail(mail)}
+                          />
+                        </button>
                       </div>
-                    {/if}
-                  {/if}
+                    </div>
                   </div>
-
-              <button
-                type="button"
-                data-star-btn
-                id="star-button-{mail.id}"
-                class="mail-row-star flex flex-shrink-0 self-center items-center justify-center p-0.5 rounded-full transition-colors hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 cursor-pointer border-0 bg-transparent {mailRowStarClass({ selected: isSelected, starred: isStarredMail(mail) })} {starPopId === mail.id ? 'star-pop' : ''}"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  void toggleStar(mail);
-                }}
-                onpointerdown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onmousedown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onmouseup={(e) => e.stopPropagation()}
-                aria-pressed={isStarredMail(mail)}
-                aria-label={$t('inbox.emailActions.star')}
-                title={$t('inbox.emailActions.star')}
-              >
-                <Icon name="star" class="w-5 h-5 transition-colors duration-150 pointer-events-none" filled={isStarredMail(mail)} />
-              </button>
+                {/if}
               </div>
-            </div>
-          </div>
+            {/each}
+            {#if isVirtualized && virtualWindow.paddingAfter > 0}
+              <div
+                class="shrink-0"
+                style="height: {virtualWindow.paddingAfter}px;"
+                aria-hidden="true"
+              ></div>
+            {/if}
+            {#if !isVirtualized && renderLimit < displayedEmails.length}
+              <div bind:this={listSentinelEl} class="h-8" aria-hidden="true"></div>
+              <div class="py-3 text-center">
+                <button
+                  type="button"
+                  class="px-4 py-1.5 bg-md-surface-variant text-md-on-surface-variant text-xs font-medium rounded-full hover:bg-md-primary active:brightness-95 hover:text-md-on-primary transition-colors {ELEVATION.level1}"
+                  onclick={() => expandRenderWindow()}
+                >
+                  {$t('emailList.loadMore')} ({displayedEmails.length - renderLimit})
+                </button>
+              </div>
+            {:else if !isVirtualized && displayedEmailCount < tabFilteredEmails.length}
+              <div class="py-3 text-center">
+                <button
+                  type="button"
+                  class="px-4 py-1.5 bg-md-surface-variant text-md-on-surface-variant text-xs font-medium rounded-full hover:bg-md-primary active:brightness-95 hover:text-md-on-primary transition-colors {ELEVATION.level1}"
+                  onclick={() => loadMoreEmails()}
+                >
+                  {$t('emailList.loadMore')} ({tabFilteredEmails.length - displayedEmailCount})
+                </button>
+              </div>
+            {/if}
+            <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
+            <div
+              class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
+              style="height: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + {totalBottomSpacerHeightPx}px + 12px);"
+              aria-hidden="true"
+            ></div>
           {/if}
-          </div>
-        {/each}
-        {#if isVirtualized && virtualWindow.paddingAfter > 0}
-          <div
-            class="shrink-0"
-            style="height: {virtualWindow.paddingAfter}px;"
-            aria-hidden="true"
-          ></div>
-        {/if}
-        {#if !isVirtualized && renderLimit < displayedEmails.length}
-          <div bind:this={listSentinelEl} class="h-8" aria-hidden="true"></div>
-          <div class="py-3 text-center">
-            <button
-              type="button"
-              class="px-4 py-1.5 bg-md-surface-variant text-md-on-surface-variant text-xs font-medium rounded-full hover:bg-md-primary active:brightness-95 hover:text-md-on-primary transition-colors {ELEVATION.level1}"
-              onclick={() => expandRenderWindow()}
-            >
-              {$t('emailList.loadMore')} ({displayedEmails.length - renderLimit})
-            </button>
-          </div>
-        {:else if !isVirtualized && displayedEmailCount < tabFilteredEmails.length}
-          <div class="py-3 text-center">
-            <button
-              type="button"
-              class="px-4 py-1.5 bg-md-surface-variant text-md-on-surface-variant text-xs font-medium rounded-full hover:bg-md-primary active:brightness-95 hover:text-md-on-primary transition-colors {ELEVATION.level1}"
-              onclick={() => loadMoreEmails()}
-            >
-              {$t('emailList.loadMore')} ({tabFilteredEmails.length - displayedEmailCount})
-            </button>
-          </div>
-        {/if}
-        <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
-        <div
-          class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
-          style="height: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + {totalBottomSpacerHeightPx}px + 12px);"
-          aria-hidden="true"
-        ></div>
-      {/if}
-    </div>
-  </div>
-{/if}
+        </div>
+      </div>
+    {/if}
 
-{#if marqueeActive && marqueeRect}
-  <div
-    class="fixed pointer-events-none {PORTAL_Z_CLASS.marquee} border border-md-primary/70 bg-md-primary/15 rounded-sm"
-    style="left:{marqueeRect.left}px;top:{marqueeRect.top}px;width:{marqueeRect.right - marqueeRect.left}px;height:{marqueeRect.bottom - marqueeRect.top}px;"
-    aria-hidden="true"
-  ></div>
-{/if}
-
-</div>
-
-{#if searchMode}
-  <div class="shrink-0 flex justify-center pt-2 pb-1" style={selectionActive ? 'margin-bottom: calc(var(--selection-bar-offset, 0px) + var(--bottom-safe-area, 0px));' : ''}>
-    <ButtonGroup tier="S" class="rounded-full p-1 bg-md-surface-container-high {ELEVATION.level2}" style="width: min({NAV_FLOAT_CONTENT_WIDTH_CSS}, 360px);" data-search-actions>
-      {#if searchHasCriteria}
-        <Btn variant="danger" icon="delete" label={$t('common.clear')} class="rounded-full" onclick={async () => { await onClearFilters(); onUnreadOnlyChange(false); searchClearGeneration += 1; }} />
-      {/if}
-      <Btn variant="tonal" icon="close" label={$t('common.close')} class="rounded-full" onclick={() => void closeMailboxSearch(true)} />
-    </ButtonGroup>
-  </div>
-{/if}
-
-<!-- Bottom strips stacked wrapper -->
-<!-- Selection strip replaces other strips while multi-select is active. -->
-{#if showMailboxControls}
-<div bind:this={bottomStripsWrapperEl} class="bottom-strips-wrapper absolute z-20{scrollChromeHidden ? ' scroll-chrome-hidden' : ''}" style:width={NAV_FLOAT_CONTENT_WIDTH_CSS} role="none">
-  {#snippet compactActions()}
-    {@render layoutMenu()}
-    <span class="h-5 w-px shrink-0 bg-md-outline-variant/60" aria-hidden="true"></span>
-    <button type="button" data-mailbox-strip-toggle
-      class="md-action relative flex size-10 items-center justify-center rounded-full text-md-on-surface-variant disabled:opacity-40 {controlSurface(!stripsEdgeCollapsed && stripTabs.length > 0)}"
-      disabled={stripTabs.length === 0}
-      aria-controls={stripTabs.length > 0 ? notificationStripId : undefined}
-      aria-expanded={stripTabs.length > 0 && !stripsEdgeCollapsed}
-      aria-label={$t(stripsEdgeCollapsed ? 'inbox.expandStrips' : 'inbox.collapseStrips')}
-      title={$t(stripsEdgeCollapsed ? 'inbox.expandStrips' : 'inbox.collapseStrips')}
-      onclick={(event) => { event.stopPropagation(); void setStripsEdgeCollapsed(!stripsEdgeCollapsed); }}>
-      <Icon name="notifications" class="w-4 h-4" filled={!stripsEdgeCollapsed && stripTabs.length > 0} />
-      {#if stripsEdgeCollapsed && stripTabs.length > 0}
-        <span class="absolute top-2 end-2 size-1.5 rounded-full {stripTabs.some((tab) => tab.attention) ? 'bg-md-error' : 'bg-md-primary'}" aria-hidden="true"></span>
-      {/if}
-    </button>
-  {/snippet}
-  <div class="self-center" data-mailbox-controls data-tour={workspaceSearch ? undefined : 'search-filter'}>
-    {@render mailboxFilters(compactActions)}
-  </div>
-  {#if stripTabs.length > 0}
-  <div id={notificationStripId} hidden={stripsEdgeCollapsed}>
-<MailboxStripDock items={stripTabs} active={frontStrip} onSelect={selectStrip}>
-{#if frontStrip === 'featurePreview'}{@render featurePrompt?.()}{/if}
-{#if frontStrip === 'otpArchive'}{@render otpArchivePrompt?.()}{/if}
-{#if frontStrip === 'retention'}{@render retentionPrompt?.()}{/if}
-{#if frontStrip === 'clipboard'}<ClipboardCountdown presentation="dock" />{/if}
-{#if frontStrip === 'postUnsubscribe'}
-  <div class="p-2 space-y-1">
-    <p class="text-xs text-md-on-surface-variant">{$t('postUnsubscribe.pending')}</p>
-    {#each $pendingUnsubscribeReviews as review (review.id)}
-      <button type="button" class="md-action flex w-full min-w-0 items-center gap-2 rounded-xl px-2 py-2 text-sm" onclick={() => unsubscribeReviewRequest.set(review.id)}><FaviconImage domain={review.domain} size="sm" /><span class="truncate"><bdi>{review.domain}</bdi></span></button>
-    {/each}
-  </div>
-{/if}
-{#if frontStrip === 'health' && (showExpiredMailboxHealth || currentAddress?.mailboxRefreshFailure)}
-  {@const refreshFailure = currentAddress?.mailboxRefreshFailure}
-  <div class="flex items-center gap-2.5 p-3" role="status" aria-live="polite">
-    <Icon name={showExpiredMailboxHealth ? 'schedule' : 'warning'} class="size-4 shrink-0 text-md-warning" />
-    <p class="min-w-0 flex-1 text-sm text-md-on-surface-variant">
-      {#if showExpiredMailboxHealth}{$t('inbox.refreshHealth.expired')}
-      {:else if refreshFailure?.kind === 'network'}{$t('inbox.refreshHealth.network')}
-      {:else if refreshFailure?.kind === 'provider'}{$t('inbox.refreshHealth.provider')}
-      {:else}{$t('inbox.refreshHealth.unknown')}{/if}
-    </p>
-    {#if !showExpiredMailboxHealth}
-      <button type="button" class="md-action shrink-0 rounded-full px-3 py-2 text-sm font-medium bg-md-warning text-md-on-warning disabled:opacity-60" disabled={mailboxHealthRetrying || loading} onclick={(event) => { event.stopPropagation(); void retryMailboxRefresh(); }}>
-        {mailboxHealthRetrying ? $t('common.loading') : $t('inbox.refreshHealth.retry')}
-      </button>
+    {#if marqueeActive && marqueeRect}
+      <div
+        class="fixed pointer-events-none {PORTAL_Z_CLASS.marquee} border border-md-primary/70 bg-md-primary/15 rounded-sm"
+        style="left:{marqueeRect.left}px;top:{marqueeRect.top}px;width:{marqueeRect.right -
+          marqueeRect.left}px;height:{marqueeRect.bottom - marqueeRect.top}px;"
+        aria-hidden="true"
+      ></div>
     {/if}
   </div>
-{/if}
-<!-- Lifecycle intelligence hint.
+
+  {#if searchMode}
+    <div
+      class="shrink-0 flex justify-center pt-2 pb-1"
+      style={selectionActive
+        ? 'margin-bottom: calc(var(--selection-bar-offset, 0px) + var(--bottom-safe-area, 0px));'
+        : ''}
+    >
+      <ButtonGroup
+        tier="S"
+        class="rounded-full p-1 bg-md-surface-container-high {ELEVATION.level2}"
+        style="width: min({NAV_FLOAT_CONTENT_WIDTH_CSS}, 360px);"
+        data-search-actions
+      >
+        {#if searchHasCriteria}
+          <Btn
+            variant="danger"
+            icon="delete"
+            label={$t('common.clear')}
+            class="rounded-full"
+            onclick={async () => {
+              await onClearFilters();
+              onUnreadOnlyChange(false);
+              searchClearGeneration += 1;
+            }}
+          />
+        {/if}
+        <Btn
+          variant="tonal"
+          icon="close"
+          label={$t('common.close')}
+          class="rounded-full"
+          onclick={() => void closeMailboxSearch(true)}
+        />
+      </ButtonGroup>
+    </div>
+  {/if}
+
+  <!-- Bottom strips stacked wrapper -->
+  <!-- Selection strip replaces other strips while multi-select is active. -->
+  {#if showMailboxControls}
+    <div
+      bind:this={bottomStripsWrapperEl}
+      class="bottom-strips-wrapper absolute z-20{scrollChromeHidden ? ' scroll-chrome-hidden' : ''}"
+      style:width={NAV_FLOAT_CONTENT_WIDTH_CSS}
+      role="none"
+    >
+      {#snippet compactActions()}
+        {@render layoutMenu()}
+        <span class="h-5 w-px shrink-0 bg-md-outline-variant/60" aria-hidden="true"></span>
+        <button
+          type="button"
+          data-mailbox-strip-toggle
+          class="md-action relative flex size-10 items-center justify-center rounded-full text-md-on-surface-variant disabled:opacity-40 {controlSurface(
+            !stripsEdgeCollapsed && stripTabs.length > 0
+          )}"
+          disabled={stripTabs.length === 0}
+          aria-controls={stripTabs.length > 0 ? notificationStripId : undefined}
+          aria-expanded={stripTabs.length > 0 && !stripsEdgeCollapsed}
+          aria-label={$t(stripsEdgeCollapsed ? 'inbox.expandStrips' : 'inbox.collapseStrips')}
+          title={$t(stripsEdgeCollapsed ? 'inbox.expandStrips' : 'inbox.collapseStrips')}
+          onclick={(event) => {
+            event.stopPropagation();
+            void setStripsEdgeCollapsed(!stripsEdgeCollapsed);
+          }}
+        >
+          <Icon
+            name="notifications"
+            class="w-4 h-4"
+            filled={!stripsEdgeCollapsed && stripTabs.length > 0}
+          />
+          {#if stripsEdgeCollapsed && stripTabs.length > 0}
+            <span
+              class="absolute top-2 end-2 size-1.5 rounded-full {stripTabs.some(
+                (tab) => tab.attention
+              )
+                ? 'bg-md-error'
+                : 'bg-md-primary'}"
+              aria-hidden="true"
+            ></span>
+          {/if}
+        </button>
+      {/snippet}
+      <div
+        class="self-center"
+        data-mailbox-controls
+        data-tour={workspaceSearch ? undefined : 'search-filter'}
+      >
+        {@render mailboxFilters(compactActions)}
+      </div>
+      {#if stripTabs.length > 0}
+        <div id={notificationStripId} hidden={stripsEdgeCollapsed}>
+          <MailboxStripDock items={stripTabs} active={frontStrip} onSelect={selectStrip}>
+            {#if frontStrip === 'featurePreview'}{@render featurePrompt?.()}{/if}
+            {#if frontStrip === 'otpArchive'}{@render otpArchivePrompt?.()}{/if}
+            {#if frontStrip === 'retention'}{@render retentionPrompt?.()}{/if}
+            {#if frontStrip === 'clipboard'}<ClipboardCountdown presentation="dock" />{/if}
+            {#if frontStrip === 'postUnsubscribe'}
+              <div class="p-2 space-y-1">
+                <p class="text-xs text-md-on-surface-variant">{$t('postUnsubscribe.pending')}</p>
+                {#each $pendingUnsubscribeReviews as review (review.id)}
+                  <button
+                    type="button"
+                    class="md-action flex w-full min-w-0 items-center gap-2 rounded-xl px-2 py-2 text-sm"
+                    onclick={() => unsubscribeReviewRequest.set(review.id)}
+                    ><FaviconImage domain={review.domain} size="sm" /><span class="truncate"
+                      ><bdi>{review.domain}</bdi></span
+                    ></button
+                  >
+                {/each}
+              </div>
+            {/if}
+            {#if frontStrip === 'health' && (showExpiredMailboxHealth || currentAddress?.mailboxRefreshFailure)}
+              {@const refreshFailure = currentAddress?.mailboxRefreshFailure}
+              <div class="flex items-center gap-2.5 p-3" role="status" aria-live="polite">
+                <Icon
+                  name={showExpiredMailboxHealth ? 'schedule' : 'warning'}
+                  class="size-4 shrink-0 text-md-warning"
+                />
+                <p class="min-w-0 flex-1 text-sm text-md-on-surface-variant">
+                  {#if showExpiredMailboxHealth}{$t('inbox.refreshHealth.expired')}
+                  {:else if refreshFailure?.kind === 'network'}{$t('inbox.refreshHealth.network')}
+                  {:else if refreshFailure?.kind === 'provider'}{$t('inbox.refreshHealth.provider')}
+                  {:else}{$t('inbox.refreshHealth.unknown')}{/if}
+                </p>
+                {#if !showExpiredMailboxHealth}
+                  <button
+                    type="button"
+                    class="md-action shrink-0 rounded-full px-3 py-2 text-sm font-medium bg-md-warning text-md-on-warning disabled:opacity-60"
+                    disabled={mailboxHealthRetrying || loading}
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      void retryMailboxRefresh();
+                    }}
+                  >
+                    {mailboxHealthRetrying ? $t('common.loading') : $t('inbox.refreshHealth.retry')}
+                  </button>
+                {/if}
+              </div>
+            {/if}
+            <!-- Lifecycle intelligence hint.
      When high-value renew applies to the *current* expired inbox and the renewal strip is
      already showing, merge into renewal (no duplicate strip). Standalone high-value only
      for a *different* address. -->
-{#if frontStrip === 'suggestion' && lifecycleDockVisible}
-  {@const hint = visibleLifecycleHint!}
-  {@const mergeHighValueIntoRenewal =
-    hint.kind === 'renew_high_value' &&
-    !!currentAddress &&
-    currentAddress.id === hint.addressId &&
-    showRenewalStrip}
-  {#if !mergeHighValueIntoRenewal}
-    <div class="h-[40px] flex items-center box-border px-3 bg-md-tertiary-container bottom-strip-item rounded-xl mb-1 motion-strip-up" style="--i: 0;">
-      <div class="flex items-center gap-2 w-full min-w-0">
-        <Icon name="info" class="w-4 h-4 text-md-primary shrink-0" />
-        <div class="min-w-0 flex-1">
-          <div class="text-label-sm font-semibold text-md-on-surface truncate">
-            {$t(hint.reasonKey, { values: { address: hint.address } })}
-          </div>
+            {#if frontStrip === 'suggestion' && lifecycleDockVisible}
+              {@const hint = visibleLifecycleHint!}
+              {@const mergeHighValueIntoRenewal =
+                hint.kind === 'renew_high_value' &&
+                !!currentAddress &&
+                currentAddress.id === hint.addressId &&
+                showRenewalStrip}
+              {#if !mergeHighValueIntoRenewal}
+                <div
+                  class="h-[40px] flex items-center box-border px-3 bg-md-tertiary-container bottom-strip-item rounded-xl mb-1 motion-strip-up"
+                  style="--i: 0;"
+                >
+                  <div class="flex items-center gap-2 w-full min-w-0">
+                    <Icon name="info" class="w-4 h-4 text-md-primary shrink-0" />
+                    <div class="min-w-0 flex-1">
+                      <div class="text-label-sm font-semibold text-md-on-surface truncate">
+                        {$t(hint.reasonKey, { values: { address: hint.address } })}
+                      </div>
+                    </div>
+                    <div
+                      class="flex flex-nowrap items-center gap-2 min-w-0 max-w-[60%]"
+                      use:responsiveButtonLayout
+                      data-action-tier="XS"
+                    >
+                      {#if hint.kind === 'renew_high_value'}
+                        <button
+                          type="button"
+                          class="h-8 rounded-lg font-bold bg-md-primary text-md-on-primary"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            const acc = (allAddresses || accounts).find(
+                              (a) => a.id === hint.addressId
+                            );
+                            if (acc) {
+                              onSelectAddress?.(acc.address);
+                              void onExtendAddress(acc);
+                            }
+                          }}>{$t('intelligence.renewAction')}</button
+                        >
+                      {:else if hint.kind === 'archive_idle'}
+                        <button
+                          type="button"
+                          class="h-8 rounded-lg font-bold bg-md-secondary-container text-md-on-secondary-container"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            const acc = (allAddresses || accounts).find(
+                              (a) => a.id === hint.addressId
+                            );
+                            if (acc) onArchiveAddress(acc);
+                          }}>{$t('common.archive')}</button
+                        >
+                      {:else if hint.kind === 'create_fresh_for_risk'}
+                        <button
+                          type="button"
+                          class="h-8 rounded-lg font-bold bg-md-primary text-md-on-primary"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            onCreateAddress();
+                          }}>{$t('address.newMailAddress')}</button
+                        >
+                      {/if}
+                      <IconButton
+                        icon="close"
+                        size="sm"
+                        ariaLabel={$t('common.close')}
+                        onclick={() => dismissLifecycleHint(hint)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              {/if}
+            {/if}
+
+            <!-- Filters applied strip -->
+            {#if frontStrip === 'filter' && hasActiveListFilters && showFilterAppliedStrip}
+              <div class="flex flex-col gap-2 p-3 bottom-strip-item bottom-strip-filter">
+                <div class="flex items-center gap-2 w-full min-w-0">
+                  <Icon name="filter" class="w-4 h-4 text-md-primary shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold text-md-on-surface truncate">
+                      {$t('inbox.filtersApplied')}
+                    </div>
+                    <div class="text-xs text-md-on-surface/50 truncate">
+                      {$t('inbox.filtersAppliedHint')}
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="flex flex-nowrap items-center gap-2 min-w-0 w-full"
+                  use:responsiveButtonLayout
+                  data-action-tier="XS"
+                >
+                  {#if hasFeature($featureMode, 'organize') && !filterQuickSaved}
+                    <button
+                      type="button"
+                      class="h-8 rounded-lg font-bold bg-md-primary text-md-on-primary"
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        onSaveFilterQuick();
+                        filterQuickSaved = true;
+                      }}>{$t('inbox.saveAsFilterLabel')}</button
+                    >
+                  {/if}
+                  <button
+                    type="button"
+                    class="h-8 rounded-lg font-bold bg-md-surface-variant text-md-on-surface"
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      void onClearFilters();
+                    }}>{$t('inbox.removeFilters')}</button
+                  >
+                  <IconButton
+                    icon="close"
+                    size="sm"
+                    ariaLabel={$t('common.close')}
+                    onclick={() => (showFilterAppliedStrip = false)}
+                  />
+                </div>
+              </div>
+            {/if}
+
+            <!-- Saved login refill strip -->
+            {#if frontStrip === 'savedLogin' && matchingSavedLogin && showSavedLoginStrip && currentDomain}
+              <div
+                class="h-[40px] flex items-center box-border px-3 bg-md-surface-container-low border border-md-outline-variant/20 bottom-strip-item bottom-strip-savedlogin rounded-xl shadow-xs"
+                style="--i: 0.75;"
+              >
+                <div class="flex items-center gap-2 w-full min-w-0">
+                  <FaviconImage
+                    domain={currentDomain}
+                    size="xs"
+                    class="shrink-0"
+                    fallbackLetter={avatarInitial(currentDomain, '?')}
+                  />
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold text-md-on-surface truncate">
+                      {$t('inbox.savedLoginRefill')}
+                    </div>
+                    <div
+                      class="text-xs text-md-on-surface/50 truncate"
+                      style="direction:ltr;unicode-bidi:isolate;"
+                    >
+                      {matchingSavedLogin.email || matchingSavedLogin.username || currentDomain}
+                    </div>
+                  </div>
+                  <div
+                    class="flex flex-nowrap items-center gap-2 min-w-0 max-w-[60%]"
+                    use:responsiveButtonLayout
+                    data-action-tier="XS"
+                  >
+                    <button
+                      type="button"
+                      class="h-8 rounded-lg font-bold bg-md-primary text-md-on-primary"
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        onRefillSavedLogin(matchingSavedLogin!);
+                      }}>{$t('inbox.refillAction')}</button
+                    >
+                    <IconButton
+                      icon="close"
+                      size="sm"
+                      ariaLabel={$t('common.close')}
+                      onclick={() => (showSavedLoginStrip = false)}
+                    />
+                  </div>
+                </div>
+              </div>
+            {/if}
+
+            {#if frontStrip === 'autofill' && formDetected && showAutofillStrip && !preferHideAutofillStrip}
+              <div
+                class="flex items-center box-border px-2 py-1 bg-md-surface-container-low border border-md-outline-variant/20 bottom-strip-item bottom-strip-autofill rounded-xl shadow-xs"
+                style="--i: 1;"
+              >
+                <div class="flex items-center gap-2 w-full">
+                  <!-- Favicon + Domain -->
+                  <div
+                    class="flex items-center gap-1.5 min-w-0 shrink-0"
+                    title={`${currentDomain || $t('common.unknown')} · ${$t('inbox.detectedForm')}`}
+                  >
+                    <div
+                      class="flex-shrink-0 {AVATAR_BOX.lg} rounded-full bg-md-surface-variant flex items-center justify-center overflow-hidden"
+                    >
+                      {#if currentDomain}
+                        <FaviconImage
+                          domain={currentDomain}
+                          size="lg"
+                          fallbackLetter={avatarInitial(currentDomain)}
+                        />
+                      {:else}
+                        <Icon name="globe" class="w-4 h-4 opacity-40" />
+                      {/if}
+                    </div>
+                    <div
+                      class="text-xs font-medium text-md-on-surface-variant leading-tight truncate max-w-12"
+                    >
+                      {currentDomain || $t('common.unknown')}
+                    </div>
+                  </div>
+
+                  <!-- Connected primary action and identity chooser, with separate keyboard targets. -->
+                  <div
+                    class="flex flex-1 min-w-0 items-stretch rounded-full bg-md-primary text-md-on-primary"
+                    role="group"
+                    aria-label={$t('inbox.autofillAction')}
+                    data-autofill-split
+                  >
+                    <button
+                      type="button"
+                      id="button-autofill"
+                      class="md-action min-w-0 flex-1 rounded-s-full px-3 text-xs font-semibold text-start disabled:opacity-50"
+                      title={autofillActionLabel}
+                      disabled={identitySelectionSaving}
+                      onclick={onAutofillForm}
+                    >
+                      <span class="block truncate">{autofillActionLabel}</span>
+                    </button>
+                    <div class="shrink-0 border-s border-md-on-primary/30">
+                      <Dropdown
+                        id="button-identity-selector"
+                        size="button"
+                        triggerLabel=""
+                        ariaLabel={$t('identities.select')}
+                        class="autofill-identity-menu"
+                        value={selectedIdentityId ?? ''}
+                        disabled={identitySelectionSaving}
+                        options={[
+                          ...identities.map((identity) => ({
+                            value: identity.id,
+                            label: identity.name,
+                          })),
+                          {
+                            value: '__create_identity__',
+                            label: $t('contentAutofill.createIdentity'),
+                          },
+                        ]}
+                        onchange={(value) => {
+                          if (value === '__create_identity__') {
+                            onCreateIdentity();
+                            return;
+                          }
+                          const previous = selectedIdentityId;
+                          identitySelectionSaving = true;
+                          selectedIdentityId = String(value);
+                          void handleIdentityChange()
+                            .catch((error) => {
+                              selectedIdentityId = previous;
+                              logError('Failed to select autofill identity', error);
+                              showToast($t('toasts.operationFailed'), 'error');
+                            })
+                            .finally(() => {
+                              identitySelectionSaving = false;
+                            });
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    id="button-close-autofill"
+                    class="md-action h-10 w-8 shrink-0 flex items-center justify-center rounded-full"
+                    onclick={() => (showAutofillStrip = false)}
+                    aria-label={$t('inbox.closeAutofillStrip')}
+                  >
+                    <Icon name="close" class="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            {/if}
+            {#if frontStrip === 'siteAccess' && currentDomain}
+              <div
+                class="bottom-strip-item bottom-strip-webmcp rounded-xl bg-md-surface-container border border-md-outline-variant/20 px-3 py-2"
+                style="--i: 3;"
+              >
+                <div class="space-y-2">
+                  <span class="min-w-0">
+                    <span class="block text-xs font-semibold text-md-on-surface"
+                      >{$t('inbox.allowWebmcpAccess')}</span
+                    >
+                    <span class="block text-xs text-md-on-surface-variant"
+                      >{$t('inbox.allowWebmcpAccessHelp')}</span
+                    >
+                  </span>
+                  <ButtonGroup tier="S">
+                    <Btn
+                      size="sm"
+                      variant="tonal"
+                      class={controlSurface(siteAccessChoice === 'always')}
+                      aria-pressed={siteAccessChoice === 'always'}
+                      disabled={siteAccessBusy}
+                      onclick={() => void chooseWebmcpAccess('always')}
+                      >{$t('inbox.siteAllowAll')}</Btn
+                    >
+                    <Btn
+                      size="sm"
+                      variant="tonal"
+                      class={controlSurface(siteAccessChoice === 'once')}
+                      aria-pressed={siteAccessChoice === 'once'}
+                      disabled={siteAccessBusy}
+                      onclick={() => void chooseWebmcpAccess('once')}
+                      >{$t('inbox.siteAllowOnce')}</Btn
+                    >
+                    <Btn
+                      size="sm"
+                      variant="tonal"
+                      class={controlSurface(siteAccessChoice === 'never')}
+                      aria-pressed={siteAccessChoice === 'never'}
+                      disabled={siteAccessBusy}
+                      onclick={() => void chooseWebmcpAccess('never')}>{$t('inbox.siteNever')}</Btn
+                    >
+                  </ButtonGroup>
+                </div>
+              </div>
+            {/if}
+            {#if frontStrip === 'verification' && hasVerificationContent && !preferHideVerificationStrip}
+              <div
+                id="verification-strip"
+                class="bottom-strip-item bottom-strip-verification bg-md-surface-container overflow-hidden"
+                role="region"
+                aria-label={$t('inbox.verificationTitle')}
+              >
+                <!-- At large browser font sizes the action takes its own row instead of covering the site name. -->
+                <div
+                  class="grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] max-[19rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-1 px-2 pt-2"
+                  data-verification-summary
+                >
+                  <IconButton
+                    icon="chevronLeft"
+                    class="rtl-flip"
+                    size="sm"
+                    ariaLabel={$t('stripDock.previous')}
+                    disabled={verificationIndex <= 0}
+                    onclick={() => moveVerification(-1)}
+                  />
+                  {#if selectedVerification}
+                    <FaviconImage
+                      domain={selectedVerification.website || undefined}
+                      email={selectedVerification.email.from}
+                      size="sm"
+                      fallbackLetter={avatarInitial(
+                        selectedVerification.email.from_name || selectedVerification.website
+                      )}
+                    />
+                    <div class="min-w-0">
+                      <button
+                        type="button"
+                        class="py-0.5 -my-0.5 block max-w-full truncate text-start ui-label text-md-on-surface rounded {controlSurface(
+                          false
+                        )}"
+                        aria-label={$t('inbox.openOtpMessage')}
+                        title={verificationSiteName || selectedVerification.website}
+                        onclick={() => {
+                          if (selectedVerification)
+                            void openVerificationMessage(selectedVerification.email);
+                        }}
+                        >{verificationSiteName ||
+                          selectedVerification.website ||
+                          $t('verification.unknownWebsite')}</button
+                      >
+                      <div
+                        class="ui-support leading-tight text-md-on-surface-variant"
+                        data-verification-status={selectedVerification.expiresAt <= stripClockTick
+                          ? 'expired'
+                          : selectedVerification.status}
+                        title={selectedVerification.status === 'earlier'
+                          ? $t('verification.earlier')
+                          : undefined}
+                      >
+                        {#if selectedVerification.expiresAt <= stripClockTick}{$t(
+                            'verification.timeLimitReached'
+                          )}
+                        {:else if selectedVerification.detectedExpiresAt}{$t(
+                            'inbox.verificationExpiryRemaining',
+                            {
+                              values: {
+                                time: formatVerificationCountdown(
+                                  selectedVerification.expiresAt - stripClockTick
+                                ),
+                              },
+                            }
+                          )}
+                        {:else}{$t('inbox.verificationExpiryUnknown')}{/if}
+                      </div>
+                    </div>
+                    {#if selectedVerification.kind === 'otp'}
+                      <Btn
+                        id={selectedVerification.status === 'current' &&
+                        selectedVerification.expiresAt > stripClockTick
+                          ? 'button-copy-current-otp'
+                          : 'button-copy-verification'}
+                        size="sm"
+                        variant="primary"
+                        class="tabular-nums max-[19rem]:col-span-full max-[19rem]:row-start-2 max-[19rem]:justify-self-center"
+                        icon={copiedVerificationId === selectedVerification.id
+                          ? 'check'
+                          : 'contentCopy'}
+                        aria-label={copiedVerificationId === selectedVerification.id
+                          ? $t('common.copied')
+                          : $t('inbox.copyOtpAria')}
+                        onclick={() => void copySelectedVerification()}
+                        >{selectedVerification.value.replace(/\s/g, '')}</Btn
+                      >
+                    {:else}
+                      <Btn
+                        size="sm"
+                        variant="tonal"
+                        icon="link"
+                        class="max-w-32 max-[19rem]:col-span-full max-[19rem]:row-start-2 max-[19rem]:justify-self-center"
+                        onclick={() => {
+                          if (selectedVerification)
+                            onOpenMagicLink(
+                              selectedVerification.value,
+                              selectedVerification.address
+                            );
+                        }}
+                        >{magicLinkActionLabel(
+                          { url: selectedVerification.value, label: selectedVerification.label },
+                          $t('inbox.openMagicLink')
+                        )}</Btn
+                      >
+                    {/if}
+                  {:else}<span class="col-span-3 min-w-0 ui-support text-md-on-surface-variant"
+                      >{$t('verification.noCurrentItems')}</span
+                    >{/if}
+                  <IconButton
+                    icon="chevronRight"
+                    class="rtl-flip"
+                    size="sm"
+                    ariaLabel={$t('stripDock.next')}
+                    disabled={currentVerificationItems.length === 0 ||
+                      verificationIndex >= currentVerificationItems.length - 1}
+                    onclick={() => moveVerification(1)}
+                  />
+                </div>
+                <div class="flex min-w-0 items-center gap-2 px-3 pb-2" data-verification-recipient>
+                  <span
+                    class="min-w-0 flex-1 truncate ui-support text-md-on-surface-variant"
+                    dir="auto"
+                    title={selectedVerification?.address}
+                    >{selectedVerification?.address ||
+                      currentAddress?.address ||
+                      selectedEmail}</span
+                  >
+                  <button
+                    type="button"
+                    class="min-h-8 shrink-0 px-2 ui-support rounded-full text-md-on-surface {controlSurface(
+                      false
+                    )}"
+                    aria-label={$t('verification.history')}
+                    aria-expanded={verificationExpanded}
+                    onclick={toggleVerificationExpansion}>{$t('inbox.verificationSeeAll')}</button
+                  >
+                </div>
+                {#if verificationExpanded}
+                  <div
+                    class="max-h-[min(22rem,55vh)] overflow-y-auto border-b border-md-outline-variant/40 bg-md-surface-container-low scroll-body"
+                    data-verification-history
+                  >
+                    <div
+                      class="px-3 py-2 flex items-center gap-2 border-b border-md-outline-variant/40"
+                    >
+                      <div class="flex flex-col gap-2">
+                        <label class="flex items-center gap-2 cursor-pointer"
+                          ><Checkbox
+                            size="sm"
+                            checked={isOtpOptedIn}
+                            onchange={toggleOtpOptIn}
+                          /><span class="ui-label">{$t('inbox.allowOtpAutofill')}</span></label
+                        >
+                        <label class="flex items-center gap-2 cursor-pointer"
+                          ><Checkbox
+                            size="sm"
+                            checked={isOtpAutoCopy}
+                            onchange={toggleOtpAutoCopy}
+                          /><span class="ui-label">{$t('inbox.allowOtpAutoCopy')}</span></label
+                        >
+                      </div>
+                      <IconButton
+                        icon="delete"
+                        size="sm"
+                        variant="danger"
+                        class="ms-auto"
+                        ariaLabel={$t('inbox.clearAllOtps')}
+                        onclick={() => void clearAllOtps()}
+                      />
+                    </div>
+                    <VerificationHistory
+                      items={historyVerificationItems}
+                      mode={verificationPreferences.value.grouping}
+                      currentAddress={currentAddress?.address || selectedEmail}
+                      now={stripClockTick}
+                      loading={verificationHistoryLoading}
+                      error={verificationHistoryError}
+                      saving={verificationPreferences.saving}
+                      onMode={(grouping) => void verificationPreferences.save({ grouping })}
+                      onChoose={(item) => {
+                        void chooseVerification(item).catch((error) => {
+                          logError('Failed to select verification item', error);
+                          showToast($t('toasts.operationFailed'), 'error');
+                        });
+                      }}
+                      onOpenLink={onOpenMagicLink}
+                      onOpenMessage={(email) => void openVerificationMessage(email)}
+                      onToast={showToast}
+                    />
+                  </div>
+                {/if}
+              </div>
+            {/if}
+            {#if frontStrip === 'renewal' && renewalDockVisible}
+              <div
+                id="button-renewal-strip"
+                class="bottom-strip-item bottom-strip-renewal rounded-xl"
+                style="--i: 3; overflow: hidden;"
+              >
+                {#if !renewalStripCollapsed}
+                  <div
+                    class="flex flex-col gap-2 px-3 py-2.5 bg-md-surface-container-low border border-md-warning/40 rounded-xl {ELEVATION.level1}"
+                  >
+                    <!-- Header: icon + title + dismiss -->
+                    <div class="flex items-center gap-2">
+                      <div
+                        class="flex-shrink-0 w-7 h-7 rounded-lg bg-md-warning/20 flex items-center justify-center"
+                      >
+                        <Icon
+                          name="refresh"
+                          class="w-4 h-4 text-md-warning {isRenewing ? 'animate-spin' : ''}"
+                        />
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-xs font-bold text-md-on-surface leading-tight">
+                          {#if providerFailoverHint?.show && currentAddress?.autoExtend}
+                            {$t('inbox.renewalStrip.retryTitle')}
+                          {:else if lifecycleHints[0]?.kind === 'renew_high_value' && lifecycleHints[0]?.addressId === currentAddress?.id}
+                            {$t(lifecycleHints[0].reasonKey, {
+                              values: { address: lifecycleHints[0].address },
+                            })}
+                          {:else}
+                            {$t('inbox.renewalStrip.title')}
+                          {/if}
+                        </div>
+                        <div class="text-xs text-md-on-surface/60 leading-tight truncate">
+                          {#if isRenewing}
+                            {$t('inbox.renewalStrip.renewing')}
+                          {:else if providerFailoverHint?.show && currentAddress?.autoExtend}
+                            {$t('inbox.renewalStrip.retryIn', {
+                              values: {
+                                min: Math.max(
+                                  1,
+                                  Math.ceil((providerFailoverHint.nextRetryAt - Date.now()) / 60000)
+                                ),
+                              },
+                            })}
+                          {:else}
+                            {$t('inbox.renewalStrip.prompt')}
+                          {/if}
+                        </div>
+                      </div>
+                      <button
+                        id="button-renewal-dismiss"
+                        class="w-5 h-5 flex items-center justify-center rounded-full bg-transparent hover:bg-md-secondary-container active:bg-md-secondary-container-pressed flex-shrink-0 transition-colors disabled:opacity-40"
+                        aria-label={$t('inbox.renewalStrip.dismissAria')}
+                        aria-expanded={!renewalStripCollapsed}
+                        aria-controls="button-renewal-strip"
+                        disabled={isRenewing}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          renewalStripDismissed = true;
+                        }}
+                      >
+                        <Icon name="close" class="w-3 h-3" />
+                      </button>
+                    </div>
+                    <!-- Action row: renew options -->
+                    <div
+                      class="flex flex-nowrap gap-3 w-full"
+                      use:responsiveButtonLayout
+                      data-action-tier="S"
+                    >
+                      <button
+                        id="button-renewal-always"
+                        class="flex-1 min-w-0 h-10 px-4 rounded-lg text-sm font-semibold bg-md-primary text-md-on-primary hover:bg-md-primary/90 active:brightness-95 transition-colors disabled:opacity-60 flex items-center justify-center"
+                        title={$t('inbox.renewalStrip.alwaysDescription')}
+                        disabled={isRenewing}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          void handleRenewAlways();
+                        }}
+                      >
+                        <Icon
+                          name="refresh"
+                          class="w-5 h-5 shrink-0 {isRenewing ? 'animate-spin' : ''}"
+                        />
+                        <span class="btn-label"
+                          >{isRenewing
+                            ? $t('inbox.renewalStrip.renewing')
+                            : $t('inbox.renewalStrip.always')}</span
+                        >
+                      </button>
+                      <button
+                        id="button-renewal-once"
+                        class="flex-1 min-w-0 h-10 px-4 rounded-lg text-sm font-semibold bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 transition-colors disabled:opacity-60 flex items-center justify-center"
+                        title={$t('inbox.renewalStrip.onceDescription')}
+                        disabled={isRenewing}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          void handleRenewOnce();
+                        }}
+                      >
+                        <span class="btn-label"
+                          >{isRenewing
+                            ? $t('inbox.renewalStrip.renewing')
+                            : $t('inbox.renewalStrip.once')}</span
+                        >
+                      </button>
+                      <button
+                        id="button-renewal-no"
+                        class="h-10 px-4 rounded-lg text-sm font-semibold bg-transparent text-md-on-surface/60 hover:bg-md-secondary-container active:bg-md-secondary-container-pressed hover:text-md-on-secondary-container transition-colors disabled:opacity-40"
+                        disabled={isRenewing}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          renewalStripDismissed = true;
+                        }}
+                      >
+                        <span class="btn-label">{$t('inbox.renewalStrip.dismiss')}</span>
+                      </button>
+                    </div>
+                    {#if providerFailoverHint?.show && providerFailoverHint.otherProvidersOk}
+                      <button
+                        type="button"
+                        class="w-full py-1.5 rounded-lg text-label-sm font-semibold bg-md-tertiary-container text-md-on-tertiary-container hover:opacity-90 transition-opacity"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          onCreateAddress();
+                        }}
+                      >
+                        {$t('toasts.createWithOtherProvider')}
+                      </button>
+                    {/if}
+                  </div>
+                {:else}
+                  <button
+                    class="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-md-warning/70 hover:text-md-warning transition-colors bg-md-surface-container-low"
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      renewalStripCollapsed = false;
+                    }}
+                    aria-label={$t('inbox.showRenewalBar')}
+                    title={$t('inbox.showRenewalBar')}
+                    aria-expanded={!renewalStripCollapsed}
+                    aria-controls="button-renewal-strip"
+                  >
+                    <span>{$t('inbox.renewalStrip.title')} · {$t('inbox.renewalStrip.prompt')}</span
+                    >
+                    <Icon name="chevronDown" class="w-3.5 h-3.5" />
+                  </button>
+                {/if}
+              </div>
+            {/if}
+          </MailboxStripDock>
         </div>
-        <div class="flex flex-nowrap items-center gap-2 min-w-0 max-w-[60%]" use:responsiveButtonLayout data-action-tier="XS">
-        {#if hint.kind === 'renew_high_value'}
-          <button
-            type="button"
-            class="h-8 rounded-lg font-bold bg-md-primary text-md-on-primary"
-            onclick={(e) => {
-              e.stopPropagation();
-              const acc = (allAddresses || accounts).find((a) => a.id === hint.addressId);
-              if (acc) {
-                onSelectAddress?.(acc.address);
-                void onExtendAddress(acc);
-              }
-            }}
-          >{$t('intelligence.renewAction')}</button>
-        {:else if hint.kind === 'archive_idle'}
-          <button
-            type="button"
-            class="h-8 rounded-lg font-bold bg-md-secondary-container text-md-on-secondary-container"
-            onclick={(e) => {
-              e.stopPropagation();
-              const acc = (allAddresses || accounts).find((a) => a.id === hint.addressId);
-              if (acc) onArchiveAddress(acc);
-            }}
-          >{$t('common.archive')}</button>
-        {:else if hint.kind === 'create_fresh_for_risk'}
-          <button
-            type="button"
-            class="h-8 rounded-lg font-bold bg-md-primary text-md-on-primary"
-            onclick={(e) => {
-              e.stopPropagation();
-              onCreateAddress();
-            }}
-          >{$t('address.newMailAddress')}</button>
+      {/if}
+    </div>
+    <!-- end bottom-strips-wrapper -->
+  {/if}
+
+  <!-- Tag Dialog -->
+  <TagDialog
+    open={tagDialogOpen}
+    currentTags={addressTagsList(tagTargetAddress)}
+    {existingTags}
+    {tagColors}
+    tagAddresses={tagAddressUsage}
+    onClose={closeTagDialog}
+    {onManageTags}
+    onSaveTags={saveTags}
+  />
+
+  <!-- Hover Preview Tooltip -->
+  {#if hoveredEmail && emailPreviewMode === 'tooltip'}
+    {@const hoverPreview = emailHoverPreview(hoveredEmail)}
+    <div
+      class="fixed {PORTAL_Z_CLASS.tooltip} w-72 bg-md-surface-container-high text-md-on-surface p-3 rounded-xl {ELEVATION.level2} border border-md-outline-variant/60 pointer-events-none transition-opacity duration-150"
+      data-mail-preview
+      style="top: {previewPosition.y}px; left: {previewPosition.x}px;"
+    >
+      <div
+        class="flex items-center justify-between gap-2 mb-1 border-b border-md-outline-variant/30 pb-1.5"
+      >
+        <span
+          class="min-w-0 flex-1 text-xs font-bold text-md-primary text-justify [text-align-last:start]"
+        >
+          {emailSubjectText(hoveredEmail) || $t('emailList.noSubject')}
+        </span>
+      </div>
+      {#if hoveredEmail.isOtp}
+        <div class="mb-1 text-xs font-semibold text-md-tertiary">
+          {$t('activity.code')}: {hoveredEmail.otp}
+        </div>
+      {/if}
+      <div
+        class="text-xs text-md-on-surface/80 line-clamp-6 leading-relaxed text-justify [text-align-last:start]"
+      >
+        {#if hoverPreview !== null}
+          {hoverPreview}
+        {:else}
+          <span class="italic text-md-on-surface/40">{$t('emailList.noPreview')}</span>
         {/if}
-        <IconButton
-          icon="close"
-          size="sm"
-          ariaLabel={$t('common.close')}
-          onclick={() => dismissLifecycleHint(hint)}
-        />
-        </div>
       </div>
     </div>
   {/if}
-{/if}
 
-<!-- Filters applied strip -->
-{#if frontStrip === 'filter' && hasActiveListFilters && showFilterAppliedStrip}
-<div class="flex flex-col gap-2 p-3 bottom-strip-item bottom-strip-filter">
-  <div class="flex items-center gap-2 w-full min-w-0">
-    <Icon name="filter" class="w-4 h-4 text-md-primary shrink-0" />
-    <div class="min-w-0 flex-1">
-      <div class="text-xs font-bold text-md-on-surface truncate">{$t('inbox.filtersApplied')}</div>
-      <div class="text-xs text-md-on-surface/50 truncate">{$t('inbox.filtersAppliedHint')}</div>
-    </div>
-  </div>
-    <div class="flex flex-nowrap items-center gap-2 min-w-0 w-full" use:responsiveButtonLayout data-action-tier="XS">
-    {#if hasFeature($featureMode, 'organize') && !filterQuickSaved}
-      <button type="button" class="h-8 rounded-lg font-bold bg-md-primary text-md-on-primary" onclick={(e) => {
-        e.stopPropagation();
-        onSaveFilterQuick();
-        filterQuickSaved = true;
-      }}>{$t('inbox.saveAsFilterLabel')}</button>
-    {/if}
-    <button type="button" class="h-8 rounded-lg font-bold bg-md-surface-variant text-md-on-surface" onclick={(e) => { e.stopPropagation(); void onClearFilters(); }}>{$t('inbox.removeFilters')}</button>
-    <IconButton
-      icon="close"
-      size="sm"
-      ariaLabel={$t('common.close')}
-      onclick={() => (showFilterAppliedStrip = false)}
-    />
-    </div>
-</div>
-{/if}
-
-<!-- Saved login refill strip -->
-{#if frontStrip === 'savedLogin' && matchingSavedLogin && showSavedLoginStrip && currentDomain}
-<div class="h-[40px] flex items-center box-border px-3 bg-md-surface-container-low border border-md-outline-variant/20 bottom-strip-item bottom-strip-savedlogin rounded-xl shadow-xs" style="--i: 0.75;">
-  <div class="flex items-center gap-2 w-full min-w-0">
-    <FaviconImage domain={currentDomain} size="xs" class="shrink-0" fallbackLetter={avatarInitial(currentDomain, '?')} />
-    <div class="min-w-0 flex-1">
-      <div class="text-xs font-bold text-md-on-surface truncate">{$t('inbox.savedLoginRefill')}</div>
-      <div class="text-xs text-md-on-surface/50 truncate" style="direction:ltr;unicode-bidi:isolate;">{matchingSavedLogin.email || matchingSavedLogin.username || currentDomain}</div>
-    </div>
-    <div class="flex flex-nowrap items-center gap-2 min-w-0 max-w-[60%]" use:responsiveButtonLayout data-action-tier="XS">
-    <button type="button" class="h-8 rounded-lg font-bold bg-md-primary text-md-on-primary" onclick={(e) => { e.stopPropagation(); onRefillSavedLogin(matchingSavedLogin!); }}>{$t('inbox.refillAction')}</button>
-    <IconButton
-      icon="close"
-      size="sm"
-      ariaLabel={$t('common.close')}
-      onclick={() => (showSavedLoginStrip = false)}
-    />
-    </div>
-  </div>
-</div>
-{/if}
-
-{#if frontStrip === 'autofill' && formDetected && showAutofillStrip && !preferHideAutofillStrip}
-<div class="flex items-center box-border px-2 py-1 bg-md-surface-container-low border border-md-outline-variant/20 bottom-strip-item bottom-strip-autofill rounded-xl shadow-xs" style="--i: 1;">
-  <div class="flex items-center gap-2 w-full">
-    <!-- Favicon + Domain -->
-    <div class="flex items-center gap-1.5 min-w-0 shrink-0" title={`${currentDomain || $t('common.unknown')} · ${$t('inbox.detectedForm')}`}>
-      <div class="flex-shrink-0 {AVATAR_BOX.lg} rounded-full bg-md-surface-variant flex items-center justify-center overflow-hidden">
-        {#if currentDomain}
-          <FaviconImage domain={currentDomain} size="lg" fallbackLetter={avatarInitial(currentDomain)} />
-        {:else}
-          <Icon name="globe" class="w-4 h-4 opacity-40" />
-        {/if}
-      </div>
-      <div class="text-xs font-medium text-md-on-surface-variant leading-tight truncate max-w-12">{currentDomain || $t('common.unknown')}</div>
-    </div>
-
-    <!-- Connected primary action and identity chooser, with separate keyboard targets. -->
-    <div class="flex flex-1 min-w-0 items-stretch rounded-full bg-md-primary text-md-on-primary" role="group" aria-label={$t('inbox.autofillAction')} data-autofill-split>
-      <button type="button" id="button-autofill" class="md-action min-w-0 flex-1 rounded-s-full px-3 text-xs font-semibold text-start disabled:opacity-50" title={autofillActionLabel} disabled={identitySelectionSaving} onclick={onAutofillForm}>
-        <span class="block truncate">{autofillActionLabel}</span>
-      </button>
-      <div class="shrink-0 border-s border-md-on-primary/30">
-        <Dropdown
-          id="button-identity-selector"
-          size="button"
-          triggerLabel=""
-          ariaLabel={$t('identities.select')}
-          class="autofill-identity-menu"
-          value={selectedIdentityId ?? ''}
-          disabled={identitySelectionSaving}
-          options={[...identities.map((identity) => ({ value: identity.id, label: identity.name })), { value: '__create_identity__', label: $t('contentAutofill.createIdentity') }]}
-          onchange={(value) => {
-            if (value === '__create_identity__') { onCreateIdentity(); return; }
-            const previous = selectedIdentityId;
-            identitySelectionSaving = true;
-            selectedIdentityId = String(value);
-            void handleIdentityChange().catch((error) => {
-              selectedIdentityId = previous;
-              logError('Failed to select autofill identity', error);
-              showToast($t('toasts.operationFailed'), 'error');
-            }).finally(() => { identitySelectionSaving = false; });
+  <!-- Email Label Modal Dialog -->
+  {#if emailLabelDialogOpen}
+    <ModalDialog
+      open={emailLabelDialogOpen}
+      onClose={closeEmailLabelDialog}
+      maxWidth="xs"
+      title={labelDialogMultiIds?.length
+        ? $t('inbox.emailActions.labelSelected')
+        : $t('inbox.emailActions.label')}
+      subtitle={labelDialogMultiIds?.length ? `(${labelDialogMultiIds.length})` : undefined}
+    >
+      {#snippet headerActions()}
+        <IconButton
+          icon="settings"
+          size="sm"
+          ariaLabel={$t('nav.labelManagement')}
+          title={$t('nav.labelManagement')}
+          onclick={() => {
+            closeEmailLabelDialog();
+            onManageLabels();
           }}
         />
-      </div>
-    </div>
-    <button type="button" id="button-close-autofill" class="md-action h-10 w-8 shrink-0 flex items-center justify-center rounded-full" onclick={() => showAutofillStrip = false} aria-label={$t('inbox.closeAutofillStrip')}>
-      <Icon name="close" class="w-4 h-4" />
-    </button>
-  </div>
-</div>
-{/if}
-{#if frontStrip === 'siteAccess' && currentDomain}
-<div class="bottom-strip-item bottom-strip-webmcp rounded-xl bg-md-surface-container border border-md-outline-variant/20 px-3 py-2" style="--i: 3;">
-  <div class="space-y-2">
-    <span class="min-w-0">
-      <span class="block text-xs font-semibold text-md-on-surface">{$t('inbox.allowWebmcpAccess')}</span>
-      <span class="block text-xs text-md-on-surface-variant">{$t('inbox.allowWebmcpAccessHelp')}</span>
-    </span>
-    <ButtonGroup tier="S">
-      <Btn size="sm" variant="tonal" class={controlSurface(siteAccessChoice === 'always')} aria-pressed={siteAccessChoice === 'always'} disabled={siteAccessBusy} onclick={() => void chooseWebmcpAccess('always')}>{$t('inbox.siteAllowAll')}</Btn>
-      <Btn size="sm" variant="tonal" class={controlSurface(siteAccessChoice === 'once')} aria-pressed={siteAccessChoice === 'once'} disabled={siteAccessBusy} onclick={() => void chooseWebmcpAccess('once')}>{$t('inbox.siteAllowOnce')}</Btn>
-      <Btn size="sm" variant="tonal" class={controlSurface(siteAccessChoice === 'never')} aria-pressed={siteAccessChoice === 'never'} disabled={siteAccessBusy} onclick={() => void chooseWebmcpAccess('never')}>{$t('inbox.siteNever')}</Btn>
-    </ButtonGroup>
-  </div>
-</div>
-{/if}
-{#if frontStrip === 'verification' && hasVerificationContent && !preferHideVerificationStrip}
-<div id="verification-strip" class="bottom-strip-item bottom-strip-verification bg-md-surface-container overflow-hidden" role="region" aria-label={$t('inbox.verificationTitle')}>
-  <!-- At large browser font sizes the action takes its own row instead of covering the site name. -->
-  <div class="grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] max-[19rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-1 px-2 pt-2" data-verification-summary>
-    <IconButton icon="chevronLeft" class="rtl-flip" size="sm" ariaLabel={$t('stripDock.previous')} disabled={verificationIndex <= 0} onclick={() => moveVerification(-1)} />
-    {#if selectedVerification}
-      <FaviconImage domain={selectedVerification.website || undefined} email={selectedVerification.email.from} size="sm" fallbackLetter={avatarInitial(selectedVerification.email.from_name || selectedVerification.website)} />
-      <div class="min-w-0">
-        <button type="button" class="py-0.5 -my-0.5 block max-w-full truncate text-start ui-label text-md-on-surface rounded {controlSurface(false)}" aria-label={$t('inbox.openOtpMessage')} title={verificationSiteName || selectedVerification.website} onclick={() => { if (selectedVerification) void openVerificationMessage(selectedVerification.email); }}>{verificationSiteName || selectedVerification.website || $t('verification.unknownWebsite')}</button>
-        <div class="ui-support leading-tight text-md-on-surface-variant" data-verification-status={selectedVerification.expiresAt <= stripClockTick ? 'expired' : selectedVerification.status} title={selectedVerification.status === 'earlier' ? $t('verification.earlier') : undefined}>
-          {#if selectedVerification.expiresAt <= stripClockTick}{$t('verification.timeLimitReached')}
-          {:else if selectedVerification.detectedExpiresAt}{$t('inbox.verificationExpiryRemaining', { values: { time: formatVerificationCountdown(selectedVerification.expiresAt - stripClockTick) } })}
-          {:else}{$t('inbox.verificationExpiryUnknown')}{/if}
-        </div>
-      </div>
-      {#if selectedVerification.kind === 'otp'}
-        <Btn id={selectedVerification.status === 'current' && selectedVerification.expiresAt > stripClockTick ? 'button-copy-current-otp' : 'button-copy-verification'} size="sm" variant="primary" class="tabular-nums max-[19rem]:col-span-full max-[19rem]:row-start-2 max-[19rem]:justify-self-center" icon={copiedVerificationId === selectedVerification.id ? 'check' : 'contentCopy'} aria-label={copiedVerificationId === selectedVerification.id ? $t('common.copied') : $t('inbox.copyOtpAria')} onclick={() => void copySelectedVerification()}>{selectedVerification.value.replace(/\s/g, '')}</Btn>
-      {:else}
-        <Btn size="sm" variant="tonal" icon="link" class="max-w-32 max-[19rem]:col-span-full max-[19rem]:row-start-2 max-[19rem]:justify-self-center" onclick={() => { if (selectedVerification) onOpenMagicLink(selectedVerification.value, selectedVerification.address); }}>{magicLinkActionLabel({ url: selectedVerification.value, label: selectedVerification.label }, $t('inbox.openMagicLink'))}</Btn>
-      {/if}
-    {:else}<span class="col-span-3 min-w-0 ui-support text-md-on-surface-variant">{$t('verification.noCurrentItems')}</span>{/if}
-    <IconButton icon="chevronRight" class="rtl-flip" size="sm" ariaLabel={$t('stripDock.next')} disabled={currentVerificationItems.length === 0 || verificationIndex >= currentVerificationItems.length - 1} onclick={() => moveVerification(1)} />
-  </div>
-  <div class="flex min-w-0 items-center gap-2 px-3 pb-2" data-verification-recipient>
-    <span class="min-w-0 flex-1 truncate ui-support text-md-on-surface-variant" dir="auto" title={selectedVerification?.address}>{selectedVerification?.address || currentAddress?.address || selectedEmail}</span>
-    <button type="button" class="min-h-8 shrink-0 px-2 ui-support rounded-full text-md-on-surface {controlSurface(false)}" aria-label={$t('verification.history')} aria-expanded={verificationExpanded} onclick={toggleVerificationExpansion}>{$t('inbox.verificationSeeAll')}</button>
-  </div>
-    {#if verificationExpanded}
-      <div class="max-h-[min(22rem,55vh)] overflow-y-auto border-b border-md-outline-variant/40 bg-md-surface-container-low scroll-body" data-verification-history>
-        <div class="px-3 py-2 flex items-center gap-2 border-b border-md-outline-variant/40">
-          <div class="flex flex-col gap-2">
-            <label class="flex items-center gap-2 cursor-pointer"><Checkbox size="sm" checked={isOtpOptedIn} onchange={toggleOtpOptIn} /><span class="ui-label">{$t('inbox.allowOtpAutofill')}</span></label>
-            <label class="flex items-center gap-2 cursor-pointer"><Checkbox size="sm" checked={isOtpAutoCopy} onchange={toggleOtpAutoCopy} /><span class="ui-label">{$t('inbox.allowOtpAutoCopy')}</span></label>
-          </div>
-          <IconButton icon="delete" size="sm" variant="danger" class="ms-auto" ariaLabel={$t('inbox.clearAllOtps')} onclick={() => void clearAllOtps()} />
-        </div>
-        <VerificationHistory items={historyVerificationItems} mode={verificationPreferences.value.grouping} currentAddress={currentAddress?.address || selectedEmail} now={stripClockTick} loading={verificationHistoryLoading} error={verificationHistoryError} saving={verificationPreferences.saving}
-          onMode={(grouping) => void verificationPreferences.save({ grouping })}
-          onChoose={(item) => { void chooseVerification(item).catch((error) => { logError('Failed to select verification item', error); showToast($t('toasts.operationFailed'), 'error'); }); }}
-          onOpenLink={onOpenMagicLink} onOpenMessage={(email) => void openVerificationMessage(email)} onToast={showToast} />
-      </div>
-    {/if}
-</div>
-{/if}
-{#if frontStrip === 'renewal' && renewalDockVisible}
-<div
-  id="button-renewal-strip"
-  class="bottom-strip-item bottom-strip-renewal rounded-xl"
-  style="--i: 3; overflow: hidden;"
->
-  {#if !renewalStripCollapsed}
-  <div class="flex flex-col gap-2 px-3 py-2.5 bg-md-surface-container-low border border-md-warning/40 rounded-xl {ELEVATION.level1}">
-    <!-- Header: icon + title + dismiss -->
-    <div class="flex items-center gap-2">
-      <div class="flex-shrink-0 w-7 h-7 rounded-lg bg-md-warning/20 flex items-center justify-center">
-        <Icon name="refresh" class="w-4 h-4 text-md-warning {isRenewing ? 'animate-spin' : ''}" />
-      </div>
-      <div class="flex-1 min-w-0">
-        <div class="text-xs font-bold text-md-on-surface leading-tight">
-          {#if providerFailoverHint?.show && currentAddress?.autoExtend}
-            {$t('inbox.renewalStrip.retryTitle')}
-          {:else if lifecycleHints[0]?.kind === 'renew_high_value' && lifecycleHints[0]?.addressId === currentAddress?.id}
-            {$t(lifecycleHints[0].reasonKey, { values: { address: lifecycleHints[0].address } })}
-          {:else}
-            {$t('inbox.renewalStrip.title')}
-          {/if}
-        </div>
-        <div class="text-xs text-md-on-surface/60 leading-tight truncate">
-          {#if isRenewing}
-            {$t('inbox.renewalStrip.renewing')}
-          {:else if providerFailoverHint?.show && currentAddress?.autoExtend}
-            {$t('inbox.renewalStrip.retryIn', {
-              values: {
-                min: Math.max(1, Math.ceil((providerFailoverHint.nextRetryAt - Date.now()) / 60000)),
-              },
-            })}
-          {:else}
-            {$t('inbox.renewalStrip.prompt')}
-          {/if}
-        </div>
-      </div>
-      <button
-        id="button-renewal-dismiss"
-        class="w-5 h-5 flex items-center justify-center rounded-full bg-transparent hover:bg-md-secondary-container active:bg-md-secondary-container-pressed flex-shrink-0 transition-colors disabled:opacity-40"
-        aria-label={$t('inbox.renewalStrip.dismissAria')}
-        aria-expanded={!renewalStripCollapsed}
-        aria-controls="button-renewal-strip"
-        disabled={isRenewing}
-        onclick={(e) => { e.stopPropagation(); renewalStripDismissed = true; }}
-      >
-        <Icon name="close" class="w-3 h-3" />
-      </button>
-    </div>
-    <!-- Action row: renew options -->
-    <div class="flex flex-nowrap gap-3 w-full" use:responsiveButtonLayout data-action-tier="S">
-      <button
-        id="button-renewal-always"
-        class="flex-1 min-w-0 h-10 px-4 rounded-lg text-sm font-semibold bg-md-primary text-md-on-primary hover:bg-md-primary/90 active:brightness-95 transition-colors disabled:opacity-60 flex items-center justify-center"
-        title={$t('inbox.renewalStrip.alwaysDescription')}
-        disabled={isRenewing}
-        onclick={(e) => {
-          e.stopPropagation();
-          void handleRenewAlways();
-        }}
-      >
-        <Icon name="refresh" class="w-5 h-5 shrink-0 {isRenewing ? 'animate-spin' : ''}" />
-        <span class="btn-label">{isRenewing ? $t('inbox.renewalStrip.renewing') : $t('inbox.renewalStrip.always')}</span>
-      </button>
-      <button
-        id="button-renewal-once"
-        class="flex-1 min-w-0 h-10 px-4 rounded-lg text-sm font-semibold bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 transition-colors disabled:opacity-60 flex items-center justify-center"
-        title={$t('inbox.renewalStrip.onceDescription')}
-        disabled={isRenewing}
-        onclick={(e) => {
-          e.stopPropagation();
-          void handleRenewOnce();
-        }}
-      >
-        <span class="btn-label">{isRenewing ? $t('inbox.renewalStrip.renewing') : $t('inbox.renewalStrip.once')}</span>
-      </button>
-      <button
-        id="button-renewal-no"
-        class="h-10 px-4 rounded-lg text-sm font-semibold bg-transparent text-md-on-surface/60 hover:bg-md-secondary-container active:bg-md-secondary-container-pressed hover:text-md-on-secondary-container transition-colors disabled:opacity-40"
-        disabled={isRenewing}
-        onclick={(e) => { e.stopPropagation(); renewalStripDismissed = true; }}
-      >
-        <span class="btn-label">{$t('inbox.renewalStrip.dismiss')}</span>
-      </button>
-    </div>
-    {#if providerFailoverHint?.show && providerFailoverHint.otherProvidersOk}
-      <button
-        type="button"
-        class="w-full py-1.5 rounded-lg text-label-sm font-semibold bg-md-tertiary-container text-md-on-tertiary-container hover:opacity-90 transition-opacity"
-        onclick={(e) => {
-          e.stopPropagation();
-          onCreateAddress();
-        }}
-      >
-        {$t('toasts.createWithOtherProvider')}
-      </button>
-    {/if}
-  </div>
-  {:else}
-  <button
-    class="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-md-warning/70 hover:text-md-warning transition-colors bg-md-surface-container-low"
-    onclick={(e) => { e.stopPropagation(); renewalStripCollapsed = false; }}
-    aria-label={$t('inbox.showRenewalBar')}
-    title={$t('inbox.showRenewalBar')}
-    aria-expanded={!renewalStripCollapsed}
-    aria-controls="button-renewal-strip"
-  >
-    <span>{$t('inbox.renewalStrip.title')} · {$t('inbox.renewalStrip.prompt')}</span>
-    <Icon name="chevronDown" class="w-3.5 h-3.5" />
-  </button>
-  {/if}
-</div>
-{/if}
-</MailboxStripDock>
-  </div>
-  {/if}
-</div>
-<!-- end bottom-strips-wrapper -->
-{/if}
-
-<!-- Tag Dialog -->
-<TagDialog
-  open={tagDialogOpen}
-  currentTags={addressTagsList(tagTargetAddress)}
-  existingTags={existingTags}
-  tagColors={tagColors}
-  tagAddresses={tagAddressUsage}
-  onClose={closeTagDialog}
-  onManageTags={onManageTags}
-  onSaveTags={saveTags}
-/>
-
-<!-- Hover Preview Tooltip -->
-{#if hoveredEmail && emailPreviewMode === 'tooltip'}
-  {@const hoverPreview = emailHoverPreview(hoveredEmail)}
-  <div
-    class="fixed {PORTAL_Z_CLASS.tooltip} w-72 bg-md-surface-container-high text-md-on-surface p-3 rounded-xl {ELEVATION.level2} border border-md-outline-variant/60 pointer-events-none transition-opacity duration-150"
-    data-mail-preview
-    style="top: {previewPosition.y}px; left: {previewPosition.x}px;"
-  >
-    <div class="flex items-center justify-between gap-2 mb-1 border-b border-md-outline-variant/30 pb-1.5">
-      <span class="min-w-0 flex-1 text-xs font-bold text-md-primary text-justify [text-align-last:start]">
-        {emailSubjectText(hoveredEmail) || $t('emailList.noSubject')}
-      </span>
-    </div>
-    {#if hoveredEmail.isOtp}
-      <div class="mb-1 text-xs font-semibold text-md-tertiary">
-        {$t('activity.code')}: {hoveredEmail.otp}
-      </div>
-    {/if}
-    <div class="text-xs text-md-on-surface/80 line-clamp-6 leading-relaxed text-justify [text-align-last:start]">
-      {#if hoverPreview !== null}
-        {hoverPreview}
-      {:else}
-        <span class="italic text-md-on-surface/40">{$t('emailList.noPreview')}</span>
-      {/if}
-    </div>
-  </div>
-{/if}
-
-<!-- Email Label Modal Dialog -->
-{#if emailLabelDialogOpen}
-  <ModalDialog
-    open={emailLabelDialogOpen}
-    onClose={closeEmailLabelDialog}
-    maxWidth="xs"
-    title={labelDialogMultiIds?.length
-      ? $t('inbox.emailActions.labelSelected')
-      : $t('inbox.emailActions.label')}
-    subtitle={labelDialogMultiIds?.length ? `(${labelDialogMultiIds.length})` : undefined}
-  >
-    {#snippet headerActions()}
-      <IconButton
-        icon="settings"
-        size="sm"
-        ariaLabel={$t('nav.labelManagement')}
-        title={$t('nav.labelManagement')}
-        onclick={() => {
-          closeEmailLabelDialog();
-          onManageLabels();
+      {/snippet}
+      <p class="text-xs text-md-on-surface/60 mb-2">{$t('inbox.labelDialogHint')}</p>
+      <input
+        type="text"
+        class="w-full px-3 py-2 text-sm rounded-lg border border-md-outline-variant bg-md-surface-container-low focus:outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
+        placeholder={$t('inbox.labelDialogPlaceholder')}
+        bind:value={labelDialogInput}
+        onkeydown={(e) => {
+          if (e.key === 'Enter') void saveEmailLabels();
         }}
       />
-    {/snippet}
-    <p class="text-xs text-md-on-surface/60 mb-2">{$t('inbox.labelDialogHint')}</p>
-    <input
-      type="text"
-      class="w-full px-3 py-2 text-sm rounded-lg border border-md-outline-variant bg-md-surface-container-low focus:outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
-      placeholder={$t('inbox.labelDialogPlaceholder')}
-      bind:value={labelDialogInput}
-      onkeydown={(e) => {
-        if (e.key === 'Enter') void saveEmailLabels();
-      }}
-    />
-    {#if allEmailLabels.length > 0}
-      <div class="flex flex-wrap gap-1.5 mt-2">
-        {#each allEmailLabels as existingLabel (existingLabel)}
-          <button
-            type="button"
-            class="px-2 py-0.5 text-xs rounded-full transition-colors hover:opacity-80"
-            style="background-color: {hexToRgba(labelColor(existingLabel), 0.12)}; color: {labelColor(existingLabel)};"
-            onclick={(e) => {
-              e.stopPropagation();
-              const parts = labelDialogInput.split(',').map((s) => s.trim()).filter(Boolean);
-              if (!parts.includes(existingLabel)) {
-                labelDialogInput = parts.length ? `${parts.join(', ')}, ${existingLabel}` : existingLabel;
-              }
+      {#if allEmailLabels.length > 0}
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          {#each allEmailLabels as existingLabel (existingLabel)}
+            <button
+              type="button"
+              class="px-2 py-0.5 text-xs rounded-full transition-colors hover:opacity-80"
+              style="background-color: {hexToRgba(
+                labelColor(existingLabel),
+                0.12
+              )}; color: {labelColor(existingLabel)};"
+              onclick={(e) => {
+                e.stopPropagation();
+                const parts = labelDialogInput
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                if (!parts.includes(existingLabel)) {
+                  labelDialogInput = parts.length
+                    ? `${parts.join(', ')}, ${existingLabel}`
+                    : existingLabel;
+                }
+              }}>{existingLabel}</button
+            >
+          {/each}
+        </div>
+      {/if}
+      {#if dialogNewLabels.length > 0}
+        <div class="flex items-center gap-2 mt-2">
+          <input
+            type="color"
+            class="w-7 h-7 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
+            bind:value={labelDialogColor}
+            oninput={() => {
+              labelDialogColorTouched = true;
             }}
-          >{existingLabel}</button>
+            aria-label={$t('inbox.labelDialogNewColor')}
+            title={$t('inbox.labelDialogNewColor')}
+          />
+          <span class="text-sm text-md-on-surface-variant">{$t('inbox.labelDialogNewColor')}</span>
+        </div>
+        {#each dialogNewLabels as name (name)}
+          <LabelIconPicker
+            bind:value={
+              () => labelDialogIcons[name] || 'label',
+              (value) => {
+                labelDialogIcons[name] = value;
+              }
+            }
+            {name}
+          />
         {/each}
-      </div>
-    {/if}      {#if dialogNewLabels.length > 0}
-      <div class="flex items-center gap-2 mt-2">
-        <input
-          type="color"
-          class="w-7 h-7 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
-          bind:value={labelDialogColor}
-          oninput={() => {
-            labelDialogColorTouched = true;
-          }}
-          aria-label={$t('inbox.labelDialogNewColor')}
-          title={$t('inbox.labelDialogNewColor')}
-        />
-        <span class="text-sm text-md-on-surface-variant">{$t('inbox.labelDialogNewColor')}</span>
-      </div>
-      {#each dialogNewLabels as name (name)}
-        <LabelIconPicker bind:value={() => labelDialogIcons[name] || 'label', (value) => { labelDialogIcons[name] = value; }} {name} />
-      {/each}
-    {/if}
-    {#snippet footer()}
-      <button
-        type="button"
-        class="flex-1 py-1.5 text-sm rounded-xl bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 transition-colors"
-        onclick={closeEmailLabelDialog}
-      >{$t('common.cancel')}</button>
-      <button
-        type="button"
-        class="flex-1 py-1.5 text-sm rounded-xl bg-md-primary text-md-on-primary hover:bg-md-primary/90 active:brightness-95 transition-colors"
-        onclick={() => void saveEmailLabels()}
-      >{$t('common.save')}</button>
-    {/snippet}
-  </ModalDialog>
-{/if}
+      {/if}
+      {#snippet footer()}
+        <button
+          type="button"
+          class="flex-1 py-1.5 text-sm rounded-xl bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 transition-colors"
+          onclick={closeEmailLabelDialog}>{$t('common.cancel')}</button
+        >
+        <button
+          type="button"
+          class="flex-1 py-1.5 text-sm rounded-xl bg-md-primary text-md-on-primary hover:bg-md-primary/90 active:brightness-95 transition-colors"
+          onclick={() => void saveEmailLabels()}>{$t('common.save')}</button
+        >
+      {/snippet}
+    </ModalDialog>
+  {/if}
 
-{#if contextMenuOpen && contextMenuEmail && onCreateRuleFromEmail}
-  <!-- Click-away backdrop (mouse-only dismiss; also closes on right-click).
+  {#if contextMenuOpen && contextMenuEmail && onCreateRuleFromEmail}
+    <!-- Click-away backdrop (mouse-only dismiss; also closes on right-click).
        It keeps its OWN layer class instead of the dialog shells' `-z-10`: it is
        a SIBLING of the menu rather than a child of a z-indexed overlay, so a
        negative z-index would drop it behind the app chrome and it would stop
        catching the clicks it exists for. -->
-  <div
-    class="fixed inset-0 {PORTAL_Z_CLASS.dialog} cursor-default"
-    aria-hidden="true"
-    onclick={() => closeContextMenu()}
-    oncontextmenu={(e) => {
-      e.preventDefault();
-      closeContextMenu();
-    }}
-  ></div>
-  <div
-    use:anchoredFlyout={{ point: contextMenuPosition, onClose: closeContextMenu }}
-    class="fixed {PORTAL_Z_CLASS.dialog} w-56 rounded-xl bg-md-surface {ELEVATION.level2} border border-md-outline-variant/30 overflow-hidden text-md-on-surface"
-    style="left: {contextMenuPosition.x}px; top: {contextMenuPosition.y}px;"
-    role="menu"
-    tabindex="-1"
-    aria-label={$t('inbox.emailActions.createRuleFromEmail')}
-    oncontextmenu={(e) => e.preventDefault()}
-  >
-    <div class="px-3 py-2 border-b border-md-outline-variant/20">
-      <div class="text-xs font-bold truncate">
-        {getDisplayName(contextMenuEmail.from || '', contextMenuEmail.from_name)}
-      </div>
-      <div class="text-xs text-md-on-surface-variant truncate">
-        {contextMenuEmail.subject || $t('addressView.noSubject')}
-      </div>
-    </div>
-    <button
-      type="button"
-      role="menuitem"
-      class="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-start hover:bg-md-surface-variant/60 active:bg-md-surface-variant/80 transition-colors"
-      onclick={(e) => {
-        e.stopPropagation();
-        createRuleFromContextMenu();
+    <div
+      class="fixed inset-0 {PORTAL_Z_CLASS.dialog} cursor-default"
+      aria-hidden="true"
+      onclick={() => closeContextMenu()}
+      oncontextmenu={(e) => {
+        e.preventDefault();
+        closeContextMenu();
       }}
+    ></div>
+    <div
+      use:anchoredFlyout={{ point: contextMenuPosition, onClose: closeContextMenu }}
+      class="fixed {PORTAL_Z_CLASS.dialog} w-56 rounded-xl bg-md-surface {ELEVATION.level2} border border-md-outline-variant/30 overflow-hidden text-md-on-surface"
+      style="left: {contextMenuPosition.x}px; top: {contextMenuPosition.y}px;"
+      role="menu"
+      tabindex="-1"
+      aria-label={$t('inbox.emailActions.createRuleFromEmail')}
+      oncontextmenu={(e) => e.preventDefault()}
     >
-      <Icon name="automation" class="w-4 h-4 text-md-primary shrink-0" />
-      {$t('inbox.emailActions.createRuleFromEmail')}
-    </button>
-  </div>
-{/if}
+      <div class="px-3 py-2 border-b border-md-outline-variant/20">
+        <div class="text-xs font-bold truncate">
+          {getDisplayName(contextMenuEmail.from || '', contextMenuEmail.from_name)}
+        </div>
+        <div class="text-xs text-md-on-surface-variant truncate">
+          {contextMenuEmail.subject || $t('addressView.noSubject')}
+        </div>
+      </div>
+      <button
+        type="button"
+        role="menuitem"
+        class="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-start hover:bg-md-surface-variant/60 active:bg-md-surface-variant/80 transition-colors"
+        onclick={(e) => {
+          e.stopPropagation();
+          createRuleFromContextMenu();
+        }}
+      >
+        <Icon name="automation" class="w-4 h-4 text-md-primary shrink-0" />
+        {$t('inbox.emailActions.createRuleFromEmail')}
+      </button>
+    </div>
+  {/if}
 </div>
 
 {#if attachmentLibraryOpen}
-  <AttachmentLibraryDialog onClose={() => { attachmentLibraryOpen = false; }} />
+  <AttachmentLibraryDialog
+    onClose={() => {
+      attachmentLibraryOpen = false;
+    }}
+  />
 {/if}
 
 {#snippet starredAvatar(mail: Email, selected: boolean)}
   {#if isStarredMail(mail) && !selected}
-    <span class="absolute z-10 -bottom-0.5 -right-0.5 rounded-full bg-md-surface text-md-tertiary p-0.5" data-starred-avatar aria-hidden="true">
+    <span
+      class="absolute z-10 -bottom-0.5 -right-0.5 rounded-full bg-md-surface text-md-tertiary p-0.5"
+      data-starred-avatar
+      aria-hidden="true"
+    >
       <Icon name="star" filled class="size-3" />
     </span>
   {/if}
@@ -5774,28 +6875,33 @@ onDestroy(() => {
   border-end-end-radius: var(--radius-xl);
 }
 
-.mail-pill-scroll { scrollbar-width: none; }
-.mail-pill-scroll > :global(*) { flex-shrink: 0; white-space: nowrap; }
+.mail-pill-scroll {
+  scrollbar-width: none;
+}
+.mail-pill-scroll > :global(*) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 
-  :global(.autofill-identity-menu > button) {
-    border-radius: 0 9999px 9999px 0;
-    background: transparent;
-    color: inherit;
-    border: 0;
-  }
+:global(.autofill-identity-menu > button) {
+  border-radius: 0 9999px 9999px 0;
+  background: transparent;
+  color: inherit;
+  border: 0;
+}
 
-  :global([dir='rtl'] .autofill-identity-menu > button) {
-    border-radius: 9999px 0 0 9999px;
-  }
+:global([dir='rtl'] .autofill-identity-menu > button) {
+  border-radius: 9999px 0 0 9999px;
+}
 
-  /*
+/*
    * The row's SELECTED/ACTIVE/HIGHLIGHTED surfaces live in the shared row
    * contract (`src/styles/row-surfaces.css`) - one home for every list row in
    * the app, so no view (this one included) picks its own fill, edge or hover
    * wash. `mailRowSurfaceClass` supplies the classes; the values are not here.
    */
 
-  /*
+/*
    * 'Expanded' hover preview (preferences.emailPreviewStyle): when the user
    * picks 'expanded' in Settings, the row's OWN one-line truncated body
    * preview (p.email-body-preview) grows to four wrapped lines while the row
@@ -5803,123 +6909,150 @@ onDestroy(() => {
    * collapses back to one line when the cursor leaves. The class is applied
    * only in 'expanded' mode, so 'tooltip' mode keeps the plain truncate.
    */
-  .email-row-expandable {
-    transition: background-color 150ms ease;
-  }
-  .email-row-expandable:hover {
-    background-color: color-mix(in srgb, var(--md-surface-variant) 40%, transparent);
-  }
-  .email-row-expandable .email-body-preview {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-    overflow: hidden;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .email-row-expandable:hover .email-body-preview {
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-  }
+.email-row-expandable {
+  transition: background-color 150ms ease;
+}
+.email-row-expandable:hover {
+  background-color: color-mix(in srgb, var(--md-surface-variant) 40%, transparent);
+}
+.email-row-expandable .email-body-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.email-row-expandable:hover .email-body-preview {
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
 
-  .mailbox-action-row { --mail-star-gap: 8px; }
-  .mail-row-content { display: flex; align-items: center; gap: var(--mail-star-gap); min-width: 0; }
-  .mail-row-with-preview {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 0;
-  }
-  .mail-row-with-preview [data-mail-avatar] {
-    grid-area: 1 / 1 / 4 / 2;
-    align-self: center;
-    margin-inline-end: 0.5rem;
-  }
-  .mail-row-with-preview .mail-row-sender { grid-area: 1 / 2 / 2 / -1; }
-  .mail-row-with-preview [data-mail-subject] { grid-area: 2 / 2; }
-  .mail-row-with-preview :has(> .email-body-preview) { grid-area: 3 / 2; }
-  .mail-row-with-preview .mail-row-star { grid-area: 2 / 3 / 4 / 4; }
-  .mail-row-with-preview .mail-pill-scroll {
-    grid-area: 4 / 2 / 5 / -1;
-    margin-inline-start: calc(-1 * var(--mail-pill-inset));
-  }
-  .mailbox-action-row-compact { --mail-star-gap: 12px; }
-  .mail-row-star {
-    inline-size: 24px;
-    min-inline-size: 0;
-    block-size: 24px;
-    box-sizing: border-box;
-    transition: inline-size 160ms ease, margin-inline-start 160ms ease,
-      padding 160ms ease, opacity 160ms ease, translate 160ms ease,
-      background-color 160ms ease;
-  }
-  /* Keep stars discoverable on touch. Desktop idle rows reclaim the column
+.mailbox-action-row {
+  --mail-star-gap: 8px;
+}
+.mail-row-content {
+  display: flex;
+  align-items: center;
+  gap: var(--mail-star-gap);
+  min-width: 0;
+}
+.mail-row-with-preview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0;
+}
+.mail-row-with-preview [data-mail-avatar] {
+  grid-area: 1 / 1 / 4 / 2;
+  align-self: center;
+  margin-inline-end: 0.5rem;
+}
+.mail-row-with-preview .mail-row-sender {
+  grid-area: 1 / 2 / 2 / -1;
+}
+.mail-row-with-preview [data-mail-subject] {
+  grid-area: 2 / 2;
+}
+.mail-row-with-preview :has(> .email-body-preview) {
+  grid-area: 3 / 2;
+}
+.mail-row-with-preview .mail-row-star {
+  grid-area: 2 / 3 / 4 / 4;
+}
+.mail-row-with-preview .mail-pill-scroll {
+  grid-area: 4 / 2 / 5 / -1;
+  margin-inline-start: calc(-1 * var(--mail-pill-inset));
+}
+.mailbox-action-row-compact {
+  --mail-star-gap: 12px;
+}
+.mail-row-star {
+  inline-size: 24px;
+  min-inline-size: 0;
+  block-size: 24px;
+  box-sizing: border-box;
+  transition:
+    inline-size 160ms ease,
+    margin-inline-start 160ms ease,
+    padding 160ms ease,
+    opacity 160ms ease,
+    translate 160ms ease,
+    background-color 160ms ease;
+}
+/* Keep stars discoverable on touch. Desktop idle rows reclaim the column
      and its flex gap; hover or focus reveals the same keyboard-reachable button. */
-  @media (hover: hover) and (pointer: fine) {
-    .mail-row-star {
-      inline-size: 0;
-      padding: 0;
-      margin-inline-start: calc(-1 * var(--mail-star-gap));
-      opacity: 0;
-      translate: 8px 0;
-      overflow: hidden;
-      pointer-events: none;
-    }
-    :global([dir='rtl']) .mail-row-star { translate: -8px 0; }
-    .mailbox-action-row:hover .mail-row-star,
-    .mail-row-star:focus-visible {
-      inline-size: 24px;
-      padding: 2px;
-      margin-inline-start: 0;
-      opacity: 1;
-      translate: 0 0;
-      pointer-events: auto;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mail-row-star { transition: none; }
-  }
-
-  :global(.bottom-strips-wrapper) {
-    position: absolute;
-    /* Float ABOVE the floating nav - bottom equals the nav height so strips stack on top of it,
-       plus the shell selection bar's height while one is showing. */
-    bottom: calc(var(--bottom-safe-area, 44px) + var(--selection-bar-offset, 0px));
-    left: 50%;
-    transform: translateX(-50%);
-    min-width: 0;
-    max-width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    transition: opacity 180ms ease, transform 180ms ease, visibility 180ms ease;
-    margin-bottom: 4px;
-    /* Transparent gaps must NOT block clicks on content below */
-    pointer-events: none;
-  }
-
-  :global(.bottom-strips-wrapper.scroll-chrome-hidden) {
+@media (hover: hover) and (pointer: fine) {
+  .mail-row-star {
+    inline-size: 0;
+    padding: 0;
+    margin-inline-start: calc(-1 * var(--mail-star-gap));
     opacity: 0;
-    visibility: hidden;
-    transform: translateX(-50%) translateY(calc(100% + 8px));
+    translate: 8px 0;
+    overflow: hidden;
     pointer-events: none;
   }
-
-  :global(.bottom-strips-wrapper.scroll-chrome-hidden *) {
-    pointer-events: none;
+  :global([dir='rtl']) .mail-row-star {
+    translate: -8px 0;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global(.bottom-strips-wrapper) {
-      transition: none;
-    }
-  }
-
-  :global(.bottom-strip-item) {
-    position: relative;
-    list-style: none;
-    /* Wrapper is pointer-events:none - restore auto on each strip so they are clickable */
+  .mailbox-action-row:hover .mail-row-star,
+  .mail-row-star:focus-visible {
+    inline-size: 24px;
+    padding: 2px;
+    margin-inline-start: 0;
+    opacity: 1;
+    translate: 0 0;
     pointer-events: auto;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mail-row-star {
+    transition: none;
+  }
+}
 
+:global(.bottom-strips-wrapper) {
+  position: absolute;
+  /* Float ABOVE the floating nav - bottom equals the nav height so strips stack on top of it,
+       plus the shell selection bar's height while one is showing. */
+  bottom: calc(var(--bottom-safe-area, 44px) + var(--selection-bar-offset, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease,
+    visibility 180ms ease;
+  margin-bottom: 4px;
+  /* Transparent gaps must NOT block clicks on content below */
+  pointer-events: none;
+}
+
+:global(.bottom-strips-wrapper.scroll-chrome-hidden) {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%) translateY(calc(100% + 8px));
+  pointer-events: none;
+}
+
+:global(.bottom-strips-wrapper.scroll-chrome-hidden *) {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(.bottom-strips-wrapper) {
+    transition: none;
+  }
+}
+
+:global(.bottom-strip-item) {
+  position: relative;
+  list-style: none;
+  /* Wrapper is pointer-events:none - restore auto on each strip so they are clickable */
+  pointer-events: auto;
+}
 </style>

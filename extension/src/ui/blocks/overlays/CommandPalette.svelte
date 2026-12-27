@@ -75,16 +75,14 @@ const allCommands = $derived<PaletteCommand[]>(
           icon: 'settings',
           run: () => onRunWorkflow?.(''),
         },
-        ...workflows.map(
-          (workflow): PaletteCommand => ({
-            id: `account-workflow:${workflow.id}`,
-            label: workflow.name,
-            hint: `${$t('accountWorkspace.workflows')} · ${workflow.domain}`,
-            icon: 'settings',
-            queryOnly: true,
-            run: () => onRunWorkflow?.(workflow.id),
-          })
-        ),
+        ...workflows.map((workflow): PaletteCommand => ({
+          id: `account-workflow:${workflow.id}`,
+          label: workflow.name,
+          hint: `${$t('accountWorkspace.workflows')} · ${workflow.domain}`,
+          icon: 'settings',
+          queryOnly: true,
+          run: () => onRunWorkflow?.(workflow.id),
+        })),
       ]
 );
 
@@ -192,7 +190,9 @@ function onKey(e: KeyboardEvent) {
 {#if open}
   <div
     bind:this={overlayEl}
-    class="dialog-viewport-inset fixed inset-0 {PORTAL_Z_CLASS.dialog} flex {useBottomSheet ? 'items-end' : 'items-start'} justify-center {useBottomSheet ? 'pb-0' : 'pt-[12vh]'} px-3"
+    class="dialog-viewport-inset fixed inset-0 {PORTAL_Z_CLASS.dialog} flex {useBottomSheet
+      ? 'items-end'
+      : 'items-start'} justify-center {useBottomSheet ? 'pb-0' : 'pt-[12vh]'} px-3"
     transition:fade={{ duration: motionPreference.enabled ? 0 : 120 }}
     role="dialog"
     aria-modal="true"
@@ -210,7 +210,9 @@ function onKey(e: KeyboardEvent) {
     ></div>
     <div
       bind:this={panelEl}
-      class="dialog-surface scroll-frame relative w-full {useBottomSheet ? 'max-w-full rounded-t-2xl' : 'max-w-md rounded-2xl'} border border-md-outline-variant/30 bg-md-surface-container {ELEVATION.level3} overflow-hidden z-10"
+      class="dialog-surface scroll-frame relative w-full {useBottomSheet
+        ? 'max-w-full rounded-t-2xl'
+        : 'max-w-md rounded-2xl'} border border-md-outline-variant/30 bg-md-surface-container {ELEVATION.level3} overflow-hidden z-10"
       transition:fly={{
         y: useBottomSheet ? 24 : 8,
         duration: motionPreference.enabled ? 0 : 200,
@@ -219,7 +221,9 @@ function onKey(e: KeyboardEvent) {
       role="presentation"
       onkeydown={onKey}
     >
-      <div class="dialog-inset scroll-edge flex items-center gap-2 py-2.5 border-b border-md-outline-variant/20">
+      <div
+        class="dialog-inset scroll-edge flex items-center gap-2 py-2.5 border-b border-md-outline-variant/20"
+      >
         <Icon name="search" class="w-5 h-5 text-md-on-surface-variant shrink-0" />
         <input
           bind:this={inputEl}
@@ -230,7 +234,8 @@ function onKey(e: KeyboardEvent) {
           aria-label={$t('commandPalette.placeholder')}
           autocomplete="off"
         />
-        <kbd class="text-label-sm font-mono px-1.5 py-0.5 rounded bg-md-surface-variant text-md-on-surface/50"
+        <kbd
+          class="text-label-sm font-mono px-1.5 py-0.5 rounded bg-md-surface-variant text-md-on-surface/50"
           >Esc</kbd
         >
         <IconButton
@@ -241,8 +246,15 @@ function onKey(e: KeyboardEvent) {
           onclick={close}
         />
       </div>
-      <span class="sr-only" aria-live="polite" aria-atomic="true">{#if filtered[activeIdx]}{$t('commandPalette.resultPosition', { values: { n: activeIdx + 1, total: filtered.length } })} · {filtered[activeIdx].label}{#if filtered[activeIdx].hint} · {filtered[activeIdx].hint}{/if}{/if}</span>
-      <ul class="dialog-inset scroll-body scroll-body-framed max-h-[min(50vh,320px)] overflow-y-auto py-1">
+      <span class="sr-only" aria-live="polite" aria-atomic="true"
+        >{#if filtered[activeIdx]}{$t('commandPalette.resultPosition', {
+            values: { n: activeIdx + 1, total: filtered.length },
+          })} · {filtered[activeIdx].label}{#if filtered[activeIdx].hint}
+            · {filtered[activeIdx].hint}{/if}{/if}</span
+      >
+      <ul
+        class="dialog-inset scroll-body scroll-body-framed max-h-[min(50vh,320px)] overflow-y-auto py-1"
+      >
         {#if filtered.length === 0}
           <li class="px-3 py-4 text-sm text-md-on-surface-variant text-center">
             {$t('commandPalette.empty')}
@@ -252,17 +264,25 @@ function onKey(e: KeyboardEvent) {
             <li data-active={i === activeIdx}>
               <button
                 type="button"
-                class="w-full flex items-center gap-2.5 px-3 py-2 text-start text-sm {rowSurface({ active: i === activeIdx })}
+                class="w-full flex items-center gap-2.5 px-3 py-2 text-start text-sm {rowSurface({
+                  active: i === activeIdx,
+                })}
                   {rowInk('primary', i === activeIdx ? 'active' : 'plain')}"
                 onmouseenter={() => (activeIdx = i)}
                 onclick={() => run(cmd)}
               >
                 {#if cmd.icon}
-                  <Icon name={cmd.icon} class="w-5 h-5 shrink-0 {rowInk('icon', i === activeIdx ? 'active' : 'plain')}" />
+                  <Icon
+                    name={cmd.icon}
+                    class="w-5 h-5 shrink-0 {rowInk('icon', i === activeIdx ? 'active' : 'plain')}"
+                  />
                 {/if}
                 <span class="flex-1 min-w-0 truncate font-medium">{cmd.label}</span>
                 {#if cmd.hint}
-                  <span class="text-xs shrink-0 {rowInk('meta', i === activeIdx ? 'active' : 'plain')}">{cmd.hint}</span>
+                  <span
+                    class="text-xs shrink-0 {rowInk('meta', i === activeIdx ? 'active' : 'plain')}"
+                    >{cmd.hint}</span
+                  >
                 {/if}
               </button>
             </li>

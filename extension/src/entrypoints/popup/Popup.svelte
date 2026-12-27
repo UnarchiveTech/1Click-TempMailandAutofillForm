@@ -16,7 +16,9 @@ $effect(() => {
     className="w-[360px] h-[600px] flex flex-col justify-center gap-3 p-3 bg-md-surface text-md-on-surface overflow-hidden"
   />
 {:else}
-  <div class="w-[360px] max-w-[360px] h-[600px] max-h-[600px] overflow-hidden flex flex-col box-border">
+  <div
+    class="w-[360px] max-w-[360px] h-[600px] max-h-[600px] overflow-hidden flex flex-col box-border"
+  >
     <AppLayout context="popup" />
   </div>
 {/if}

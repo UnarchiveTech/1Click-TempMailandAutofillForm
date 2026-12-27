@@ -172,7 +172,7 @@ describe('mailRowSurfaceClass', () => {
   test('both row renderings use the contract, and neither hand-rolls a surface', () => {
     // The main (virtualised) list and the cross-mailbox result list share one
     // contract; a second inline fill is how the two drift apart.
-    const calls = viewSrc.match(/mailRowSurfaceClass\(\{ selected: isSelected/g) ?? [];
+    const calls = viewSrc.match(/mailRowSurfaceClass\(\s*\{\s*selected: isSelected/g) ?? [];
     expect(calls).toHaveLength(2);
     // The ring that never painted is gone from every class attribute, not
     // merely restyled (the prose above the rule still names it on purpose).

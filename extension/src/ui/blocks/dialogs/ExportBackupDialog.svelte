@@ -357,7 +357,9 @@ async function handleExport() {
 {#if open}
   <div
     bind:this={overlayEl}
-    class="dialog-viewport-inset fixed inset-0 {PORTAL_Z_CLASS.dialog} flex {useBottomSheet ? 'items-end' : 'items-center'} justify-center p-4"
+    class="dialog-viewport-inset fixed inset-0 {PORTAL_Z_CLASS.dialog} flex {useBottomSheet
+      ? 'items-end'
+      : 'items-center'} justify-center p-4"
     role="dialog"
     aria-modal="true"
     aria-labelledby="export-backup-title"
@@ -374,15 +376,23 @@ async function handleExport() {
     ></div>
 
     <div
-      class="dialog-surface scroll-frame dialog-enter relative w-full {useBottomSheet ? 'max-w-full rounded-t-2xl' : 'dialog-layout dialog-block-padding max-w-sm rounded-2xl'} max-h-[90vh] flex flex-col bg-md-surface-container/95 backdrop-blur-xl border border-md-outline-variant/30 {ELEVATION.level3} text-md-on-surface z-10 overflow-hidden"
+      class="dialog-surface scroll-frame dialog-enter relative w-full {useBottomSheet
+        ? 'max-w-full rounded-t-2xl'
+        : 'dialog-layout dialog-block-padding max-w-sm rounded-2xl'} max-h-[90vh] flex flex-col bg-md-surface-container/95 backdrop-blur-xl border border-md-outline-variant/30 {ELEVATION.level3} text-md-on-surface z-10 overflow-hidden"
       bind:this={dialogRef}
       tabindex="-1"
     >
       <!-- Header -->
-      <div class="dialog-header dialog-inset scroll-edge shrink-0 {useBottomSheet ? 'dialog-editor-header border-b border-md-outline-variant/20' : ''}">
+      <div
+        class="dialog-header dialog-inset scroll-edge shrink-0 {useBottomSheet
+          ? 'dialog-editor-header border-b border-md-outline-variant/20'
+          : ''}"
+      >
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-4 min-w-0 flex-1">
-            <div class="w-9 h-9 shrink-0 rounded-xl bg-md-primary/10 flex items-center justify-center text-md-primary">
+            <div
+              class="w-9 h-9 shrink-0 rounded-xl bg-md-primary/10 flex items-center justify-center text-md-primary"
+            >
               <Icon name="download" class="w-6 h-6" />
             </div>
             <h2 id="export-backup-title" class="dialog-heading min-w-0 break-words">
@@ -403,10 +413,16 @@ async function handleExport() {
       </div>
 
       <!-- Body (scroll) -->
-      <div class="dialog-inset scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto space-y-3 {useBottomSheet ? 'dialog-body-padding' : ''}">
+      <div
+        class="dialog-inset scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto space-y-3 {useBottomSheet
+          ? 'dialog-body-padding'
+          : ''}"
+      >
         {#if isDone}
           <div class="dialog-body-padding flex flex-col items-center gap-2 text-center">
-            <div class="w-12 h-12 rounded-full bg-md-primary/15 text-md-primary flex items-center justify-center">
+            <div
+              class="w-12 h-12 rounded-full bg-md-primary/15 text-md-primary flex items-center justify-center"
+            >
               <Icon name="checkCircle" class="w-7 h-7" />
             </div>
             <h3 class="text-sm font-bold">{$t('backup.exportComplete')}</h3>
@@ -424,20 +440,32 @@ async function handleExport() {
         {:else}
           <p class="text-sm font-medium text-md-on-surface">{$t('backup.chooseWhatToExport')}</p>
 
-          <div class="w-full flex flex-nowrap items-center gap-3" use:responsiveButtonLayout data-action-tier="S">
+          <div
+            class="w-full flex flex-nowrap items-center gap-3"
+            use:responsiveButtonLayout
+            data-action-tier="S"
+          >
             <button
               type="button"
               class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={() => { selectAll(); }}
+              onclick={() => {
+                selectAll();
+              }}
             >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.selectAll')}</span>
+              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+                >{$t('common.selectAll')}</span
+              >
             </button>
             <button
               type="button"
               class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={() => { clearAll(); }}
+              onclick={() => {
+                clearAll();
+              }}
             >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.clear')}</span>
+              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+                >{$t('common.clear')}</span
+              >
             </button>
           </div>
 
@@ -459,7 +487,9 @@ async function handleExport() {
                 />
                 <Icon name={cat.icon} class="w-4 h-4 text-md-primary/80 shrink-0" />
                 <div class="flex-1 min-w-0">
-                  <div class="text-sm font-semibold leading-snug">{$t(`backup.category.${cat.id}`)}</div>
+                  <div class="text-sm font-semibold leading-snug">
+                    {$t(`backup.category.${cat.id}`)}
+                  </div>
                   <div class="text-xs text-md-on-surface/50 truncate">
                     {$t(`backup.category.${cat.id}Hint`)}
                   </div>
@@ -481,8 +511,12 @@ async function handleExport() {
           </div>
 
           {#if preview && selectedCategories.length > 0}
-            <div class="rounded-xl bg-md-surface-variant/30 border border-md-outline-variant/20 px-3 py-2 text-xs text-md-on-surface/70 leading-relaxed">
-              <div class="font-semibold text-md-on-surface/85 mb-0.5">{$t('backup.exportPreviewTitle')}</div>
+            <div
+              class="rounded-xl bg-md-surface-variant/30 border border-md-outline-variant/20 px-3 py-2 text-xs text-md-on-surface/70 leading-relaxed"
+            >
+              <div class="font-semibold text-md-on-surface/85 mb-0.5">
+                {$t('backup.exportPreviewTitle')}
+              </div>
               {$t('backup.exportPreviewBody', {
                 values: {
                   identities: selected.identities ? preview.counts.identities : 0,
@@ -501,7 +535,9 @@ async function handleExport() {
             <Checkbox class="mt-0.5" bind:checked={excludeSecrets} disabled={isProcessing} />
             <span>
               <span class="font-semibold">{$t('backup.excludeSecrets')}</span>
-              <span class="block text-xs text-md-on-surface/50">{$t('backup.excludeSecretsHint')}</span>
+              <span class="block text-xs text-md-on-surface/50"
+                >{$t('backup.excludeSecretsHint')}</span
+              >
             </span>
           </label>
 
@@ -517,11 +553,19 @@ async function handleExport() {
           {/if}
 
           {#if exportDest === 'download'}
-            <Dropdown value={exportFormat} label={$t('backupArchive.format')} disabled={isProcessing} zIndex={PORTAL_Z.dialogMenu}
-              options={[{ value: 'json', label: 'JSON' }, { value: 'zip', label: 'ZIP' }]}
+            <Dropdown
+              value={exportFormat}
+              label={$t('backupArchive.format')}
+              disabled={isProcessing}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={[
+                { value: 'json', label: 'JSON' },
+                { value: 'zip', label: 'ZIP' },
+              ]}
               onchange={(value) => {
                 exportFormat = value === 'zip' ? 'zip' : 'json';
-              }} />
+              }}
+            />
             {#if exportFormat === 'zip'}
               <p class="ui-support text-md-on-surface-variant">{$t('backupArchive.hint')}</p>
             {/if}
@@ -545,7 +589,9 @@ async function handleExport() {
                 />
                 <span>
                   <span class="font-semibold">{$t('backup.destDownload')}</span>
-                  <span class="block text-xs text-md-on-surface/50">{$t('backup.destDownloadHint')}</span>
+                  <span class="block text-xs text-md-on-surface/50"
+                    >{$t('backup.destDownloadHint')}</span
+                  >
                 </span>
               </label>
               <label class="flex items-start gap-2 text-sm cursor-pointer">
@@ -594,22 +640,34 @@ async function handleExport() {
 
       <!-- Sticky footer -->
       {#if !isDone}
-        <div class="dialog-inset scroll-edge shrink-0 flex flex-nowrap gap-2 {useBottomSheet ? 'dialog-body-padding border-t border-md-outline-variant/20' : 'dialog-actions'}" use:responsiveButtonLayout data-action-tier="S">
+        <div
+          class="dialog-inset scroll-edge shrink-0 flex flex-nowrap gap-2 {useBottomSheet
+            ? 'dialog-body-padding border-t border-md-outline-variant/20'
+            : 'dialog-actions'}"
+          use:responsiveButtonLayout
+          data-action-tier="S"
+        >
           <button
             type="button"
             class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
             disabled={isProcessing}
             onclick={onClose}
           >
-            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.cancel')}</span>
+            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+              >{$t('common.cancel')}</span
+            >
           </button>
           <button
             type="button"
             class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
             disabled={!canExport || isProcessing}
-            onclick={() => { void handleExport(); }}
+            onclick={() => {
+              void handleExport();
+            }}
           >
-            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{isProcessing ? $t('backup.exporting') : $t('backup.exportAction')}</span>
+            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+              >{isProcessing ? $t('backup.exporting') : $t('backup.exportAction')}</span
+            >
           </button>
         </div>
       {/if}

@@ -77,12 +77,10 @@ async function seedPasswordVault(kdf?: unknown): Promise<void> {
 
 describe('vault Argon2id profile validation', () => {
   test('biometric setup wraps and subsequently unlocks with the same supported salt', async () => {
-    const { clearCachedMasterKey, getOrCreateMasterKey } = await import(
-      '@/utils/security/crypto.js'
-    );
-    const { setupBiometricVault, lockVault, unlockVaultWithBiometrics } = await import(
-      '@/utils/storage/vault-lock.js'
-    );
+    const { clearCachedMasterKey, getOrCreateMasterKey } =
+      await import('@/utils/security/crypto.js');
+    const { setupBiometricVault, lockVault, unlockVaultWithBiometrics } =
+      await import('@/utils/storage/vault-lock.js');
     resetStorage();
     clearCachedMasterKey();
     const key = await getOrCreateMasterKey();

@@ -47,12 +47,10 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { captureStorageSnapshotForLockedCaller, restoreStorageSnapshot } = await import(
-  '@/utils/storage/storage-snapshot.js'
-);
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { captureStorageSnapshotForLockedCaller, restoreStorageSnapshot } =
+  await import('@/utils/storage/storage-snapshot.js');
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 
 function bag(key: string, ids: string[]): Record<string, Email[]> {
   return {

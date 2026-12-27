@@ -32,8 +32,7 @@ export async function initLogger(): Promise<void> {
   try {
     const result = await browser.storage.local.get(['developerSettings']);
     const developerSettings = result.developerSettings as
-      | { enableLogging?: boolean; logLevel?: string }
-      | undefined;
+      { enableLogging?: boolean; logLevel?: string } | undefined;
     isLoggingEnabled = developerSettings?.enableLogging || false;
 
     const logLevelStr = developerSettings?.logLevel || 'info';

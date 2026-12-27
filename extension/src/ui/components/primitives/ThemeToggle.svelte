@@ -194,8 +194,13 @@ onDestroy(() => clearHold());
       onclick={closeMenu}
     ></button>
     <MenuList
-      floating={{ placement: menuPlacement === 'top' ? 'top-end' : 'bottom-end', onClose: closeMenu }}
-      class="absolute {PORTAL_Z_CLASS.accountMenu} min-w-[9.5rem] {menuPlacement === 'bottom' ? 'top-full mt-1.5 end-0' : 'bottom-full mb-1.5 end-0'}"
+      floating={{
+        placement: menuPlacement === 'top' ? 'top-end' : 'bottom-end',
+        onClose: closeMenu,
+      }}
+      class="absolute {PORTAL_Z_CLASS.accountMenu} min-w-[9.5rem] {menuPlacement === 'bottom'
+        ? 'top-full mt-1.5 end-0'
+        : 'bottom-full mb-1.5 end-0'}"
       role="menu"
       ariaLabel={$t('theme.contrastMenu')}
     >
@@ -207,7 +212,10 @@ onDestroy(() => clearHold());
           type="button"
           role="menuitemradio"
           aria-checked={contrastLevel === opt.id}
-          class="menu-list-item w-full flex items-center justify-between gap-3 px-3 min-h-12 text-sm text-start {contrastLevel === opt.id ? 'is-active' : ''}"
+          class="menu-list-item w-full flex items-center justify-between gap-3 px-3 min-h-12 text-sm text-start {contrastLevel ===
+          opt.id
+            ? 'is-active'
+            : ''}"
           onclick={(e) => {
             e.stopPropagation();
             pickContrast(opt.id);

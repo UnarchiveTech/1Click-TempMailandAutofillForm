@@ -30,7 +30,7 @@ afterAll(() => {
   if (originalBrowser === undefined) delete (globalThis as Record<string, unknown>).browser;
   else globalHost.browser = originalBrowser;
 });
-let getClipboardPurgeStatus: typeof import('@/utils/clipboard/clipboard-purge-status.js')['getClipboardPurgeStatus'];
+let getClipboardPurgeStatus: (typeof import('@/utils/clipboard/clipboard-purge-status.js'))['getClipboardPurgeStatus'];
 let CLIPBOARD_PURGE_ALERT_ATTEMPTS: number;
 
 const setQueue = (records: unknown[]) => {

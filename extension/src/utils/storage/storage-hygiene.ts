@@ -62,8 +62,7 @@ export function pruneFaviconCache(
  */
 async function dropExpiredImportUndo(): Promise<void> {
   const snapshot = (await browser.storage.local.get([IMPORT_UNDO_KEY]))[IMPORT_UNDO_KEY] as
-    | { capturedAt?: number }
-    | undefined;
+    { capturedAt?: number } | undefined;
   if (snapshot && !(Date.now() - (snapshot.capturedAt ?? 0) < IMPORT_UNDO_TTL_MS)) {
     await removeWithRetry(IMPORT_UNDO_KEY);
   }

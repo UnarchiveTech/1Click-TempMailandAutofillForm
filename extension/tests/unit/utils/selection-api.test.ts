@@ -373,7 +373,7 @@ describe('every list publishes through the one registry', () => {
     const shell = readFileSync(join(ROOT, 'src/ui/blocks/layout/AppShell.svelte'), 'utf8');
     expect(shell.match(/<ListSelectionBar/g)?.length).toBe(1);
     expect(shell).toContain('!selectionReplacesFooter');
-    expect(shell).toContain("selectionReplacesFooter ? '0px'");
+    expect(shell).toMatch(/selectionReplacesFooter\s*\?\s*'0px'/);
   });
 });
 

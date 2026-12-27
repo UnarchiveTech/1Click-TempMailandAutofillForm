@@ -72,14 +72,14 @@
  * against the row, more than that palette's own `active` fill (2.66:1), i.e. the
  * inversion the control contract exists to prevent, on rows. */
 .row-surface:not(.row-surface-selected):not(.row-surface-active):not(
-  .row-surface-highlighted
-):hover {
+    .row-surface-highlighted
+  ):hover {
   background-color: color-mix(in srgb, var(--md-secondary-container) 30%, transparent);
 }
 
 .row-surface:not(.row-surface-selected):not(.row-surface-active):not(
-  .row-surface-highlighted
-):active {
+    .row-surface-highlighted
+  ):active {
   background-color: color-mix(in srgb, var(--md-secondary-container) 70%, transparent);
 }
 

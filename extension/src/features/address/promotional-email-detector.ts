@@ -192,12 +192,12 @@ export function isProtectedFromPromoPurge(
 ): boolean {
   return Boolean(
     email.local_archived ||
-      email.local_only ||
-      email.hasMagicLink ||
-      email.magicLinks?.length ||
-      // Bare ids are legacy stars; keep them on the side of not deleting.
-      stars.has(email.id) ||
-      isEmailStarred(stars as Set<string>, email.id, mailboxAddress)
+    email.local_only ||
+    email.hasMagicLink ||
+    email.magicLinks?.length ||
+    // Bare ids are legacy stars; keep them on the side of not deleting.
+    stars.has(email.id) ||
+    isEmailStarred(stars as Set<string>, email.id, mailboxAddress)
   );
 }
 

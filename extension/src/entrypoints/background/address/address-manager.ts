@@ -772,9 +772,8 @@ export async function adoptPreparedAddress(
             const commit = (receipt: Record<string, unknown>) =>
               setAddresses([...addresses, created], { ...patch, ...receipt });
             if (operationKey) {
-              const { commitAutomatedAddressCreation } = await import(
-                '@/features/automation/address-creation-receipts.js'
-              );
+              const { commitAutomatedAddressCreation } =
+                await import('@/features/automation/address-creation-receipts.js');
               await commitAutomatedAddressCreation(operationKey, created, commit);
             } else await commit({});
           },
@@ -1042,9 +1041,8 @@ export async function deleteAddresses(
       // score until the recency cap happens to evict it. Best-effort - a
       // purge failure must never fail the delete itself.
       try {
-        const { forgetAddressesFromIntelligence } = await import(
-          '@/features/intelligence/storage.js'
-        );
+        const { forgetAddressesFromIntelligence } =
+          await import('@/features/intelligence/storage.js');
         await forgetAddressesFromIntelligence(
           found.map(({ record }) => ({ id: record.id, address: record.address }))
         );

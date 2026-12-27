@@ -58,11 +58,29 @@ const circumference = 56.548;
 const strokeDashoffset = $derived(circumference * (1 - secondsRemaining / 30));
 </script>
 
-<div data-totp-badge class="inline-flex items-center gap-2 rounded-xl bg-md-surface-variant/40 border border-md-outline-variant/30 px-2.5 py-1 text-xs select-none {className}">
+<div
+  data-totp-badge
+  class="inline-flex items-center gap-2 rounded-xl bg-md-surface-variant/40 border border-md-outline-variant/30 px-2.5 py-1 text-xs select-none {className}"
+>
   <!-- Radial SVG Ring -->
-  <div class="relative w-5 h-5 flex items-center justify-center shrink-0" title={$t('time.secondsRemaining', { values: { n: secondsRemaining } })}>
-    <svg class="w-5 h-5 -rotate-90 text-md-outline-variant/30" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5" class="opacity-30" />
+  <div
+    class="relative w-5 h-5 flex items-center justify-center shrink-0"
+    title={$t('time.secondsRemaining', { values: { n: secondsRemaining } })}
+  >
+    <svg
+      class="w-5 h-5 -rotate-90 text-md-outline-variant/30"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        class="opacity-30"
+      />
       <circle
         cx="12"
         cy="12"
@@ -73,10 +91,14 @@ const strokeDashoffset = $derived(circumference * (1 - secondsRemaining / 30));
         stroke-dasharray={circumference}
         stroke-dashoffset={strokeDashoffset}
         stroke-linecap="round"
-        class="transition-all duration-300 ease-linear {secondsRemaining <= 5 ? 'text-md-error' : 'text-md-primary'}"
+        class="transition-all duration-300 ease-linear {secondsRemaining <= 5
+          ? 'text-md-error'
+          : 'text-md-primary'}"
       />
     </svg>
-    <span class="absolute inset-0 flex items-center justify-center text-label-sm font-bold font-mono text-md-on-surface/70">
+    <span
+      class="absolute inset-0 flex items-center justify-center text-label-sm font-bold font-mono text-md-on-surface/70"
+    >
       {secondsRemaining}
     </span>
   </div>

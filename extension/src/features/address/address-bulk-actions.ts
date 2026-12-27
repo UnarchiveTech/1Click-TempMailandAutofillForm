@@ -63,8 +63,7 @@ async function runBatchLifecycle(
   const response = (await (type === 'archiveAddresses'
     ? ext.runtime.sendMessage({ type: 'archiveAddresses', addressIds })
     : ext.runtime.sendMessage({ type: 'unarchiveAddresses', addressIds }))) as
-    | BatchLifecycleResponse
-    | undefined;
+    BatchLifecycleResponse | undefined;
   const succeededIds = (Array.isArray(response?.results) ? response.results : [])
     .filter((r) => r?.success && typeof r.addressId === 'string')
     .map((r) => r.addressId as string);

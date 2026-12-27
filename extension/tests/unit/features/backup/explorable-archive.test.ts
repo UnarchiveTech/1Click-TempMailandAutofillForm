@@ -92,9 +92,8 @@ describe('explorable backup ZIP', () => {
     expect(JSON.parse((await readZipBackup(bytes, 'Example-password-712')) || '')).toEqual(
       canonical
     );
-    const { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } = await import(
-      '@zip.js/zip.js/lib/zip-core-custom.js'
-    );
+    const { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } =
+      await import('@zip.js/zip.js/lib/zip-core-custom.js');
     const reader = new ZipReader(new Uint8ArrayReader(bytes), { useWebWorkers: false });
     try {
       const entries = await reader.getEntries();
@@ -117,9 +116,8 @@ describe('explorable backup ZIP', () => {
     }
   });
   test('reads legacy password-protected ZIPs', async () => {
-    const { ZipWriter, Uint8ArrayReader, Uint8ArrayWriter } = await import(
-      '@zip.js/zip.js/lib/zip-core-custom.js'
-    );
+    const { ZipWriter, Uint8ArrayReader, Uint8ArrayWriter } =
+      await import('@zip.js/zip.js/lib/zip-core-custom.js');
     const writer = new ZipWriter(new Uint8ArrayWriter(), {
       password: 'legacy-password',
       useWebWorkers: false,

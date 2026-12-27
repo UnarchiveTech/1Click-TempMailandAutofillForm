@@ -130,8 +130,7 @@ async function loadAiCache(): Promise<Record<string, AiCacheEntry>> {
   try {
     const { browser } = await import('wxt/browser');
     const blob = (await browser.storage.local.get(AI_CACHE_KEY))[AI_CACHE_KEY] as
-      | AiCacheBlob
-      | undefined;
+      AiCacheBlob | undefined;
     if (
       blob &&
       blob.sig === (await configSig()) &&

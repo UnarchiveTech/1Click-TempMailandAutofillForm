@@ -52,9 +52,8 @@ const mockBrowser = {
 
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
 
-const { registerMessageHandler } = await import(
-  '@/entrypoints/background/runtime/message-handler.js'
-);
+const { registerMessageHandler } =
+  await import('@/entrypoints/background/runtime/message-handler.js');
 
 beforeEach(() => {
   storageGet.mockClear();

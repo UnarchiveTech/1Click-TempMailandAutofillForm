@@ -59,12 +59,20 @@ const rows = $derived([
 ]);
 </script>
 
-<section use:portalFlyoutAction class="fixed inset-x-3 bottom-20 mx-auto max-w-sm max-h-[75vh] overflow-y-auto rounded-2xl bg-md-surface-container-high border border-md-outline-variant p-4 {PORTAL_Z_CLASS.menu} pointer-events-none" aria-label={$t('shortcutDiscovery.title')} data-shortcut-discovery>
+<section
+  use:portalFlyoutAction
+  class="fixed inset-x-3 bottom-20 mx-auto max-w-sm max-h-[75vh] overflow-y-auto rounded-2xl bg-md-surface-container-high border border-md-outline-variant p-4 {PORTAL_Z_CLASS.menu} pointer-events-none"
+  aria-label={$t('shortcutDiscovery.title')}
+  data-shortcut-discovery
+>
   <h2 class="text-sm font-medium text-md-on-surface">{$t('shortcutDiscovery.title')}</h2>
   <p class="text-xs text-md-on-surface-variant mt-1">{$t('shortcutDiscovery.hint')}</p>
   <dl class="space-y-2 mt-3">
     {#each rows as row (row.labelKey)}
-      <div class="flex items-center justify-between gap-3"><dt class="text-xs text-md-on-surface">{$t(row.labelKey)}</dt><dd class="shrink-0 text-xs font-mono text-md-on-surface-variant"><kbd>{row.keys}</kbd></dd></div>
+      <div class="flex items-center justify-between gap-3">
+        <dt class="text-xs text-md-on-surface">{$t(row.labelKey)}</dt>
+        <dd class="shrink-0 text-xs font-mono text-md-on-surface-variant"><kbd>{row.keys}</kbd></dd>
+      </div>
     {/each}
   </dl>
 </section>

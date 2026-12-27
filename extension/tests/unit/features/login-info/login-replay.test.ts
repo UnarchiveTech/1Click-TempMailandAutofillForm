@@ -49,9 +49,8 @@ mock.module('@/utils/storage/vault-lock.js', () => ({
   isVaultLocked: async () => vaultLocked,
 }));
 
-const { findSiteReplayForDomain } = await import(
-  '@/features/login-info/saved-login-credentials.js'
-);
+const { findSiteReplayForDomain } =
+  await import('@/features/login-info/saved-login-credentials.js');
 
 const NOW = Date.now();
 

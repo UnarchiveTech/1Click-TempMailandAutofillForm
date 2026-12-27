@@ -192,12 +192,24 @@ function buttonClass(
   }}
   {...restProps}
 >
-  {#if icon}<span class="btn-glyph shrink-0 pointer-events-none" aria-hidden="true"><Icon name={icon} class="w-5 h-5" /></span>{/if}
-  {#if label !== undefined}<span class="btn-label leading-tight whitespace-nowrap overflow-visible pointer-events-none">{label}</span>{/if}
+  {#if icon}<span class="btn-glyph shrink-0 pointer-events-none" aria-hidden="true"
+      ><Icon name={icon} class="w-5 h-5" /></span
+    >{/if}
+  {#if label !== undefined}<span
+      class="btn-label leading-tight whitespace-nowrap overflow-visible pointer-events-none"
+      >{label}</span
+    >{/if}
   {#if children}{@render children()}{/if}
 </svelte:element>
 
 <style>
-.btn-glyph { display: inline-flex; align-items: center; justify-content: center; }
-[aria-disabled='true'] { opacity: 0.5; pointer-events: none; }
+.btn-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+[aria-disabled='true'] {
+  opacity: 0.5;
+  pointer-events: none;
+}
 </style>

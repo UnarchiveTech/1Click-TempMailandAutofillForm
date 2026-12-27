@@ -93,8 +93,6 @@ $effect(() => {
     >
       <Icon name="close" class="w-3 h-3" />
     </button>
-    <div
-      class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-md-primary rotate-45"
-    ></div>
+    <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-md-primary rotate-45"></div>
   </div>
 {/if}

@@ -299,8 +299,8 @@ const activePaneKey = $derived(
     <MailboxViewCmp
       {...mailboxProps}
       bind:displayedEmail
-      bind:emailListTab={emailListTab}
-      bind:activeLabelFilter={activeLabelFilter}
+      bind:emailListTab
+      bind:activeLabelFilter
       {defaultDomain}
       {allAddresses}
       {openSection}
@@ -331,70 +331,78 @@ const activePaneKey = $derived(
         {selectedProviderInstance}
         {defaultDomain}
         {allAddresses}
-        onProviderChange={onProviderChange}
-        onSetAutoRenew={onSetAutoRenew}
-        onSetNotificationsEnabled={onSetNotificationsEnabled}
-        onSetSoundEnabled={onSetSoundEnabled}
-        onSetExpiryWarningThreshold={onSetExpiryWarningThreshold}
-        onSetAutoRefreshInterval={onSetAutoRefreshInterval}
-        onSetEmailPreviewMode={onSetEmailPreviewMode}
-        onSetProviderInstance={onSetProviderInstance}
-        onAddCustomInstance={onAddCustomInstance}
-        onLoadProviderInstances={onLoadProviderInstances}
-        onSetDefaultDomain={onSetDefaultDomain}
-        onSaveSettings={onSaveSettings}
+        {onProviderChange}
+        {onSetAutoRenew}
+        {onSetNotificationsEnabled}
+        {onSetSoundEnabled}
+        {onSetExpiryWarningThreshold}
+        {onSetAutoRefreshInterval}
+        {onSetEmailPreviewMode}
+        {onSetProviderInstance}
+        {onAddCustomInstance}
+        {onLoadProviderInstances}
+        {onSetDefaultDomain}
+        {onSaveSettings}
       />
     {:else}
       <ViewFallback failed={mailProviderView.failed} />
     {/if}
   {:else}
     {#if workspaceTabs.length > 0}
-      <MessageTabs tabs={workspaceTabs} activeKey={activePaneKey} idPrefix={messageTabsId} onSelect={onSelectMessageTab} onClose={onCloseMessageTab} />
+      <MessageTabs
+        tabs={workspaceTabs}
+        activeKey={activePaneKey}
+        idPrefix={messageTabsId}
+        onSelect={onSelectMessageTab}
+        onClose={onCloseMessageTab}
+      />
     {/if}
     <div
       id={`${messageTabsId}-panel`}
       role={activeTab || activeUtilityView ? 'tabpanel' : 'region'}
-      aria-labelledby={activeTab || activeUtilityView ? messageTabDomId(messageTabsId, activePaneKey) : undefined}
+      aria-labelledby={activeTab || activeUtilityView
+        ? messageTabDomId(messageTabsId, activePaneKey)
+        : undefined}
       aria-label={!activeTab && !activeUtilityView ? $t('inbox.messageTabsLabel') : undefined}
       tabindex="-1"
       class="flex min-h-0 flex-1 flex-col"
       data-message-tab-panel
     >
-    {#each utilityTabs as tab (tab.key)}
-      <WorkspacePage active={activeUtilityView === tab.view} view={tab.view}>
-        {@render utilityContent(tab.view)}
-      </WorkspacePage>
-    {/each}
-    {#if !activeUtilityView && selectedThread.length > 0}
-    {#key activeMessageTabKey}
-    <MessageDetailPane
-      mode="split"
-      context={mailboxProps.context}
-      selectedThread={selectedThread}
-      hasPrev={hasPrevMessage}
-      hasNext={hasNextMessage}
-      {prevMessage}
-      {nextMessage}
-      mailboxAddress={selectedThread[0]?.original_inbox || mailboxProps.selectedEmail}
-      {allAddresses}
-      messageScrollKey={activeMessageTabKey}
-      scrollTop={activeTab?.scrollTop || 0}
-      onScrollTopChange={onMessageScroll}
-      onBack={onCloseMessageDetail}
-      onPrev={onPrevMessage}
-      onNext={onNextMessage}
-      onManageLabels={mailboxProps.onManageLabels}
-      onCreateRule={mailboxProps.onCreateRuleFromEmail}
-      onMarkUnread={() => onMarkUnread('split')}
-      onArchive={() => onArchiveThread('split')}
-      onDelete={() => onDeleteThread('split')}
-      onSearchText={onSearchText}
-      showToast={(message) => mailboxProps.showToast(message)}
-    />
-    {/key}
-    {:else if !activeUtilityView}
-      <SplitPaneEmptyState kind="mailbox" />
-    {/if}
+      {#each utilityTabs as tab (tab.key)}
+        <WorkspacePage active={activeUtilityView === tab.view} view={tab.view}>
+          {@render utilityContent(tab.view)}
+        </WorkspacePage>
+      {/each}
+      {#if !activeUtilityView && selectedThread.length > 0}
+        {#key activeMessageTabKey}
+          <MessageDetailPane
+            mode="split"
+            context={mailboxProps.context}
+            {selectedThread}
+            hasPrev={hasPrevMessage}
+            hasNext={hasNextMessage}
+            {prevMessage}
+            {nextMessage}
+            mailboxAddress={selectedThread[0]?.original_inbox || mailboxProps.selectedEmail}
+            {allAddresses}
+            messageScrollKey={activeMessageTabKey}
+            scrollTop={activeTab?.scrollTop || 0}
+            onScrollTopChange={onMessageScroll}
+            onBack={onCloseMessageDetail}
+            onPrev={onPrevMessage}
+            onNext={onNextMessage}
+            onManageLabels={mailboxProps.onManageLabels}
+            onCreateRule={mailboxProps.onCreateRuleFromEmail}
+            onMarkUnread={() => onMarkUnread('split')}
+            onArchive={() => onArchiveThread('split')}
+            onDelete={() => onDeleteThread('split')}
+            {onSearchText}
+            showToast={(message) => mailboxProps.showToast(message)}
+          />
+        {/key}
+      {:else if !activeUtilityView}
+        <SplitPaneEmptyState kind="mailbox" />
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -411,7 +419,7 @@ const activePaneKey = $derived(
   detailClass="flex-1 overflow-hidden flex flex-col rounded-xl bg-md-surface"
   main={mainPane}
   detail={detailPane}
-  onToggleSplitPane={onToggleSplitPane}
-  onWidthChange={onWidthChange}
-  onExpandSplitPane={onExpandSplitPane}
+  {onToggleSplitPane}
+  {onWidthChange}
+  {onExpandSplitPane}
 />

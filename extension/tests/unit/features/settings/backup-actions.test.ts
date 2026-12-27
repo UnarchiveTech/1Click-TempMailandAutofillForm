@@ -38,9 +38,8 @@ const browserMock = {
 Object.assign(globalThis, { browser: browserMock });
 mock.module('wxt/browser', () => ({ browser: browserMock }));
 // inspectCiphertextStores is the production store walk, captured before the mock.
-const { ARGON2ID_KDF, clearCachedMasterKey, inspectCiphertextStores } = await import(
-  '@/utils/security/crypto.js'
-);
+const { ARGON2ID_KDF, clearCachedMasterKey, inspectCiphertextStores } =
+  await import('@/utils/security/crypto.js');
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -220,9 +219,8 @@ const {
   resolveExpiredMode,
   stripSecretsFromData,
 } = await import('@/features/settings/backup-actions.js');
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 
 const NOW = 1_700_000_000_000;
 

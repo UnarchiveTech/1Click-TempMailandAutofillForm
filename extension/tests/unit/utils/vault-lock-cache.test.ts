@@ -53,9 +53,8 @@ mock.module('wxt/browser', () => ({
 
 describe('lockVault', () => {
   test('clears the cached protected-vault key as well as session storage', async () => {
-    const { MASTER_KEY_ID, clearCachedMasterKey, decrypt, encrypt } = await import(
-      '@/utils/security/crypto.js'
-    );
+    const { MASTER_KEY_ID, clearCachedMasterKey, decrypt, encrypt } =
+      await import('@/utils/security/crypto.js');
     const { lockVault } = await import('@/utils/storage/vault-lock.js');
 
     clearCachedMasterKey();

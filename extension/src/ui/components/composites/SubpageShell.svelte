@@ -26,7 +26,9 @@ let {
 
 <div class="scroll-frame flex flex-col h-full min-h-0 bg-md-surface text-md-on-surface">
   <!-- Header -->
-  <div class="scroll-edge flex items-center gap-2 py-3 border-b border-md-outline-variant/20 shrink-0">
+  <div
+    class="scroll-edge flex items-center gap-2 py-3 border-b border-md-outline-variant/20 shrink-0"
+  >
     <button
       type="button"
       class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 transition-colors"

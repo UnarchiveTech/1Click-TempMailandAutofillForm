@@ -264,8 +264,7 @@ export async function removeAddress(
     // The background publishes this while it still owns the address lock.
     const revision = typeof result.undoRevision === 'string' ? result.undoRevision : '';
     const storageSnapshot = result.undoSnapshot as
-      | import('@/utils/storage/storage-snapshot.js').StorageSnapshot
-      | undefined;
+      import('@/utils/storage/storage-snapshot.js').StorageSnapshot | undefined;
     await setters.loadAddresses();
 
     // Handle navigation after deletion - only if it was the active selected account

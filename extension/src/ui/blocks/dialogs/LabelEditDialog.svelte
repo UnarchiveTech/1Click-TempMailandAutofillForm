@@ -116,24 +116,77 @@ async function save() {
 }
 </script>
 
-<ModalDialog open managementStep dirty={() => ready && original !== draft} busy={() => busy} title={$t('labelManagement.rename')} onClose={() => { if (!busy) onClose(); }} maxWidth="sm">
+<ModalDialog
+  open
+  managementStep
+  dirty={() => ready && original !== draft}
+  busy={() => busy}
+  title={$t('labelManagement.rename')}
+  onClose={() => {
+    if (!busy) onClose();
+  }}
+  maxWidth="sm"
+>
   <fieldset disabled={!ready || busy}>
-  <LabelIconPicker bind:value={icon} name={value} />
-  <div class="flex items-center gap-2">
-    <input type="color" class="w-8 h-8 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0" bind:value={color} oninput={() => { senderColor = false; }} aria-label={$t('labelManagement.labelColor')} />
-    <input class="flex-1 bg-md-secondary-container rounded-lg px-3 py-2 text-sm text-md-on-secondary-container outline-none border border-md-primary min-w-0" bind:value aria-label={$t('labelManagement.rename')} onkeydown={(event) => { if (event.key === 'Enter') void save(); }} />
-  </div>
-    <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={senderColor} />{$t('labelManagement.senderColor')}</label>
-    <InputField type="number" min="1" max="365" label={$t('labelManagement.expiryDays')} bind:value={expiryDays} />
+    <LabelIconPicker bind:value={icon} name={value} />
+    <div class="flex items-center gap-2">
+      <input
+        type="color"
+        class="w-8 h-8 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
+        bind:value={color}
+        oninput={() => {
+          senderColor = false;
+        }}
+        aria-label={$t('labelManagement.labelColor')}
+      />
+      <input
+        class="flex-1 bg-md-secondary-container rounded-lg px-3 py-2 text-sm text-md-on-secondary-container outline-none border border-md-primary min-w-0"
+        bind:value
+        aria-label={$t('labelManagement.rename')}
+        onkeydown={(event) => {
+          if (event.key === 'Enter') void save();
+        }}
+      />
+    </div>
+    <label class="flex items-center gap-2 ui-label"
+      ><Checkbox bind:checked={senderColor} />{$t('labelManagement.senderColor')}</label
+    >
+    <InputField
+      type="number"
+      min="1"
+      max="365"
+      label={$t('labelManagement.expiryDays')}
+      bind:value={expiryDays}
+    />
     <InputField label={$t('labelManagement.group')} bind:value={group} maxlength={64} />
-    {#if group.trim()}<label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={exclusive} />{$t('labelManagement.exclusiveGroup')}</label>{/if}
-    <InputField label={$t('labelManagement.description')} bind:value={description} maxlength={240} />
-    <InputField label={$t('labelManagement.excludedLabels')} bind:value={exclusions} maxlength={2080} />
+    {#if group.trim()}<label class="flex items-center gap-2 ui-label"
+        ><Checkbox bind:checked={exclusive} />{$t('labelManagement.exclusiveGroup')}</label
+      >{/if}
+    <InputField
+      label={$t('labelManagement.description')}
+      bind:value={description}
+      maxlength={240}
+    />
+    <InputField
+      label={$t('labelManagement.excludedLabels')}
+      bind:value={exclusions}
+      maxlength={2080}
+    />
   </fieldset>
   {#snippet footer()}
     <div class="flex flex-nowrap gap-3 w-full" use:responsiveButtonLayout data-action-tier="S">
-      <Btn variant="ghost" class="flex-1" disabled={busy} onclick={() => manager ? manager.back() : onClose()}>{$t('common.cancel')}</Btn>
-      <Btn variant="primary" class="flex-1" disabled={!ready || busy || !value.trim()} onclick={() => void save()}>{$t('common.save')}</Btn>
+      <Btn
+        variant="ghost"
+        class="flex-1"
+        disabled={busy}
+        onclick={() => (manager ? manager.back() : onClose())}>{$t('common.cancel')}</Btn
+      >
+      <Btn
+        variant="primary"
+        class="flex-1"
+        disabled={!ready || busy || !value.trim()}
+        onclick={() => void save()}>{$t('common.save')}</Btn
+      >
     </div>
   {/snippet}
 </ModalDialog>

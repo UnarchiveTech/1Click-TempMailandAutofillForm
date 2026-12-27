@@ -61,9 +61,8 @@ mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 
 const { archiveAddresses, deleteAddress, deleteAddresses, renewAddresses, unarchiveAddresses } =
   await import('@/entrypoints/background/address/address-manager.js');
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 const { __clearMutexRegistryForTests, withAddressLock } = await import('@/utils/mutex.js');
 const { runWithConcurrency } = await import('@/utils/concurrency.js');
 const { markAddressMutation } = await import('@/utils/storage/undo-generation.js');

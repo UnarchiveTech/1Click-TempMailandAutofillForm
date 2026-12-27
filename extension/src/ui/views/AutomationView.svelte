@@ -829,9 +829,8 @@ async function toggleSiteRule(id: string, enabled: boolean, control?: HTMLInputE
 async function removeSiteRule(rule: SiteRule, index: number) {
   focusedRuleId = null;
   try {
-    const { deleteSiteRule, loadSiteRules, saveSiteRules } = await import(
-      '@/features/intelligence/site-rules.js'
-    );
+    const { deleteSiteRule, loadSiteRules, saveSiteRules } =
+      await import('@/features/intelligence/site-rules.js');
     await deleteSiteRule(rule.id);
     await loadSiteRulesData();
     // The delete LANDED: invalidate older undos and stamp this one (shared
@@ -1988,9 +1987,8 @@ const EFFECT_LABEL_KEYS = {
 
 async function loadMailboxRulesData() {
   try {
-    const { loadMailboxRuleStats, loadMailboxRules } = await import(
-      '@/features/address/mailbox-rules.js'
-    );
+    const { loadMailboxRuleStats, loadMailboxRules } =
+      await import('@/features/address/mailbox-rules.js');
     mailboxRules = await loadMailboxRules();
     mailboxRuleStats = await loadMailboxRuleStats();
     ruleControls = await readRuleControls();
@@ -2188,9 +2186,8 @@ async function toggleMailboxRule(id: string, enabled: boolean, control?: HTMLInp
 async function removeMailboxRule(rule: MailboxRule, index: number) {
   focusedRuleId = null;
   try {
-    const { deleteMailboxRule, loadMailboxRules, saveMailboxRules } = await import(
-      '@/features/address/mailbox-rules.js'
-    );
+    const { deleteMailboxRule, loadMailboxRules, saveMailboxRules } =
+      await import('@/features/address/mailbox-rules.js');
     await deleteMailboxRule(rule.id);
     await loadMailboxRulesData();
     // The delete LANDED: invalidate older undos and stamp this one (shared
@@ -2526,9 +2523,8 @@ function confirmDeleteRule() {
 async function clearAllMailboxRules() {
   focusedRuleId = null;
   try {
-    const { clearMailboxRuleStats, loadMailboxRules, saveMailboxRules } = await import(
-      '@/features/address/mailbox-rules.js'
-    );
+    const { clearMailboxRuleStats, loadMailboxRules, saveMailboxRules } =
+      await import('@/features/address/mailbox-rules.js');
     const snapshot = await loadMailboxRules();
     await saveMailboxRules([]);
     await clearMailboxRuleStats();
@@ -2732,22 +2728,38 @@ function duplicateSiteRule(rule: SiteRuleRow) {
 </script>
 
 {#snippet editSiteCondition(leaf: SiteMatchCondition, change: (leaf: SiteMatchCondition) => void)}
-  <Dropdown label={$t('automation.ruleField')} value={leaf.field} options={siteMatchFields}
-    zIndex={PORTAL_Z.dialogMenu} onchange={(field) => change({ ...leaf, field: field as SiteMatchCondition['field'] })} />
-  <InputField label={$t('automation.conditionValue')} value={leaf.text} maxlength={253}
-    oninput={(event) => change({ ...leaf, text: event.currentTarget.value })} />
+  <Dropdown
+    label={$t('automation.ruleField')}
+    value={leaf.field}
+    options={siteMatchFields}
+    zIndex={PORTAL_Z.dialogMenu}
+    onchange={(field) => change({ ...leaf, field: field as SiteMatchCondition['field'] })}
+  />
+  <InputField
+    label={$t('automation.conditionValue')}
+    value={leaf.text}
+    maxlength={253}
+    oninput={(event) => change({ ...leaf, text: event.currentTarget.value })}
+  />
 {/snippet}
 
 {#snippet editSiteGuard(leaf: SiteActionCondition, change: (leaf: SiteActionCondition) => void)}
   {#if typeof leaf === 'string'}
-    <InputField label={$t('intelligence.ruleDomainLabel')} value={leaf} maxlength={253}
-      oninput={(event) => change(event.currentTarget.value)} />
+    <InputField
+      label={$t('intelligence.ruleDomainLabel')}
+      value={leaf}
+      maxlength={253}
+      oninput={(event) => change(event.currentTarget.value)}
+    />
   {:else}
     {@render editSiteCondition(leaf, change)}
   {/if}
 {/snippet}
 
-<div bind:this={ruleListRoot} class="scroll-frame flex flex-col h-full min-h-0 bg-md-surface text-md-on-surface">
+<div
+  bind:this={ruleListRoot}
+  class="scroll-frame flex flex-col h-full min-h-0 bg-md-surface text-md-on-surface"
+>
   <!-- Tabs: Mailbox rules / Site rules - pill style like AddressesView/OrganizeView -->
   <div class="scroll-edge shrink-0 {$sidebarTabsVisible && !manager ? '' : 'pt-3 pb-1'}">
     <Tabs
@@ -2795,7 +2807,13 @@ function duplicateSiteRule(rule: SiteRuleRow) {
       onChange={(v) => (ruleSearch = v)}
     >
       {#snippet extraActions()}
-        <Btn variant="tonal" label={$t('accountWorkspace.workflows')} onclick={() => { workflowsOpen = true; }} />
+        <Btn
+          variant="tonal"
+          label={$t('accountWorkspace.workflows')}
+          onclick={() => {
+            workflowsOpen = true;
+          }}
+        />
         <FloatingAction
           icon="add"
           labelKey={activeTabId === 'mailbox' ? 'automation.ruleAdd' : 'intelligence.ruleAdd'}
@@ -2806,18 +2824,44 @@ function duplicateSiteRule(rule: SiteRuleRow) {
     <details class="rounded-lg p-2">
       <summary class="ui-label cursor-pointer">{$t('automation.quietHours')}</summary>
       <div class="rule-field-grid">
-        <InputField label={$t('automation.ruleWindowStart')} placeholder={$t('automation.scheduleTimePlaceholder')} bind:value={quietFrom} />
-        <InputField label={$t('automation.ruleWindowEnd')} placeholder={$t('automation.scheduleTimePlaceholder')} bind:value={quietUntil} />
+        <InputField
+          label={$t('automation.ruleWindowStart')}
+          placeholder={$t('automation.scheduleTimePlaceholder')}
+          bind:value={quietFrom}
+        />
+        <InputField
+          label={$t('automation.ruleWindowEnd')}
+          placeholder={$t('automation.scheduleTimePlaceholder')}
+          bind:value={quietUntil}
+        />
       </div>
-      <Btn disabled={savingQuietHours} onclick={(event) => { event.stopPropagation(); void saveQuietHours(); }}>
+      <Btn
+        disabled={savingQuietHours}
+        onclick={(event) => {
+          event.stopPropagation();
+          void saveQuietHours();
+        }}
+      >
         {$t('common.save')}
       </Btn>
     </details>
     <details class="rounded-lg p-2">
       <summary class="ui-label cursor-pointer">{$t('automation.quotaProtection')}</summary>
-      <InputField type="number" min={1} max={1000000} step={1}
-        label={$t('automation.quotaThreshold')} bind:value={quotaThreshold} />
-      <Btn disabled={savingQuota} onclick={(event) => { event.stopPropagation(); void saveQuotaProtection(); }}>
+      <InputField
+        type="number"
+        min={1}
+        max={1000000}
+        step={1}
+        label={$t('automation.quotaThreshold')}
+        bind:value={quotaThreshold}
+      />
+      <Btn
+        disabled={savingQuota}
+        onclick={(event) => {
+          event.stopPropagation();
+          void saveQuotaProtection();
+        }}
+      >
         {$t('common.save')}
       </Btn>
     </details>
@@ -2825,12 +2869,25 @@ function duplicateSiteRule(rule: SiteRuleRow) {
       <details class="rounded-lg p-2">
         <summary class="ui-label cursor-pointer">{$t('automation.ruleReports')}</summary>
         <ul class="space-y-2">
-          {#each [...ruleReports].reverse().slice(0, 10) as report (JSON.stringify([report.ruleId, report.slot]))}
-            <li class="ui-support break-words">{report.name} · {formatFullDateTime(report.slot)} · {pluralMessage($t, { oneKey: 'automation.rulePreviewCount', otherKey: 'automation.rulePreviewCountPlural' }, report.count)}
+          {#each [...ruleReports]
+            .reverse()
+            .slice(0, 10) as report (JSON.stringify([report.ruleId, report.slot]))}
+            <li class="ui-support break-words">
+              {report.name} · {formatFullDateTime(report.slot)} · {pluralMessage(
+                $t,
+                {
+                  oneKey: 'automation.rulePreviewCount',
+                  otherKey: 'automation.rulePreviewCountPlural',
+                },
+                report.count
+              )}
               {#if report.ruleFailures?.length}
                 <ul class="ps-3">
                   {#each report.ruleFailures as failure (failure.ruleId)}
-                    <li>{failure.name} · {$t('automation.runActionsFailed')} {failure.failedActions}</li>
+                    <li>
+                      {failure.name} · {$t('automation.runActionsFailed')}
+                      {failure.failedActions}
+                    </li>
                   {/each}
                 </ul>
               {:else if report.failedActionsToDate}
@@ -2843,18 +2900,26 @@ function duplicateSiteRule(rule: SiteRuleRow) {
     {/if}
     {#each workflowReviews as review (review.id)}
       {@const workflow = workflows.find(({ id }) => id === review.workflowId)}
-      {@const rule = (review.site ? siteRules : mailboxRules).find(({ id }) => id === review.ruleId)}
-      {#if workflow && (review.addressRule ? workflow.updatedAt === review.addressRule.workflowRevision
-        : rule?.enabled && rule.updatedAt === review.ruleUpdatedAt && rule.workflowId === workflow.id
-          && (!review.site || (workflow.domain === review.site.host && workflow.updatedAt === review.site.workflowRevision))
-          && (!review.receipt || workflow.updatedAt === review.receipt.workflowRevision))}
+      {@const rule = (review.site ? siteRules : mailboxRules).find(
+        ({ id }) => id === review.ruleId
+      )}
+      {#if workflow && (review.addressRule ? workflow.updatedAt === review.addressRule.workflowRevision : rule?.enabled && rule.updatedAt === review.ruleUpdatedAt && rule.workflowId === workflow.id && (!review.site || (workflow.domain === review.site.host && workflow.updatedAt === review.site.workflowRevision)) && (!review.receipt || workflow.updatedAt === review.receipt.workflowRevision))}
         <div class="flex flex-wrap items-center gap-2">
           <span class="ui-label">{workflow.name}</span>
-          <Btn variant="tonal" onclick={(event) => {
-            event.stopPropagation();
-            void openReview(review.id, workflow.id);
-          }}>{$t('automation.reviewWorkflow')}</Btn>
-          <Btn variant="ghost" onclick={(event) => { event.stopPropagation(); void dismissReview(review.id); }}>
+          <Btn
+            variant="tonal"
+            onclick={(event) => {
+              event.stopPropagation();
+              void openReview(review.id, workflow.id);
+            }}>{$t('automation.reviewWorkflow')}</Btn
+          >
+          <Btn
+            variant="ghost"
+            onclick={(event) => {
+              event.stopPropagation();
+              void dismissReview(review.id);
+            }}
+          >
             {$t('offline.dismiss')}
           </Btn>
         </div>
@@ -2882,7 +2947,9 @@ function duplicateSiteRule(rule: SiteRuleRow) {
           fillParent
         />
       {:else}
-        <div class="rounded-xl border border-md-outline-variant/20 bg-md-surface-container-low px-3 py-2.5 space-y-2">
+        <div
+          class="rounded-xl border border-md-outline-variant/20 bg-md-surface-container-low px-3 py-2.5 space-y-2"
+        >
           <div class="flex items-center justify-between gap-2">
             {#if mailboxRulesCollapsed}
               <p class="text-xs text-md-on-surface-variant">
@@ -2891,7 +2958,11 @@ function duplicateSiteRule(rule: SiteRuleRow) {
             {:else}
               <p class="text-xs text-md-on-surface-variant">{$t('automation.rulePriorityHint')}</p>
             {/if}
-            <div class="flex flex-nowrap items-center gap-2 shrink-0" use:responsiveButtonLayout data-action-tier="XS">
+            <div
+              class="flex flex-nowrap items-center gap-2 shrink-0"
+              use:responsiveButtonLayout
+              data-action-tier="XS"
+            >
               <button
                 type="button"
                 class="md-action h-8 flex items-center justify-center rounded-full text-md-on-surface-variant transition-colors"
@@ -2902,7 +2973,9 @@ function duplicateSiteRule(rule: SiteRuleRow) {
               >
                 <Icon
                   name="chevronRight"
-                  class="w-4 h-4 rtl-flip transition-transform {mailboxRulesCollapsed ? '' : 'rotate-90'}"
+                  class="w-4 h-4 rtl-flip transition-transform {mailboxRulesCollapsed
+                    ? ''
+                    : 'rotate-90'}"
                 />
               </button>
               <button
@@ -2918,204 +2991,287 @@ function duplicateSiteRule(rule: SiteRuleRow) {
             {#if filteredMailboxRules.length === 0}
               <p
                 class="ui-support text-md-on-surface-variant text-center py-6"
-                transition:slide={{ duration: motionPreference.enabled ? 0 : 180, easing: cubicOut }}
+                transition:slide={{
+                  duration: motionPreference.enabled ? 0 : 180,
+                  easing: cubicOut,
+                }}
               >
                 {$t('automation.ruleNoMatch')}
               </p>
             {:else}
-          <div
-            class="space-y-1.5"
-            transition:slide={{ duration: motionPreference.enabled ? 0 : 180, easing: cubicOut }}
-          >
-            {#each filteredMailboxRules as rule (rule.id)}
-              {@const fullIdx = mailboxRules.indexOf(rule)}
               <div
-                use:horizontalRowScroll={{ delete: () => { deleteConfirm = { kind: 'mailbox', id: rule.id, name: rule.name }; } }}
-                id={`rule-row-${rule.id}`}
-                role="button"
-                tabindex="0"
-                class="flex items-start gap-2 rounded-lg bg-md-surface/70 px-2 py-1.5 border border-md-outline-variant/20 cursor-default focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2 {rowSurface(
-                  { active: focusedRuleId === rule.id }
-                )}"
-                onfocus={() => (focusedRuleId = rule.id)}
-                onclick={() => (focusedRuleId = rule.id)}
-                aria-keyshortcuts={rule.enabled && (rule.label || rule.autoArchiveDays) ? 'Space R' : 'Space'}
-                onkeydown={(event) => {
-                  if (event.target !== event.currentTarget || event.key !== ' ') return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (!event.repeat) void toggleMailboxRule(rule.id, !rule.enabled);
+                class="space-y-1.5"
+                transition:slide={{
+                  duration: motionPreference.enabled ? 0 : 180,
+                  easing: cubicOut,
                 }}
               >
-                <label class="flex items-center pt-0.5 cursor-pointer shrink-0">
-                  <Checkbox
-                    checked={rule.enabled}
-                    onchange={(e) => void toggleMailboxRule(rule.id, e.currentTarget.checked, e.currentTarget)}
-                  />
-                </label>
-                <div class="flex flex-col items-center shrink-0 gap-0.5 pt-0.5">
-                  <button
-                    type="button"
-                    class="md-action h-8 w-8 flex items-center justify-center rounded-full disabled:opacity-30 disabled:cursor-default text-md-on-surface-variant"
-                    onclick={() => void moveMailboxRule(rule.id, -1)}
-                    disabled={fullIdx === 0}
-                    aria-label={$t('automation.ruleMoveUp')}
-                    title={$t('automation.ruleMoveUp')}
+                {#each filteredMailboxRules as rule (rule.id)}
+                  {@const fullIdx = mailboxRules.indexOf(rule)}
+                  <div
+                    use:horizontalRowScroll={{
+                      delete: () => {
+                        deleteConfirm = { kind: 'mailbox', id: rule.id, name: rule.name };
+                      },
+                    }}
+                    id={`rule-row-${rule.id}`}
+                    role="button"
+                    tabindex="0"
+                    class="flex items-start gap-2 rounded-lg bg-md-surface/70 px-2 py-1.5 border border-md-outline-variant/20 cursor-default focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2 {rowSurface(
+                      { active: focusedRuleId === rule.id }
+                    )}"
+                    onfocus={() => (focusedRuleId = rule.id)}
+                    onclick={() => (focusedRuleId = rule.id)}
+                    aria-keyshortcuts={rule.enabled && (rule.label || rule.autoArchiveDays)
+                      ? 'Space R'
+                      : 'Space'}
+                    onkeydown={(event) => {
+                      if (event.target !== event.currentTarget || event.key !== ' ') return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (!event.repeat) void toggleMailboxRule(rule.id, !rule.enabled);
+                    }}
                   >
-                    <Icon name="chevronUp" class="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    class="md-action h-8 w-8 flex items-center justify-center rounded-full disabled:opacity-30 disabled:cursor-default text-md-on-surface-variant"
-                    onclick={() => void moveMailboxRule(rule.id, 1)}
-                    disabled={fullIdx === mailboxRules.length - 1}
-                    aria-label={$t('automation.ruleMoveDown')}
-                    title={$t('automation.ruleMoveDown')}
-                  >
-                    <Icon name="chevronDown" class="w-5 h-5" />
-                  </button>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="ui-row-primary text-md-on-surface truncate">
-                    {#if isDeferredMailboxTrigger(rule.trigger)}{triggerOptions.find((option) => option.value === rule.trigger)?.label} · {/if}{rule.contains ? `${ruleFieldLabel(rule.field)} “${rule.contains}”` : rule.name}
-                  </div>
-                  {#if ruleControls.get(rule.id)?.revision === rule.updatedAt && ruleControls.get(rule.id)?.until === null}
-                    <p class="ui-support">{$t(ruleControls.get(rule.id)?.reason === 'budget'
-                      ? 'automation.ruleStoppedBudget'
-                      : 'automation.ruleStoppedAfterRun')}</p>
-                  {/if}
-                  {#if rule.messageType || rule.conditions?.length || rule.continueMatching}
-                    <div class="ui-support text-md-on-surface-variant truncate">
-                      {[
-                        conditionFields.find((field) => field.value === rule.messageType)?.label,
-                        ...(rule.conditions ?? []).map((condition) =>
-                          [ruleFieldLabel(condition.field), $t(condition.exclude ? 'automation.ruleException' : 'automation.ruleCondition'), condition.text].join(' ')),
-                        rule.continueMatching ? $t('automation.ruleContinue') : '',
-                      ].filter(Boolean).join(' · ')}
+                    <label class="flex items-center pt-0.5 cursor-pointer shrink-0">
+                      <Checkbox
+                        checked={rule.enabled}
+                        onchange={(e) =>
+                          void toggleMailboxRule(rule.id, e.currentTarget.checked, e.currentTarget)}
+                      />
+                    </label>
+                    <div class="flex flex-col items-center shrink-0 gap-0.5 pt-0.5">
+                      <button
+                        type="button"
+                        class="md-action h-8 w-8 flex items-center justify-center rounded-full disabled:opacity-30 disabled:cursor-default text-md-on-surface-variant"
+                        onclick={() => void moveMailboxRule(rule.id, -1)}
+                        disabled={fullIdx === 0}
+                        aria-label={$t('automation.ruleMoveUp')}
+                        title={$t('automation.ruleMoveUp')}
+                      >
+                        <Icon name="chevronUp" class="w-5 h-5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="md-action h-8 w-8 flex items-center justify-center rounded-full disabled:opacity-30 disabled:cursor-default text-md-on-surface-variant"
+                        onclick={() => void moveMailboxRule(rule.id, 1)}
+                        disabled={fullIdx === mailboxRules.length - 1}
+                        aria-label={$t('automation.ruleMoveDown')}
+                        title={$t('automation.ruleMoveDown')}
+                      >
+                        <Icon name="chevronDown" class="w-5 h-5" />
+                      </button>
                     </div>
-                  {/if}
-                  {#if mailboxRuleStats[rule.id]?.count}
-                    <div class="text-xs text-md-primary truncate">
-                      {pluralMessage(
-                        $t,
-                        {
-                          oneKey: 'automation.ruleMatchedCount',
-                          otherKey: 'automation.ruleMatchedCountPlural',
-                        },
-                        mailboxRuleStats[rule.id].count
-                      )}
-                      · {$t('automation.ruleLastMatch', {
-                        values: { time: timeAgo(mailboxRuleStats[rule.id].lastMatchedAt) },
-                      })}
-                    </div>
-                  {/if}
-                  {#if mailboxRuleStats[rule.id]?.failedActions}
-                    <div class="ui-support text-md-error">{pluralMessage($t,
-                      { oneKey: 'automation.ruleFailedActions', otherKey: 'automation.ruleFailedActionsPlural' },
-                      mailboxRuleStats[rule.id].failedActions ?? 0)}</div>
-                  {/if}
-                  {#if mailboxRuleStats[rule.id]?.lastEffect}
-                    {@const effect = mailboxRuleStats[rule.id].lastEffect}
-                    {#if effect && EFFECT_LABEL_KEYS[effect.kind]}
-                      <div class="ui-support text-md-on-surface-variant">
-                        {$t(effect.outcome === 'failed'
-                          ? 'automation.lastEffectFailed'
-                          : effect.outcome === 'skipped'
-                            ? 'automation.lastEffectSkipped'
-                            : 'automation.lastEffectCompleted', {
-                          values: { action: $t(EFFECT_LABEL_KEYS[effect.kind]) },
-                        })}
-                        {#if effect.outcome !== 'skipped' && Number.isFinite(effect.durationMs)}
-                          · {formatMilliseconds(effect.durationMs)}
+                    <div class="min-w-0 flex-1">
+                      <div class="ui-row-primary text-md-on-surface truncate">
+                        {#if isDeferredMailboxTrigger(rule.trigger)}{triggerOptions.find(
+                            (option) => option.value === rule.trigger
+                          )?.label} ·
+                        {/if}{rule.contains
+                          ? `${ruleFieldLabel(rule.field)} “${rule.contains}”`
+                          : rule.name}
+                      </div>
+                      {#if ruleControls.get(rule.id)?.revision === rule.updatedAt && ruleControls.get(rule.id)?.until === null}
+                        <p class="ui-support">
+                          {$t(
+                            ruleControls.get(rule.id)?.reason === 'budget'
+                              ? 'automation.ruleStoppedBudget'
+                              : 'automation.ruleStoppedAfterRun'
+                          )}
+                        </p>
+                      {/if}
+                      {#if rule.messageType || rule.conditions?.length || rule.continueMatching}
+                        <div class="ui-support text-md-on-surface-variant truncate">
+                          {[
+                            conditionFields.find((field) => field.value === rule.messageType)
+                              ?.label,
+                            ...(rule.conditions ?? []).map((condition) =>
+                              [
+                                ruleFieldLabel(condition.field),
+                                $t(
+                                  condition.exclude
+                                    ? 'automation.ruleException'
+                                    : 'automation.ruleCondition'
+                                ),
+                                condition.text,
+                              ].join(' ')
+                            ),
+                            rule.continueMatching ? $t('automation.ruleContinue') : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                      {/if}
+                      {#if mailboxRuleStats[rule.id]?.count}
+                        <div class="text-xs text-md-primary truncate">
+                          {pluralMessage(
+                            $t,
+                            {
+                              oneKey: 'automation.ruleMatchedCount',
+                              otherKey: 'automation.ruleMatchedCountPlural',
+                            },
+                            mailboxRuleStats[rule.id].count
+                          )}
+                          · {$t('automation.ruleLastMatch', {
+                            values: { time: timeAgo(mailboxRuleStats[rule.id].lastMatchedAt) },
+                          })}
+                        </div>
+                      {/if}
+                      {#if mailboxRuleStats[rule.id]?.failedActions}
+                        <div class="ui-support text-md-error">
+                          {pluralMessage(
+                            $t,
+                            {
+                              oneKey: 'automation.ruleFailedActions',
+                              otherKey: 'automation.ruleFailedActionsPlural',
+                            },
+                            mailboxRuleStats[rule.id].failedActions ?? 0
+                          )}
+                        </div>
+                      {/if}
+                      {#if mailboxRuleStats[rule.id]?.lastEffect}
+                        {@const effect = mailboxRuleStats[rule.id].lastEffect}
+                        {#if effect && EFFECT_LABEL_KEYS[effect.kind]}
+                          <div class="ui-support text-md-on-surface-variant">
+                            {$t(
+                              effect.outcome === 'failed'
+                                ? 'automation.lastEffectFailed'
+                                : effect.outcome === 'skipped'
+                                  ? 'automation.lastEffectSkipped'
+                                  : 'automation.lastEffectCompleted',
+                              {
+                                values: { action: $t(EFFECT_LABEL_KEYS[effect.kind]) },
+                              }
+                            )}
+                            {#if effect.outcome !== 'skipped' && Number.isFinite(effect.durationMs)}
+                              · {formatMilliseconds(effect.durationMs)}
+                            {/if}
+                          </div>
+                        {/if}
+                      {/if}
+                      {#if mailboxRuleStats[rule.id]?.lastSucceeded?.length}
+                        <div class="ui-support text-md-on-surface-variant">
+                          {$t('automation.ruleSucceededActions', {
+                            values: {
+                              actions: (mailboxRuleStats[rule.id].lastSucceeded ?? [])
+                                .map(completedActionLabel)
+                                .join(' · '),
+                            },
+                          })}
+                        </div>
+                      {/if}
+                      <RuleRunStats
+                        summary={recentRuleRuns.get(ruleRunKey('mailbox', rule.id, rule.updatedAt))}
+                      />
+                      <div class="text-xs text-md-on-surface/50 truncate">
+                        {#if rule.recipientAllowlist?.length}
+                          {$t('automation.ruleRecipientApplied', {
+                            values: { list: rule.recipientAllowlist.join(', ') },
+                          })}
+                        {/if}
+                        {#if rule.senderAllowlist?.length}
+                          {#if rule.recipientAllowlist?.length}
+                            ·
+                          {/if}
+                          {$t('automation.ruleAllowlistApplied', {
+                            values: { list: rule.senderAllowlist.join(', ') },
+                          })}
+                        {/if}
+                        {#if rule.label}
+                          {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length}
+                            ·
+                          {/if}
+                          <span
+                            class="inline-block w-2 h-2 rounded-full me-1 align-middle shrink-0"
+                            style="background-color: {labelColorFor(labelCatalog, rule.label)};"
+                          ></span>
+                          {$t(
+                            rule.labelOperation === 'remove'
+                              ? 'automation.ruleLabelRemoveApplied'
+                              : 'automation.ruleLabelApplied',
+                            {
+                              values: {
+                                label: [rule.label, ...(rule.additionalLabels ?? [])].join(', '),
+                              },
+                            }
+                          )}
+                        {/if}
+                        {#if rule.autoArchiveDays}
+                          {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length || rule.label}
+                            ·
+                          {/if}
+                          {$t('automation.ruleArchiveApplied', {
+                            values: { n: rule.autoArchiveDays },
+                          })}
+                        {/if}
+                        {#if hasNotificationRuleAction(rule)}
+                          {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length || rule.label || rule.autoArchiveDays}
+                            ·
+                          {/if}
+                          {notificationSummary(rule)}
+                        {/if}
+                        {#if rule.autoCopyOtp}
+                          {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length || rule.label || rule.autoArchiveDays || hasNotificationRuleAction(rule)}
+                            ·
+                          {/if}
+                          {$t('automation.ruleAutoCopyOtpApplied')}
+                        {/if}
+                        {#if rule.forwardTo}
+                          {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length || rule.label || rule.autoArchiveDays || hasNotificationRuleAction(rule) || rule.autoCopyOtp}
+                            ·
+                          {/if}
+                          {$t('automation.ruleForwardApplied', {
+                            values: { email: rule.forwardTo },
+                          })}
                         {/if}
                       </div>
-                    {/if}
-                  {/if}
-                  {#if mailboxRuleStats[rule.id]?.lastSucceeded?.length}
-                    <div class="ui-support text-md-on-surface-variant">{$t('automation.ruleSucceededActions', {
-                      values: { actions: (mailboxRuleStats[rule.id].lastSucceeded ?? []).map(completedActionLabel).join(' · ') }
-                    })}</div>
-                  {/if}
-                  <RuleRunStats summary={recentRuleRuns.get(ruleRunKey('mailbox', rule.id, rule.updatedAt))} />
-                  <div class="text-xs text-md-on-surface/50 truncate">
-                    {#if rule.recipientAllowlist?.length}
-                      {$t('automation.ruleRecipientApplied', {
-                        values: { list: rule.recipientAllowlist.join(', ') },
-                      })}
-                    {/if}
-                    {#if rule.senderAllowlist?.length}
-                      {#if rule.recipientAllowlist?.length} · {/if}
-                      {$t('automation.ruleAllowlistApplied', {
-                        values: { list: rule.senderAllowlist.join(', ') },
-                      })}
-                    {/if}
-                    {#if rule.label}
-                      {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length} · {/if}
-                      <span
-                        class="inline-block w-2 h-2 rounded-full me-1 align-middle shrink-0"
-                        style="background-color: {labelColorFor(labelCatalog, rule.label)};"
-                      ></span>
-                      {$t(rule.labelOperation === 'remove' ? 'automation.ruleLabelRemoveApplied' : 'automation.ruleLabelApplied', { values: { label: [rule.label, ...(rule.additionalLabels ?? [])].join(', ') } })}
-                    {/if}
-                    {#if rule.autoArchiveDays}
-                      {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length || rule.label} · {/if}
-                      {$t('automation.ruleArchiveApplied', {
-                        values: { n: rule.autoArchiveDays },
-                      })}
-                    {/if}
-                    {#if hasNotificationRuleAction(rule)}
-                      {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length || rule.label || rule.autoArchiveDays} · {/if}
-                      {notificationSummary(rule)}
-                    {/if}
-                    {#if rule.autoCopyOtp}
-                      {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length || rule.label || rule.autoArchiveDays || hasNotificationRuleAction(rule)}
-                        ·
+                    </div>
+                    <div
+                      class="flex flex-nowrap items-center gap-2 shrink-0"
+                      use:responsiveButtonLayout
+                      data-action-tier="XS"
+                    >
+                      {#if rule.enabled && (rule.label || rule.autoArchiveDays)}
+                        {#if !isEventOnlyMailboxTrigger(rule.trigger) && !ruleIsStopped(rule, ruleControls)}<button
+                            type="button"
+                            class="md-action size-9 rounded-lg"
+                            aria-label={$t('automation.ruleApplyStored')}
+                            title={$t('automation.ruleApplyStored')}
+                            onclick={(event) => {
+                              event.stopPropagation();
+                              void loadStoredPreview(rule.id);
+                            }}><Icon name="automation" class="size-5 mx-auto" /></button
+                          >{/if}
                       {/if}
-                      {$t('automation.ruleAutoCopyOtpApplied')}
-                    {/if}
-                    {#if rule.forwardTo}
-                      {#if rule.recipientAllowlist?.length || rule.senderAllowlist?.length || rule.label || rule.autoArchiveDays || hasNotificationRuleAction(rule) || rule.autoCopyOtp}
-                        ·
-                      {/if}
-                      {$t('automation.ruleForwardApplied', { values: { email: rule.forwardTo } })}
-                    {/if}
+                      <button
+                        type="button"
+                        class="h-8 flex items-center justify-center rounded-full text-md-on-surface/60 hover:text-md-primary transition-colors"
+                        aria-label={$t('common.edit')}
+                        title={$t('common.edit')}
+                        onclick={() => editMailboxRule(rule)}
+                      >
+                        <Icon name="edit" class="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        class="h-8 flex items-center justify-center rounded-full text-md-on-surface/60 hover:text-md-primary transition-colors"
+                        aria-label={$t('common.duplicate')}
+                        title={$t('common.duplicate')}
+                        onclick={() => duplicateMailboxRule(rule)}
+                      >
+                        <Icon name="contentCopy" class="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        class="h-8 font-semibold text-md-error"
+                        onclick={() =>
+                          (deleteConfirm = { kind: 'mailbox', id: rule.id, name: rule.name })}
+                      >
+                        {$t('common.delete')}
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <div class="flex flex-nowrap items-center gap-2 shrink-0" use:responsiveButtonLayout data-action-tier="XS">
-                {#if rule.enabled && (rule.label || rule.autoArchiveDays)}
-                  {#if !isEventOnlyMailboxTrigger(rule.trigger) && !ruleIsStopped(rule, ruleControls)}<button type="button" class="md-action size-9 rounded-lg" aria-label={$t('automation.ruleApplyStored')} title={$t('automation.ruleApplyStored')} onclick={(event) => { event.stopPropagation(); void loadStoredPreview(rule.id); }}><Icon name="automation" class="size-5 mx-auto" /></button>{/if}
-                {/if}
-                <button
-                  type="button"
-                  class="h-8 flex items-center justify-center rounded-full text-md-on-surface/60 hover:text-md-primary transition-colors"
-                  aria-label={$t('common.edit')}
-                  title={$t('common.edit')}
-                  onclick={() => editMailboxRule(rule)}
-                >
-                  <Icon name="edit" class="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  class="h-8 flex items-center justify-center rounded-full text-md-on-surface/60 hover:text-md-primary transition-colors"
-                  aria-label={$t('common.duplicate')}
-                  title={$t('common.duplicate')}
-                  onclick={() => duplicateMailboxRule(rule)}
-                >
-                  <Icon name="contentCopy" class="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  class="h-8 font-semibold text-md-error"
-                  onclick={() =>
-                    (deleteConfirm = { kind: 'mailbox', id: rule.id, name: rule.name })
-                  }
-                >
-                  {$t('common.delete')}
-                </button>
-                </div>
+                {/each}
               </div>
-            {/each}
-          </div>
             {/if}
           {/if}
         </div>
@@ -3130,7 +3286,9 @@ function duplicateSiteRule(rule: SiteRuleRow) {
           fillParent
         />
       {:else}
-        <div class="rounded-xl border border-md-outline-variant/20 bg-md-surface-container-low px-3 py-2.5 space-y-2">
+        <div
+          class="rounded-xl border border-md-outline-variant/20 bg-md-surface-container-low px-3 py-2.5 space-y-2"
+        >
           <div class="flex items-center justify-between gap-2">
             {#if siteRulesCollapsed}
               <p class="text-xs text-md-on-surface-variant">
@@ -3139,7 +3297,11 @@ function duplicateSiteRule(rule: SiteRuleRow) {
             {:else}
               <p class="text-xs text-md-on-surface-variant">{$t('automation.rulePriorityHint')}</p>
             {/if}
-            <div class="flex flex-nowrap items-center gap-2 shrink-0" use:responsiveButtonLayout data-action-tier="XS">
+            <div
+              class="flex flex-nowrap items-center gap-2 shrink-0"
+              use:responsiveButtonLayout
+              data-action-tier="XS"
+            >
               <button
                 type="button"
                 class="md-action h-8 flex items-center justify-center rounded-full text-md-on-surface-variant transition-colors"
@@ -3150,7 +3312,9 @@ function duplicateSiteRule(rule: SiteRuleRow) {
               >
                 <Icon
                   name="chevronRight"
-                  class="w-4 h-4 rtl-flip transition-transform {siteRulesCollapsed ? '' : 'rotate-90'}"
+                  class="w-4 h-4 rtl-flip transition-transform {siteRulesCollapsed
+                    ? ''
+                    : 'rotate-90'}"
                 />
               </button>
               <button
@@ -3166,114 +3330,163 @@ function duplicateSiteRule(rule: SiteRuleRow) {
             {#if filteredSiteRules.length === 0}
               <p
                 class="ui-support text-md-on-surface-variant text-center py-6"
-                transition:slide={{ duration: motionPreference.enabled ? 0 : 180, easing: cubicOut }}
+                transition:slide={{
+                  duration: motionPreference.enabled ? 0 : 180,
+                  easing: cubicOut,
+                }}
               >
                 {$t('intelligence.ruleNoMatch')}
               </p>
             {:else}
-          <div
-            class="space-y-1.5"
-            transition:slide={{ duration: motionPreference.enabled ? 0 : 180, easing: cubicOut }}
-          >
-            {#each filteredSiteRules as rule (rule.id)}
-              {@const fullIdx = siteRules.indexOf(rule)}
               <div
-                use:horizontalRowScroll={{ delete: () => { deleteConfirm = { kind: 'sites', id: rule.id, name: rule.domainPattern }; } }}
-                id={`rule-row-${rule.id}`}
-                role="button"
-                tabindex="0"
-                class="flex items-start gap-2 rounded-lg bg-md-surface/70 px-2 py-1.5 border border-md-outline-variant/20 cursor-default focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2 {rowSurface(
-                  { active: focusedRuleId === rule.id }
-                )}"
-                onfocus={() => (focusedRuleId = rule.id)}
-                onclick={() => (focusedRuleId = rule.id)}
-                aria-keyshortcuts="Space"
-                onkeydown={(event) => {
-                  if (event.target !== event.currentTarget || event.key !== ' ') return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (!event.repeat) void toggleSiteRule(rule.id, !rule.enabled);
+                class="space-y-1.5"
+                transition:slide={{
+                  duration: motionPreference.enabled ? 0 : 180,
+                  easing: cubicOut,
                 }}
               >
-                <label class="flex items-center pt-0.5 cursor-pointer shrink-0">
-                  <Checkbox
-                    checked={rule.enabled}
-                    onchange={(e) => void toggleSiteRule(rule.id, e.currentTarget.checked, e.currentTarget)}
-                  />
-                </label>
-                <div class="flex flex-col items-center shrink-0 gap-0.5 pt-0.5">
-                  <button type="button" class="md-action h-8 w-8 flex items-center justify-center rounded-full disabled:opacity-30 disabled:cursor-default text-md-on-surface-variant"
-                    onclick={() => void moveSiteRule(rule.id, -1)} disabled={fullIdx === 0}
-                    aria-label={$t('automation.ruleMoveUp')} title={$t('automation.ruleMoveUp')}>
-                    <Icon name="chevronUp" class="w-5 h-5" />
-                  </button>
-                  <button type="button" class="md-action h-8 w-8 flex items-center justify-center rounded-full disabled:opacity-30 disabled:cursor-default text-md-on-surface-variant"
-                    onclick={() => void moveSiteRule(rule.id, 1)} disabled={fullIdx === siteRules.length - 1}
-                    aria-label={$t('automation.ruleMoveDown')} title={$t('automation.ruleMoveDown')}>
-                    <Icon name="chevronDown" class="w-5 h-5" />
-                  </button>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="ui-row-primary text-md-on-surface truncate">{rule.domainPattern}</div>
-                  {#if ruleIsStopped({ id: `site:${rule.id}`, updatedAt: rule.updatedAt ?? 0 }, ruleControls)}
-                    <p class="ui-support">{$t('automation.ruleStoppedBudget')}</p>
-                  {/if}
-                  <RuleRunStats summary={recentRuleRuns.get(ruleRunKey('site', rule.id, rule.updatedAt))} />
-                  <div class="text-xs text-md-on-surface/50 truncate">
-                    {#if rule.identityId}
-                      {$t('intelligence.ruleIdentityLabel')}:
-                      {ruleIdentities.find((i) => i.id === rule.identityId)?.name || rule.identityId}
-                    {/if}
-                    {#if rule.providerId}
-                      · {$t('intelligence.ruleProviderLabel')}:
-                      {ruleProviders.find((p) => p.id === rule.providerId)?.label || rule.providerId}
-                    {/if}
-                    {#if rule.autoArchiveDays}
-                      · {$t('intelligence.ruleArchiveLabel', {
-                        values: { n: rule.autoArchiveDays },
-                      })}
-                    {/if}
-                    {#if rule.otpAutofill === 'off'} · {$t('automation.siteOtp')} {$t('common.off')}
-                    {:else if rule.otpAutofill === 'off-checkout'} · {$t('automation.siteOtpCheckoutOff')}{/if}
-                    {#if rule.formScanning === 'off'} · {$t('privacy.siteFormScanning')} {$t('common.off')}{/if}
-                    {#if rule.autofill === 'off'} · {$t('automation.siteAutofillPolicy')} {$t('common.off')}{/if}
-                    {#if rule.notifications} · {$t(rule.notifications === 'silence' ? 'automation.ruleSilence' : 'ruleNotifications.notify')}{/if}
-                    {#if rule.addressReuse} · {$t(rule.addressReuse === 'replay' ? 'automation.siteReplay' : 'automation.siteGenerate')}{/if}
-                    {#if rule.continueMatching} · {$t('automation.ruleContinue')}{/if}
+                {#each filteredSiteRules as rule (rule.id)}
+                  {@const fullIdx = siteRules.indexOf(rule)}
+                  <div
+                    use:horizontalRowScroll={{
+                      delete: () => {
+                        deleteConfirm = { kind: 'sites', id: rule.id, name: rule.domainPattern };
+                      },
+                    }}
+                    id={`rule-row-${rule.id}`}
+                    role="button"
+                    tabindex="0"
+                    class="flex items-start gap-2 rounded-lg bg-md-surface/70 px-2 py-1.5 border border-md-outline-variant/20 cursor-default focus-visible:outline-2 focus-visible:outline-md-primary focus-visible:outline-offset-2 {rowSurface(
+                      { active: focusedRuleId === rule.id }
+                    )}"
+                    onfocus={() => (focusedRuleId = rule.id)}
+                    onclick={() => (focusedRuleId = rule.id)}
+                    aria-keyshortcuts="Space"
+                    onkeydown={(event) => {
+                      if (event.target !== event.currentTarget || event.key !== ' ') return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (!event.repeat) void toggleSiteRule(rule.id, !rule.enabled);
+                    }}
+                  >
+                    <label class="flex items-center pt-0.5 cursor-pointer shrink-0">
+                      <Checkbox
+                        checked={rule.enabled}
+                        onchange={(e) =>
+                          void toggleSiteRule(rule.id, e.currentTarget.checked, e.currentTarget)}
+                      />
+                    </label>
+                    <div class="flex flex-col items-center shrink-0 gap-0.5 pt-0.5">
+                      <button
+                        type="button"
+                        class="md-action h-8 w-8 flex items-center justify-center rounded-full disabled:opacity-30 disabled:cursor-default text-md-on-surface-variant"
+                        onclick={() => void moveSiteRule(rule.id, -1)}
+                        disabled={fullIdx === 0}
+                        aria-label={$t('automation.ruleMoveUp')}
+                        title={$t('automation.ruleMoveUp')}
+                      >
+                        <Icon name="chevronUp" class="w-5 h-5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="md-action h-8 w-8 flex items-center justify-center rounded-full disabled:opacity-30 disabled:cursor-default text-md-on-surface-variant"
+                        onclick={() => void moveSiteRule(rule.id, 1)}
+                        disabled={fullIdx === siteRules.length - 1}
+                        aria-label={$t('automation.ruleMoveDown')}
+                        title={$t('automation.ruleMoveDown')}
+                      >
+                        <Icon name="chevronDown" class="w-5 h-5" />
+                      </button>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="ui-row-primary text-md-on-surface truncate">
+                        {rule.domainPattern}
+                      </div>
+                      {#if ruleIsStopped({ id: `site:${rule.id}`, updatedAt: rule.updatedAt ?? 0 }, ruleControls)}
+                        <p class="ui-support">{$t('automation.ruleStoppedBudget')}</p>
+                      {/if}
+                      <RuleRunStats
+                        summary={recentRuleRuns.get(ruleRunKey('site', rule.id, rule.updatedAt))}
+                      />
+                      <div class="text-xs text-md-on-surface/50 truncate">
+                        {#if rule.identityId}
+                          {$t('intelligence.ruleIdentityLabel')}:
+                          {ruleIdentities.find((i) => i.id === rule.identityId)?.name ||
+                            rule.identityId}
+                        {/if}
+                        {#if rule.providerId}
+                          · {$t('intelligence.ruleProviderLabel')}:
+                          {ruleProviders.find((p) => p.id === rule.providerId)?.label ||
+                            rule.providerId}
+                        {/if}
+                        {#if rule.autoArchiveDays}
+                          · {$t('intelligence.ruleArchiveLabel', {
+                            values: { n: rule.autoArchiveDays },
+                          })}
+                        {/if}
+                        {#if rule.otpAutofill === 'off'}
+                          · {$t('automation.siteOtp')} {$t('common.off')}
+                        {:else if rule.otpAutofill === 'off-checkout'}
+                          · {$t('automation.siteOtpCheckoutOff')}{/if}
+                        {#if rule.formScanning === 'off'}
+                          · {$t('privacy.siteFormScanning')} {$t('common.off')}{/if}
+                        {#if rule.autofill === 'off'}
+                          · {$t('automation.siteAutofillPolicy')} {$t('common.off')}{/if}
+                        {#if rule.notifications}
+                          · {$t(
+                            rule.notifications === 'silence'
+                              ? 'automation.ruleSilence'
+                              : 'ruleNotifications.notify'
+                          )}{/if}
+                        {#if rule.addressReuse}
+                          · {$t(
+                            rule.addressReuse === 'replay'
+                              ? 'automation.siteReplay'
+                              : 'automation.siteGenerate'
+                          )}{/if}
+                        {#if rule.continueMatching}
+                          · {$t('automation.ruleContinue')}{/if}
+                      </div>
+                    </div>
+                    <div
+                      class="flex flex-nowrap items-center gap-2 shrink-0"
+                      use:responsiveButtonLayout
+                      data-action-tier="XS"
+                    >
+                      <button
+                        type="button"
+                        class="h-8 flex items-center justify-center rounded-full text-md-on-surface/60 hover:text-md-primary transition-colors"
+                        aria-label={$t('common.edit')}
+                        title={$t('common.edit')}
+                        onclick={() => editSiteRule(rule)}
+                      >
+                        <Icon name="edit" class="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        class="h-8 flex items-center justify-center rounded-full text-md-on-surface/60 hover:text-md-primary transition-colors"
+                        aria-label={$t('common.duplicate')}
+                        title={$t('common.duplicate')}
+                        onclick={() => duplicateSiteRule(rule)}
+                      >
+                        <Icon name="contentCopy" class="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        class="h-8 font-semibold text-md-error"
+                        onclick={() =>
+                          (deleteConfirm = {
+                            kind: 'sites',
+                            id: rule.id,
+                            name: rule.domainPattern,
+                          })}
+                      >
+                        {$t('common.delete')}
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <div class="flex flex-nowrap items-center gap-2 shrink-0" use:responsiveButtonLayout data-action-tier="XS">
-                <button
-                  type="button"
-                  class="h-8 flex items-center justify-center rounded-full text-md-on-surface/60 hover:text-md-primary transition-colors"
-                  aria-label={$t('common.edit')}
-                  title={$t('common.edit')}
-                  onclick={() => editSiteRule(rule)}
-                >
-                  <Icon name="edit" class="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  class="h-8 flex items-center justify-center rounded-full text-md-on-surface/60 hover:text-md-primary transition-colors"
-                  aria-label={$t('common.duplicate')}
-                  title={$t('common.duplicate')}
-                  onclick={() => duplicateSiteRule(rule)}
-                >
-                  <Icon name="contentCopy" class="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  class="h-8 font-semibold text-md-error"
-                  onclick={() =>
-                    (deleteConfirm = { kind: 'sites', id: rule.id, name: rule.domainPattern })
-                  }
-                >
-                  {$t('common.delete')}
-                </button>
-                </div>
+                {/each}
               </div>
-            {/each}
-          </div>
             {/if}
           {/if}
         </div>
@@ -3284,28 +3497,73 @@ function duplicateSiteRule(rule: SiteRuleRow) {
   <!-- Add mailbox rule dialog -->
   {#if storedPreview}
     {@const preview = storedPreview}
-    <ModalDialog open managementStep busy={() => runningRule} title={$t('automation.ruleApplyStored')} onClose={() => { if (!runningRule) storedPreview = null; }}>
+    <ModalDialog
+      open
+      managementStep
+      busy={() => runningRule}
+      title={$t('automation.ruleApplyStored')}
+      onClose={() => {
+        if (!runningRule) storedPreview = null;
+      }}
+    >
       {#snippet children()}
         <div class="dialog-content-stack">
-          <p>{pluralMessage($t, { oneKey: 'automation.rulePreviewCount', otherKey: 'automation.rulePreviewCountPlural' }, preview.matches.size)}</p>
+          <p>
+            {pluralMessage(
+              $t,
+              {
+                oneKey: 'automation.rulePreviewCount',
+                otherKey: 'automation.rulePreviewCountPlural',
+              },
+              preview.matches.size
+            )}
+          </p>
           {#each [...preview.matches.entries()].slice(0, 5) as [key, item] (key)}
             <div class="min-w-0 ui-support">
-              <p class="truncate">{item.subject || $t('notifications.noSubject')} · {item.address}</p>
+              <p class="truncate">
+                {item.subject || $t('notifications.noSubject')} · {item.address}
+              </p>
               {#if preview.labelDiff.get(key)}
                 {@const diff = preview.labelDiff.get(key)!}
-                <p class="break-words">{diff.before.join(', ') || $t('automation.previewNoLabels')} → {diff.after.join(', ') || $t('automation.previewNoLabels')}</p>
+                <p class="break-words">
+                  {diff.before.join(', ') || $t('automation.previewNoLabels')} → {diff.after.join(
+                    ', '
+                  ) || $t('automation.previewNoLabels')}
+                </p>
               {/if}
             </div>
           {/each}
           {#if preview.rule.label}
-            <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={runLabel} disabled={!preview.labelChanges.size} />{$t(preview.rule.labelOperation === 'remove' ? 'automation.ruleLabelRemoveApplied' : 'automation.ruleLabelApplied', { values: { label: [preview.rule.label, ...(preview.rule.additionalLabels ?? [])].join(', ') } })}</label>
-            <p class="ui-support">{$t('automation.ruleLabelChangeCount', { values: { n: preview.labelChanges.size } })}</p>
+            <label class="flex items-center gap-2 ui-label"
+              ><Checkbox bind:checked={runLabel} disabled={!preview.labelChanges.size} />{$t(
+                preview.rule.labelOperation === 'remove'
+                  ? 'automation.ruleLabelRemoveApplied'
+                  : 'automation.ruleLabelApplied',
+                {
+                  values: {
+                    label: [preview.rule.label, ...(preview.rule.additionalLabels ?? [])].join(
+                      ', '
+                    ),
+                  },
+                }
+              )}</label
+            >
+            <p class="ui-support">
+              {$t('automation.ruleLabelChangeCount', { values: { n: preview.labelChanges.size } })}
+            </p>
           {/if}
           {#if preview.rule.autoArchiveDays}
-            <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={runArchive} disabled={!preview.archiveTargets.length} />{$t('automation.ruleArchiveApplied', { values: { n: preview.rule.autoArchiveDays } })}</label>
+            <label class="flex items-center gap-2 ui-label"
+              ><Checkbox bind:checked={runArchive} disabled={!preview.archiveTargets.length} />{$t(
+                'automation.ruleArchiveApplied',
+                { values: { n: preview.rule.autoArchiveDays } }
+              )}</label
+            >
             <ul class="ui-support">
               {#each preview.archiveTargets as address (address.id)}
-                <li class="break-all" dir="auto">{address.address} · {formatFullDateTime(address.deadline)}</li>
+                <li class="break-all" dir="auto">
+                  {address.address} · {formatFullDateTime(address.deadline)}
+                </li>
               {/each}
             </ul>
           {/if}
@@ -3313,15 +3571,54 @@ function duplicateSiteRule(rule: SiteRuleRow) {
         </div>
       {/snippet}
       {#snippet footer()}
-        <Btn variant="ghost" disabled={runningRule} onclick={() => { storedPreview = null; }}>{$t('common.cancel')}</Btn>
-        <Btn variant="primary" disabled={runningRule || !preview.matches.size || (!runLabel && !runArchive)} onclick={() => void applyStoredPreview()}>{$t('common.apply')}</Btn>
+        <Btn
+          variant="ghost"
+          disabled={runningRule}
+          onclick={() => {
+            storedPreview = null;
+          }}>{$t('common.cancel')}</Btn
+        >
+        <Btn
+          variant="primary"
+          disabled={runningRule || !preview.matches.size || (!runLabel && !runArchive)}
+          onclick={() => void applyStoredPreview()}>{$t('common.apply')}</Btn
+        >
       {/snippet}
     </ModalDialog>
   {/if}
   <ModalDialog
     managementStep
     busy={() => savingRule}
-    draft={() => [newRuleField, newRuleTrigger, readDelayMinutes, conditionTree, deferredActions, newRuleContains, matchAnyTerm, conditions, anyConditions, messageType, continueMatching, verificationCleanup, newRuleRecipient, newRuleAllowlist, newRuleLabel, newRuleLabelOperation, newRuleLabelColorTouched ? newRuleLabelColor : null, newRuleArchiveInboxDays, notificationForm, verificationSite, newRuleAutoCopyOtp, newRuleForwardTo, forwardTemplate, workspaceNoteHost, workspaceNoteTemplate, activityText, toastText, toastWarning]}
+    draft={() => [
+      newRuleField,
+      newRuleTrigger,
+      readDelayMinutes,
+      conditionTree,
+      deferredActions,
+      newRuleContains,
+      matchAnyTerm,
+      conditions,
+      anyConditions,
+      messageType,
+      continueMatching,
+      verificationCleanup,
+      newRuleRecipient,
+      newRuleAllowlist,
+      newRuleLabel,
+      newRuleLabelOperation,
+      newRuleLabelColorTouched ? newRuleLabelColor : null,
+      newRuleArchiveInboxDays,
+      notificationForm,
+      verificationSite,
+      newRuleAutoCopyOtp,
+      newRuleForwardTo,
+      forwardTemplate,
+      workspaceNoteHost,
+      workspaceNoteTemplate,
+      activityText,
+      toastText,
+      toastWarning,
+    ]}
     open={mailboxRuleDialogOpen}
     title={editingMailboxRuleId ? $t('common.edit') : $t('automation.mailboxRulesTitle')}
     subtitle={$t('automation.mailboxRulesHint')}
@@ -3335,120 +3632,230 @@ function duplicateSiteRule(rule: SiteRuleRow) {
     {#snippet children()}
       <div class="dialog-content-stack">
         {#if !editingMailboxRuleId}
-          <Btn variant="secondary" aria-expanded={batchOpen} onclick={(event) => { event.stopPropagation(); batchOpen = !batchOpen; }}>
+          <Btn
+            variant="secondary"
+            aria-expanded={batchOpen}
+            onclick={(event) => {
+              event.stopPropagation();
+              batchOpen = !batchOpen;
+            }}
+          >
             {$t('automation.scheduleAddresses')}
           </Btn>
           {#if batchOpen}
-            <AutomationActionDialog inline target={{ kind: 'schedule' }} onClose={() => { batchOpen = false; }} />
+            <AutomationActionDialog
+              inline
+              target={{ kind: 'schedule' }}
+              onClose={() => {
+                batchOpen = false;
+              }}
+            />
           {/if}
         {/if}
-        <Dropdown label={$t('automation.ruleTrigger')} bind:value={newRuleTrigger} onchange={(trigger) => {
-          if (trigger === 'mail.deleted') newRuleLabelOperation = 'remove';
-          if (trigger !== 'otp.filled' && newRuleField === 'verificationFormType') {
-            newRuleField = 'sender';
-            newRuleContains = '';
-          }
-          if (trigger !== 'mail.received') {
-            for (const child of conditionTree?.children ?? [])
-              if ('kind' in child && child.kind === 'metric') child.recordedMatches = undefined;
-          }
-        }} zIndex={PORTAL_Z.dialogMenu} options={triggerOptions} />
+        <Dropdown
+          label={$t('automation.ruleTrigger')}
+          bind:value={newRuleTrigger}
+          onchange={(trigger) => {
+            if (trigger === 'mail.deleted') newRuleLabelOperation = 'remove';
+            if (trigger !== 'otp.filled' && newRuleField === 'verificationFormType') {
+              newRuleField = 'sender';
+              newRuleContains = '';
+            }
+            if (trigger !== 'mail.received') {
+              for (const child of conditionTree?.children ?? [])
+                if ('kind' in child && child.kind === 'metric') child.recordedMatches = undefined;
+            }
+          }}
+          zIndex={PORTAL_Z.dialogMenu}
+          options={triggerOptions}
+        />
         {#if newRuleTrigger === 'savedSearch.matched'}
-          <Dropdown label={$t('automation.triggerSavedSearch')} bind:value={savedSearchId} options={savedSearches} zIndex={PORTAL_Z.dialogMenu} />
+          <Dropdown
+            label={$t('automation.triggerSavedSearch')}
+            bind:value={savedSearchId}
+            options={savedSearches}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
         {:else if newRuleTrigger === 'counter.threshold' || newRuleTrigger === 'activity.threshold'}
           {#if newRuleTrigger === 'activity.threshold'}
-            <Dropdown label={$t('automation.thresholdActivityType')} bind:value={activityType} zIndex={PORTAL_Z.dialogMenu} options={[
-              { value: 'email_received', label: $t('automation.ruleTriggerReceived') },
-              { value: 'otp_detected', label: $t('automation.ruleTriggerOtpDetected') },
-              { value: 'address_created', label: $t('automation.addressRuleCreated') },
-              { value: 'auto_extend', label: $t('automation.addressRuleRenewed') },
-            ]} />
+            <Dropdown
+              label={$t('automation.thresholdActivityType')}
+              bind:value={activityType}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={[
+                { value: 'email_received', label: $t('automation.ruleTriggerReceived') },
+                { value: 'otp_detected', label: $t('automation.ruleTriggerOtpDetected') },
+                { value: 'address_created', label: $t('automation.addressRuleCreated') },
+                { value: 'auto_extend', label: $t('automation.addressRuleRenewed') },
+              ]}
+            />
           {/if}
-          <InputField type="number" min="2" max="100" bind:value={threshold} label={$t('automation.triggerThresholdHelp')} />
+          <InputField
+            type="number"
+            min="2"
+            max="100"
+            bind:value={threshold}
+            label={$t('automation.triggerThresholdHelp')}
+          />
         {/if}
         {#if schedule}
           {#if !schedule.inactivity?.allTagged}
-          <Dropdown label={$t('automation.scheduleInbox')} bind:value={scheduleAddress}
-            zIndex={PORTAL_Z.dialogMenu} options={scheduleAddresses} />
+            <Dropdown
+              label={$t('automation.scheduleInbox')}
+              bind:value={scheduleAddress}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={scheduleAddresses}
+            />
           {/if}
-          <InputField type="text" placeholder={$t('automation.scheduleTimePlaceholder')} label={$t('automation.scheduleUtcTime')} bind:value={scheduleTime} />
-          <Dropdown label={$t('automation.scheduleFrequency')} bind:value={scheduleWeekday}
-            options={weekdays} zIndex={PORTAL_Z.dialogMenu} />
+          <InputField
+            type="text"
+            placeholder={$t('automation.scheduleTimePlaceholder')}
+            label={$t('automation.scheduleUtcTime')}
+            bind:value={scheduleTime}
+          />
+          <Dropdown
+            label={$t('automation.scheduleFrequency')}
+            bind:value={scheduleWeekday}
+            options={weekdays}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
           {#if scheduleWeekday === 'monthly'}
-            <InputField type="number" min="1" max="31" label={$t('automation.scheduleMonthDay')} bind:value={scheduleMonthDay} />
+            <InputField
+              type="number"
+              min="1"
+              max="31"
+              label={$t('automation.scheduleMonthDay')}
+              bind:value={scheduleMonthDay}
+            />
           {/if}
         {/if}
         {#if !isAggregateReview}
-        <div class="rule-field-grid">
-          <Dropdown
-            class="min-w-0"
-            label={$t('automation.ruleField')}
-            size="sm"
-            variant="outlined"
-            ariaLabel={$t('automation.ruleField')}
-            bind:value={newRuleField}
-            options={mailboxFieldOptions}
-            zIndex={PORTAL_Z.dialogMenu}
-          />
-          {#if newRuleField === 'verificationFormType'}
-            <Dropdown label={$t('automation.conditionValue')} bind:value={newRuleContains}
-              options={verificationFormChoices} zIndex={PORTAL_Z.dialogMenu} />
-          {:else}
+          <div class="rule-field-grid">
+            <Dropdown
+              class="min-w-0"
+              label={$t('automation.ruleField')}
+              size="sm"
+              variant="outlined"
+              ariaLabel={$t('automation.ruleField')}
+              bind:value={newRuleField}
+              options={mailboxFieldOptions}
+              zIndex={PORTAL_Z.dialogMenu}
+            />
+            {#if newRuleField === 'verificationFormType'}
+              <Dropdown
+                label={$t('automation.conditionValue')}
+                bind:value={newRuleContains}
+                options={verificationFormChoices}
+                zIndex={PORTAL_Z.dialogMenu}
+              />
+            {:else}
+              <InputField
+                type="text"
+                label={$t(matchAnyTerm ? 'automation.matchAnyTerms' : 'automation.ruleMatchText')}
+                placeholder={$t('automation.ruleContainsPlaceholder')}
+                bind:value={newRuleContains}
+              />
+              <label class="flex items-center gap-2 ui-label"
+                ><Checkbox bind:checked={matchAnyTerm} />{$t('automation.useMultipleTerms')}</label
+              >
+            {/if}
+            <Dropdown
+              label={$t('automation.ruleMessageType')}
+              bind:value={messageType}
+              options={conditionFields}
+              zIndex={PORTAL_Z.dialogMenu}
+            />
             <InputField
               type="text"
-              label={$t(matchAnyTerm ? 'automation.matchAnyTerms' : 'automation.ruleMatchText')}
-              placeholder={$t('automation.ruleContainsPlaceholder')}
-              bind:value={newRuleContains}
+              label={$t('automation.ruleRecipients')}
+              placeholder={$t('automation.ruleRecipientPlaceholder')}
+              bind:value={newRuleRecipient}
+              error={newRuleRecipientError}
+              oninput={() => {
+                newRuleRecipientError = '';
+              }}
             />
-            <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={matchAnyTerm} />{$t('automation.useMultipleTerms')}</label>
+          </div>
+          {#if conditions.filter((condition) => !condition.exclude).length > 1}
+            <label class="flex items-center gap-2 ui-label"
+              ><Checkbox bind:checked={anyConditions} />{$t(
+                'automation.ruleAnyAdditionalCondition'
+              )}</label
+            >
           {/if}
-          <Dropdown label={$t('automation.ruleMessageType')} bind:value={messageType} options={conditionFields} zIndex={PORTAL_Z.dialogMenu} />
+          {#each conditions as condition, index (condition)}
+            <div class="rule-field-grid">
+              <Dropdown
+                label={$t('automation.ruleField')}
+                bind:value={condition.field}
+                options={mailboxFieldOptions}
+                zIndex={PORTAL_Z.dialogMenu}
+              />
+              {@render conditionOperator(condition)}
+              {#if mailboxOperatorNeedsText(condition.operator)}<InputField
+                  label={$t(
+                    condition.exclude ? 'automation.ruleException' : 'automation.ruleCondition'
+                  )}
+                  bind:value={condition.text}
+                  maxlength={200}
+                />{/if}
+              <Btn
+                variant="ghost"
+                onclick={() => {
+                  conditions = conditions.filter((_, i) => i !== index);
+                }}>{$t('common.remove')}</Btn
+              >
+            </div>
+          {/each}
+          {#if conditions.length < 8}
+            <div class="flex flex-wrap gap-2">
+              <Btn
+                variant="outline"
+                onclick={() => {
+                  conditions.push({ field: 'subject', text: '' });
+                }}>{$t('automation.ruleAddCondition')}</Btn
+              >
+              <Btn
+                variant="outline"
+                onclick={() => {
+                  conditions.push({ field: 'subject', text: '', exclude: true });
+                }}>{$t('automation.ruleAddException')}</Btn
+              >
+            </div>
+          {/if}
+          {#if conditionTree}
+            {@render conditionGroup(conditionTree, 1)}
+            <Btn
+              variant="ghost"
+              onclick={(event) => {
+                event.stopPropagation();
+                conditionTree = undefined;
+              }}
+            >
+              {$t('automation.removeConditionGroup')}
+            </Btn>
+          {:else}
+            <Btn
+              variant="outline"
+              onclick={(event) => {
+                event.stopPropagation();
+                conditionTree = { join: 'all', children: [{ field: 'subject', text: '' }] };
+              }}
+            >
+              {$t('automation.addConditionGroup')}
+            </Btn>
+          {/if}
+        {:else}
           <InputField
-            type="text"
             label={$t('automation.ruleRecipients')}
             placeholder={$t('automation.ruleRecipientPlaceholder')}
             bind:value={newRuleRecipient}
             error={newRuleRecipientError}
-            oninput={() => {
-              newRuleRecipientError = '';
-            }}
           />
-        </div>
-        {#if conditions.filter((condition) => !condition.exclude).length > 1}
-          <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={anyConditions} />{$t('automation.ruleAnyAdditionalCondition')}</label>
         {/if}
-        {#each conditions as condition, index (condition)}
-          <div class="rule-field-grid">
-            <Dropdown label={$t('automation.ruleField')} bind:value={condition.field} options={mailboxFieldOptions} zIndex={PORTAL_Z.dialogMenu} />
-            {@render conditionOperator(condition)}
-            {#if mailboxOperatorNeedsText(condition.operator)}<InputField label={$t(condition.exclude ? 'automation.ruleException' : 'automation.ruleCondition')} bind:value={condition.text} maxlength={200} />{/if}
-            <Btn variant="ghost" onclick={() => { conditions = conditions.filter((_, i) => i !== index); }}>{$t('common.remove')}</Btn>
-          </div>
-        {/each}
-        {#if conditions.length < 8}
-          <div class="flex flex-wrap gap-2">
-            <Btn variant="outline" onclick={() => { conditions.push({ field: 'subject', text: '' }); }}>{$t('automation.ruleAddCondition')}</Btn>
-            <Btn variant="outline" onclick={() => { conditions.push({ field: 'subject', text: '', exclude: true }); }}>{$t('automation.ruleAddException')}</Btn>
-          </div>
-        {/if}
-        {#if conditionTree}
-          {@render conditionGroup(conditionTree, 1)}
-          <Btn variant="ghost" onclick={(event) => { event.stopPropagation(); conditionTree = undefined; }}>
-            {$t('automation.removeConditionGroup')}
-          </Btn>
-        {:else}
-          <Btn variant="outline" onclick={(event) => {
-            event.stopPropagation();
-            conditionTree = { join: 'all', children: [{ field: 'subject', text: '' }] };
-          }}>
-            {$t('automation.addConditionGroup')}
-          </Btn>
-        {/if}
-        {:else}
-          <InputField label={$t('automation.ruleRecipients')} placeholder={$t('automation.ruleRecipientPlaceholder')}
-            bind:value={newRuleRecipient} error={newRuleRecipientError} />
-        {/if}
-        <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={continueMatching} />{$t('automation.ruleContinue')}</label>
+        <label class="flex items-center gap-2 ui-label"
+          ><Checkbox bind:checked={continueMatching} />{$t('automation.ruleContinue')}</label
+        >
         <div class="rule-field-grid">
           <InputField
             type="text"
@@ -3460,316 +3867,700 @@ function duplicateSiteRule(rule: SiteRuleRow) {
               newRuleAllowlistError = '';
             }}
           />
-          <input bind:this={senderListInput} type="file" accept=".json,application/json" hidden
-            onchange={(event) => void importSenderList(event.currentTarget)} />
-          <Btn type="button" variant="outline" onclick={(event) => {
-            event.stopPropagation();
-            senderListInput.click();
-          }}>{$t('automation.importSenderListFile')}</Btn>
-          {#if canForwardDraft}
-          <InputField
-            type="email"
-            label={$t('automation.ruleForwardTo')}
-            placeholder={$t('automation.ruleForwardToPlaceholder')}
-            bind:value={newRuleForwardTo}
+          <input
+            bind:this={senderListInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onchange={(event) => void importSenderList(event.currentTarget)}
           />
-          {#if newRuleForwardTo.trim()}
-            <InputField label={$t('automation.forwardTemplate')} bind:value={forwardTemplate} maxlength={500} />
-            <p class="rule-grid-full ui-support">{$t('automation.forwardTemplateHint', { values: { sender: '{sender}', subject: '{subject}', date: '{date}' } })}</p>
-          {/if}
+          <Btn
+            type="button"
+            variant="outline"
+            onclick={(event) => {
+              event.stopPropagation();
+              senderListInput.click();
+            }}>{$t('automation.importSenderListFile')}</Btn
+          >
+          {#if canForwardDraft}
+            <InputField
+              type="email"
+              label={$t('automation.ruleForwardTo')}
+              placeholder={$t('automation.ruleForwardToPlaceholder')}
+              bind:value={newRuleForwardTo}
+            />
+            {#if newRuleForwardTo.trim()}
+              <InputField
+                label={$t('automation.forwardTemplate')}
+                bind:value={forwardTemplate}
+                maxlength={500}
+              />
+              <p class="rule-grid-full ui-support">
+                {$t('automation.forwardTemplateHint', {
+                  values: { sender: '{sender}', subject: '{subject}', date: '{date}' },
+                })}
+              </p>
+            {/if}
           {/if}
         </div>
         <div class="dialog-content-stack">
           {#if !isPurgeRule}
-          <Dropdown label={$t('automation.ruleLabelAction')} bind:value={newRuleLabelOperation} zIndex={PORTAL_Z.dialogMenu} options={[
-            ...(newRuleTrigger === 'mail.deleted' ? [] : [{ value: '', label: $t('automation.ruleLabelAdd') }]),
-            { value: 'remove', label: $t('automation.ruleLabelRemove') },
-          ]} />
-          {#if newRuleLabel.trim() && newRuleLabelOperation !== 'remove'}
-            <input
-              type="color"
-              class="w-7 h-7 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
-              bind:value={newRuleLabelColor}
-              oninput={() => {
-                newRuleLabelColorTouched = true;
-              }}
-              aria-label={$t('automation.ruleLabelColor')}
-              title={$t('automation.ruleLabelColor')}
+            <Dropdown
+              label={$t('automation.ruleLabelAction')}
+              bind:value={newRuleLabelOperation}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={[
+                ...(newRuleTrigger === 'mail.deleted'
+                  ? []
+                  : [{ value: '', label: $t('automation.ruleLabelAdd') }]),
+                { value: 'remove', label: $t('automation.ruleLabelRemove') },
+              ]}
             />
-          {/if}
-          <InputField
-            type="text"
-            label={$t('automation.ruleLabelPlaceholder')}
-            bind:value={newRuleLabel}
-          />
-          {#if newRuleLabel.trim()}
-            {#each newRuleAdditionalLabels as _, index}
-              <div class="flex min-w-0 items-end gap-2">
-                <InputField class="min-w-0 flex-1" label={$t('automation.ruleAdditionalLabel')} maxlength={64}
-                  bind:value={newRuleAdditionalLabels[index]} />
-                <Btn variant="ghost" onclick={(event) => {
-                  event.stopPropagation();
-                  newRuleAdditionalLabels = newRuleAdditionalLabels.filter((_, itemIndex) => itemIndex !== index);
-                }}>{$t('common.remove')}</Btn>
-              </div>
-            {/each}
-            {#if newRuleAdditionalLabels.length < 7}
-              <Btn variant="ghost" onclick={(event) => {
-                event.stopPropagation();
-                newRuleAdditionalLabels = [...newRuleAdditionalLabels, ''];
-              }}>{$t('automation.ruleAddAnotherLabel')}</Btn>
+            {#if newRuleLabel.trim() && newRuleLabelOperation !== 'remove'}
+              <input
+                type="color"
+                class="w-7 h-7 rounded-lg cursor-pointer border-0 p-0.5 bg-transparent shrink-0"
+                bind:value={newRuleLabelColor}
+                oninput={() => {
+                  newRuleLabelColorTouched = true;
+                }}
+                aria-label={$t('automation.ruleLabelColor')}
+                title={$t('automation.ruleLabelColor')}
+              />
             {/if}
-          {/if}
-          {#if !newRuleLabelOperation && newRuleLabel.trim() && newRuleTrigger !== 'mail.deleted'}<InputField label={$t('automation.actionReplaceLabel')} bind:value={replacesLabel} maxlength={64} />{/if}
+            <InputField
+              type="text"
+              label={$t('automation.ruleLabelPlaceholder')}
+              bind:value={newRuleLabel}
+            />
+            {#if newRuleLabel.trim()}
+              {#each newRuleAdditionalLabels as _, index}
+                <div class="flex min-w-0 items-end gap-2">
+                  <InputField
+                    class="min-w-0 flex-1"
+                    label={$t('automation.ruleAdditionalLabel')}
+                    maxlength={64}
+                    bind:value={newRuleAdditionalLabels[index]}
+                  />
+                  <Btn
+                    variant="ghost"
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      newRuleAdditionalLabels = newRuleAdditionalLabels.filter(
+                        (_, itemIndex) => itemIndex !== index
+                      );
+                    }}>{$t('common.remove')}</Btn
+                  >
+                </div>
+              {/each}
+              {#if newRuleAdditionalLabels.length < 7}
+                <Btn
+                  variant="ghost"
+                  onclick={(event) => {
+                    event.stopPropagation();
+                    newRuleAdditionalLabels = [...newRuleAdditionalLabels, ''];
+                  }}>{$t('automation.ruleAddAnotherLabel')}</Btn
+                >
+              {/if}
+            {/if}
+            {#if !newRuleLabelOperation && newRuleLabel.trim() && newRuleTrigger !== 'mail.deleted'}<InputField
+                label={$t('automation.actionReplaceLabel')}
+                bind:value={replacesLabel}
+                maxlength={64}
+              />{/if}
           {/if}
           {#if isReadRule}
             {#if isDeferredRule}
-            {#if newRuleTrigger === 'otp.detected'}
-              <InputField label={$t('automation.openVerificationSite')} bind:value={verificationSite} maxlength={512} />
-              <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={newRuleAutoCopyOtp} />{$t('automation.ruleAutoCopyOtp')}</label>
-              <Dropdown label={$t('ruleNotifications.mode')} bind:value={newRuleNotification} zIndex={PORTAL_Z.dialogMenu} options={[
-                { value: 'inherit', label: $t('ruleNotifications.inherit') },
-                { value: 'notify', label: $t('ruleNotifications.notify') },
-                { value: 'silence', label: $t('automation.ruleSilence') },
-              ]} />
-              {#if newRuleNotification === 'notify'}
-                <label class="flex items-center gap-2 ui-label">
-                  <Checkbox checked={newRuleSound === 'silent'} onchange={(event) => { newRuleSound = event.currentTarget.checked ? 'silent' : 'inherit'; }} />
-                  {$t('ruleNotifications.silent')}
-                </label>
-              {/if}
-            {/if}
-            {#if newRuleTrigger === 'otp.copied' || newRuleTrigger === 'otp.filled'}
-              <InputField type="number" min="0" max="365" label={$t('automation.ruleArchiveDaysLabel')} bind:value={newRuleArchiveInboxDays} />
-            {/if}
-            {#if newRuleTrigger === 'otp.copied'}
-              <label class="flex items-center gap-2 ui-label">
-                <Checkbox checked={newRuleNotification === 'silence'}
-                  onchange={(event) => { newRuleNotification = event.currentTarget.checked ? 'silence' : 'inherit'; }} />
-                {$t('automation.dismissOtpNotification')}
-              </label>
-            {/if}
-            <Dropdown label={$t('automation.oncePer')} bind:value={oncePer} zIndex={PORTAL_Z.dialogMenu} options={[
-              { value: '', label: $t('ruleNotifications.inherit') },
-              { value: 'message', label: $t('automation.oncePerMessage') },
-              { value: 'inbox-day', label: $t('automation.oncePerDay') },
-              { value: 'sender-day', label: $t('automation.oncePerSenderDay') },
-              { value: 'sender', label: $t('automation.oncePerSender') },
-              { value: 'inbox', label: $t('automation.oncePerInbox') },
-              { value: 'day', label: $t('automation.oncePerCalendarDay') },
-            ]} />
-            <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={stopAfterRun} />{$t('automation.ruleStopAfterRun')}</label>
-            {#if newRuleTrigger === 'schedule.cron'}
-              <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={scheduledReport} />{$t('automation.ruleScheduledReport')}</label>
-              {#if scheduledReport}
-                <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={reportFailuresOnly} />{$t('automation.reportFailuresOnly')}</label>
-              {/if}
-              <InputField type="number" min="1" max="3650" label={$t('automation.retireRuleAfterDays')} bind:value={retireAfterDays} />
-              <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={scheduledSummary} />{$t('automation.actionScheduledSummary')}</label>
-              {#if scheduledSummary}
-                <InputField type="number" min="1" max="365" label={$t('automation.inactiveInboxDays')} bind:value={inactivityDays} />
-                {#if inactivityDays}
-                  <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={inactivityAllTagged} />{$t('automation.inactiveAllTaggedInboxes')}</label>
-                  <InputField maxlength={64} label={$t(inactivityAllTagged ? 'automation.inactiveInboxRequiredTag' : 'automation.inactiveInboxTag')} bind:value={inactivityTag} />
+              {#if newRuleTrigger === 'otp.detected'}
+                <InputField
+                  label={$t('automation.openVerificationSite')}
+                  bind:value={verificationSite}
+                  maxlength={512}
+                />
+                <label class="flex items-center gap-2 ui-label"
+                  ><Checkbox bind:checked={newRuleAutoCopyOtp} />{$t(
+                    'automation.ruleAutoCopyOtp'
+                  )}</label
+                >
+                <Dropdown
+                  label={$t('ruleNotifications.mode')}
+                  bind:value={newRuleNotification}
+                  zIndex={PORTAL_Z.dialogMenu}
+                  options={[
+                    { value: 'inherit', label: $t('ruleNotifications.inherit') },
+                    { value: 'notify', label: $t('ruleNotifications.notify') },
+                    { value: 'silence', label: $t('automation.ruleSilence') },
+                  ]}
+                />
+                {#if newRuleNotification === 'notify'}
+                  <label class="flex items-center gap-2 ui-label">
+                    <Checkbox
+                      checked={newRuleSound === 'silent'}
+                      onchange={(event) => {
+                        newRuleSound = event.currentTarget.checked ? 'silent' : 'inherit';
+                      }}
+                    />
+                    {$t('ruleNotifications.silent')}
+                  </label>
                 {/if}
               {/if}
-              <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={scheduledBackup} />{$t('automation.actionScheduledBackup')}</label>
-              <InputField type="number" min="7" max="365" label={$t('automation.actionCleanupDays')} bind:value={scheduledCleanup} />
-              {#if scheduledCleanup || scheduledPromoCleanup}
-                <p class="ui-support">{$t('automation.standaloneCleanupWarning')}</p>
+              {#if newRuleTrigger === 'otp.copied' || newRuleTrigger === 'otp.filled'}
+                <InputField
+                  type="number"
+                  min="0"
+                  max="365"
+                  label={$t('automation.ruleArchiveDaysLabel')}
+                  bind:value={newRuleArchiveInboxDays}
+                />
               {/if}
-              <InputField type="number" min="1" max="365" label={$t('automation.actionPromoCleanupDays')} bind:value={scheduledPromoCleanup} />
-              <InputField type="number" min="1" max="3650" label={$t('automation.actionBinCleanupDays')}
-                bind:value={scheduledBinCleanup} oninput={() => { binCleanupConfirmed = false; }} />
-              {#if scheduledBinCleanup}
-                <p class="ui-support">{$t('automation.actionBinCleanupScope')}</p>
-                <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={binCleanupConfirmed} />{$t('automation.actionBinCleanupConsent')}</label>
-              {/if}
-            {/if}
-            {#if newRuleTrigger !== 'mail.deleted'}
-              <Dropdown label={$t('automation.actionMessageState')} bind:value={messageState} options={messageStateOptions} zIndex={PORTAL_Z.dialogMenu} />
-              <Dropdown label={$t('automation.actionReadState')} bind:value={readState} options={readStateOptions} zIndex={PORTAL_Z.dialogMenu} />
-              <Dropdown label={$t('automation.actionStarState')} bind:value={starred} options={starOptions} zIndex={PORTAL_Z.dialogMenu} />
-            {/if}
-            {#if !stopAfterRun}<InputField type="number" min="1" max="1440" label={$t('automation.ruleSnoozeAfterRun')} bind:value={snoozeMinutes} />{/if}
-            <Dropdown label={$t('automation.ruleChainTo')} bind:value={nextRuleId} zIndex={PORTAL_Z.dialogMenu}
-              options={[{ value: '', label: $t('automation.previewNoLabels') }, ...mailboxRules
-                .filter((rule) => rule.trigger === 'rule.chained' && rule.id !== editingMailboxRuleId)
-                .map((rule) => ({ value: rule.id, label: rule.name }))]} />
-            <InputField type="number" min="0" max="1440" label={$t('automation.addressBatchDelay')} bind:value={readDelayMinutes} />
-            <InputField type="number" min="1" max="120" label={$t('automation.ruleQuota')} bind:value={maxPerHour} />
-            <InputField type="number" min="1" max="1440" label={$t('automation.ruleCooldown')} bind:value={cooldownMinutes} />
-            <div class="rule-field-grid">
-              <InputField label={$t('automation.ruleWindowStart')} placeholder={$t('automation.scheduleTimePlaceholder')} bind:value={windowStart} />
-              <InputField label={$t('automation.ruleWindowEnd')} placeholder={$t('automation.scheduleTimePlaceholder')} bind:value={windowEnd} />
-            </div>
-            <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={windowLocal} />{$t('automation.windowLocalTime')}</label>
-            <fieldset class="flex flex-wrap gap-x-2">
-              <legend class="ui-label">{$t('automation.windowWeekdays')}</legend>
-              {#each weekdays.filter(({ value }) => value !== '' && value !== 'monthly') as day (day.value)}
-                <label class="flex items-center gap-1 ui-label">
-                  <Checkbox checked={windowDays.includes(Number(day.value))} onchange={(event) => {
-                    const value = Number(day.value);
-                    windowDays = event.currentTarget.checked ? [...windowDays, value] : windowDays.filter((day) => day !== value);
-                  }} />{day.label}
+              {#if newRuleTrigger === 'otp.copied'}
+                <label class="flex items-center gap-2 ui-label">
+                  <Checkbox
+                    checked={newRuleNotification === 'silence'}
+                    onchange={(event) => {
+                      newRuleNotification = event.currentTarget.checked ? 'silence' : 'inherit';
+                    }}
+                  />
+                  {$t('automation.dismissOtpNotification')}
                 </label>
-              {/each}
-            </fieldset>
-            <div class="rule-field-grid">
-              <InputField type="date" label={$t('automation.windowStartsOn')} bind:value={windowStartsOn} />
-              <InputField type="date" label={$t('automation.windowEndsOn')} bind:value={windowEndsOn} />
-            </div>
-            {#if newRuleLabel.trim() && newRuleLabelOperation !== 'remove'}
-              <InputField type="number" min="1" max="365" label={$t('automation.ruleLabelExpiry')} bind:value={labelExpiryDays} />
+              {/if}
+              <Dropdown
+                label={$t('automation.oncePer')}
+                bind:value={oncePer}
+                zIndex={PORTAL_Z.dialogMenu}
+                options={[
+                  { value: '', label: $t('ruleNotifications.inherit') },
+                  { value: 'message', label: $t('automation.oncePerMessage') },
+                  { value: 'inbox-day', label: $t('automation.oncePerDay') },
+                  { value: 'sender-day', label: $t('automation.oncePerSenderDay') },
+                  { value: 'sender', label: $t('automation.oncePerSender') },
+                  { value: 'inbox', label: $t('automation.oncePerInbox') },
+                  { value: 'day', label: $t('automation.oncePerCalendarDay') },
+                ]}
+              />
+              <label class="flex items-center gap-2 ui-label"
+                ><Checkbox bind:checked={stopAfterRun} />{$t('automation.ruleStopAfterRun')}</label
+              >
+              {#if newRuleTrigger === 'schedule.cron'}
+                <label class="flex items-center gap-2 ui-label"
+                  ><Checkbox bind:checked={scheduledReport} />{$t(
+                    'automation.ruleScheduledReport'
+                  )}</label
+                >
+                {#if scheduledReport}
+                  <label class="flex items-center gap-2 ui-label"
+                    ><Checkbox bind:checked={reportFailuresOnly} />{$t(
+                      'automation.reportFailuresOnly'
+                    )}</label
+                  >
+                {/if}
+                <InputField
+                  type="number"
+                  min="1"
+                  max="3650"
+                  label={$t('automation.retireRuleAfterDays')}
+                  bind:value={retireAfterDays}
+                />
+                <label class="flex items-center gap-2 ui-label"
+                  ><Checkbox bind:checked={scheduledSummary} />{$t(
+                    'automation.actionScheduledSummary'
+                  )}</label
+                >
+                {#if scheduledSummary}
+                  <InputField
+                    type="number"
+                    min="1"
+                    max="365"
+                    label={$t('automation.inactiveInboxDays')}
+                    bind:value={inactivityDays}
+                  />
+                  {#if inactivityDays}
+                    <label class="flex items-center gap-2 ui-label"
+                      ><Checkbox bind:checked={inactivityAllTagged} />{$t(
+                        'automation.inactiveAllTaggedInboxes'
+                      )}</label
+                    >
+                    <InputField
+                      maxlength={64}
+                      label={$t(
+                        inactivityAllTagged
+                          ? 'automation.inactiveInboxRequiredTag'
+                          : 'automation.inactiveInboxTag'
+                      )}
+                      bind:value={inactivityTag}
+                    />
+                  {/if}
+                {/if}
+                <label class="flex items-center gap-2 ui-label"
+                  ><Checkbox bind:checked={scheduledBackup} />{$t(
+                    'automation.actionScheduledBackup'
+                  )}</label
+                >
+                <InputField
+                  type="number"
+                  min="7"
+                  max="365"
+                  label={$t('automation.actionCleanupDays')}
+                  bind:value={scheduledCleanup}
+                />
+                {#if scheduledCleanup || scheduledPromoCleanup}
+                  <p class="ui-support">{$t('automation.standaloneCleanupWarning')}</p>
+                {/if}
+                <InputField
+                  type="number"
+                  min="1"
+                  max="365"
+                  label={$t('automation.actionPromoCleanupDays')}
+                  bind:value={scheduledPromoCleanup}
+                />
+                <InputField
+                  type="number"
+                  min="1"
+                  max="3650"
+                  label={$t('automation.actionBinCleanupDays')}
+                  bind:value={scheduledBinCleanup}
+                  oninput={() => {
+                    binCleanupConfirmed = false;
+                  }}
+                />
+                {#if scheduledBinCleanup}
+                  <p class="ui-support">{$t('automation.actionBinCleanupScope')}</p>
+                  <label class="flex items-center gap-2 ui-label"
+                    ><Checkbox bind:checked={binCleanupConfirmed} />{$t(
+                      'automation.actionBinCleanupConsent'
+                    )}</label
+                  >
+                {/if}
+              {/if}
+              {#if newRuleTrigger !== 'mail.deleted'}
+                <Dropdown
+                  label={$t('automation.actionMessageState')}
+                  bind:value={messageState}
+                  options={messageStateOptions}
+                  zIndex={PORTAL_Z.dialogMenu}
+                />
+                <Dropdown
+                  label={$t('automation.actionReadState')}
+                  bind:value={readState}
+                  options={readStateOptions}
+                  zIndex={PORTAL_Z.dialogMenu}
+                />
+                <Dropdown
+                  label={$t('automation.actionStarState')}
+                  bind:value={starred}
+                  options={starOptions}
+                  zIndex={PORTAL_Z.dialogMenu}
+                />
+              {/if}
+              {#if !stopAfterRun}<InputField
+                  type="number"
+                  min="1"
+                  max="1440"
+                  label={$t('automation.ruleSnoozeAfterRun')}
+                  bind:value={snoozeMinutes}
+                />{/if}
+              <Dropdown
+                label={$t('automation.ruleChainTo')}
+                bind:value={nextRuleId}
+                zIndex={PORTAL_Z.dialogMenu}
+                options={[
+                  { value: '', label: $t('automation.previewNoLabels') },
+                  ...mailboxRules
+                    .filter(
+                      (rule) => rule.trigger === 'rule.chained' && rule.id !== editingMailboxRuleId
+                    )
+                    .map((rule) => ({ value: rule.id, label: rule.name })),
+                ]}
+              />
+              <InputField
+                type="number"
+                min="0"
+                max="1440"
+                label={$t('automation.addressBatchDelay')}
+                bind:value={readDelayMinutes}
+              />
+              <InputField
+                type="number"
+                min="1"
+                max="120"
+                label={$t('automation.ruleQuota')}
+                bind:value={maxPerHour}
+              />
+              <InputField
+                type="number"
+                min="1"
+                max="1440"
+                label={$t('automation.ruleCooldown')}
+                bind:value={cooldownMinutes}
+              />
+              <div class="rule-field-grid">
+                <InputField
+                  label={$t('automation.ruleWindowStart')}
+                  placeholder={$t('automation.scheduleTimePlaceholder')}
+                  bind:value={windowStart}
+                />
+                <InputField
+                  label={$t('automation.ruleWindowEnd')}
+                  placeholder={$t('automation.scheduleTimePlaceholder')}
+                  bind:value={windowEnd}
+                />
+              </div>
+              <label class="flex items-center gap-2 ui-label"
+                ><Checkbox bind:checked={windowLocal} />{$t('automation.windowLocalTime')}</label
+              >
+              <fieldset class="flex flex-wrap gap-x-2">
+                <legend class="ui-label">{$t('automation.windowWeekdays')}</legend>
+                {#each weekdays.filter(({ value }) => value !== '' && value !== 'monthly') as day (day.value)}
+                  <label class="flex items-center gap-1 ui-label">
+                    <Checkbox
+                      checked={windowDays.includes(Number(day.value))}
+                      onchange={(event) => {
+                        const value = Number(day.value);
+                        windowDays = event.currentTarget.checked
+                          ? [...windowDays, value]
+                          : windowDays.filter((day) => day !== value);
+                      }}
+                    />{day.label}
+                  </label>
+                {/each}
+              </fieldset>
+              <div class="rule-field-grid">
+                <InputField
+                  type="date"
+                  label={$t('automation.windowStartsOn')}
+                  bind:value={windowStartsOn}
+                />
+                <InputField
+                  type="date"
+                  label={$t('automation.windowEndsOn')}
+                  bind:value={windowEndsOn}
+                />
+              </div>
+              {#if newRuleLabel.trim() && newRuleLabelOperation !== 'remove'}
+                <InputField
+                  type="number"
+                  min="1"
+                  max="365"
+                  label={$t('automation.ruleLabelExpiry')}
+                  bind:value={labelExpiryDays}
+                />
+              {/if}
+              <div class="rule-field-grid">
+                <InputField
+                  label={$t('automation.ruleInboxTag')}
+                  maxlength={64}
+                  bind:value={addressTag}
+                />
+                {#if addressTag.trim()}
+                  <Dropdown
+                    label={$t('automation.ruleInboxTagAction')}
+                    bind:value={addressTagOperation}
+                    options={[
+                      { value: '', label: $t('automation.ruleInboxTagAdd') },
+                      { value: 'remove', label: $t('automation.ruleInboxTagRemove') },
+                    ]}
+                    zIndex={PORTAL_Z.dialogMenu}
+                  />
+                {/if}
+              </div>
             {/if}
+            <Dropdown
+              label={$t('automation.ruleWorkflowReview')}
+              bind:value={workflowId}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={[
+                { value: '', label: $t('automation.ruleWorkflowNone') },
+                ...workflows.map(({ id, name }) => ({ value: id, label: name })),
+              ]}
+            />
+          {:else}
+            <RuleTimingFields bind:timing={receiptTiming} />
+            <Dropdown
+              label={$t('automation.ruleChainTo')}
+              bind:value={nextRuleId}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={[
+                { value: '', label: $t('automation.previewNoLabels') },
+                ...mailboxRules
+                  .filter(
+                    (rule) => rule.trigger === 'rule.chained' && rule.id !== editingMailboxRuleId
+                  )
+                  .map((rule) => ({ value: rule.id, label: rule.name })),
+              ]}
+            />
             <div class="rule-field-grid">
-              <InputField label={$t('automation.ruleInboxTag')} maxlength={64} bind:value={addressTag} />
+              <Dropdown
+                label={$t('automation.actionMessageState')}
+                bind:value={messageState}
+                options={messageStateOptions.filter(({ value }) => value !== 'delete')}
+                zIndex={PORTAL_Z.dialogMenu}
+              />
+              <Dropdown
+                label={$t('automation.actionStarState')}
+                bind:value={starred}
+                options={starOptions}
+                zIndex={PORTAL_Z.dialogMenu}
+              />
+              <Dropdown
+                label={$t('automation.ruleWorkflowReview')}
+                bind:value={workflowId}
+                zIndex={PORTAL_Z.dialogMenu}
+                options={[
+                  { value: '', label: $t('automation.ruleWorkflowNone') },
+                  ...workflows.map(({ id, name }) => ({ value: id, label: name })),
+                ]}
+              />
+              <InputField
+                label={$t('automation.ruleInboxTag')}
+                maxlength={64}
+                bind:value={addressTag}
+              />
               {#if addressTag.trim()}
-                <Dropdown label={$t('automation.ruleInboxTagAction')} bind:value={addressTagOperation}
+                <Dropdown
+                  label={$t('automation.ruleInboxTagAction')}
+                  bind:value={addressTagOperation}
                   options={[
                     { value: '', label: $t('automation.ruleInboxTagAdd') },
                     { value: 'remove', label: $t('automation.ruleInboxTagRemove') },
-                  ]} zIndex={PORTAL_Z.dialogMenu} />
+                  ]}
+                  zIndex={PORTAL_Z.dialogMenu}
+                />
               {/if}
             </div>
-            {/if}
-            <Dropdown label={$t('automation.ruleWorkflowReview')} bind:value={workflowId} zIndex={PORTAL_Z.dialogMenu}
-              options={[{ value: '', label: $t('automation.ruleWorkflowNone') }, ...workflows.map(({ id, name }) => ({ value: id, label: name }))]} />
-          {:else}
-          <RuleTimingFields bind:timing={receiptTiming} />
-          <Dropdown label={$t('automation.ruleChainTo')} bind:value={nextRuleId} zIndex={PORTAL_Z.dialogMenu}
-            options={[{ value: '', label: $t('automation.previewNoLabels') }, ...mailboxRules
-              .filter((rule) => rule.trigger === 'rule.chained' && rule.id !== editingMailboxRuleId)
-              .map((rule) => ({ value: rule.id, label: rule.name }))]} />
-          <div class="rule-field-grid">
-            <Dropdown label={$t('automation.actionMessageState')} bind:value={messageState}
-              options={messageStateOptions.filter(({ value }) => value !== 'delete')} zIndex={PORTAL_Z.dialogMenu} />
-            <Dropdown label={$t('automation.actionStarState')} bind:value={starred}
-              options={starOptions} zIndex={PORTAL_Z.dialogMenu} />
-            <Dropdown label={$t('automation.ruleWorkflowReview')} bind:value={workflowId} zIndex={PORTAL_Z.dialogMenu}
-              options={[{ value: '', label: $t('automation.ruleWorkflowNone') }, ...workflows.map(({ id, name }) => ({ value: id, label: name }))]} />
-            <InputField label={$t('automation.ruleInboxTag')} maxlength={64} bind:value={addressTag} />
-            {#if addressTag.trim()}
-              <Dropdown label={$t('automation.ruleInboxTagAction')} bind:value={addressTagOperation}
+            <InputField
+              type="number"
+              min="0"
+              max="365"
+              label={$t('automation.ruleArchiveDaysLabel')}
+              bind:value={newRuleArchiveInboxDays}
+            />
+            <div class="dialog-section rule-field-grid">
+              <Dropdown
+                label={$t('automation.ruleAfterOtp')}
+                bind:value={verificationCleanup}
+                zIndex={PORTAL_Z.dialogMenu}
                 options={[
-                  { value: '', label: $t('automation.ruleInboxTagAdd') },
-                  { value: 'remove', label: $t('automation.ruleInboxTagRemove') },
-                ]} zIndex={PORTAL_Z.dialogMenu} />
-            {/if}
-          </div>
-          <InputField
-            type="number"
-            min="0"
-            max="365"
-            label={$t('automation.ruleArchiveDaysLabel')}
-            bind:value={newRuleArchiveInboxDays}
-          />
-          <div class="dialog-section rule-field-grid">
-          <Dropdown label={$t('automation.ruleAfterOtp')} bind:value={verificationCleanup} zIndex={PORTAL_Z.dialogMenu} options={[
-            { value: '', label: $t('ruleNotifications.inherit') },
-            { value: 'message', label: $t('automation.ruleArchiveMessage') },
-            { value: 'mailbox', label: $t('automation.ruleScheduleMailbox') },
-            { value: 'keep', label: $t('automation.ruleKeepMailbox') },
-          ]} />
-          <Dropdown zIndex={PORTAL_Z.dialogMenu} label={$t('ruleNotifications.mode')} ariaLabel={$t('ruleNotifications.mode')} bind:value={newRuleNotification} options={[
-            { value: 'inherit', label: $t('ruleNotifications.inherit') },
-            { value: 'notify', label: $t('ruleNotifications.notify') },
-            { value: 'silence', label: $t('automation.ruleSilence') },
-          ]} />
-          <Dropdown zIndex={PORTAL_Z.dialogMenu} label={$t('ruleNotifications.sound')} ariaLabel={$t('ruleNotifications.sound')} bind:value={newRuleSound} disabled={newRuleSilence} options={[
-            { value: 'inherit', label: $t('ruleNotifications.inherit') },
-            { value: 'silent', label: $t('ruleNotifications.silent') },
-          ]} />
-          <Dropdown zIndex={PORTAL_Z.dialogMenu} label={$t('ruleNotifications.grouping')} ariaLabel={$t('ruleNotifications.grouping')} bind:value={newRuleGrouping} disabled={newRuleSilence} options={[
-            { value: 'inherit', label: $t('ruleNotifications.inherit') },
-            { value: 'separate', label: $t('ruleNotifications.separate') },
-          ]} />
-          <p class="ui-support text-md-on-surface-variant rule-grid-full">{$t('ruleNotifications.hint')}</p>
-          <label
-            class="rule-grid-full flex items-center gap-1.5 px-1 text-sm text-md-on-surface-variant cursor-pointer select-none"
-          >
-            <Checkbox class="shrink-0" bind:checked={newRuleAutoCopyOtp} />
-            <span class="whitespace-nowrap">{$t('automation.ruleAutoCopyOtp')}</span>
-          </label>
-          <InputField class="rule-grid-full" label={$t('automation.openVerificationSite')} bind:value={verificationSite} maxlength={512} />
-          </div>
+                  { value: '', label: $t('ruleNotifications.inherit') },
+                  { value: 'message', label: $t('automation.ruleArchiveMessage') },
+                  { value: 'mailbox', label: $t('automation.ruleScheduleMailbox') },
+                  { value: 'keep', label: $t('automation.ruleKeepMailbox') },
+                ]}
+              />
+              <Dropdown
+                zIndex={PORTAL_Z.dialogMenu}
+                label={$t('ruleNotifications.mode')}
+                ariaLabel={$t('ruleNotifications.mode')}
+                bind:value={newRuleNotification}
+                options={[
+                  { value: 'inherit', label: $t('ruleNotifications.inherit') },
+                  { value: 'notify', label: $t('ruleNotifications.notify') },
+                  { value: 'silence', label: $t('automation.ruleSilence') },
+                ]}
+              />
+              <Dropdown
+                zIndex={PORTAL_Z.dialogMenu}
+                label={$t('ruleNotifications.sound')}
+                ariaLabel={$t('ruleNotifications.sound')}
+                bind:value={newRuleSound}
+                disabled={newRuleSilence}
+                options={[
+                  { value: 'inherit', label: $t('ruleNotifications.inherit') },
+                  { value: 'silent', label: $t('ruleNotifications.silent') },
+                ]}
+              />
+              <Dropdown
+                zIndex={PORTAL_Z.dialogMenu}
+                label={$t('ruleNotifications.grouping')}
+                ariaLabel={$t('ruleNotifications.grouping')}
+                bind:value={newRuleGrouping}
+                disabled={newRuleSilence}
+                options={[
+                  { value: 'inherit', label: $t('ruleNotifications.inherit') },
+                  { value: 'separate', label: $t('ruleNotifications.separate') },
+                ]}
+              />
+              <p class="ui-support text-md-on-surface-variant rule-grid-full">
+                {$t('ruleNotifications.hint')}
+              </p>
+              <label
+                class="rule-grid-full flex items-center gap-1.5 px-1 text-sm text-md-on-surface-variant cursor-pointer select-none"
+              >
+                <Checkbox class="shrink-0" bind:checked={newRuleAutoCopyOtp} />
+                <span class="whitespace-nowrap">{$t('automation.ruleAutoCopyOtp')}</span>
+              </label>
+              <InputField
+                class="rule-grid-full"
+                label={$t('automation.openVerificationSite')}
+                bind:value={verificationSite}
+                maxlength={512}
+              />
+            </div>
           {/if}
         </div>
         {#if !isPurgeRule && newRuleTrigger !== 'mail.deleted'}
           <div class="rule-field-grid">
-            <InputField label={$t('automation.addressNicknameField')} maxlength={80} bind:value={inboxProfileNickname} />
+            <InputField
+              label={$t('automation.addressNicknameField')}
+              maxlength={80}
+              bind:value={inboxProfileNickname}
+            />
             <div class="flex min-w-0 items-end gap-2">
-              <InputField class="min-w-0 flex-1" label={$t('automation.addressLabel')} maxlength={64} bind:value={inboxProfileLabel} />
+              <InputField
+                class="min-w-0 flex-1"
+                label={$t('automation.addressLabel')}
+                maxlength={64}
+                bind:value={inboxProfileLabel}
+              />
               {#if inboxProfileLabel.trim()}
-                <input type="color" class="h-8 w-8 shrink-0" bind:value={inboxProfileLabelColor}
-                  aria-label={$t('automation.ruleLabelColor')} />
+                <input
+                  type="color"
+                  class="h-8 w-8 shrink-0"
+                  bind:value={inboxProfileLabelColor}
+                  aria-label={$t('automation.ruleLabelColor')}
+                />
               {/if}
             </div>
-            <Dropdown label={$t('automation.addressRulePin')} bind:value={inboxProfilePinned} zIndex={PORTAL_Z.dialogMenu} options={[
-              { value: '', label: $t('ruleNotifications.inherit') },
-              { value: 'on', label: $t('common.on') },
-              { value: 'off', label: $t('common.off') },
-            ]} />
+            <Dropdown
+              label={$t('automation.addressRulePin')}
+              bind:value={inboxProfilePinned}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={[
+                { value: '', label: $t('ruleNotifications.inherit') },
+                { value: 'on', label: $t('common.on') },
+                { value: 'off', label: $t('common.off') },
+              ]}
+            />
           </div>
         {/if}
         {#if deliveryAllowed}
           <details class="dialog-section">
             <summary class="cursor-pointer ui-label">{$t('automation.actionLocalRecords')}</summary>
             <div class="rule-field-grid">
-              <InputField label={$t('automation.actionWorkspaceNoteHost')} bind:value={workspaceNoteHost} maxlength={253} />
-              <InputField label={$t('automation.actionWorkspaceNote')} bind:value={workspaceNoteTemplate} maxlength={250} />
-              {#if workspaceNoteTemplate}<p class="ui-support">{$t('automation.forwardTemplateHint', { values: { sender: '{sender}', subject: '{subject}', date: '{date}' } })}</p>{/if}
-              <InputField label={$t('automation.actionActivityText')} bind:value={activityText} maxlength={250} />
-              <InputField label={$t('automation.actionToastText')} bind:value={toastText} maxlength={250} />
+              <InputField
+                label={$t('automation.actionWorkspaceNoteHost')}
+                bind:value={workspaceNoteHost}
+                maxlength={253}
+              />
+              <InputField
+                label={$t('automation.actionWorkspaceNote')}
+                bind:value={workspaceNoteTemplate}
+                maxlength={250}
+              />
+              {#if workspaceNoteTemplate}<p class="ui-support">
+                  {$t('automation.forwardTemplateHint', {
+                    values: { sender: '{sender}', subject: '{subject}', date: '{date}' },
+                  })}
+                </p>{/if}
+              <InputField
+                label={$t('automation.actionActivityText')}
+                bind:value={activityText}
+                maxlength={250}
+              />
+              <InputField
+                label={$t('automation.actionToastText')}
+                bind:value={toastText}
+                maxlength={250}
+              />
               {#if toastText.trim()}
-                <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={toastWarning} />{$t('automation.actionToastWarning')}</label>
+                <label class="flex items-center gap-2 ui-label"
+                  ><Checkbox bind:checked={toastWarning} />{$t(
+                    'automation.actionToastWarning'
+                  )}</label
+                >
               {/if}
             </div>
           </details>
           <fieldset class="rule-field-grid">
             <legend class="ui-label">{$t('automation.deliveryActions')}</legend>
-            <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={weeklyDigest} />{$t('automation.actionWeeklyDigest')}</label>
+            <label class="flex items-center gap-2 ui-label"
+              ><Checkbox bind:checked={weeklyDigest} />{$t('automation.actionWeeklyDigest')}</label
+            >
             {#if weeklyDigest}
-              <Dropdown label={$t('automation.scheduleFrequency')} bind:value={digestWeekday}
-                options={weekdays.filter(({ value }) => value !== '' && value !== 'monthly')} zIndex={PORTAL_Z.dialogMenu} />
-              <InputField label={$t('automation.scheduleUtcTime')} bind:value={digestUtcTime} placeholder={$t('automation.scheduleTimePlaceholder')} />
+              <Dropdown
+                label={$t('automation.scheduleFrequency')}
+                bind:value={digestWeekday}
+                options={weekdays.filter(({ value }) => value !== '' && value !== 'monthly')}
+                zIndex={PORTAL_Z.dialogMenu}
+              />
+              <InputField
+                label={$t('automation.scheduleUtcTime')}
+                bind:value={digestUtcTime}
+                placeholder={$t('automation.scheduleTimePlaceholder')}
+              />
             {:else}
-              <InputField type="number" min="1" max="1440" label={$t('automation.actionDigestWindow')} bind:value={digestMinutes} />
+              <InputField
+                type="number"
+                min="1"
+                max="1440"
+                label={$t('automation.actionDigestWindow')}
+                bind:value={digestMinutes}
+              />
             {/if}
-            <InputField label={$t('automation.actionExportFolder')} bind:value={exportFolder} maxlength={48} />
+            <InputField
+              label={$t('automation.actionExportFolder')}
+              bind:value={exportFolder}
+              maxlength={48}
+            />
             {#if exportFolder}<p class="ui-support">{$t('automation.exportFolderHint')}</p>{/if}
-            <Dropdown label={$t('automation.actionOpenSavedSearch')} bind:value={openSavedSearchId}
-              zIndex={PORTAL_Z.dialogMenu} options={[{ value: '', label: $t('automation.ruleWorkflowNone') }, ...savedSearches]} />
+            <Dropdown
+              label={$t('automation.actionOpenSavedSearch')}
+              bind:value={openSavedSearchId}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={[{ value: '', label: $t('automation.ruleWorkflowNone') }, ...savedSearches]}
+            />
           </fieldset>
         {/if}
         {#if orderableEffects.length > 1 || (newRuleTrigger === 'mail.received' && orderableEffects.length > 0 && (digestMinutes || exportFolder.trim() || openSavedSearchId))}
           <fieldset class="flex flex-col gap-2">
             <legend class="ui-label">{$t('automation.actionOrder')}</legend>
             {#if orderableEffects.length > 1}<ol class="flex flex-col gap-1">
-              {#each orderableEffects as effect, index (effect.kind)}
-                <li class="flex items-center justify-between gap-2">
-                  <span class="ui-label">{effect.label}</span>
-                  <div class="flex shrink-0 gap-1">
-                    <Btn variant="ghost" disabled={index === 0} onclick={(event) => { event.stopPropagation(); moveEffect(index, -1); }}>
-                      {$t('common.moveUp')}
-                    </Btn>
-                    <Btn variant="ghost" disabled={index === orderableEffects.length - 1} onclick={(event) => { event.stopPropagation(); moveEffect(index, 1); }}>
-                      {$t('common.moveDown')}
-                    </Btn>
-                  </div>
-                </li>
-              {/each}
-            </ol>{/if}
-            <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={stopOnError} />{$t('automation.stopOnEffectError')}</label>
+                {#each orderableEffects as effect, index (effect.kind)}
+                  <li class="flex items-center justify-between gap-2">
+                    <span class="ui-label">{effect.label}</span>
+                    <div class="flex shrink-0 gap-1">
+                      <Btn
+                        variant="ghost"
+                        disabled={index === 0}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          moveEffect(index, -1);
+                        }}
+                      >
+                        {$t('common.moveUp')}
+                      </Btn>
+                      <Btn
+                        variant="ghost"
+                        disabled={index === orderableEffects.length - 1}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          moveEffect(index, 1);
+                        }}
+                      >
+                        {$t('common.moveDown')}
+                      </Btn>
+                    </div>
+                  </li>
+                {/each}
+              </ol>{/if}
+            <label class="flex items-center gap-2 ui-label"
+              ><Checkbox bind:checked={stopOnError} />{$t('automation.stopOnEffectError')}</label
+            >
           </fieldset>
         {/if}
         {#if !isPurgeRule && selectedGuardAction}
           {@const action = selectedGuardAction}
           <fieldset class="rule-field-grid">
             <legend class="ui-label">{$t('automation.actionConditions')}</legend>
-            <Dropdown label={$t('automation.actionToGuard')} value={action} options={guardOptions}
-              zIndex={PORTAL_Z.dialogMenu} onchange={(value) => { guardAction = value as GuardedMailboxAction; }} />
-            {#each (['if', 'unless'] as const) as mode (mode)}
+            <Dropdown
+              label={$t('automation.actionToGuard')}
+              value={action}
+              options={guardOptions}
+              zIndex={PORTAL_Z.dialogMenu}
+              onchange={(value) => {
+                guardAction = value as GuardedMailboxAction;
+              }}
+            />
+            {#each ['if', 'unless'] as const as mode (mode)}
               {@const group = actionGuards[action]?.[mode]}
               <div class="rule-grid-full">
                 <label class="flex items-center gap-2 ui-label">
@@ -3783,28 +4574,53 @@ function duplicateSiteRule(rule: SiteRuleRow) {
         {/if}
         {#if ruleFormError}<p class="ui-support text-md-error" role="alert">{ruleFormError}</p>{/if}
         {#if isMailChangeTrigger}
-          <Dropdown label={$t('automation.rulePreviewEventValue')} bind:value={sampleChange} zIndex={PORTAL_Z.dialogMenu}
-            options={[{ value: '', label: $t('automation.noSampleChange') }, ...triggerChangeOptions]} />
+          <Dropdown
+            label={$t('automation.rulePreviewEventValue')}
+            bind:value={sampleChange}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('automation.noSampleChange') },
+              ...triggerChangeOptions,
+            ]}
+          />
           {#if newRuleTrigger === 'mail.labelChanged' && sampleChange}
-            <InputField label={$t('automation.fieldMessageLabel')} bind:value={sampleChangeLabel} maxlength={128} />
+            <InputField
+              label={$t('automation.fieldMessageLabel')}
+              bind:value={sampleChangeLabel}
+              maxlength={128}
+            />
           {/if}
         {/if}
         {#if newRuleTrigger === 'otp.filled' || newRuleTrigger === 'otp.copied' || newRuleTrigger === 'verification.linkOpened' || newRuleTrigger === 'verification.completed'}
-          <InputField label={$t('automation.rulePreviewWebsite')} bind:value={sampleVerificationSite} />
+          <InputField
+            label={$t('automation.rulePreviewWebsite')}
+            bind:value={sampleVerificationSite}
+          />
         {/if}
         {#if newRuleTrigger === 'otp.filled'}
-          <Dropdown label={$t('automation.fieldFormContext')} bind:value={sampleVerificationFormType}
+          <Dropdown
+            label={$t('automation.fieldFormContext')}
+            bind:value={sampleVerificationFormType}
             options={[{ value: '', label: $t('common.unknown') }, ...verificationFormChoices]}
-            zIndex={PORTAL_Z.dialogMenu} />
+            zIndex={PORTAL_Z.dialogMenu}
+          />
         {/if}
         {@render rulePreviewControls()}
       </div>
     {/snippet}
     {#snippet footer()}
       {#if manager}
-        <Btn variant="ghost" disabled={savingRule} onclick={() => manager.back()}>{$t('common.cancel')}</Btn>
+        <Btn variant="ghost" disabled={savingRule} onclick={() => manager.back()}
+          >{$t('common.cancel')}</Btn
+        >
       {/if}
-      <Btn variant="primary" size="md" class={manager ? '' : 'w-full'} disabled={savingRule} onclick={() => void addMailboxRule()}>
+      <Btn
+        variant="primary"
+        size="md"
+        class={manager ? '' : 'w-full'}
+        disabled={savingRule}
+        onclick={() => void addMailboxRule()}
+      >
         {editingMailboxRuleId ? $t('common.save') : $t('automation.ruleAdd')}
       </Btn>
     {/snippet}
@@ -3814,7 +4630,15 @@ function duplicateSiteRule(rule: SiteRuleRow) {
   <ModalDialog
     managementStep
     busy={() => savingRule}
-    draft={() => [newRuleDomain, newRuleIncludeSubdomains, newRuleMatchRoot, newRuleIdentityId, newRuleProviderId, newRuleArchiveDays, sitePreferences]}
+    draft={() => [
+      newRuleDomain,
+      newRuleIncludeSubdomains,
+      newRuleMatchRoot,
+      newRuleIdentityId,
+      newRuleProviderId,
+      newRuleArchiveDays,
+      sitePreferences,
+    ]}
     open={siteRuleDialogOpen}
     title={editingSiteRuleId ? $t('common.edit') : $t('intelligence.rulesTitle')}
     subtitle={$t('intelligence.rulesHint')}
@@ -3840,7 +4664,11 @@ function duplicateSiteRule(rule: SiteRuleRow) {
           <Checkbox bind:checked={newRuleMatchRoot} />
           <span>{$t('automation.matchSiteRoot')}</span>
         </label>
-        <MatchConditions bind:tree={siteConditionTree} createLeaf={createSiteMatch} editor={editSiteCondition} />
+        <MatchConditions
+          bind:tree={siteConditionTree}
+          createLeaf={createSiteMatch}
+          editor={editSiteCondition}
+        />
         <div class="rule-field-grid">
           <Dropdown
             class="min-w-0"
@@ -3875,71 +4703,152 @@ function duplicateSiteRule(rule: SiteRuleRow) {
             label={$t('intelligence.ruleArchiveDays')}
             bind:value={newRuleArchiveDays}
           />
-          <Dropdown label={$t('automation.siteOtp')} bind:value={siteOtp} zIndex={PORTAL_Z.dialogMenu} options={[
-            { value: '', label: $t('ruleNotifications.inherit') },
-            { value: 'off', label: $t('automation.siteOtpOff') },
-            { value: 'off-checkout', label: $t('automation.siteOtpCheckoutOff') },
-          ]} />
+          <Dropdown
+            label={$t('automation.siteOtp')}
+            bind:value={siteOtp}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('ruleNotifications.inherit') },
+              { value: 'off', label: $t('automation.siteOtpOff') },
+              { value: 'off-checkout', label: $t('automation.siteOtpCheckoutOff') },
+            ]}
+          />
           <details bind:open={showSiteIdentity}>
-            <summary class="cursor-pointer ui-label">{$t('automation.siteIdentityOverrides')}</summary>
+            <summary class="cursor-pointer ui-label"
+              >{$t('automation.siteIdentityOverrides')}</summary
+            >
             <div class="flex flex-col gap-2 mt-2">
-              <InputField label={$t('identities.firstNames')} maxlength={100} bind:value={siteFirstNames} />
-              <InputField label={$t('identities.lastNames')} maxlength={100} bind:value={siteLastNames} />
-              <InputField label={$t('identities.username')} maxlength={100} bind:value={siteUsername} />
+              <InputField
+                label={$t('identities.firstNames')}
+                maxlength={100}
+                bind:value={siteFirstNames}
+              />
+              <InputField
+                label={$t('identities.lastNames')}
+                maxlength={100}
+                bind:value={siteLastNames}
+              />
+              <InputField
+                label={$t('identities.username')}
+                maxlength={100}
+                bind:value={siteUsername}
+              />
             </div>
           </details>
-          <Dropdown label={$t('automation.siteAutofillPolicy')} bind:value={siteAutofill} zIndex={PORTAL_Z.dialogMenu} options={[
-            { value: '', label: $t('ruleNotifications.inherit') },
-            { value: 'off', label: $t('common.off') },
-          ]} />
-          <Dropdown label={$t('privacy.siteFormScanning')} bind:value={siteScanning} zIndex={PORTAL_Z.dialogMenu} options={[
-            { value: '', label: $t('ruleNotifications.inherit') },
-            { value: 'off', label: $t('common.off') },
-          ]} />
-          <Dropdown label={$t('automation.siteBlocklist')} bind:value={siteBlocklist} zIndex={PORTAL_Z.dialogMenu} options={[
-            { value: '', label: $t('ruleNotifications.inherit') },
-            { value: 'add', label: $t('automation.siteBlocklistAdd') },
-            { value: 'remove', label: $t('automation.siteBlocklistRemove') },
-          ]} />
-          <Dropdown label={$t('automation.ruleWorkflowReview')} bind:value={siteWorkflowId} zIndex={PORTAL_Z.dialogMenu} options={[
-            { value: '', label: $t('automation.ruleWorkflowNone') },
-            ...siteWorkflowChoices
-              .map(({ id, name }) => ({ value: id, label: name })),
-          ]} />
+          <Dropdown
+            label={$t('automation.siteAutofillPolicy')}
+            bind:value={siteAutofill}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('ruleNotifications.inherit') },
+              { value: 'off', label: $t('common.off') },
+            ]}
+          />
+          <Dropdown
+            label={$t('privacy.siteFormScanning')}
+            bind:value={siteScanning}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('ruleNotifications.inherit') },
+              { value: 'off', label: $t('common.off') },
+            ]}
+          />
+          <Dropdown
+            label={$t('automation.siteBlocklist')}
+            bind:value={siteBlocklist}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('ruleNotifications.inherit') },
+              { value: 'add', label: $t('automation.siteBlocklistAdd') },
+              { value: 'remove', label: $t('automation.siteBlocklistRemove') },
+            ]}
+          />
+          <Dropdown
+            label={$t('automation.ruleWorkflowReview')}
+            bind:value={siteWorkflowId}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('automation.ruleWorkflowNone') },
+              ...siteWorkflowChoices.map(({ id, name }) => ({ value: id, label: name })),
+            ]}
+          />
           {#if siteWorkflowId}
-            <Dropdown label={$t('automation.ruleTrigger')} bind:value={siteWorkflowTrigger} zIndex={PORTAL_Z.dialogMenu}
-              options={Object.entries(SITE_WORKFLOW_TRIGGER_KEYS).map(([value, key]) => ({ value, label: $t(key) }))} />
-            <InputField type="number" min={1} max={10080} label={$t('automation.addressBatchDelay')} bind:value={siteTiming.delayMinutes} />
+            <Dropdown
+              label={$t('automation.ruleTrigger')}
+              bind:value={siteWorkflowTrigger}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={Object.entries(SITE_WORKFLOW_TRIGGER_KEYS).map(([value, key]) => ({
+                value,
+                label: $t(key),
+              }))}
+            />
+            <InputField
+              type="number"
+              min={1}
+              max={10080}
+              label={$t('automation.addressBatchDelay')}
+              bind:value={siteTiming.delayMinutes}
+            />
           {/if}
-          <Dropdown label={$t('ruleNotifications.mode')} bind:value={siteNotifications} zIndex={PORTAL_Z.dialogMenu} options={[
-            { value: '', label: $t('ruleNotifications.inherit') },
-            { value: 'notify', label: $t('ruleNotifications.notify') },
-            { value: 'silence', label: $t('automation.ruleSilence') },
-          ]} />
-          <Dropdown label={$t('automation.siteReuse')} bind:value={siteReuse} zIndex={PORTAL_Z.dialogMenu} options={[
-            { value: '', label: $t('ruleNotifications.inherit') },
-            { value: 'replay', label: $t('automation.siteReplay') },
-            { value: 'generate', label: $t('automation.siteGenerate') },
-          ]} />
+          <Dropdown
+            label={$t('ruleNotifications.mode')}
+            bind:value={siteNotifications}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('ruleNotifications.inherit') },
+              { value: 'notify', label: $t('ruleNotifications.notify') },
+              { value: 'silence', label: $t('automation.ruleSilence') },
+            ]}
+          />
+          <Dropdown
+            label={$t('automation.siteReuse')}
+            bind:value={siteReuse}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('ruleNotifications.inherit') },
+              { value: 'replay', label: $t('automation.siteReplay') },
+              { value: 'generate', label: $t('automation.siteGenerate') },
+            ]}
+          />
         </div>
         {#if siteReuse}
-          <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={siteReuseAfterSignup} />{$t('automation.siteReuseAfterSignup')}</label>
+          <label class="flex items-center gap-2 ui-label"
+            ><Checkbox bind:checked={siteReuseAfterSignup} />{$t(
+              'automation.siteReuseAfterSignup'
+            )}</label
+          >
         {/if}
-        <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={siteManualSubmit} />{$t('automation.siteManualSubmit')}</label>
-        <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={siteContinue} />{$t('automation.ruleContinue')}</label>
+        <label class="flex items-center gap-2 ui-label"
+          ><Checkbox bind:checked={siteManualSubmit} />{$t('automation.siteManualSubmit')}</label
+        >
+        <label class="flex items-center gap-2 ui-label"
+          ><Checkbox bind:checked={siteContinue} />{$t('automation.ruleContinue')}</label
+        >
         <RuleTimingFields bind:timing={siteTiming} target="site" />
         {#if ruleFormError}<p class="ui-support text-md-error" role="alert">{ruleFormError}</p>{/if}
-        <ActionTextConditions options={siteGuardOptions} bind:conditions={siteActionGuards}
-          createLeaf={createSiteMatch} editor={editSiteGuard} />
+        <ActionTextConditions
+          options={siteGuardOptions}
+          bind:conditions={siteActionGuards}
+          createLeaf={createSiteMatch}
+          editor={editSiteGuard}
+        />
         <InputField label={$t('automation.rulePreviewWebsite')} bind:value={previewWebsite} />
         {@render rulePreviewControls()}
       </div>
     {/snippet}
     {#snippet footer()}
       {#if manager}
-        <Btn variant="ghost" disabled={savingRule} onclick={() => manager.back()}>{$t('common.cancel')}</Btn>
+        <Btn variant="ghost" disabled={savingRule} onclick={() => manager.back()}
+          >{$t('common.cancel')}</Btn
+        >
       {/if}
-      <Btn variant="primary" size="md" class={manager ? '' : 'w-full'} disabled={savingRule} onclick={() => void addSiteRule()}>
+      <Btn
+        variant="primary"
+        size="md"
+        class={manager ? '' : 'w-full'}
+        disabled={savingRule}
+        onclick={() => void addSiteRule()}
+      >
         {editingSiteRuleId ? $t('common.save') : $t('intelligence.ruleAdd')}
       </Btn>
     {/snippet}
@@ -3947,7 +4856,12 @@ function duplicateSiteRule(rule: SiteRuleRow) {
 
   {#snippet rulePreviewControls()}
     <div class="dialog-section">
-      <Btn variant="secondary" size="sm" disabled={testingRule || savingRule} onclick={() => void previewRule()}>{$t('automation.rulePreview')}</Btn>
+      <Btn
+        variant="secondary"
+        size="sm"
+        disabled={testingRule || savingRule}
+        onclick={() => void previewRule()}>{$t('automation.rulePreview')}</Btn
+      >
       <p class="ui-support text-md-on-surface-variant">{$t('automation.rulePreviewHint')}</p>
       {#if rulePreviewText}
         <div aria-live="polite" class="dialog-section ui-support">
@@ -3970,25 +4884,74 @@ function duplicateSiteRule(rule: SiteRuleRow) {
             <p>{$t('automation.previewHypothetical')}</p>
             {#if mailboxPreview.missingSearch}<p>{$t('automation.previewSearchMissing')}</p>{/if}
             <p>{$t('automation.previewReadyCount', { values: { count: mailboxPreview.ready } })}</p>
-            {#if rule.label}<p>{$t(rule.labelOperation === 'remove' ? 'automation.ruleLabelRemoveApplied' : 'automation.ruleLabelApplied', { values: { label: [rule.label, ...(rule.additionalLabels ?? [])].join(', ') } })}</p>{/if}
-            {#if rule.autoArchiveDays}<p>{$t('automation.ruleArchiveApplied', { values: { n: rule.autoArchiveDays } })}</p>{/if}
+            {#if rule.label}<p>
+                {$t(
+                  rule.labelOperation === 'remove'
+                    ? 'automation.ruleLabelRemoveApplied'
+                    : 'automation.ruleLabelApplied',
+                  { values: { label: [rule.label, ...(rule.additionalLabels ?? [])].join(', ') } }
+                )}
+              </p>{/if}
+            {#if rule.autoArchiveDays}<p>
+                {$t('automation.ruleArchiveApplied', { values: { n: rule.autoArchiveDays } })}
+              </p>{/if}
             {@render previewEventActions(rule)}
             {#each mailboxPreview.samples as row}
               <div>
                 <p class="break-words">{row.subject || row.address}</p>
                 <MatchExplanation checks={row.checks} />
-                <p>{$t(row.status === 'timing' && !Number.isFinite(row.eligibleAt) ? 'automation.ruleStoppedAfterRun' : PREVIEW_STATUS_KEYS[row.status], { values: { time: row.eligibleAt && Number.isFinite(row.eligibleAt) ? formatFullDateTime(row.eligibleAt) : '', rule: row.conflict ?? '' } })}</p>
-                {#if row.limits?.length}<p>{row.limits.map((limit) => $t(PREVIEW_LIMIT_KEYS[limit])).join(' · ')}</p>{/if}
-                {#if row.threshold}<p>{$t('automation.previewThresholdProgress', { values: row.threshold })}</p>{/if}
-                {#if row.labelDiff}<p class="break-words">{row.labelDiff.map((labels) => labels.join(', ') || $t('automation.previewNoLabels')).join(' → ')}</p>{/if}
-                {#if row.tagChange}<p>{$t(row.tagChange === 'remove' ? 'automation.ruleInboxTagRemove' : 'automation.ruleInboxTagAdd')} · {rule.addressTag}</p>{/if}
+                <p>
+                  {$t(
+                    row.status === 'timing' && !Number.isFinite(row.eligibleAt)
+                      ? 'automation.ruleStoppedAfterRun'
+                      : PREVIEW_STATUS_KEYS[row.status],
+                    {
+                      values: {
+                        time:
+                          row.eligibleAt && Number.isFinite(row.eligibleAt)
+                            ? formatFullDateTime(row.eligibleAt)
+                            : '',
+                        rule: row.conflict ?? '',
+                      },
+                    }
+                  )}
+                </p>
+                {#if row.limits?.length}<p>
+                    {row.limits.map((limit) => $t(PREVIEW_LIMIT_KEYS[limit])).join(' · ')}
+                  </p>{/if}
+                {#if row.threshold}<p>
+                    {$t('automation.previewThresholdProgress', { values: row.threshold })}
+                  </p>{/if}
+                {#if row.labelDiff}<p class="break-words">
+                    {row.labelDiff
+                      .map((labels) => labels.join(', ') || $t('automation.previewNoLabels'))
+                      .join(' → ')}
+                  </p>{/if}
+                {#if row.tagChange}<p>
+                    {$t(
+                      row.tagChange === 'remove'
+                        ? 'automation.ruleInboxTagRemove'
+                        : 'automation.ruleInboxTagAdd'
+                    )} · {rule.addressTag}
+                  </p>{/if}
                 {#if row.maintenanceCount !== undefined}
-                  <p>{pluralMessage($t, { oneKey: 'automation.rulePreviewCount', otherKey: 'automation.rulePreviewCountPlural' }, row.maintenanceCount)}</p>
+                  <p>
+                    {pluralMessage(
+                      $t,
+                      {
+                        oneKey: 'automation.rulePreviewCount',
+                        otherKey: 'automation.rulePreviewCountPlural',
+                      },
+                      row.maintenanceCount
+                    )}
+                  </p>
                 {/if}
                 {#if row.workflow}<p>{$t('automation.ruleWorkflowReview')}</p>{/if}
                 {#if row.actions.length}
                   {@render previewEventActions(rule, row.actions)}
-                {:else if row.receipt?.length}<p>{row.receipt.map((action) => $t(PREVIEW_RECEIPT_KEYS[action])).join(' · ')}</p>{/if}
+                {:else if row.receipt?.length}<p>
+                    {row.receipt.map((action) => $t(PREVIEW_RECEIPT_KEYS[action])).join(' · ')}
+                  </p>{/if}
                 {#if row.archiveAt}<p>{formatFullDateTime(row.archiveAt)}</p>{/if}
               </div>
             {/each}
@@ -4005,7 +4968,9 @@ function duplicateSiteRule(rule: SiteRuleRow) {
           {#each rulePreviewRows as row}
             <div>
               {#if row.subject}<p class="truncate">{row.subject}</p>{/if}
-              {#if row.conflict}<p class="text-md-error">{$t('automation.rulePreviewConflict', { values: { rule: row.conflict } })}</p>{/if}
+              {#if row.conflict}<p class="text-md-error">
+                  {$t('automation.rulePreviewConflict', { values: { rule: row.conflict } })}
+                </p>{/if}
             </div>
           {/each}
         </div>
@@ -4014,52 +4979,142 @@ function duplicateSiteRule(rule: SiteRuleRow) {
   {/snippet}
 
   {#snippet previewEventActions(rule: MailboxRule, plan?: PreviewAction[])}
-    {@const actions = plan ?? ruleActionList('mailboxRules', rule)
-      .filter(({ kind, values }) => kind === 'notificationMode' ? hasNotificationRuleAction(rule) : Object.values(values).some(Boolean))
-      .map(({kind}) => ({ kind, outcome: undefined, eligibleAt: undefined, checks: undefined, changes: undefined }))}
+    {@const actions =
+      plan ??
+      ruleActionList('mailboxRules', rule)
+        .filter(({ kind, values }) =>
+          kind === 'notificationMode'
+            ? hasNotificationRuleAction(rule)
+            : Object.values(values).some(Boolean)
+        )
+        .map(({ kind }) => ({
+          kind,
+          outcome: undefined,
+          eligibleAt: undefined,
+          checks: undefined,
+          changes: undefined,
+        }))}
     {#if actions.length}
       {#if !plan}<p class="ui-label">{$t('automation.previewOnTrigger')}</p>{/if}
       <ul class="ui-support list-disc ps-4">
         {#each actions as { kind, outcome, eligibleAt, checks, changes } (kind)}
           <li class="break-words">
-            {#if kind === 'workspaceNote' && rule.workspaceNote}{$t('automation.actionWorkspaceNote')} · {rule.workspaceNote.host}
-            {:else if kind === 'activityText' && rule.activityText}{$t('automation.actionActivityText')} · {rule.activityText}
+            {#if kind === 'workspaceNote' && rule.workspaceNote}{$t(
+                'automation.actionWorkspaceNote'
+              )} · {rule.workspaceNote.host}
+            {:else if kind === 'activityText' && rule.activityText}{$t(
+                'automation.actionActivityText'
+              )} · {rule.activityText}
             {:else if kind === 'toastText' && rule.toastText}{$t('automation.actionToastText')} · {rule.toastText}
-            {:else if kind === 'notificationMode'}{rule.trigger === 'otp.copied' && rule.notificationMode === 'silence'
-              ? $t('automation.dismissOtpNotification') : notificationSummary(rule)}
-            {:else if kind === 'openVerificationSite' && rule.openVerificationSite}{$t('automation.openVerificationSite')} · {rule.openVerificationSite}
-            {:else if kind === 'autoCopyOtp' && rule.autoCopyOtp}{$t('automation.ruleAutoCopyOtpApplied')}
-            {:else if kind === 'forwardTo' && rule.forwardTo}{$t('automation.ruleForwardApplied', { values: { email: rule.forwardTo } })}
-            {:else if kind === 'label' && rule.label}{$t(rule.labelOperation === 'remove' ? 'automation.ruleLabelRemoveApplied' : 'automation.ruleLabelApplied', { values: { label: [rule.label, ...(rule.additionalLabels ?? [])].join(', ') } })}
-            {:else if kind === 'autoArchiveDays' && rule.autoArchiveDays}{$t('automation.ruleArchiveApplied', { values: { n: rule.autoArchiveDays } })}
-            {:else if kind === 'verificationCleanup' && rule.verificationCleanup}{$t('automation.ruleAfterOtp')} · {$t(rule.verificationCleanup === 'keep' ? 'automation.ruleKeepMailbox' : rule.verificationCleanup === 'message' ? 'automation.ruleArchiveMessage' : 'common.archive')}
-            {:else if kind === 'addressTag' && rule.addressTag}{$t(rule.addressTagOperation === 'remove' ? 'automation.ruleInboxTagRemove' : 'automation.ruleInboxTagAdd')} · {rule.addressTag}
-            {:else if kind === 'inboxProfile' && rule.inboxProfile}{$t('automation.actionInboxProfile')}{#if rule.inboxProfile.nickname} · {rule.inboxProfile.nickname}{/if}{#if rule.inboxProfile.pinned !== undefined} · {$t('automation.addressRulePin')} {$t(rule.inboxProfile.pinned ? 'common.on' : 'common.off')}{/if}{#if rule.inboxProfile.addressLabel} · {rule.inboxProfile.addressLabel.text}{/if}
-            {:else if kind === 'workflowId' && rule.workflowId}{$t('automation.ruleWorkflowReview')} · {workflows.find(({ id }) => id === rule.workflowId)?.name || $t('automation.ruleWorkflowNone')}
-            {:else if kind === 'disableAfterRun' && rule.disableAfterRun}{$t('automation.ruleStopAfterRun')}
-            {:else if kind === 'snoozeAfterMinutes' && rule.snoozeAfterMinutes}{$t('automation.ruleSnoozeAfterRun')} · {rule.snoozeAfterMinutes}
-            {:else if kind === 'nextRuleId' && rule.nextRuleId}{$t('automation.ruleChainTo')} · {mailboxRules.find(({ id }) => id === rule.nextRuleId)?.name || $t('automation.rulePreviewNoMatch')}
-            {:else if kind === 'scheduledReport' && rule.scheduledReport}{$t('automation.ruleScheduledReport')}
-            {:else if kind === 'scheduledSummary' && rule.scheduledSummary}{$t('automation.actionScheduledSummary')}
-            {:else if kind === 'scheduledBackup' && rule.scheduledBackup}{$t('automation.actionScheduledBackup')}
+            {:else if kind === 'notificationMode'}{rule.trigger === 'otp.copied' &&
+              rule.notificationMode === 'silence'
+                ? $t('automation.dismissOtpNotification')
+                : notificationSummary(rule)}
+            {:else if kind === 'openVerificationSite' && rule.openVerificationSite}{$t(
+                'automation.openVerificationSite'
+              )} · {rule.openVerificationSite}
+            {:else if kind === 'autoCopyOtp' && rule.autoCopyOtp}{$t(
+                'automation.ruleAutoCopyOtpApplied'
+              )}
+            {:else if kind === 'forwardTo' && rule.forwardTo}{$t('automation.ruleForwardApplied', {
+                values: { email: rule.forwardTo },
+              })}
+            {:else if kind === 'label' && rule.label}{$t(
+                rule.labelOperation === 'remove'
+                  ? 'automation.ruleLabelRemoveApplied'
+                  : 'automation.ruleLabelApplied',
+                { values: { label: [rule.label, ...(rule.additionalLabels ?? [])].join(', ') } }
+              )}
+            {:else if kind === 'autoArchiveDays' && rule.autoArchiveDays}{$t(
+                'automation.ruleArchiveApplied',
+                { values: { n: rule.autoArchiveDays } }
+              )}
+            {:else if kind === 'verificationCleanup' && rule.verificationCleanup}{$t(
+                'automation.ruleAfterOtp'
+              )} · {$t(
+                rule.verificationCleanup === 'keep'
+                  ? 'automation.ruleKeepMailbox'
+                  : rule.verificationCleanup === 'message'
+                    ? 'automation.ruleArchiveMessage'
+                    : 'common.archive'
+              )}
+            {:else if kind === 'addressTag' && rule.addressTag}{$t(
+                rule.addressTagOperation === 'remove'
+                  ? 'automation.ruleInboxTagRemove'
+                  : 'automation.ruleInboxTagAdd'
+              )} · {rule.addressTag}
+            {:else if kind === 'inboxProfile' && rule.inboxProfile}{$t(
+                'automation.actionInboxProfile'
+              )}{#if rule.inboxProfile.nickname}
+                · {rule.inboxProfile.nickname}{/if}{#if rule.inboxProfile.pinned !== undefined}
+                · {$t('automation.addressRulePin')}
+                {$t(
+                  rule.inboxProfile.pinned ? 'common.on' : 'common.off'
+                )}{/if}{#if rule.inboxProfile.addressLabel}
+                · {rule.inboxProfile.addressLabel.text}{/if}
+            {:else if kind === 'workflowId' && rule.workflowId}{$t('automation.ruleWorkflowReview')} ·
+              {workflows.find(({ id }) => id === rule.workflowId)?.name ||
+                $t('automation.ruleWorkflowNone')}
+            {:else if kind === 'disableAfterRun' && rule.disableAfterRun}{$t(
+                'automation.ruleStopAfterRun'
+              )}
+            {:else if kind === 'snoozeAfterMinutes' && rule.snoozeAfterMinutes}{$t(
+                'automation.ruleSnoozeAfterRun'
+              )} · {rule.snoozeAfterMinutes}
+            {:else if kind === 'nextRuleId' && rule.nextRuleId}{$t('automation.ruleChainTo')} · {mailboxRules.find(
+                ({ id }) => id === rule.nextRuleId
+              )?.name || $t('automation.rulePreviewNoMatch')}
+            {:else if kind === 'scheduledReport' && rule.scheduledReport}{$t(
+                'automation.ruleScheduledReport'
+              )}
+            {:else if kind === 'scheduledSummary' && rule.scheduledSummary}{$t(
+                'automation.actionScheduledSummary'
+              )}
+            {:else if kind === 'scheduledBackup' && rule.scheduledBackup}{$t(
+                'automation.actionScheduledBackup'
+              )}
             {:else if kind === 'scheduledCleanup'}
               {#if rule.scheduledCleanup}{$t('automation.actionCleanupDays')} · {rule.scheduledCleanup}{/if}
               {#if rule.scheduledPromoCleanup}
                 {rule.scheduledCleanup ? ' · ' : ''}{$t('automation.actionPromoCleanupDays')} · {rule.scheduledPromoCleanup}
               {/if}
-            {:else if kind === 'scheduledBinCleanup' && rule.scheduledBinCleanup}{$t('automation.actionBinCleanupDays')} · {rule.scheduledBinCleanup}
-            {:else if kind === 'messageState' && rule.messageState}{messageStateOptions.find(({ value }) => value === rule.messageState)?.label}
-            {:else if kind === 'readState' && rule.readState}{readStateOptions.find(({ value }) => value === rule.readState)?.label}
-            {:else if kind === 'starred' && rule.starred}{starOptions.find(({ value }) => value === rule.starred)?.label}
-            {:else if kind === 'digestMinutes' && rule.digestWeekly}{$t('automation.actionWeeklyDigest')} · {weekdays.find(({ value }) => value === String(rule.digestWeekly?.utcWeekday))?.label} · {rule.digestWeekly.utcTime} UTC
-            {:else if kind === 'digestMinutes' && rule.digestMinutes}{$t('automation.actionDigestWindow')} · {rule.digestMinutes}
-            {:else if kind === 'exportFolder' && rule.exportFolder}{$t('automation.actionExportFolder')} · {rule.exportFolder}
-            {:else if kind === 'openSavedSearchId' && rule.openSavedSearchId}{$t('automation.actionOpenSavedSearch')} · {savedSearches.find(({ value }) => value === rule.openSavedSearchId)?.label || $t('automation.ruleMissingReference')}
+            {:else if kind === 'scheduledBinCleanup' && rule.scheduledBinCleanup}{$t(
+                'automation.actionBinCleanupDays'
+              )} · {rule.scheduledBinCleanup}
+            {:else if kind === 'messageState' && rule.messageState}{messageStateOptions.find(
+                ({ value }) => value === rule.messageState
+              )?.label}
+            {:else if kind === 'readState' && rule.readState}{readStateOptions.find(
+                ({ value }) => value === rule.readState
+              )?.label}
+            {:else if kind === 'starred' && rule.starred}{starOptions.find(
+                ({ value }) => value === rule.starred
+              )?.label}
+            {:else if kind === 'digestMinutes' && rule.digestWeekly}{$t(
+                'automation.actionWeeklyDigest'
+              )} · {weekdays.find(({ value }) => value === String(rule.digestWeekly?.utcWeekday))
+                ?.label} · {rule.digestWeekly.utcTime} UTC
+            {:else if kind === 'digestMinutes' && rule.digestMinutes}{$t(
+                'automation.actionDigestWindow'
+              )} · {rule.digestMinutes}
+            {:else if kind === 'exportFolder' && rule.exportFolder}{$t(
+                'automation.actionExportFolder'
+              )} · {rule.exportFolder}
+            {:else if kind === 'openSavedSearchId' && rule.openSavedSearchId}{$t(
+                'automation.actionOpenSavedSearch'
+              )} · {savedSearches.find(({ value }) => value === rule.openSavedSearchId)?.label ||
+                $t('automation.ruleMissingReference')}
             {/if}
-            {#if outcome === 'skipped'} · {$t('automation.runSkipped')}
-            {:else if outcome === 'ready'} · {$t('automation.previewReady')}
-            {:else if outcome === 'review'} · {$t('automation.previewRequiresApproval')}
-            {:else if outcome === 'deferred' && eligibleAt} · {$t('automation.previewDeferred', { values: { time: formatFullDateTime(eligibleAt) } })}
+            {#if outcome === 'skipped'}
+              · {$t('automation.runSkipped')}
+            {:else if outcome === 'ready'}
+              · {$t('automation.previewReady')}
+            {:else if outcome === 'review'}
+              · {$t('automation.previewRequiresApproval')}
+            {:else if outcome === 'deferred' && eligibleAt}
+              · {$t('automation.previewDeferred', {
+                values: { time: formatFullDateTime(eligibleAt) },
+              })}
             {/if}
             <PreviewChanges {changes} />
             <MatchExplanation {checks} />
@@ -4071,14 +5126,33 @@ function duplicateSiteRule(rule: SiteRuleRow) {
 
   <!-- Delete-rule confirmation -->
   {#if workflowsOpen}
-    <ModalDialog open managementStep title={$t('accountWorkspace.workflows')} maxWidth="lg" onClose={() => { workflowsOpen = false; workflowLaunchRequest.set(null); }}>
+    <ModalDialog
+      open
+      managementStep
+      title={$t('accountWorkspace.workflows')}
+      maxWidth="lg"
+      onClose={() => {
+        workflowsOpen = false;
+        workflowLaunchRequest.set(null);
+      }}
+    >
       {#await import('@/ui/blocks/accounts/AccountWorkflows.svelte')}
         <p role="status">{$t('common.loading')}</p>
       {:then module}
-        <module.default initialWorkflowId={$workflowLaunchRequest?.id || ''} initialRequestKey={$workflowLaunchRequest?.queuedRequestKey} />
+        <module.default
+          initialWorkflowId={$workflowLaunchRequest?.id || ''}
+          initialRequestKey={$workflowLaunchRequest?.queuedRequestKey}
+        />
       {:catch error}
         <p role="alert" class="text-sm text-md-error">{$t('toasts.operationFailed')}</p>
-        <Btn variant="tonal" label={$t('common.retry')} onclick={() => { logError('Failed to load account workflows', error); workflowsOpen = false; }} />
+        <Btn
+          variant="tonal"
+          label={$t('common.retry')}
+          onclick={() => {
+            logError('Failed to load account workflows', error);
+            workflowsOpen = false;
+          }}
+        />
       {/await}
     </ModalDialog>
   {/if}
@@ -4114,123 +5188,298 @@ function duplicateSiteRule(rule: SiteRuleRow) {
   />
 </div>
 
-
 {#snippet conditionOperator(condition: MailboxTextCondition)}
-  <Dropdown label={$t('automation.conditionOperator')} value={condition.operator ?? ''} options={textOperatorOptions} zIndex={PORTAL_Z.dialogMenu}
-    onchange={(value) => { condition.operator = (value || undefined) as MailboxTextCondition['operator']; }} />
+  <Dropdown
+    label={$t('automation.conditionOperator')}
+    value={condition.operator ?? ''}
+    options={textOperatorOptions}
+    zIndex={PORTAL_Z.dialogMenu}
+    onchange={(value) => {
+      condition.operator = (value || undefined) as MailboxTextCondition['operator'];
+    }}
+  />
   {#if condition.operator === 'regex'}
     <p class="ui-support rule-grid-full">{$t('automation.regexHint')}</p>
   {/if}
 {/snippet}
 
-{#snippet conditionGroup(group: MailboxConditionGroup, depth: number, root: MailboxConditionGroup = group)}
+{#snippet conditionGroup(
+  group: MailboxConditionGroup,
+  depth: number,
+  root: MailboxConditionGroup = group
+)}
   <div class="dialog-content-stack rounded-lg border border-md-outline-variant p-2">
-    <Dropdown label={$t('automation.conditionGroup')} bind:value={group.join} options={groupOptions} zIndex={PORTAL_Z.dialogMenu} />
+    <Dropdown
+      label={$t('automation.conditionGroup')}
+      bind:value={group.join}
+      options={groupOptions}
+      zIndex={PORTAL_Z.dialogMenu}
+    />
     {#each group.children as child, index (child)}
       {#if isMailboxConditionGroup(child)}
         {@render conditionGroup(child, depth + 1, root)}
       {:else if isMailboxAgeCondition(child)}
         <div class="rule-field-grid">
-          <Dropdown label={$t('automation.ageCondition')} bind:value={child.compare} options={ageOptions} zIndex={PORTAL_Z.dialogMenu} />
-          <InputField type="number" min="0" max="525600" label={$t('automation.ageMinutes')} bind:value={child.minutes} />
+          <Dropdown
+            label={$t('automation.ageCondition')}
+            bind:value={child.compare}
+            options={ageOptions}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
+          <InputField
+            type="number"
+            min="0"
+            max="525600"
+            label={$t('automation.ageMinutes')}
+            bind:value={child.minutes}
+          />
         </div>
       {:else if 'kind' in child && child.kind === 'attachmentCount'}
         <div class="rule-field-grid">
-          <Dropdown label={$t('automation.attachmentCount')} bind:value={child.compare} options={metricOperatorOptions} zIndex={PORTAL_Z.dialogMenu} />
-          <InputField type="number" min="0" max="1000" label={$t('automation.attachmentCount')} bind:value={child.count} />
-          {#if child.compare === 'between'}<InputField type="number" min={child.count} max="1000" label={$t('automation.maxAttachmentCount')} bind:value={child.maxCount} />{/if}
+          <Dropdown
+            label={$t('automation.attachmentCount')}
+            bind:value={child.compare}
+            options={metricOperatorOptions}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
+          <InputField
+            type="number"
+            min="0"
+            max="1000"
+            label={$t('automation.attachmentCount')}
+            bind:value={child.count}
+          />
+          {#if child.compare === 'between'}<InputField
+              type="number"
+              min={child.count}
+              max="1000"
+              label={$t('automation.maxAttachmentCount')}
+              bind:value={child.maxCount}
+            />{/if}
         </div>
       {:else if 'kind' in child && child.kind === 'receivedDate'}
         <div class="rule-field-grid">
-          <Dropdown label={$t('automation.conditionOperator')} bind:value={child.compare} options={dateOptions} onchange={(value) => {
-            if (value === 'today') { child.date = ''; child.untilDate = undefined; }
-          }} zIndex={PORTAL_Z.dialogMenu} />
-          {#if child.compare !== 'today'}<InputField type="date" label={$t('automation.receivedDateUtc')} bind:value={child.date} />{/if}
-          {#if child.compare === 'between'}<InputField type="date" label={$t('automation.receivedUntilUtc')} bind:value={child.untilDate} />{/if}
+          <Dropdown
+            label={$t('automation.conditionOperator')}
+            bind:value={child.compare}
+            options={dateOptions}
+            onchange={(value) => {
+              if (value === 'today') {
+                child.date = '';
+                child.untilDate = undefined;
+              }
+            }}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
+          {#if child.compare !== 'today'}<InputField
+              type="date"
+              label={$t('automation.receivedDateUtc')}
+              bind:value={child.date}
+            />{/if}
+          {#if child.compare === 'between'}<InputField
+              type="date"
+              label={$t('automation.receivedUntilUtc')}
+              bind:value={child.untilDate}
+            />{/if}
         </div>
       {:else if 'kind' in child && child.kind === 'metric'}
         <div class="rule-field-grid">
-          <Dropdown label={$t('automation.numericCondition')} bind:value={child.field} options={metricOptions} onchange={(value) => { child.windowMinutes = value === 'senderMessagesHour' ? 60 : undefined; child.recordedMatches = undefined; }} zIndex={PORTAL_Z.dialogMenu} />
+          <Dropdown
+            label={$t('automation.numericCondition')}
+            bind:value={child.field}
+            options={metricOptions}
+            onchange={(value) => {
+              child.windowMinutes = value === 'senderMessagesHour' ? 60 : undefined;
+              child.recordedMatches = undefined;
+            }}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
           {#if child.field === 'senderMessagesHour'}
-            <InputField type="number" min="1" max="1440" label={$t('automation.senderWindowMinutes')} bind:value={child.windowMinutes} placeholder="60" />
+            <InputField
+              type="number"
+              min="1"
+              max="1440"
+              label={$t('automation.senderWindowMinutes')}
+              bind:value={child.windowMinutes}
+              placeholder="60"
+            />
             {#if child.recordedMatches || (newRuleTrigger === 'mail.received' && group === root && group.join === 'all')}
               <label class="flex items-center gap-2 ui-label">
-                <Checkbox checked={child.recordedMatches === true} onchange={(event) => { child.recordedMatches = event.currentTarget.checked ? true : undefined; }} />
+                <Checkbox
+                  checked={child.recordedMatches === true}
+                  onchange={(event) => {
+                    child.recordedMatches = event.currentTarget.checked ? true : undefined;
+                  }}
+                />
                 {$t('automation.recordedSenderMatches')}
               </label>
             {/if}
           {/if}
-          <Dropdown label={$t('automation.conditionOperator')} bind:value={child.compare} options={countOptions} zIndex={PORTAL_Z.dialogMenu} />
-          <InputField type="number" min="-1000000" max="1000000" label={$t('automation.conditionValue')} bind:value={child.count} />
-          {#if child.compare === 'between'}<InputField type="number" min={child.count} max="1000000" label={$t('automation.conditionMaximum')} bind:value={child.maxCount} />{/if}
+          <Dropdown
+            label={$t('automation.conditionOperator')}
+            bind:value={child.compare}
+            options={countOptions}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
+          <InputField
+            type="number"
+            min="-1000000"
+            max="1000000"
+            label={$t('automation.conditionValue')}
+            bind:value={child.count}
+          />
+          {#if child.compare === 'between'}<InputField
+              type="number"
+              min={child.count}
+              max="1000000"
+              label={$t('automation.conditionMaximum')}
+              bind:value={child.maxCount}
+            />{/if}
         </div>
       {:else if 'kind' in child && child.kind === 'fact'}
-        <Dropdown label={$t('automation.messageFact')} bind:value={child.fact} options={factOptions} zIndex={PORTAL_Z.dialogMenu} />
+        <Dropdown
+          label={$t('automation.messageFact')}
+          bind:value={child.fact}
+          options={factOptions}
+          zIndex={PORTAL_Z.dialogMenu}
+        />
       {:else if 'kind' in child && child.kind === 'workspaceStatus'}
-        <Dropdown label={$t('automation.fieldWorkspaceStatus')} bind:value={child.status} options={workspaceStatusChoices} zIndex={PORTAL_Z.dialogMenu} />
+        <Dropdown
+          label={$t('automation.fieldWorkspaceStatus')}
+          bind:value={child.status}
+          options={workspaceStatusChoices}
+          zIndex={PORTAL_Z.dialogMenu}
+        />
       {:else if 'kind' in child && child.kind === 'verificationStatus'}
-        <Dropdown label={$t('automation.verificationStatus')} bind:value={child.status} options={verificationStatusChoices} zIndex={PORTAL_Z.dialogMenu} />
+        <Dropdown
+          label={$t('automation.verificationStatus')}
+          bind:value={child.status}
+          options={verificationStatusChoices}
+          zIndex={PORTAL_Z.dialogMenu}
+        />
       {:else if 'kind' in child && child.kind === 'mailChange'}
-        <Dropdown label={$t('automation.mailChange')} bind:value={child.change} options={mailChangeOptions} zIndex={PORTAL_Z.dialogMenu} />
+        <Dropdown
+          label={$t('automation.mailChange')}
+          bind:value={child.change}
+          options={mailChangeOptions}
+          zIndex={PORTAL_Z.dialogMenu}
+        />
         {#if child.change === 'labelAdded' || child.change === 'labelRemoved'}
-          <InputField label={$t('automation.fieldMessageLabel')} bind:value={child.label} maxlength={128} />
+          <InputField
+            label={$t('automation.fieldMessageLabel')}
+            bind:value={child.label}
+            maxlength={128}
+          />
         {/if}
       {:else}
         <div class="rule-field-grid">
-          <Dropdown label={$t('automation.ruleField')} bind:value={child.field} options={mailboxFieldOptions} zIndex={PORTAL_Z.dialogMenu} />
+          <Dropdown
+            label={$t('automation.ruleField')}
+            bind:value={child.field}
+            options={mailboxFieldOptions}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
           {@render conditionOperator(child)}
-          {#if mailboxOperatorNeedsText(child.operator)}<InputField label={$t('automation.ruleCondition')} bind:value={child.text} maxlength={200} />{/if}
+          {#if mailboxOperatorNeedsText(child.operator)}<InputField
+              label={$t('automation.ruleCondition')}
+              bind:value={child.text}
+              maxlength={200}
+            />{/if}
         </div>
       {/if}
-      <Btn variant="ghost" onclick={(event) => { event.stopPropagation(); group.children.splice(index, 1); }}>
+      <Btn
+        variant="ghost"
+        onclick={(event) => {
+          event.stopPropagation();
+          group.children.splice(index, 1);
+        }}
+      >
         {$t('common.remove')}
       </Btn>
     {/each}
     {#if treeSize(root) < MAILBOX_TREE_NODES}
       <div class="flex flex-wrap gap-2">
-        <Btn variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          group.children.push({ field: 'subject', text: '' });
-        }}>{$t('automation.ruleAddCondition')}</Btn>
-        <Btn variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          group.children.push({ kind: 'age', compare: 'atLeast', minutes: 60 });
-        }}>{$t('automation.addAgeCondition')}</Btn>
-        <Btn variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          group.children.push({ kind: 'attachmentCount', compare: 'atLeast', count: 1 });
-        }}>{$t('automation.attachmentCount')}</Btn>
-        <Btn variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          group.children.push({ kind: 'receivedDate', compare: 'on', date: '' });
-        }}>{$t('automation.receivedDateUtc')}</Btn>
-        <Btn variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          group.children.push({ kind: 'fact', fact: 'attachment' });
-        }}>{$t('automation.messageFact')}</Btn>
-        <Btn variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          group.children.push({ kind: 'workspaceStatus', status: 'prepared' });
-        }}>{$t('automation.fieldWorkspaceStatus')}</Btn>
-        <Btn variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          group.children.push({ kind: 'verificationStatus', status: 'expired' });
-        }}>{$t('automation.verificationStatus')}</Btn>
+        <Btn
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            group.children.push({ field: 'subject', text: '' });
+          }}>{$t('automation.ruleAddCondition')}</Btn
+        >
+        <Btn
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            group.children.push({ kind: 'age', compare: 'atLeast', minutes: 60 });
+          }}>{$t('automation.addAgeCondition')}</Btn
+        >
+        <Btn
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            group.children.push({ kind: 'attachmentCount', compare: 'atLeast', count: 1 });
+          }}>{$t('automation.attachmentCount')}</Btn
+        >
+        <Btn
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            group.children.push({ kind: 'receivedDate', compare: 'on', date: '' });
+          }}>{$t('automation.receivedDateUtc')}</Btn
+        >
+        <Btn
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            group.children.push({ kind: 'fact', fact: 'attachment' });
+          }}>{$t('automation.messageFact')}</Btn
+        >
+        <Btn
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            group.children.push({ kind: 'workspaceStatus', status: 'prepared' });
+          }}>{$t('automation.fieldWorkspaceStatus')}</Btn
+        >
+        <Btn
+          variant="outline"
+          onclick={(event) => {
+            event.stopPropagation();
+            group.children.push({ kind: 'verificationStatus', status: 'expired' });
+          }}>{$t('automation.verificationStatus')}</Btn
+        >
         {#if isMailChangeTrigger}
-          <Btn variant="outline" onclick={(event) => {
-            event.stopPropagation();
-            group.children.push({ kind: 'mailChange', change: newRuleTrigger === 'mail.updated' ? 'subject' : 'labelAdded' });
-          }}>{$t('automation.mailChange')}</Btn>
+          <Btn
+            variant="outline"
+            onclick={(event) => {
+              event.stopPropagation();
+              group.children.push({
+                kind: 'mailChange',
+                change: newRuleTrigger === 'mail.updated' ? 'subject' : 'labelAdded',
+              });
+            }}>{$t('automation.mailChange')}</Btn
+          >
         {/if}
-        <Btn variant="outline" onclick={(event) => {
-          event.stopPropagation();
-          group.children.push({ kind: 'metric', field: 'wordCount', compare: 'atLeast', count: 1 });
-        }}>{$t('automation.numericCondition')}</Btn>
-        {#if depth < MAILBOX_GROUP_DEPTH && treeSize(root) + 1 < MAILBOX_TREE_NODES}
-          <Btn variant="outline" onclick={(event) => {
+        <Btn
+          variant="outline"
+          onclick={(event) => {
             event.stopPropagation();
-            group.children.push({ join: 'any', children: [{ field: 'subject', text: '' }] });
-          }}>{$t('automation.addConditionGroup')}</Btn>
+            group.children.push({
+              kind: 'metric',
+              field: 'wordCount',
+              compare: 'atLeast',
+              count: 1,
+            });
+          }}>{$t('automation.numericCondition')}</Btn
+        >
+        {#if depth < MAILBOX_GROUP_DEPTH && treeSize(root) + 1 < MAILBOX_TREE_NODES}
+          <Btn
+            variant="outline"
+            onclick={(event) => {
+              event.stopPropagation();
+              group.children.push({ join: 'any', children: [{ field: 'subject', text: '' }] });
+            }}>{$t('automation.addConditionGroup')}</Btn
+          >
         {/if}
       </div>
     {/if}
@@ -4238,11 +5487,13 @@ function duplicateSiteRule(rule: SiteRuleRow) {
 {/snippet}
 
 <style>
-  .rule-field-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(160px, (100% - 24px) / 3)), 1fr));
-    gap: 12px;
-    align-items: start;
-  }
-  .rule-grid-full { grid-column: 1 / -1; }
+.rule-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(160px, (100% - 24px) / 3)), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.rule-grid-full {
+  grid-column: 1 / -1;
+}
 </style>

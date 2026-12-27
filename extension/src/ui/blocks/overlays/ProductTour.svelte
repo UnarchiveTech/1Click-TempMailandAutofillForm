@@ -335,11 +335,14 @@ onDestroy(() => {
               ></div>
             {/each}
           </div>
-          <span class="text-xs text-md-on-surface-variant shrink-0"
-            >{stepIndex + 1} / {total}</span
-          >
+          <span class="text-xs text-md-on-surface-variant shrink-0">{stepIndex + 1} / {total}</span>
         </div>
-        <IconButton icon="close" ariaLabel={$t('productTour.skip')} title={$t('productTour.skip')} onclick={onSkip} />
+        <IconButton
+          icon="close"
+          ariaLabel={$t('productTour.skip')}
+          title={$t('productTour.skip')}
+          onclick={onSkip}
+        />
       </div>
 
       <h2 id="product-tour-title" class="dialog-heading mb-2">
@@ -355,7 +358,9 @@ onDestroy(() => {
             variant="outline"
             size="md"
             class="flex-1"
-            onclick={() => { prev(); }}
+            onclick={() => {
+              prev();
+            }}
           >
             {$t('common.back')}
           </Btn>
@@ -365,7 +370,9 @@ onDestroy(() => {
           size="md"
           class="flex-1"
           disabled={measuring}
-          onclick={() => { next(); }}
+          onclick={() => {
+            next();
+          }}
         >
           {isLast ? $t('productTour.finish') : $t('productTour.next')}
         </Btn>

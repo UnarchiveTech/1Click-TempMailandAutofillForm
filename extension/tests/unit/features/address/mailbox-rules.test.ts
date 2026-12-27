@@ -1054,12 +1054,10 @@ test('address tag rules match alternative terms and preserve existing tags', asy
 test.each([true, false])(
   'scheduled creation reconciles a retained provider receipt (%s)',
   async (committed) => {
-    const { ADDRESS_BATCH_ALARM, runAddressBatch } = await import(
-      '@/features/address/address-automation.js'
-    );
-    const { claimAutomatedAddressCreation, commitAutomatedAddressCreation } = await import(
-      '@/features/automation/address-creation-receipts.js'
-    );
+    const { ADDRESS_BATCH_ALARM, runAddressBatch } =
+      await import('@/features/address/address-automation.js');
+    const { claimAutomatedAddressCreation, commitAutomatedAddressCreation } =
+      await import('@/features/automation/address-creation-receipts.js');
     const key = JSON.stringify(['batch', 'interrupted', 0]);
     store[ADDRESS_BATCH_ALARM] = {
       count: 2,
@@ -1168,9 +1166,8 @@ test('attachment conditions recognize provider flags before filenames are availa
 });
 
 test('saved-mail apply respects priority, exclusion and preview scope', async () => {
-  const { applyStoredMailboxRule, previewStoredMailboxRule } = await import(
-    '@/features/address/mailbox-rules.js'
-  );
+  const { applyStoredMailboxRule, previewStoredMailboxRule } =
+    await import('@/features/address/mailbox-rules.js');
   const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
   const key = storedEmailsByAddressKey('inbox-1');
   const apply = rule({
@@ -1225,9 +1222,8 @@ test('verification schedules the mailbox only after code use and keeps the origi
 
 test('verification archives only the source message when two inboxes share an ID', async () => {
   const { completeMailboxVerification } = await import('@/features/address/mailbox-rules.js');
-  const { getEmailMaps, storedEmailsByAddressKey } = await import(
-    '@/utils/storage/storage-keys.js'
-  );
+  const { getEmailMaps, storedEmailsByAddressKey } =
+    await import('@/utils/storage/storage-keys.js');
   const message = email('shared', { otp: '482901' });
   await upsertMailboxRule({ contains: '', messageType: 'otp', verificationCleanup: 'message' });
   store.emailStorageAddressIndex = { first: 'a@test.com', second: 'b@test.com' };
@@ -1283,12 +1279,10 @@ test('typed sender and attachment predicates use exact identity or individual me
 });
 
 test('label removal previews real changes, supports undo, and rejects a superseded undo', async () => {
-  const { applyStoredMailboxRule, previewStoredMailboxRule } = await import(
-    '@/features/address/mailbox-rules.js'
-  );
-  const { storedEmailsByAddressKey, updateEmailLabelsMap } = await import(
-    '@/utils/storage/storage-keys.js'
-  );
+  const { applyStoredMailboxRule, previewStoredMailboxRule } =
+    await import('@/features/address/mailbox-rules.js');
+  const { storedEmailsByAddressKey, updateEmailLabelsMap } =
+    await import('@/utils/storage/storage-keys.js');
   const remove = await upsertMailboxRule({
     field: 'senderDomain',
     contains: 'github.com',

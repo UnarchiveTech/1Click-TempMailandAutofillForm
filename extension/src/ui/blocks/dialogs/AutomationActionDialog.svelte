@@ -734,287 +734,713 @@ async function submit(cancel = false) {
 }
 </script>
 
-{#snippet editAddressCondition(leaf: AddressMatchCondition, change: (leaf: AddressMatchCondition) => void)}
-  <Dropdown label={$t('automation.ruleField')}
+{#snippet editAddressCondition(
+  leaf: AddressMatchCondition,
+  change: (leaf: AddressMatchCondition) => void
+)}
+  <Dropdown
+    label={$t('automation.ruleField')}
     value={leaf.kind === 'metric' ? 'metric' : leaf.field}
-    options={[...addressMatchOptions, { value: 'metric', label: $t('automation.numericCondition') }]}
+    options={[
+      ...addressMatchOptions,
+      { value: 'metric', label: $t('automation.numericCondition') },
+    ]}
     zIndex={PORTAL_Z.dialogMenu}
-    onchange={(field) => change(field === 'metric'
-      ? { kind: 'metric', metric: { field: 'ageDays', compare: 'atLeast', count: 1 } }
-      : { kind: 'text', field: field as AddressMatchField, text: '' })} />
+    onchange={(field) =>
+      change(
+        field === 'metric'
+          ? { kind: 'metric', metric: { field: 'ageDays', compare: 'atLeast', count: 1 } }
+          : { kind: 'text', field: field as AddressMatchField, text: '' }
+      )}
+  />
   {#if leaf.kind === 'metric'}
-    <Dropdown label={$t('automation.numericCondition')} value={leaf.metric.field}
-      options={metricChoices} zIndex={PORTAL_Z.dialogMenu}
-      onchange={(field) => change({ kind: 'metric', metric: { ...leaf.metric, field: field as AddressRuleMetric } })} />
-    <Dropdown label={$t('automation.conditionOperator')} value={leaf.metric.compare}
-      options={metricCompareChoices} zIndex={PORTAL_Z.dialogMenu}
-      onchange={(compare) => change({ kind: 'metric', metric: { ...leaf.metric, compare: compare as NumericComparison } })} />
-    <InputField type="number" min="-1000000" max="1000000" label={$t('automation.conditionValue')}
+    <Dropdown
+      label={$t('automation.numericCondition')}
+      value={leaf.metric.field}
+      options={metricChoices}
+      zIndex={PORTAL_Z.dialogMenu}
+      onchange={(field) =>
+        change({ kind: 'metric', metric: { ...leaf.metric, field: field as AddressRuleMetric } })}
+    />
+    <Dropdown
+      label={$t('automation.conditionOperator')}
+      value={leaf.metric.compare}
+      options={metricCompareChoices}
+      zIndex={PORTAL_Z.dialogMenu}
+      onchange={(compare) =>
+        change({
+          kind: 'metric',
+          metric: { ...leaf.metric, compare: compare as NumericComparison },
+        })}
+    />
+    <InputField
+      type="number"
+      min="-1000000"
+      max="1000000"
+      label={$t('automation.conditionValue')}
       value={Number.isFinite(leaf.metric.count) ? leaf.metric.count : undefined}
-      oninput={(event) => change({ kind: 'metric', metric: { ...leaf.metric, count: event.currentTarget.valueAsNumber } })} />
+      oninput={(event) =>
+        change({
+          kind: 'metric',
+          metric: { ...leaf.metric, count: event.currentTarget.valueAsNumber },
+        })}
+    />
     {#if leaf.metric.compare === 'between'}
-      <InputField type="number" min={leaf.metric.count} max="1000000" label={$t('automation.conditionMaximum')}
+      <InputField
+        type="number"
+        min={leaf.metric.count}
+        max="1000000"
+        label={$t('automation.conditionMaximum')}
         value={leaf.metric.maxCount}
-        oninput={(event) => change({ kind: 'metric', metric: { ...leaf.metric, maxCount: event.currentTarget.value ? event.currentTarget.valueAsNumber : undefined } })} />
+        oninput={(event) =>
+          change({
+            kind: 'metric',
+            metric: {
+              ...leaf.metric,
+              maxCount: event.currentTarget.value ? event.currentTarget.valueAsNumber : undefined,
+            },
+          })}
+      />
     {/if}
   {:else if leaf.field === 'formType' || leaf.field === 'workspaceStatus' || leaf.field === 'signupIdentity' || leaf.field === 'provider'}
-    <Dropdown label={$t('automation.conditionValue')} value={leaf.text}
-      options={leaf.field === 'formType' ? formTypeChoices : leaf.field === 'signupIdentity' ? identityChoices : leaf.field === 'provider' ? providerChoices.filter(({ value }) => !!value) : workspaceStatusChoices}
-      zIndex={PORTAL_Z.dialogMenu} onchange={(value) => change({ ...leaf, text: String(value) })} />
+    <Dropdown
+      label={$t('automation.conditionValue')}
+      value={leaf.text}
+      options={leaf.field === 'formType'
+        ? formTypeChoices
+        : leaf.field === 'signupIdentity'
+          ? identityChoices
+          : leaf.field === 'provider'
+            ? providerChoices.filter(({ value }) => !!value)
+            : workspaceStatusChoices}
+      zIndex={PORTAL_Z.dialogMenu}
+      onchange={(value) => change({ ...leaf, text: String(value) })}
+    />
   {:else}
-    <InputField label={$t('automation.matchAnyTerms')} value={leaf.text} maxlength={200}
-      oninput={(event) => change({ ...leaf, text: event.currentTarget.value })} />
+    <InputField
+      label={$t('automation.matchAnyTerms')}
+      value={leaf.text}
+      maxlength={200}
+      oninput={(event) => change({ ...leaf, text: event.currentTarget.value })}
+    />
   {/if}
 {/snippet}
 
-{#snippet editAddressGuard(leaf: AddressActionCondition, change: (leaf: AddressActionCondition) => void)}
+{#snippet editAddressGuard(
+  leaf: AddressActionCondition,
+  change: (leaf: AddressActionCondition) => void
+)}
   {#if typeof leaf === 'string'}
-    <InputField label={$t('automation.addressRuleAddress')} value={leaf} maxlength={200}
-      oninput={(event) => change(event.currentTarget.value)} />
+    <InputField
+      label={$t('automation.addressRuleAddress')}
+      value={leaf}
+      maxlength={200}
+      oninput={(event) => change(event.currentTarget.value)}
+    />
   {:else}
     {@render editAddressCondition(leaf, change)}
   {/if}
 {/snippet}
 
 {#snippet form()}
-  <form class="space-y-3" onsubmit={(event) => { event.preventDefault(); void submit(); }}>
+  <form
+    class="space-y-3"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void submit();
+    }}
+  >
     {#if target.kind === 'schedule'}
-      {#if due}<p class="ui-support">{$t('automation.addressBatchDue', { values: { date: new Date(due).toLocaleString($locale || undefined) } })}</p>{/if}
+      {#if due}<p class="ui-support">
+          {$t('automation.addressBatchDue', {
+            values: { date: new Date(due).toLocaleString($locale || undefined) },
+          })}
+        </p>{/if}
       <fieldset disabled={busy} aria-busy={busy} class="min-w-0 space-y-3">
         <legend class="sr-only">{$t('automation.scheduleAddresses')}</legend>
-        <InputField label={$t('automation.addressBatchCount')} bind:value={count} type="number" min={1} max={10} />
-        <InputField label={$t('automation.addressBatchDelay')} bind:value={minutes} type="number" min={0} max={10080} />
-        <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={repeatMonthly} />{$t('automation.addressBatchRepeatMonthly')}</label>
+        <InputField
+          label={$t('automation.addressBatchCount')}
+          bind:value={count}
+          type="number"
+          min={1}
+          max={10}
+        />
+        <InputField
+          label={$t('automation.addressBatchDelay')}
+          bind:value={minutes}
+          type="number"
+          min={0}
+          max={10080}
+        />
+        <label class="flex items-center gap-2 ui-label"
+          ><Checkbox bind:checked={repeatMonthly} />{$t(
+            'automation.addressBatchRepeatMonthly'
+          )}</label
+        >
         {#if repeatMonthly}
-          <Dropdown label={$t('automation.batchZeroMatchRule')} bind:value={zeroMatchRuleId}
-            options={[{ value: '', label: $t('automation.previewNoLabels') }, ...mailboxMatchChoices]} zIndex={PORTAL_Z.dialogMenu} />
+          <Dropdown
+            label={$t('automation.batchZeroMatchRule')}
+            bind:value={zeroMatchRuleId}
+            options={[
+              { value: '', label: $t('automation.previewNoLabels') },
+              ...mailboxMatchChoices,
+            ]}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
         {/if}
       </fieldset>
     {:else}
       <!-- Saved rules load after mount and overwrite the form, so hold input until then. -->
       <fieldset disabled={busy} aria-busy={busy} class="min-w-0 space-y-3">
-      <p class="ui-label">{target.name}</p>
-      {#if target.kind === 'tag' && (tagField === 'formType' || tagField === 'workspaceStatus' || tagField === 'signupIdentity')}
-        <Dropdown label={$t('automation.conditionValue')} bind:value={terms} options={tagField === 'formType' ? formTypeChoices : tagField === 'signupIdentity' ? identityChoices : workspaceStatusChoices} zIndex={PORTAL_Z.dialogMenu} />
-      {:else if target.kind !== 'tag' || tagField !== 'metric'}<InputField label={$t('automation.matchAnyTerms')} bind:value={terms} maxlength={200} />{/if}
-      {#if target.kind === 'tag'}
-        <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={addressRuleEnabled} />{$t('automation.addressRuleEnabled')}</label>
-        <RuleTimingFields bind:timing={executionTiming} target="address" />
-        {#if trigger === 'address.created' && tagField === 'metric' && metricField === 'addressCount'}
-          <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={fleetStop} />{$t('automation.fleetStopAction')}</label>
-        {/if}
-        <InputField type="number" min={1} max={10080} label={$t('automation.addressBatchDelay')} bind:value={executionTiming.delayMinutes} />
-        {#if stoppedRule}
-          <p class="ui-support">{$t(ruleControls.get(`address:${addressRuleIdentity(stoppedRule)}`)?.reason === 'budget'
-            ? 'automation.ruleStoppedBudget' : 'automation.ruleStoppedAfterRun')}</p>
-        {/if}
-        <Dropdown label={$t('automation.ruleTrigger')} bind:value={trigger} options={triggerChoices} onchange={() => loadTagRule(trigger, true)} zIndex={PORTAL_Z.dialogMenu} />
-        {#if editedAddressRule}
-          <RuleRunStats summary={recentRuleRuns.get(ruleRunKey('address', addressRuleIdentity(editedAddressRule), editedAddressRule.updatedAt ?? 0))} />
-        {/if}
-        <Dropdown label={$t('automation.ruleField')} bind:value={tagField} zIndex={PORTAL_Z.dialogMenu} options={[
-          ...addressMatchOptions.filter(({ value }) => value !== 'provider').map((item) =>
-            item.value === 'address' ? { ...item, value: '' } : item),
-          { value: 'metric', label: $t('automation.numericCondition') },
-        ]} />
-        {#if trigger === 'provider.pollFailed'}
-          <InputField type="number" min={1} max={120} label={$t('automation.pollBackoffMinutes')} bind:value={pollBackoffMinutes} />
-        {/if}
-        {#if canRequestSoonerPoll(trigger)}
-          <InputField type="number" min={1} max={60} label={$t('automation.pollSoonMinutes')} bind:value={pollSoonMinutes} />
-        {/if}
-        {#if tagField === 'status'}<p class="ui-support">{$t('automation.addressRuleStatusHint')}</p>{/if}
-        {#if tagField === 'metric'}
-          <Dropdown label={$t('automation.numericCondition')} bind:value={metricField} options={metricChoices} zIndex={PORTAL_Z.dialogMenu} />
-          <Dropdown label={$t('automation.conditionOperator')} bind:value={metricCompare} options={metricCompareChoices} zIndex={PORTAL_Z.dialogMenu} />
-          <InputField type="number" min="-1000000" max="1000000" label={$t('automation.conditionValue')} bind:value={metricCount} />
-          {#if metricCompare === 'between'}<InputField type="number" min={metricCount} max="1000000" label={$t('automation.conditionMaximum')} bind:value={metricMax} />{/if}
-        {/if}
-        <MatchConditions bind:tree={addressConditionTree} createLeaf={createAddressMatch} editor={editAddressCondition} />
-        <Dropdown label={$t('automation.ruleInboxTagAction')} bind:value={operation} zIndex={PORTAL_Z.dialogMenu} options={[
-          { value: '', label: $t('automation.ruleInboxTagAdd') },
-          { value: 'remove', label: $t('automation.ruleInboxTagRemove') },
-          { value: 'keep', label: $t('automation.addressRuleKeepTags') },
-        ]} />
-        <InputField label={$t('automation.addressRuleNickname')} bind:value={nickname} maxlength={64} />
-        <div class="flex min-w-0 items-end gap-2">
-          <InputField class="min-w-0 flex-1" label={$t('automation.addressLabel')} maxlength={64} bind:value={addressLabelText} />
-          {#if addressLabelText.trim()}
-            <input type="color" class="h-8 w-8 shrink-0" bind:value={addressLabelColor}
-              aria-label={$t('automation.ruleLabelColor')} />
+        <p class="ui-label">{target.name}</p>
+        {#if target.kind === 'tag' && (tagField === 'formType' || tagField === 'workspaceStatus' || tagField === 'signupIdentity')}
+          <Dropdown
+            label={$t('automation.conditionValue')}
+            bind:value={terms}
+            options={tagField === 'formType'
+              ? formTypeChoices
+              : tagField === 'signupIdentity'
+                ? identityChoices
+                : workspaceStatusChoices}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
+        {:else if target.kind !== 'tag' || tagField !== 'metric'}<InputField
+            label={$t('automation.matchAnyTerms')}
+            bind:value={terms}
+            maxlength={200}
+          />{/if}
+        {#if target.kind === 'tag'}
+          <label class="flex items-center gap-2 ui-label"
+            ><Checkbox bind:checked={addressRuleEnabled} />{$t(
+              'automation.addressRuleEnabled'
+            )}</label
+          >
+          <RuleTimingFields bind:timing={executionTiming} target="address" />
+          {#if trigger === 'address.created' && tagField === 'metric' && metricField === 'addressCount'}
+            <label class="flex items-center gap-2 ui-label"
+              ><Checkbox bind:checked={fleetStop} />{$t('automation.fleetStopAction')}</label
+            >
           {/if}
-        </div>
-        <InputField label={$t('automation.addressRuleNote')} bind:value={note} maxlength={500}
-          disabled={!noteAvailable} oninput={() => { noteEdited = true; }} />
-        {#if note}<p class="ui-support">{$t('automation.noteTemplateHint', { values: { address: '{address}', domain: '{domain}', provider: '{provider}', date: '{date}' } })}</p>{/if}
-        <Dropdown label={$t('automation.addressRuleRenewal')} bind:value={autoRenew} zIndex={PORTAL_Z.dialogMenu} options={[
-          { value: '', label: $t('ruleNotifications.inherit') },
-          { value: 'enable', label: $t('common.on') },
-          { value: 'disable', label: $t('common.off') },
-        ]} />
-        <Dropdown label={$t('automation.addressRulePin')} bind:value={pinned} zIndex={PORTAL_Z.dialogMenu} options={[
-          { value: '', label: $t('ruleNotifications.inherit') },
-          { value: 'on', label: $t('common.on') },
-          { value: 'off', label: $t('common.off') },
-        ]} />
-        {#if trigger === 'address.created'}
-          <InputField type="number" min={1} max={100} label={$t('automation.addressBackupEvery')} bind:value={backupEvery} />
-        {/if}
-        <Dropdown label={$t('automation.addressRulePropose')} bind:value={reviewAction} zIndex={PORTAL_Z.dialogMenu} options={[
-          { value: '', label: $t('ruleNotifications.inherit') },
-          ...reviewLabels,
-        ]} />
-        {#if reviewAction === 'archive'}
-          <InputField label={$t('automation.addressArchiveReviewDelay')} bind:value={reviewDelayDays} type="number" min={1} max={365} />
-        {/if}
-        {#if reviewAction === 'delete'}
-          <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={reviewEmptyOnly} />{$t('automation.reviewDeleteEmptyOnly')}</label>
-        {/if}
-        {#if reviewAction === 'batch'}
-          <InputField label={$t('automation.addressBatchCount')} bind:value={reviewCount} type="number" min={1} max={10} />
-          <InputField label={$t('automation.addressBatchDelay')} bind:value={reviewMinutes} type="number" min={1} max={10080} />
-        {/if}
-        {#if reviewAction === 'switchProvider'}
-          <Dropdown label={$t('automation.fallbackProvider')} bind:value={reviewProvider}
-            zIndex={PORTAL_Z.dialogMenu} options={providerChoices.filter(({ value }) => value !== '')} />
+          <InputField
+            type="number"
+            min={1}
+            max={10080}
+            label={$t('automation.addressBatchDelay')}
+            bind:value={executionTiming.delayMinutes}
+          />
+          {#if stoppedRule}
+            <p class="ui-support">
+              {$t(
+                ruleControls.get(`address:${addressRuleIdentity(stoppedRule)}`)?.reason === 'budget'
+                  ? 'automation.ruleStoppedBudget'
+                  : 'automation.ruleStoppedAfterRun'
+              )}
+            </p>
+          {/if}
+          <Dropdown
+            label={$t('automation.ruleTrigger')}
+            bind:value={trigger}
+            options={triggerChoices}
+            onchange={() => loadTagRule(trigger, true)}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
+          {#if editedAddressRule}
+            <RuleRunStats
+              summary={recentRuleRuns.get(
+                ruleRunKey(
+                  'address',
+                  addressRuleIdentity(editedAddressRule),
+                  editedAddressRule.updatedAt ?? 0
+                )
+              )}
+            />
+          {/if}
+          <Dropdown
+            label={$t('automation.ruleField')}
+            bind:value={tagField}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              ...addressMatchOptions
+                .filter(({ value }) => value !== 'provider')
+                .map((item) => (item.value === 'address' ? { ...item, value: '' } : item)),
+              { value: 'metric', label: $t('automation.numericCondition') },
+            ]}
+          />
           {#if trigger === 'provider.pollFailed'}
-            <label class="flex items-center gap-2 ui-label"><Checkbox bind:checked={notifyOnProviderReview} />{$t('automation.addressProviderReviewNotify')}</label>
+            <InputField
+              type="number"
+              min={1}
+              max={120}
+              label={$t('automation.pollBackoffMinutes')}
+              bind:value={pollBackoffMinutes}
+            />
           {/if}
-        {/if}
-        <Dropdown label={$t('intelligence.ruleProviderLabel')} bind:value={provider} options={providerChoices} zIndex={PORTAL_Z.dialogMenu} />
-        {#if orderedAddressActions.length > 1}
-          <fieldset class="flex flex-col gap-2">
-            <legend class="ui-label">{$t('automation.actionOrder')}</legend>
-            <ol class="flex flex-col gap-1">
-              {#each orderedAddressActions as action, index (action.value)}
-                <li class="flex items-center justify-between gap-2">
-                  <span class="ui-label">{action.label}</span>
-                  <div class="flex shrink-0 gap-1">
-                    <Btn type="button" variant="ghost" disabled={index === 0} onclick={(event) => { event.stopPropagation(); moveAddressAction(index, -1); }}>
-                      {$t('common.moveUp')}
-                    </Btn>
-                    <Btn type="button" variant="ghost" disabled={index === orderedAddressActions.length - 1} onclick={(event) => { event.stopPropagation(); moveAddressAction(index, 1); }}>
-                      {$t('common.moveDown')}
-                    </Btn>
-                  </div>
-                </li>
-              {/each}
-            </ol>
-          </fieldset>
-        {/if}
-        <Dropdown label={$t('automation.ruleWorkflowReview')} bind:value={workflowId}
-          options={[{ value: '', label: $t('automation.ruleWorkflowNone') }, ...workflowChoices]} zIndex={PORTAL_Z.dialogMenu} />
-        <ActionTextConditions options={addressGuardOptions} bind:conditions={addressActionGuards}
-          createLeaf={createAddressMatch} editor={editAddressGuard} />
-        {#if !addressConditionTree && !backupEvery && tagField !== 'metric'}
-          <p class="ui-support">{$t('automation.clearTagRuleHint')}</p>
-        {/if}
-        {#if usesWebsite}<InputField label={$t('automation.rulePreviewWebsite')} bind:value={previewWebsite} />{/if}
-        {#each previewEventFields as { value: field, label } (field)}
-          {@const inputLabel = previewEventFields.length === 1 ? $t('automation.rulePreviewEventValue') : `${$t('automation.rulePreviewEventValue')} · ${label}`}
-          {#if field === 'formType' || field === 'workspaceStatus' || field === 'signupIdentity'}
-            <Dropdown label={inputLabel} value={String(previewValues[field] ?? '')}
-              options={field === 'formType' ? formTypeChoices : field === 'signupIdentity' ? identityChoices : workspaceStatusChoices}
-              zIndex={PORTAL_Z.dialogMenu} onchange={(value) => { previewValues[field] = String(value); }} />
-          {:else if isAddressEventMetric(field as AddressRuleMetric)}
-            <InputField type="number" min="0" max="1000000" label={inputLabel}
-              value={previewValues[field]} oninput={(event) => { previewValues[field] = event.currentTarget.valueAsNumber; }} />
-          {:else}
-            <InputField maxlength={200} label={inputLabel} value={previewValues[field]}
-              oninput={(event) => { previewValues[field] = event.currentTarget.value; }} />
+          {#if canRequestSoonerPoll(trigger)}
+            <InputField
+              type="number"
+              min={1}
+              max={60}
+              label={$t('automation.pollSoonMinutes')}
+              bind:value={pollSoonMinutes}
+            />
           {/if}
-        {/each}
-      {/if}
-      <div aria-live="polite" class="ui-support space-y-2">
-        {#if addressPreview}
-          <p>{$t('automation.previewInboxMatches', { values: { count: addressPreview.count } })}</p>
-          {#if addressPreview.backup}
-            <p>{$t('automation.addressBackupEvery')} · {$t('automation.previewThresholdProgress', { values: addressPreview.backup })}</p>
+          {#if tagField === 'status'}<p class="ui-support">
+              {$t('automation.addressRuleStatusHint')}
+            </p>{/if}
+          {#if tagField === 'metric'}
+            <Dropdown
+              label={$t('automation.numericCondition')}
+              bind:value={metricField}
+              options={metricChoices}
+              zIndex={PORTAL_Z.dialogMenu}
+            />
+            <Dropdown
+              label={$t('automation.conditionOperator')}
+              bind:value={metricCompare}
+              options={metricCompareChoices}
+              zIndex={PORTAL_Z.dialogMenu}
+            />
+            <InputField
+              type="number"
+              min="-1000000"
+              max="1000000"
+              label={$t('automation.conditionValue')}
+              bind:value={metricCount}
+            />
+            {#if metricCompare === 'between'}<InputField
+                type="number"
+                min={metricCount}
+                max="1000000"
+                label={$t('automation.conditionMaximum')}
+                bind:value={metricMax}
+              />{/if}
           {/if}
-          {#each addressPreview.samples as row}
-            {#if row.eligibleAt}
-              <p class="ui-support">{Number.isFinite(row.eligibleAt)
-                ? $t('automation.previewSkippedUntil', { values: { time: new Date(row.eligibleAt).toLocaleString() } })
-                : $t('automation.ruleStoppedAfterRun')}</p>
+          <MatchConditions
+            bind:tree={addressConditionTree}
+            createLeaf={createAddressMatch}
+            editor={editAddressCondition}
+          />
+          <Dropdown
+            label={$t('automation.ruleInboxTagAction')}
+            bind:value={operation}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('automation.ruleInboxTagAdd') },
+              { value: 'remove', label: $t('automation.ruleInboxTagRemove') },
+              { value: 'keep', label: $t('automation.addressRuleKeepTags') },
+            ]}
+          />
+          <InputField
+            label={$t('automation.addressRuleNickname')}
+            bind:value={nickname}
+            maxlength={64}
+          />
+          <div class="flex min-w-0 items-end gap-2">
+            <InputField
+              class="min-w-0 flex-1"
+              label={$t('automation.addressLabel')}
+              maxlength={64}
+              bind:value={addressLabelText}
+            />
+            {#if addressLabelText.trim()}
+              <input
+                type="color"
+                class="h-8 w-8 shrink-0"
+                bind:value={addressLabelColor}
+                aria-label={$t('automation.ruleLabelColor')}
+              />
             {/if}
-            <div>
-              <p class="break-words">{row.address}</p>
-              <MatchExplanation checks={row.checks} />
-              {#if row.tags}<p>{row.tags.map((tags) => tags.join(', ') || $t('automation.previewNoLabels')).join(' → ')}</p>{/if}
-              {#if row.actions.length}
-                <ul class="list-disc ps-4">
-                  {#each row.actions as { kind, outcome, availableAt, checks, changes } (kind)}
-                    <li class="break-words">
-                      {#if kind === 'reviewAction'}
-                        {reviewLabels.find(({ value }) => value === (row.review ?? reviewAction))?.label || $t('automation.addressRulePropose')}
-                        {#if reviewAction === 'switchProvider' && reviewProvider}
-                          · {providerChoices.find(({ value }) => value === reviewProvider)?.label || reviewProvider}
-                        {/if}
-                      {:else}
-                        {addressGuardOptions.find(({ value }) => value === kind)?.label || (kind === 'tag' ? target.name : '')}
-                      {/if}
-                      {#if outcome === 'ready'} · {$t('automation.previewReady')}
-                      {:else if outcome === 'review'} · {$t('automation.previewRequiresApproval')}
-                        {#if availableAt && reviewDelayDays} · {$t('automation.addressReviewAvailableAt', { values: { time: new Date(availableAt).toLocaleString() } })}{/if}
-                      {:else if outcome === 'deferred' && row.eligibleAt && Number.isFinite(row.eligibleAt)} · {$t('automation.previewDeferred', { values: { time: new Date(row.eligibleAt).toLocaleString() } })}
-                      {:else} · {$t('automation.runSkipped')}
-                      {/if}
-                      <PreviewChanges {changes} />
-                      <MatchExplanation {checks} />
-                    </li>
-                  {/each}
-                </ul>
-              {:else}<p>{$t('automation.previewNoChange')}</p>{/if}
-            </div>
-          {/each}
-          {#if addressPreview.unmatched?.length}
-            <p class="ui-label">{$t('automation.previewUnmatchedSamples')}</p>
-            {#each addressPreview.unmatched as row}
-              <div><p class="break-words">{row.address}</p><MatchExplanation checks={row.checks} /></div>
-            {/each}
+          </div>
+          <InputField
+            label={$t('automation.addressRuleNote')}
+            bind:value={note}
+            maxlength={500}
+            disabled={!noteAvailable}
+            oninput={() => {
+              noteEdited = true;
+            }}
+          />
+          {#if note}<p class="ui-support">
+              {$t('automation.noteTemplateHint', {
+                values: {
+                  address: '{address}',
+                  domain: '{domain}',
+                  provider: '{provider}',
+                  date: '{date}',
+                },
+              })}
+            </p>{/if}
+          <Dropdown
+            label={$t('automation.addressRuleRenewal')}
+            bind:value={autoRenew}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('ruleNotifications.inherit') },
+              { value: 'enable', label: $t('common.on') },
+              { value: 'disable', label: $t('common.off') },
+            ]}
+          />
+          <Dropdown
+            label={$t('automation.addressRulePin')}
+            bind:value={pinned}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[
+              { value: '', label: $t('ruleNotifications.inherit') },
+              { value: 'on', label: $t('common.on') },
+              { value: 'off', label: $t('common.off') },
+            ]}
+          />
+          {#if trigger === 'address.created'}
+            <InputField
+              type="number"
+              min={1}
+              max={100}
+              label={$t('automation.addressBackupEvery')}
+              bind:value={backupEvery}
+            />
           {/if}
-        {:else if labelPreview}
-          <p>{$t('automation.previewReadyCount', { values: { count: labelPreview.ready } })}</p>
-          {#each labelPreview.samples as row}
-            <div>
-              <p class="break-words">{row.subject || row.address}{#if row.labelDiff} · {row.labelDiff.map((labels) => labels.join(', ') || $t('automation.previewNoLabels')).join(' → ')}{/if}</p>
-              <p>{$t(row.status === 'timing' && !Number.isFinite(row.eligibleAt) ? 'automation.ruleStoppedAfterRun' : previewStatusKeys[row.status], { values: { time: row.eligibleAt && Number.isFinite(row.eligibleAt) ? formatFullDateTime(row.eligibleAt) : '', rule: row.conflict ?? '' } })}</p>
-              <MatchExplanation checks={row.checks} />
-              {#each row.actions as action (action.kind)}
-                {#if action.kind === 'label'}
-                  <p>{$t('automation.ruleLabelApplied', { values: { label: target.kind === 'label' ? target.name : '' } })} · {$t(action.outcome === 'ready' ? 'automation.previewReady' : action.outcome === 'review' ? 'automation.previewRequiresApproval' : action.outcome === 'deferred' ? 'automation.previewDeferred' : 'automation.runSkipped', { values: { time: action.eligibleAt ? formatFullDateTime(action.eligibleAt) : '' } })}</p>
-                  <PreviewChanges changes={action.changes} />
-                  <MatchExplanation checks={action.checks} />
-                {/if}
-              {/each}
-            </div>
+          <Dropdown
+            label={$t('automation.addressRulePropose')}
+            bind:value={reviewAction}
+            zIndex={PORTAL_Z.dialogMenu}
+            options={[{ value: '', label: $t('ruleNotifications.inherit') }, ...reviewLabels]}
+          />
+          {#if reviewAction === 'archive'}
+            <InputField
+              label={$t('automation.addressArchiveReviewDelay')}
+              bind:value={reviewDelayDays}
+              type="number"
+              min={1}
+              max={365}
+            />
+          {/if}
+          {#if reviewAction === 'delete'}
+            <label class="flex items-center gap-2 ui-label"
+              ><Checkbox bind:checked={reviewEmptyOnly} />{$t(
+                'automation.reviewDeleteEmptyOnly'
+              )}</label
+            >
+          {/if}
+          {#if reviewAction === 'batch'}
+            <InputField
+              label={$t('automation.addressBatchCount')}
+              bind:value={reviewCount}
+              type="number"
+              min={1}
+              max={10}
+            />
+            <InputField
+              label={$t('automation.addressBatchDelay')}
+              bind:value={reviewMinutes}
+              type="number"
+              min={1}
+              max={10080}
+            />
+          {/if}
+          {#if reviewAction === 'switchProvider'}
+            <Dropdown
+              label={$t('automation.fallbackProvider')}
+              bind:value={reviewProvider}
+              zIndex={PORTAL_Z.dialogMenu}
+              options={providerChoices.filter(({ value }) => value !== '')}
+            />
+            {#if trigger === 'provider.pollFailed'}
+              <label class="flex items-center gap-2 ui-label"
+                ><Checkbox bind:checked={notifyOnProviderReview} />{$t(
+                  'automation.addressProviderReviewNotify'
+                )}</label
+              >
+            {/if}
+          {/if}
+          <Dropdown
+            label={$t('intelligence.ruleProviderLabel')}
+            bind:value={provider}
+            options={providerChoices}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
+          {#if orderedAddressActions.length > 1}
+            <fieldset class="flex flex-col gap-2">
+              <legend class="ui-label">{$t('automation.actionOrder')}</legend>
+              <ol class="flex flex-col gap-1">
+                {#each orderedAddressActions as action, index (action.value)}
+                  <li class="flex items-center justify-between gap-2">
+                    <span class="ui-label">{action.label}</span>
+                    <div class="flex shrink-0 gap-1">
+                      <Btn
+                        type="button"
+                        variant="ghost"
+                        disabled={index === 0}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          moveAddressAction(index, -1);
+                        }}
+                      >
+                        {$t('common.moveUp')}
+                      </Btn>
+                      <Btn
+                        type="button"
+                        variant="ghost"
+                        disabled={index === orderedAddressActions.length - 1}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          moveAddressAction(index, 1);
+                        }}
+                      >
+                        {$t('common.moveDown')}
+                      </Btn>
+                    </div>
+                  </li>
+                {/each}
+              </ol>
+            </fieldset>
+          {/if}
+          <Dropdown
+            label={$t('automation.ruleWorkflowReview')}
+            bind:value={workflowId}
+            options={[{ value: '', label: $t('automation.ruleWorkflowNone') }, ...workflowChoices]}
+            zIndex={PORTAL_Z.dialogMenu}
+          />
+          <ActionTextConditions
+            options={addressGuardOptions}
+            bind:conditions={addressActionGuards}
+            createLeaf={createAddressMatch}
+            editor={editAddressGuard}
+          />
+          {#if !addressConditionTree && !backupEvery && tagField !== 'metric'}
+            <p class="ui-support">{$t('automation.clearTagRuleHint')}</p>
+          {/if}
+          {#if usesWebsite}<InputField
+              label={$t('automation.rulePreviewWebsite')}
+              bind:value={previewWebsite}
+            />{/if}
+          {#each previewEventFields as { value: field, label } (field)}
+            {@const inputLabel =
+              previewEventFields.length === 1
+                ? $t('automation.rulePreviewEventValue')
+                : `${$t('automation.rulePreviewEventValue')} · ${label}`}
+            {#if field === 'formType' || field === 'workspaceStatus' || field === 'signupIdentity'}
+              <Dropdown
+                label={inputLabel}
+                value={String(previewValues[field] ?? '')}
+                options={field === 'formType'
+                  ? formTypeChoices
+                  : field === 'signupIdentity'
+                    ? identityChoices
+                    : workspaceStatusChoices}
+                zIndex={PORTAL_Z.dialogMenu}
+                onchange={(value) => {
+                  previewValues[field] = String(value);
+                }}
+              />
+            {:else if isAddressEventMetric(field as AddressRuleMetric)}
+              <InputField
+                type="number"
+                min="0"
+                max="1000000"
+                label={inputLabel}
+                value={previewValues[field]}
+                oninput={(event) => {
+                  previewValues[field] = event.currentTarget.valueAsNumber;
+                }}
+              />
+            {:else}
+              <InputField
+                maxlength={200}
+                label={inputLabel}
+                value={previewValues[field]}
+                oninput={(event) => {
+                  previewValues[field] = event.currentTarget.value;
+                }}
+              />
+            {/if}
           {/each}
-          {#if labelPreview.unmatched.length}
-            <p class="ui-label">{$t('automation.previewUnmatchedSamples')}</p>
-            {#each labelPreview.unmatched as row}
+        {/if}
+        <div aria-live="polite" class="ui-support space-y-2">
+          {#if addressPreview}
+            <p>
+              {$t('automation.previewInboxMatches', { values: { count: addressPreview.count } })}
+            </p>
+            {#if addressPreview.backup}
+              <p>
+                {$t('automation.addressBackupEvery')} · {$t('automation.previewThresholdProgress', {
+                  values: addressPreview.backup,
+                })}
+              </p>
+            {/if}
+            {#each addressPreview.samples as row}
+              {#if row.eligibleAt}
+                <p class="ui-support">
+                  {Number.isFinite(row.eligibleAt)
+                    ? $t('automation.previewSkippedUntil', {
+                        values: { time: new Date(row.eligibleAt).toLocaleString() },
+                      })
+                    : $t('automation.ruleStoppedAfterRun')}
+                </p>
+              {/if}
               <div>
-                <p class="break-words">{row.subject || row.address}</p>
+                <p class="break-words">{row.address}</p>
                 <MatchExplanation checks={row.checks} />
+                {#if row.tags}<p>
+                    {row.tags
+                      .map((tags) => tags.join(', ') || $t('automation.previewNoLabels'))
+                      .join(' → ')}
+                  </p>{/if}
+                {#if row.actions.length}
+                  <ul class="list-disc ps-4">
+                    {#each row.actions as { kind, outcome, availableAt, checks, changes } (kind)}
+                      <li class="break-words">
+                        {#if kind === 'reviewAction'}
+                          {reviewLabels.find(({ value }) => value === (row.review ?? reviewAction))
+                            ?.label || $t('automation.addressRulePropose')}
+                          {#if reviewAction === 'switchProvider' && reviewProvider}
+                            · {providerChoices.find(({ value }) => value === reviewProvider)
+                              ?.label || reviewProvider}
+                          {/if}
+                        {:else}
+                          {addressGuardOptions.find(({ value }) => value === kind)?.label ||
+                            (kind === 'tag' ? target.name : '')}
+                        {/if}
+                        {#if outcome === 'ready'}
+                          · {$t('automation.previewReady')}
+                        {:else if outcome === 'review'}
+                          · {$t('automation.previewRequiresApproval')}
+                          {#if availableAt && reviewDelayDays}
+                            · {$t('automation.addressReviewAvailableAt', {
+                              values: { time: new Date(availableAt).toLocaleString() },
+                            })}{/if}
+                        {:else if outcome === 'deferred' && row.eligibleAt && Number.isFinite(row.eligibleAt)}
+                          · {$t('automation.previewDeferred', {
+                            values: { time: new Date(row.eligibleAt).toLocaleString() },
+                          })}
+                        {:else}
+                          · {$t('automation.runSkipped')}
+                        {/if}
+                        <PreviewChanges {changes} />
+                        <MatchExplanation {checks} />
+                      </li>
+                    {/each}
+                  </ul>
+                {:else}<p>{$t('automation.previewNoChange')}</p>{/if}
               </div>
             {/each}
+            {#if addressPreview.unmatched?.length}
+              <p class="ui-label">{$t('automation.previewUnmatchedSamples')}</p>
+              {#each addressPreview.unmatched as row}
+                <div>
+                  <p class="break-words">{row.address}</p>
+                  <MatchExplanation checks={row.checks} />
+                </div>
+              {/each}
+            {/if}
+          {:else if labelPreview}
+            <p>{$t('automation.previewReadyCount', { values: { count: labelPreview.ready } })}</p>
+            {#each labelPreview.samples as row}
+              <div>
+                <p class="break-words">
+                  {row.subject || row.address}{#if row.labelDiff}
+                    · {row.labelDiff
+                      .map((labels) => labels.join(', ') || $t('automation.previewNoLabels'))
+                      .join(' → ')}{/if}
+                </p>
+                <p>
+                  {$t(
+                    row.status === 'timing' && !Number.isFinite(row.eligibleAt)
+                      ? 'automation.ruleStoppedAfterRun'
+                      : previewStatusKeys[row.status],
+                    {
+                      values: {
+                        time:
+                          row.eligibleAt && Number.isFinite(row.eligibleAt)
+                            ? formatFullDateTime(row.eligibleAt)
+                            : '',
+                        rule: row.conflict ?? '',
+                      },
+                    }
+                  )}
+                </p>
+                <MatchExplanation checks={row.checks} />
+                {#each row.actions as action (action.kind)}
+                  {#if action.kind === 'label'}
+                    <p>
+                      {$t('automation.ruleLabelApplied', {
+                        values: { label: target.kind === 'label' ? target.name : '' },
+                      })} · {$t(
+                        action.outcome === 'ready'
+                          ? 'automation.previewReady'
+                          : action.outcome === 'review'
+                            ? 'automation.previewRequiresApproval'
+                            : action.outcome === 'deferred'
+                              ? 'automation.previewDeferred'
+                              : 'automation.runSkipped',
+                        {
+                          values: {
+                            time: action.eligibleAt ? formatFullDateTime(action.eligibleAt) : '',
+                          },
+                        }
+                      )}
+                    </p>
+                    <PreviewChanges changes={action.changes} />
+                    <MatchExplanation checks={action.checks} />
+                  {/if}
+                {/each}
+              </div>
+            {/each}
+            {#if labelPreview.unmatched.length}
+              <p class="ui-label">{$t('automation.previewUnmatchedSamples')}</p>
+              {#each labelPreview.unmatched as row}
+                <div>
+                  <p class="break-words">{row.subject || row.address}</p>
+                  <MatchExplanation checks={row.checks} />
+                </div>
+              {/each}
+            {/if}
           {/if}
-        {/if}
-      </div>
+        </div>
       </fieldset>
     {/if}
     <div class="flex flex-wrap justify-end gap-2">
-      {#if target.kind !== 'schedule'}<Btn type="button" variant="secondary" disabled={busy || testing || (target.kind === 'tag' && tagField === 'metric' ? metricCount === undefined : !terms.trim() && !(target.kind === 'tag' && addressConditionTree))} onclick={() => void testRule()}>{$t('automation.rulePreview')}</Btn>{/if}
+      {#if target.kind !== 'schedule'}<Btn
+          type="button"
+          variant="secondary"
+          disabled={busy ||
+            testing ||
+            (target.kind === 'tag' && tagField === 'metric'
+              ? metricCount === undefined
+              : !terms.trim() && !(target.kind === 'tag' && addressConditionTree))}
+          onclick={() => void testRule()}>{$t('automation.rulePreview')}</Btn
+        >{/if}
       {#if target.kind === 'schedule' && due}
-        <Btn variant="ghost" disabled={busy} onclick={() => void submit(true)}>{$t('automation.cancelAddressBatch')}</Btn>
+        <Btn variant="ghost" disabled={busy} onclick={() => void submit(true)}
+          >{$t('automation.cancelAddressBatch')}</Btn
+        >
       {/if}
-      <Btn variant="primary" type="submit" disabled={busy || (target.kind === 'tag' && reviewAction === 'switchProvider' && !reviewProvider)}>{$t('common.save')}</Btn>
+      <Btn
+        variant="primary"
+        type="submit"
+        disabled={busy ||
+          (target.kind === 'tag' && reviewAction === 'switchProvider' && !reviewProvider)}
+        >{$t('common.save')}</Btn
+      >
     </div>
   </form>
 {/snippet}
 {#if inline}
   {@render form()}
 {:else}
-  <ModalDialog open managementStep dirty={() => terms !== initialTerms || provider !== initialProvider || (target.kind === 'tag' && (tagOptions !== originalOptions || noteEdited)) || count !== 3 || minutes !== 10} busy={() => busy} title={$t('automation.ruleAdd')} {onClose} maxWidth="sm">
+  <ModalDialog
+    open
+    managementStep
+    dirty={() =>
+      terms !== initialTerms ||
+      provider !== initialProvider ||
+      (target.kind === 'tag' && (tagOptions !== originalOptions || noteEdited)) ||
+      count !== 3 ||
+      minutes !== 10}
+    busy={() => busy}
+    title={$t('automation.ruleAdd')}
+    {onClose}
+    maxWidth="sm"
+  >
     {@render form()}
   </ModalDialog>
 {/if}

@@ -356,12 +356,7 @@ function closeDialog() {
 </script>
 
 <!-- Compact card: header + master toggle; status row when enabled -->
-<SettingCard
-  variant="row"
-  icon="globe"
-  title={$t('webdav.title')}
-  description={$t('webdav.hint')}
->
+<SettingCard variant="row" icon="globe" title={$t('webdav.title')} description={$t('webdav.hint')}>
   {#snippet action()}
     <Toggle
       size="sm"
@@ -371,7 +366,9 @@ function closeDialog() {
     />
   {/snippet}
   {#if enabled}
-    <div class="flex items-center justify-between gap-2 mt-1 pt-1.5 border-t border-md-outline-variant/15">
+    <div
+      class="flex items-center justify-between gap-2 mt-1 pt-1.5 border-t border-md-outline-variant/15"
+    >
       <span class="text-xs text-md-on-surface/50 truncate">
         {#if lastSyncAt}
           {$t('webdav.lastSyncAt', { values: { date: formatSyncDate(lastSyncAt) } })}
@@ -401,11 +398,7 @@ function closeDialog() {
   onClose={closeDialog}
 >
   <div class="dialog-content-stack">
-    <InputField
-      type="url"
-      label={$t('webdav.serverUrl')}
-      bind:value={webdavUrl}
-    />
+    <InputField type="url" label={$t('webdav.serverUrl')} bind:value={webdavUrl} />
     <div class="dialog-field-grid">
       <InputField
         type="text"
@@ -422,43 +415,49 @@ function closeDialog() {
       />
     </div>
     <div class="dialog-field">
-    <InputField
-      type="password"
-      label={$t('webdav.backupPassword')}
-      autocomplete="off"
-      bind:value={webdavBackupPassword}
-      oninput={() => (webdavBackupPasswordEdited = true)}
-    />
-    <p class="text-xs text-md-on-surface-variant">{$t('webdav.backupPasswordHint')}</p>
+      <InputField
+        type="password"
+        label={$t('webdav.backupPassword')}
+        autocomplete="off"
+        bind:value={webdavBackupPassword}
+        oninput={() => (webdavBackupPasswordEdited = true)}
+      />
+      <p class="text-xs text-md-on-surface-variant">{$t('webdav.backupPasswordHint')}</p>
     </div>
     <div class="dialog-section">
-    <label class="flex items-center justify-between gap-3 text-sm text-md-on-surface cursor-pointer select-none">
-      <span class="min-w-0">{$t('webdav.autoBackup')}</span>
-      <Checkbox class="shrink-0" bind:checked={webdavAutoBackup} />
-    </label>
-    {#if webdavAutoBackup}
-      <label class="flex items-center justify-between gap-3 text-sm text-md-on-surface-variant">
-        <span class="min-w-0">{$t('webdav.autoBackupIntervalDays')}</span>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <input
-            type="number"
-            min="1"
-            max="90"
-            class="w-16 min-w-0 px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/40 text-right"
-            aria-label={$t('webdav.autoBackupIntervalDays')}
-            bind:value={webdavAutoBackupDays}
-          />
-          <span class="whitespace-nowrap text-md-on-surface/50">{$t('webdav.days')}</span>
-        </div>
+      <label
+        class="flex items-center justify-between gap-3 text-sm text-md-on-surface cursor-pointer select-none"
+      >
+        <span class="min-w-0">{$t('webdav.autoBackup')}</span>
+        <Checkbox class="shrink-0" bind:checked={webdavAutoBackup} />
       </label>
-      <p class="text-xs text-md-on-surface-variant">{$t('webdav.autoBackupHint')}</p>
-    {/if}
+      {#if webdavAutoBackup}
+        <label class="flex items-center justify-between gap-3 text-sm text-md-on-surface-variant">
+          <span class="min-w-0">{$t('webdav.autoBackupIntervalDays')}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input
+              type="number"
+              min="1"
+              max="90"
+              class="w-16 min-w-0 px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/40 text-right"
+              aria-label={$t('webdav.autoBackupIntervalDays')}
+              bind:value={webdavAutoBackupDays}
+            />
+            <span class="whitespace-nowrap text-md-on-surface/50">{$t('webdav.days')}</span>
+          </div>
+        </label>
+        <p class="text-xs text-md-on-surface-variant">{$t('webdav.autoBackupHint')}</p>
+      {/if}
     </div>
-    <label class="flex items-center gap-3 text-sm text-md-on-surface-variant cursor-pointer select-none">
+    <label
+      class="flex items-center gap-3 text-sm text-md-on-surface-variant cursor-pointer select-none"
+    >
       <Checkbox class="shrink-0" bind:checked={webdavAllowInsecure} />
       <span>{$t('webdav.allowInsecureHttp')}</span>
     </label>
-    <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-md-outline-variant/15">
+    <div
+      class="flex items-center justify-between gap-2 pt-1.5 border-t border-md-outline-variant/15"
+    >
       <span class="text-xs text-md-on-surface/50 truncate">
         {#if lastSyncAt}
           {$t('webdav.lastSyncAt', { values: { date: formatSyncDate(lastSyncAt) } })}
@@ -470,27 +469,19 @@ function closeDialog() {
     </div>
     <!-- §8 action row: tier S and single-line; the shared responsive fitting fits the row. -->
     <div class="flex flex-nowrap gap-3 pt-1" use:responsiveButtonLayout data-action-tier="S">
+      <Btn variant="outline" size="md" class="flex-1" disabled={busy} onclick={testWebDAV}
+        >{$t('webdav.test')}</Btn
+      >
+      <Btn variant="outline" size="md" class="flex-1" disabled={busy} onclick={uploadWebDAV}
+        >{$t('webdav.upload')}</Btn
+      >
       <Btn
         variant="outline"
         size="md"
         class="flex-1"
         disabled={busy}
-        onclick={testWebDAV}
-      >{$t('webdav.test')}</Btn>
-      <Btn
-        variant="outline"
-        size="md"
-        class="flex-1"
-        disabled={busy}
-        onclick={uploadWebDAV}
-      >{$t('webdav.upload')}</Btn>
-      <Btn
-        variant="outline"
-        size="md"
-        class="flex-1"
-        disabled={busy}
-        onclick={downloadRestoreWebDAV}
-      >{$t('webdav.download')}</Btn>
+        onclick={downloadRestoreWebDAV}>{$t('webdav.download')}</Btn
+      >
     </div>
   </div>
 

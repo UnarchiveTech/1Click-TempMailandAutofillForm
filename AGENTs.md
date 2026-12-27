@@ -24,6 +24,19 @@ Before changing product behavior or adding a feature, read [Product Context](eng
   `bun.lock` and `node_modules`. The root holds only CI and repository files.
   `bun install` in `extension/` also installs `scripts/`.
 
+## Browser and vendor neutrality
+
+Chrome, Firefox and Safari are equal targets. No browser is the reference.
+
+- Equal support means the **real, installed extension** is tested in each browser.
+  Engine previews (the mirror runs) use a simulated extension API and do not count.
+- A behaviour change is verified in every browser that can run the check, or the
+  change note says which browser was not checked and why.
+- Do not close a browser gap by removing coverage from another browser.
+- Prefer standard WebExtension and web APIs. Vendor-only APIs need a fallback.
+- Current coverage and gaps are in
+  [BROWSER_PARITY.md](engineering/docs/BROWSER_PARITY.md). Update it when coverage changes.
+
 ## Modern Web Guidance (optional reference)
 
 Chrome's Modern Web Guidance is an optional lookup for web-platform performance,
@@ -459,7 +472,7 @@ commands in order:
 
 1. `bun run typecheck`
 2. `bun run format`
-3. `bun run check` (Biome)
+3. `bun run check` (Biome lint and `bun fmt --check`)
 4. `bun run build`
 
 Also run `bun run check-translations` when any locale key changes.

@@ -690,7 +690,9 @@ async function applyDomainSwitch() {
     <button
       class="min-h-10 px-3 flex items-center justify-center gap-1 rounded-xl md-action text-md-primary"
       disabled={pinging}
-      onclick={() => { void pingAllProviders(); }}
+      onclick={() => {
+        void pingAllProviders();
+      }}
       aria-label={$t('mailProvider.rep')}
     >
       <Icon name="refresh" class="w-4 h-4 {pinging ? 'animate-spin' : ''}" />
@@ -699,14 +701,17 @@ async function applyDomainSwitch() {
   </div>
 
   <div class="scroll-body scroll-body-framed flex-1 overflow-y-auto py-3 space-y-4">
-
     <!-- Provider Selection -->
     <section class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
         <Icon name="layers" class="w-4 h-4 text-md-primary" />
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('mailProvider.provider')}</span>
+        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+          >{$t('mailProvider.provider')}</span
+        >
       </div>
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-1.5">
+      <div
+        class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-1.5"
+      >
         <div class="text-xs font-medium text-md-on-surface/60">{$t('mailProvider.title')}</div>
         <Dropdown
           variant="outlined"
@@ -718,101 +723,210 @@ async function applyDomainSwitch() {
         />
       </div>
 
-
-
-      <div class="provider-overview rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low p-3 space-y-3">
+      <div
+        class="provider-overview rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low p-3 space-y-3"
+      >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="min-w-0">
             <p class="ui-label text-md-on-surface">{selectedConfig.displayName}</p>
             <p class="ui-support text-md-on-surface-variant">
-              {#if selectedCheckedAt}{$t('mailProvider.checkedAt', { values: { time: new Date(selectedCheckedAt).toLocaleTimeString() } })}
+              {#if selectedCheckedAt}{$t('mailProvider.checkedAt', {
+                  values: { time: new Date(selectedCheckedAt).toLocaleTimeString() },
+                })}
               {:else}{$t('mailProvider.checkHint')}{/if}
             </p>
           </div>
-          <Btn variant="secondary" size="sm" disabled={checkingIds.size > 0} onclick={() => void checkProvider(selectedProvider)}>{$t('mailProvider.checkSelected')}</Btn>
+          <Btn
+            variant="secondary"
+            size="sm"
+            disabled={checkingIds.size > 0}
+            onclick={() => void checkProvider(selectedProvider)}
+            >{$t('mailProvider.checkSelected')}</Btn
+          >
         </div>
         <div class="flex flex-wrap gap-1.5">
-          {#if selectedConfig.customEmail?.supported}<Badge size="sm" variant="neutral" label={$t('inbox.customEmail')} />{/if}
-          {#if selectedConfig.expiry?.renewable}<Badge size="sm" variant="neutral" label={$t('address.autoRenew')} />{/if}
-          {#if selectedConfig.multiDomain?.enabled}<Badge size="sm" variant="neutral" label={$t('mailProvider.defaultDomain')} />{/if}
-          {#if selectedConfig.multiInstance?.enabled}<Badge size="sm" variant="neutral" label={$t('mailProvider.instance')} />{/if}
+          {#if selectedConfig.customEmail?.supported}<Badge
+              size="sm"
+              variant="neutral"
+              label={$t('inbox.customEmail')}
+            />{/if}
+          {#if selectedConfig.expiry?.renewable}<Badge
+              size="sm"
+              variant="neutral"
+              label={$t('address.autoRenew')}
+            />{/if}
+          {#if selectedConfig.multiDomain?.enabled}<Badge
+              size="sm"
+              variant="neutral"
+              label={$t('mailProvider.defaultDomain')}
+            />{/if}
+          {#if selectedConfig.multiInstance?.enabled}<Badge
+              size="sm"
+              variant="neutral"
+              label={$t('mailProvider.instance')}
+            />{/if}
         </div>
         <details>
-          <summary class="ui-label cursor-pointer text-md-primary">{$t('mailProvider.providerDetails')}</summary>
+          <summary class="ui-label cursor-pointer text-md-primary"
+            >{$t('mailProvider.providerDetails')}</summary
+          >
           <div class="mt-2 space-y-1 ui-support text-md-on-surface-variant break-all">
             <p>{selectedConfig.apiUrl}</p>
-            {#if selectedWebsite}<a class="text-md-primary underline" href={selectedWebsite} target="_blank" rel="noopener noreferrer">{selectedWebsite}</a>{/if}
+            {#if selectedWebsite}<a
+                class="text-md-primary underline"
+                href={selectedWebsite}
+                target="_blank"
+                rel="noopener noreferrer">{selectedWebsite}</a
+              >{/if}
           </div>
         </details>
       </div>
 
       <!-- Instance Selection: checkbox pool - only ticked instances are used for generation -->
       {#if loadProviderConfig(selectedProvider).multiInstance?.enabled}
-        <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20">
+        <div
+          class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20"
+        >
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <div class="text-xs font-medium text-md-on-surface/60">{$t('mailProvider.instance')}</div>
+            <div class="text-xs font-medium text-md-on-surface/60">
+              {$t('mailProvider.instance')}
+            </div>
             <span class="text-label-sm text-md-on-surface/50">
               {$t('mailProvider.enabledCount', {
-                values: { n: Math.max(0, (providerInstances.length || 0) - disabledInstances.size) },
+                values: {
+                  n: Math.max(0, (providerInstances.length || 0) - disabledInstances.size),
+                },
               })}
             </span>
           </div>
-          <p class="text-xs text-md-on-surface/50 mb-2">{$t('mailProvider.instanceCheckboxHint')}</p>
+          <p class="text-xs text-md-on-surface/50 mb-2">
+            {$t('mailProvider.instanceCheckboxHint')}
+          </p>
           <div class="flex flex-col gap-1">
             {#each providerInstances as instance}
               {@const enabled = !disabledInstances.has(instance.id)}
               {@const pingResults = providerPingResults.get(selectedProvider)}
               {@const instancePing = pingResults?.get(instance.id)}
-              <div use:horizontalRowScroll={instance.isCustom && !instanceSaving ? { delete: () => { removal = { provider: selectedProvider, instance }; } } : null}>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={enabled}
-                class="w-full px-2 py-1.5 rounded-lg text-start text-sm hover:bg-md-secondary-container/60 active:bg-md-secondary-container/80 flex items-center gap-2"
-                onclick={() => void toggleInstance(instance)}
+              <div
+                use:horizontalRowScroll={instance.isCustom && !instanceSaving
+                  ? {
+                      delete: () => {
+                        removal = { provider: selectedProvider, instance };
+                      },
+                    }
+                  : null}
               >
-                <Icon
-                  name={enabled ? 'checkBox' : 'checkBoxOutlineBlank'}
-                  class="w-4 h-4 shrink-0 {enabled ? 'text-md-primary' : 'text-md-on-surface/25'}"
-                />
-                <span class="flex-1 min-w-0 text-md-on-surface"><span class="block">{instance.displayName}{instance.isCustom ? $t('mailProvider.instanceCustom') : ''}</span><span class="block ui-support text-md-on-surface-variant break-all" dir="ltr">{instance.apiUrl}</span></span>
-                {#if instancePing !== undefined && instancePing !== null}
-                  <span class="text-xs text-md-on-surface/50 shrink-0">{getPingDot(instancePing)} {formatPing(instancePing)}</span>
-                {:else}
-                  <span class="text-xs text-md-on-surface/50 shrink-0">⏳</span>
-                {/if}
-              </button>
-              <div class="flex flex-wrap justify-end gap-2 items-center">
-                {#if checkedAt[instance.id]}<span class="ui-support text-md-on-surface-variant">{$t('mailProvider.checkedAt', { values: { time: new Date(checkedAt[instance.id]).toLocaleTimeString() } })}</span>{/if}
-                {#if instance.isCustom}
-                  <Btn variant="ghost" size="sm" disabled={instanceSaving} onclick={() => editInstance(instance)}>{$t('common.edit')}</Btn>
-                  <Btn variant="ghost" size="sm" disabled={instanceSaving} onclick={() => { removal = { provider: selectedProvider, instance }; }} >{$t('common.remove')}</Btn>
-                {/if}
-                <Btn variant="ghost" size="sm" disabled={checkingIds.has(instance.id)} onclick={() => void checkProvider(selectedProvider, instance)}>{$t('mailProvider.checkInstance')}</Btn>
-              </div>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={enabled}
+                  class="w-full px-2 py-1.5 rounded-lg text-start text-sm hover:bg-md-secondary-container/60 active:bg-md-secondary-container/80 flex items-center gap-2"
+                  onclick={() => void toggleInstance(instance)}
+                >
+                  <Icon
+                    name={enabled ? 'checkBox' : 'checkBoxOutlineBlank'}
+                    class="w-4 h-4 shrink-0 {enabled ? 'text-md-primary' : 'text-md-on-surface/25'}"
+                  />
+                  <span class="flex-1 min-w-0 text-md-on-surface"
+                    ><span class="block"
+                      >{instance.displayName}{instance.isCustom
+                        ? $t('mailProvider.instanceCustom')
+                        : ''}</span
+                    ><span class="block ui-support text-md-on-surface-variant break-all" dir="ltr"
+                      >{instance.apiUrl}</span
+                    ></span
+                  >
+                  {#if instancePing !== undefined && instancePing !== null}
+                    <span class="text-xs text-md-on-surface/50 shrink-0"
+                      >{getPingDot(instancePing)} {formatPing(instancePing)}</span
+                    >
+                  {:else}
+                    <span class="text-xs text-md-on-surface/50 shrink-0">⏳</span>
+                  {/if}
+                </button>
+                <div class="flex flex-wrap justify-end gap-2 items-center">
+                  {#if checkedAt[instance.id]}<span class="ui-support text-md-on-surface-variant"
+                      >{$t('mailProvider.checkedAt', {
+                        values: { time: new Date(checkedAt[instance.id]).toLocaleTimeString() },
+                      })}</span
+                    >{/if}
+                  {#if instance.isCustom}
+                    <Btn
+                      variant="ghost"
+                      size="sm"
+                      disabled={instanceSaving}
+                      onclick={() => editInstance(instance)}>{$t('common.edit')}</Btn
+                    >
+                    <Btn
+                      variant="ghost"
+                      size="sm"
+                      disabled={instanceSaving}
+                      onclick={() => {
+                        removal = { provider: selectedProvider, instance };
+                      }}>{$t('common.remove')}</Btn
+                    >
+                  {/if}
+                  <Btn
+                    variant="ghost"
+                    size="sm"
+                    disabled={checkingIds.has(instance.id)}
+                    onclick={() => void checkProvider(selectedProvider, instance)}
+                    >{$t('mailProvider.checkInstance')}</Btn
+                  >
+                </div>
               </div>
             {/each}
           </div>
         </div>
 
         {#if !showCustomInstanceForm}
-          <button class="btn-primary w-full rounded-xl py-2.5 flex items-center justify-center gap-2 text-sm" onclick={showAddCustomInstance}>
+          <button
+            class="btn-primary w-full rounded-xl py-2.5 flex items-center justify-center gap-2 text-sm"
+            onclick={showAddCustomInstance}
+          >
             <Icon name="add" class="w-4 h-4" />{$t('mailProvider.addInstance')}
           </button>
         {:else}
-          <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3">
+          <div
+            class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-3"
+          >
             <div>
-              <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">{$t('mailProvider.instanceName')}</div>
-              <InputField label={$t('mailProvider.instanceName')} placeholder={$t('mailProvider.instanceNamePlaceholder')} bind:value={customInstanceName} />
+              <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">
+                {$t('mailProvider.instanceName')}
+              </div>
+              <InputField
+                label={$t('mailProvider.instanceName')}
+                placeholder={$t('mailProvider.instanceNamePlaceholder')}
+                bind:value={customInstanceName}
+              />
             </div>
             <div class="border-t border-md-outline-variant/30"></div>
             <div>
-              <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">{$t('mailProvider.apiUrl')}</div>
-              <InputField type="url" label={$t('mailProvider.apiUrl')} placeholder={$t('mailProvider.apiUrlPlaceholder')} bind:value={customInstanceUrl} />
+              <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">
+                {$t('mailProvider.apiUrl')}
+              </div>
+              <InputField
+                type="url"
+                label={$t('mailProvider.apiUrl')}
+                placeholder={$t('mailProvider.apiUrlPlaceholder')}
+                bind:value={customInstanceUrl}
+              />
             </div>
             <div class="flex flex-nowrap gap-3" use:responsiveButtonLayout data-action-tier="S">
-              <Btn variant="primary" size="md" class="flex-1" disabled={instanceSaving} onclick={() => void saveCustomInstance()}>{$t('common.save')}</Btn>
-              <Btn variant="secondary" size="md" class="flex-1" disabled={instanceSaving} onclick={hideCustomInstanceForm}>{$t('common.cancel')}</Btn>
+              <Btn
+                variant="primary"
+                size="md"
+                class="flex-1"
+                disabled={instanceSaving}
+                onclick={() => void saveCustomInstance()}>{$t('common.save')}</Btn
+              >
+              <Btn
+                variant="secondary"
+                size="md"
+                class="flex-1"
+                disabled={instanceSaving}
+                onclick={hideCustomInstanceForm}>{$t('common.cancel')}</Btn
+              >
             </div>
           </div>
         {/if}
@@ -821,18 +935,29 @@ async function applyDomainSwitch() {
       <!-- Default Domain -->
       {#if loadProviderConfig(selectedProvider).multiDomain?.enabled}
         {@const md = loadProviderConfig(selectedProvider).multiDomain}
-        {@const multiDomainActive = allAddresses.filter((a: Address) => a.provider === selectedProvider && getLifecycleStatus(a) === 'active')}
+        {@const multiDomainActive = allAddresses.filter(
+          (a: Address) => a.provider === selectedProvider && getLifecycleStatus(a) === 'active'
+        )}
         <div class="bg-md-tertiary-container rounded-xl px-3 py-3">
-          <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">{$t('mailProvider.defaultDomain')}</div>
+          <div class="text-xs font-medium text-md-on-surface/60 mb-1.5">
+            {$t('mailProvider.defaultDomain')}
+          </div>
 
           <!-- Domain address count stats -->
           {#if multiDomainActive.length > 0}
             <div class="flex flex-wrap gap-x-3 gap-y-1 mb-2.5">
               {#each md?.domains || [] as d}
-                {@const count = multiDomainActive.filter((a: Address) => getEffectiveDomain(a) === d).length}
+                {@const count = multiDomainActive.filter(
+                  (a: Address) => getEffectiveDomain(a) === d
+                ).length}
                 <div class="flex items-center gap-1.5">
                   <span class="text-label-sm font-medium text-md-on-surface">@{d}</span>
-                  <span class="text-xs px-1.5 py-0.5 rounded-full font-semibold {count > 0 ? 'bg-md-primary/15 text-md-primary' : 'bg-md-secondary-container text-md-on-secondary-container/40'}">{count}</span>
+                  <span
+                    class="text-xs px-1.5 py-0.5 rounded-full font-semibold {count > 0
+                      ? 'bg-md-primary/15 text-md-primary'
+                      : 'bg-md-secondary-container text-md-on-secondary-container/40'}"
+                    >{count}</span
+                  >
                 </div>
               {/each}
             </div>
@@ -848,7 +973,9 @@ async function applyDomainSwitch() {
               ...(md?.domains || []).map((domain) => ({ value: domain, label: `@${domain}` })),
             ]}
           />
-          <div class="text-xs text-md-on-surface/50 mt-1">{$t('mailProvider.defaultDomainDescription')}</div>
+          <div class="text-xs text-md-on-surface/50 mt-1">
+            {$t('mailProvider.defaultDomainDescription')}
+          </div>
         </div>
       {/if}
     </section>
@@ -857,14 +984,21 @@ async function applyDomainSwitch() {
     <section class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
         <Icon name="shield" class="w-4 h-4 text-md-primary" />
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('mailProvider.blockedSitesTitle')}</span>
+        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+          >{$t('mailProvider.blockedSitesTitle')}</span
+        >
       </div>
-      <details class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2">
+      <details
+        class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2"
+      >
         <summary class="ui-label cursor-pointer">{$t('mailProvider.blockedSitesTitle')}</summary>
         <p class="text-xs text-md-on-surface/60 leading-relaxed">
           {$t('mailProvider.blockedSitesDescription')}
         </p>
-        <ul class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto" aria-label={$t('mailProvider.blockedSitesTitle')}>
+        <ul
+          class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto"
+          aria-label={$t('mailProvider.blockedSitesTitle')}
+        >
           {#each BLOCKED_TEMP_MAIL_SITES as site (site)}
             <li
               class="px-2 py-0.5 rounded-lg text-label-sm font-medium bg-md-surface-variant/80 text-md-on-surface/75 border border-md-outline-variant/40"
@@ -883,7 +1017,9 @@ async function applyDomainSwitch() {
     <section class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
         <Icon name="barChart" class="w-4 h-4 text-md-primary" />
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('mailProvider.healthTitle')}</span>
+        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+          >{$t('mailProvider.healthTitle')}</span
+        >
       </div>
 
       {#if lastFailover}
@@ -923,12 +1059,19 @@ async function applyDomainSwitch() {
         </div>
       {/if}
 
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2">
+      <div
+        class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2"
+      >
         <p class="text-xs text-md-on-surface/60">{$t('mailProvider.healthSubtitle')}</p>
-        {@render healthRow(providerHealth?.find((row) => row.providerId === selectedProvider), selectedProvider)}
+        {@render healthRow(
+          providerHealth?.find((row) => row.providerId === selectedProvider),
+          selectedProvider
+        )}
         {#if providerHealth?.some((row) => row.providerId !== selectedProvider)}
           <details class="space-y-2">
-            <summary class="cursor-pointer ui-label text-md-primary">{$t('mailProvider.compareProviders')}</summary>
+            <summary class="cursor-pointer ui-label text-md-primary"
+              >{$t('mailProvider.compareProviders')}</summary
+            >
             {#each providerHealth.filter((row) => row.providerId !== selectedProvider) as row (row.providerId)}
               {@render healthRow(row, row.providerId)}
             {/each}
@@ -941,9 +1084,13 @@ async function applyDomainSwitch() {
     <section class="space-y-2">
       <div class="flex items-center gap-2 mb-1">
         <Icon name="edit" class="w-4 h-4 text-md-primary" />
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('mailProvider.editJsonTitle')}</span>
+        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+          >{$t('mailProvider.editJsonTitle')}</span
+        >
       </div>
-      <div class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2">
+      <div
+        class="bg-md-surface-container-low rounded-xl px-3 py-3 border border-md-outline-variant/20 space-y-2"
+      >
         <p class="text-xs text-md-on-surface/60">{$t('mailProvider.editJsonHint')}</p>
         <Btn
           variant="primaryOutline"
@@ -960,7 +1107,9 @@ async function applyDomainSwitch() {
           {$t('mailProvider.editJsonOpen')}
         </Btn>
       </div>
-      <p class="ui-support text-md-on-surface-variant px-1">{$t('mailProvider.addressMovedHint')}</p>
+      <p class="ui-support text-md-on-surface-variant px-1">
+        {$t('mailProvider.addressMovedHint')}
+      </p>
     </section>
 
     {#if jsonEditorOpen}
@@ -976,8 +1125,9 @@ async function applyDomainSwitch() {
           bind:value={providerJsonText}
           spellcheck="false"
           aria-label={$t('mailProvider.editJsonTitle')}
-          oninput={() => { jsonDirty = true; }}
-        ></textarea>
+          oninput={() => {
+            jsonDirty = true;
+          }}></textarea>
         {#if jsonEditorError}
           <p class="text-xs text-md-error mt-2" role="alert">{jsonEditorError}</p>
         {/if}
@@ -989,8 +1139,8 @@ async function applyDomainSwitch() {
             variant="dangerOutline"
             size="sm"
             disabled={jsonSaving}
-            onclick={() => void resetProviderJson()}
-          >{$t('mailProvider.editJsonReset')}</Btn>
+            onclick={() => void resetProviderJson()}>{$t('mailProvider.editJsonReset')}</Btn
+          >
           <Btn
             variant={jsonDirty ? 'warningOutline' : 'outline'}
             size="sm"
@@ -1005,8 +1155,8 @@ async function applyDomainSwitch() {
             size="sm"
             disabled={jsonSaving}
             loading={jsonSaving}
-            onclick={() => void saveProviderJson()}
-          >{$t('common.save')}</Btn>
+            onclick={() => void saveProviderJson()}>{$t('common.save')}</Btn
+          >
         {/snippet}
       </ModalDialog>
     {/if}
@@ -1026,13 +1176,27 @@ async function applyDomainSwitch() {
     <h3 class="ui-label text-md-on-surface">{providerDisplayName(providerId)}</h3>
     {#if row && health && health.createAttempts + health.fetchAttempts > 0}
       <dl class="grid grid-cols-2 gap-2 ui-support text-md-on-surface-variant">
-        <div><dt>{$t('mailProvider.healthCreateSuccess')}</dt><dd>{successRate(health.createAttempts, health.createSuccesses) ?? '—'}</dd></div>
-        <div><dt>{$t('mailProvider.healthFetchSuccess')}</dt><dd>{successRate(health.fetchAttempts, health.fetchSuccesses) ?? '—'}</dd></div>
-        <div><dt>{$t('mailProvider.healthLatency')}</dt><dd>{avgLatency(health.createLatencyMs) ?? '—'}</dd></div>
-        <div><dt>{$t('mailProvider.providerScore')}</dt><dd class={healthScoreColor(row.score)}>{row.score}</dd></div>
+        <div>
+          <dt>{$t('mailProvider.healthCreateSuccess')}</dt>
+          <dd>{successRate(health.createAttempts, health.createSuccesses) ?? '—'}</dd>
+        </div>
+        <div>
+          <dt>{$t('mailProvider.healthFetchSuccess')}</dt>
+          <dd>{successRate(health.fetchAttempts, health.fetchSuccesses) ?? '—'}</dd>
+        </div>
+        <div>
+          <dt>{$t('mailProvider.healthLatency')}</dt>
+          <dd>{avgLatency(health.createLatencyMs) ?? '—'}</dd>
+        </div>
+        <div>
+          <dt>{$t('mailProvider.providerScore')}</dt>
+          <dd class={healthScoreColor(row.score)}>{row.score}</dd>
+        </div>
       </dl>
       {#if health.lastFailureAt}
-        <p class="ui-support text-md-error">{$t('mailProvider.lastFailure', { values: { time: timeAgo(health.lastFailureAt) } })}</p>
+        <p class="ui-support text-md-error">
+          {$t('mailProvider.lastFailure', { values: { time: timeAgo(health.lastFailureAt) } })}
+        </p>
       {/if}
     {:else}
       <p class="ui-support text-md-on-surface-variant">{$t('mailProvider.healthNoData')}</p>
@@ -1041,11 +1205,27 @@ async function applyDomainSwitch() {
 {/snippet}
 
 {#if removal}
-  <ModalDialog open title={$t('common.remove')} onClose={() => { if (!instanceSaving) removal = undefined; }}>
-    <p>{$t('mailProvider.removeInstanceConfirm', { values: { name: removal.instance.displayName } })}</p>
+  <ModalDialog
+    open
+    title={$t('common.remove')}
+    onClose={() => {
+      if (!instanceSaving) removal = undefined;
+    }}
+  >
+    <p>
+      {$t('mailProvider.removeInstanceConfirm', { values: { name: removal.instance.displayName } })}
+    </p>
     {#snippet footer()}
-      <Btn variant="secondary" disabled={instanceSaving} onclick={() => { removal = undefined; }}>{$t('common.cancel')}</Btn>
-      <Btn variant="dangerOutline" disabled={instanceSaving} onclick={() => void removeInstance()}>{$t('common.remove')}</Btn>
+      <Btn
+        variant="secondary"
+        disabled={instanceSaving}
+        onclick={() => {
+          removal = undefined;
+        }}>{$t('common.cancel')}</Btn
+      >
+      <Btn variant="dangerOutline" disabled={instanceSaving} onclick={() => void removeInstance()}
+        >{$t('common.remove')}</Btn
+      >
     {/snippet}
   </ModalDialog>
 {/if}
@@ -1059,128 +1239,193 @@ async function applyDomainSwitch() {
     maxWidth="sm"
     showCloseButton={false}
     ariaLabel={$t('mailProvider.switchDefaultDomain')}
-    onClose={() => { domainSwitchDialog = null; }}
+    onClose={() => {
+      domainSwitchDialog = null;
+    }}
   >
     <div class="text-sm text-md-on-surface-variant mb-3">
       {#if pendingDomain}
-        {$t('mailProvider.switchingTo')} <span class="font-medium text-md-primary">@{pendingDomain}</span>
+        {$t('mailProvider.switchingTo')}
+        <span class="font-medium text-md-primary">@{pendingDomain}</span>
       {:else}
         {$t('mailProvider.removingDefaultDomain')}
       {/if}
     </div>
 
-      <!-- Domain usage stats -->
-      <div class="bg-md-secondary-container/50 rounded-xl px-3 py-2 mb-4 space-y-1">
-        {#each domains as d}
-          {@const count = domainCounts[d] ?? 0}
-          <div class="flex justify-between items-center gap-2 text-sm">
-            <span class="text-md-on-surface/70">@{d}</span>
-            <span class="font-medium text-md-on-surface"
-              >{pluralMessage(
-                $t,
-                {
-                  oneKey: 'mailProvider.addressCount',
-                  otherKey: 'mailProvider.addressCountPlural',
-                },
-                count
-              )}</span
-            >
-          </div>
-        {/each}
-      </div>
+    <!-- Domain usage stats -->
+    <div class="bg-md-secondary-container/50 rounded-xl px-3 py-2 mb-4 space-y-1">
+      {#each domains as d}
+        {@const count = domainCounts[d] ?? 0}
+        <div class="flex justify-between items-center gap-2 text-sm">
+          <span class="text-md-on-surface/70">@{d}</span>
+          <span class="font-medium text-md-on-surface"
+            >{pluralMessage(
+              $t,
+              {
+                oneKey: 'mailProvider.addressCount',
+                otherKey: 'mailProvider.addressCountPlural',
+              },
+              count
+            )}</span
+          >
+        </div>
+      {/each}
+    </div>
 
-      <!-- Scope selector -->
-      <div class="space-y-2 mb-4">
+    <!-- Scope selector -->
+    <div class="space-y-2 mb-4">
+      <button
+        type="button"
+        aria-pressed={domainSwitchScope === 'new'}
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 transition-colors text-start {domainSwitchScope ===
+        'new'
+          ? 'border-md-primary bg-md-primary/10'
+          : 'border-md-secondary-container bg-transparent'}"
+        onclick={() => {
+          domainSwitchScope = 'new';
+        }}
+      >
+        <div
+          class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {domainSwitchScope ===
+          'new'
+            ? 'border-md-primary'
+            : 'border-md-outline-variant'}"
+        >
+          {#if domainSwitchScope === 'new'}<div
+              class="w-2 h-2 rounded-full bg-md-primary"
+            ></div>{/if}
+        </div>
+        <div>
+          <div class="text-sm font-medium text-md-on-surface">
+            {$t('mailProvider.newAddressesOnly')}
+          </div>
+          <div class="text-xs text-md-on-surface/50">
+            {$t('mailProvider.newAddressesOnlyDescription')}
+          </div>
+        </div>
+      </button>
+      {#if pendingDomain}
         <button
           type="button"
-          aria-pressed={domainSwitchScope === 'new'}
-          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 transition-colors text-start {domainSwitchScope === 'new' ? 'border-md-primary bg-md-primary/10' : 'border-md-secondary-container bg-transparent'}"
-          onclick={() => { domainSwitchScope = 'new'; }}
+          aria-pressed={domainSwitchScope === 'existing'}
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 transition-colors text-start {domainSwitchScope ===
+          'existing'
+            ? 'border-md-primary bg-md-primary/10'
+            : 'border-md-secondary-container bg-transparent'}"
+          onclick={() => {
+            domainSwitchScope = 'existing';
+          }}
         >
-          <div class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {domainSwitchScope === 'new' ? 'border-md-primary' : 'border-md-outline-variant'}">
-            {#if domainSwitchScope === 'new'}<div class="w-2 h-2 rounded-full bg-md-primary"></div>{/if}
+          <div
+            class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {domainSwitchScope ===
+            'existing'
+              ? 'border-md-primary'
+              : 'border-md-outline-variant'}"
+          >
+            {#if domainSwitchScope === 'existing'}<div
+                class="w-2 h-2 rounded-full bg-md-primary"
+              ></div>{/if}
           </div>
           <div>
-            <div class="text-sm font-medium text-md-on-surface">{$t('mailProvider.newAddressesOnly')}</div>
-            <div class="text-xs text-md-on-surface/50">{$t('mailProvider.newAddressesOnlyDescription')}</div>
+            <div class="text-sm font-medium text-md-on-surface">
+              {$t('mailProvider.alsoChangeExisting')}
+            </div>
+            <div class="text-xs text-md-on-surface/50">
+              {$t('mailProvider.alsoChangeExistingDescription')}
+            </div>
           </div>
         </button>
-        {#if pendingDomain}
-          <button
-            type="button"
-            aria-pressed={domainSwitchScope === 'existing'}
-            class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 transition-colors text-start {domainSwitchScope === 'existing' ? 'border-md-primary bg-md-primary/10' : 'border-md-secondary-container bg-transparent'}"
-            onclick={() => { domainSwitchScope = 'existing'; }}
+      {/if}
+    </div>
+
+    <!-- Sub-options when changing existing -->
+    {#if domainSwitchScope === 'existing'}
+      <div class="bg-md-secondary-container/50 rounded-xl px-2 py-2 mb-4 space-y-2">
+        <button
+          type="button"
+          aria-pressed={domainSwitchAll}
+          class="w-full min-h-10 flex items-center gap-2 text-start"
+          onclick={() => {
+            domainSwitchAll = true;
+          }}
+        >
+          <div
+            class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {domainSwitchAll
+              ? 'border-md-primary'
+              : 'border-md-outline-variant'}"
           >
-            <div class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {domainSwitchScope === 'existing' ? 'border-md-primary' : 'border-md-outline-variant'}">
-              {#if domainSwitchScope === 'existing'}<div class="w-2 h-2 rounded-full bg-md-primary"></div>{/if}
-            </div>
-            <div>
-              <div class="text-sm font-medium text-md-on-surface">{$t('mailProvider.alsoChangeExisting')}</div>
-              <div class="text-xs text-md-on-surface/50">{$t('mailProvider.alsoChangeExistingDescription')}</div>
-            </div>
-          </button>
+            {#if domainSwitchAll}<div class="w-2 h-2 rounded-full bg-md-primary"></div>{/if}
+          </div>
+          <span class="text-sm text-md-on-surface">{$t('mailProvider.changeAllAddresses')}</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={!domainSwitchAll}
+          class="w-full min-h-10 flex items-center gap-2 text-start"
+          onclick={() => {
+            domainSwitchAll = false;
+          }}
+        >
+          <div
+            class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {!domainSwitchAll
+              ? 'border-md-primary'
+              : 'border-md-outline-variant'}"
+          >
+            {#if !domainSwitchAll}<div class="w-2 h-2 rounded-full bg-md-primary"></div>{/if}
+          </div>
+          <span class="text-sm text-md-on-surface"
+            >{$t('mailProvider.onlyAddressesUsingDomain')}</span
+          >
+        </button>
+        {#if !domainSwitchAll}
+          <Dropdown
+            class="mt-1"
+            variant="outlined"
+            zIndex={PORTAL_Z.dialogMenu}
+            ariaLabel={$t('mailProvider.selectDomainFrom')}
+            bind:value={domainSwitchFromDomain}
+            options={[
+              { value: '', label: $t('mailProvider.selectDomainFrom') },
+              ...domains
+                .filter((d) => (domainCounts[d] ?? 0) > 0)
+                .map((d) => ({
+                  value: d,
+                  label: `@${d} (${pluralMessage(
+                    $t,
+                    {
+                      oneKey: 'mailProvider.addressCount',
+                      otherKey: 'mailProvider.addressCountPlural',
+                    },
+                    domainCounts[d]
+                  )})`,
+                })),
+            ]}
+          />
         {/if}
       </div>
-
-      <!-- Sub-options when changing existing -->
-      {#if domainSwitchScope === 'existing'}
-        <div class="bg-md-secondary-container/50 rounded-xl px-2 py-2 mb-4 space-y-2">
-          <button type="button" aria-pressed={domainSwitchAll} class="w-full min-h-10 flex items-center gap-2 text-start" onclick={() => { domainSwitchAll = true; }}>
-            <div class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {domainSwitchAll ? 'border-md-primary' : 'border-md-outline-variant'}">
-              {#if domainSwitchAll}<div class="w-2 h-2 rounded-full bg-md-primary"></div>{/if}
-            </div>
-            <span class="text-sm text-md-on-surface">{$t('mailProvider.changeAllAddresses')}</span>
-          </button>
-          <button type="button" aria-pressed={!domainSwitchAll} class="w-full min-h-10 flex items-center gap-2 text-start" onclick={() => { domainSwitchAll = false; }}>
-            <div class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {!domainSwitchAll ? 'border-md-primary' : 'border-md-outline-variant'}">
-              {#if !domainSwitchAll}<div class="w-2 h-2 rounded-full bg-md-primary"></div>{/if}
-            </div>
-            <span class="text-sm text-md-on-surface">{$t('mailProvider.onlyAddressesUsingDomain')}</span>
-          </button>
-          {#if !domainSwitchAll}
-            <Dropdown
-              class="mt-1"
-              variant="outlined"
-              zIndex={PORTAL_Z.dialogMenu}
-              ariaLabel={$t('mailProvider.selectDomainFrom')}
-              bind:value={domainSwitchFromDomain}
-              options={[
-                { value: '', label: $t('mailProvider.selectDomainFrom') },
-                ...domains
-                  .filter((d) => (domainCounts[d] ?? 0) > 0)
-                  .map((d) => ({
-                    value: d,
-                    label: `@${d} (${pluralMessage(
-                      $t,
-                      {
-                        oneKey: 'mailProvider.addressCount',
-                        otherKey: 'mailProvider.addressCountPlural',
-                      },
-                      domainCounts[d]
-                    )})`,
-                  })),
-              ]}
-            />
-          {/if}
-        </div>
-      {/if}
+    {/if}
 
     {#snippet footer()}
-      <div class="w-full flex flex-nowrap items-center justify-between gap-3" use:responsiveButtonLayout data-action-tier="S">
-      <Btn
-        variant="secondary"
-        size="md"
-        class="flex-1"
-        onclick={() => { domainSwitchDialog = null; }}
-      >{$t('common.cancel')}</Btn>
-      <Btn
-        variant="primary"
-        size="md"
-        class="flex-1"
-        disabled={domainSwitchScope === 'existing' && !domainSwitchAll && !domainSwitchFromDomain}
-        onclick={applyDomainSwitch}
-      >{$t('mailProvider.apply')}</Btn>
+      <div
+        class="w-full flex flex-nowrap items-center justify-between gap-3"
+        use:responsiveButtonLayout
+        data-action-tier="S"
+      >
+        <Btn
+          variant="secondary"
+          size="md"
+          class="flex-1"
+          onclick={() => {
+            domainSwitchDialog = null;
+          }}>{$t('common.cancel')}</Btn
+        >
+        <Btn
+          variant="primary"
+          size="md"
+          class="flex-1"
+          disabled={domainSwitchScope === 'existing' && !domainSwitchAll && !domainSwitchFromDomain}
+          onclick={applyDomainSwitch}>{$t('mailProvider.apply')}</Btn
+        >
       </div>
     {/snippet}
   </ModalDialog>

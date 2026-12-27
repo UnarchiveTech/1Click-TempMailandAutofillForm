@@ -1,0 +1,23 @@
+# Formatting for the whole repository (`bun fmt`). Biome only lints and sorts imports.
+[fmt]
+printWidth = 100
+singleQuote = true
+jsxSingleQuote = true
+trailingComma = "es5"
+# Markdown, YAML and HTML stay unformatted. The preview module is generated.
+ignorePatterns = [
+  "*.md",
+  "*.mdx",
+  "*.yml",
+  "*.yaml",
+  "*.html",
+  "/extension/tests/visual/preview-responsive-button-layout-module.js",
+]
+
+[fmt.svelte]
+indentScriptAndStyle = false
+
+# CSS keeps double quotes, which the theme tests read.
+[[fmt.overrides]]
+files = ["*.css"]
+options = { singleQuote = false }

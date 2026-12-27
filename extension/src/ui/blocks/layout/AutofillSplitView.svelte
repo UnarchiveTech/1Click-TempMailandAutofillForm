@@ -92,7 +92,7 @@ const autofillView = loadLazyComponent(() => import('@/ui/views/autofill/Autofil
     {@const AutofillViewCmp = autofillView.component}
     <AutofillViewCmp
       {context}
-      splitHostRef={splitHostRef}
+      {splitHostRef}
       {initialTab}
       {tabSignal}
       {tabSignalValue}
@@ -113,8 +113,8 @@ const autofillView = loadLazyComponent(() => import('@/ui/views/autofill/Autofil
       {vaultLockSignal}
       {layoutSplit}
       splitHostId="autofill-split-host"
-      onDeleteLogin={onDeleteLogin}
-      onReorderLogin={onReorderLogin}
+      {onDeleteLogin}
+      {onReorderLogin}
       {onOpenInbox}
       showToast={onShowToast}
       showConfirm={onShowConfirm}
@@ -140,7 +140,7 @@ const autofillView = loadLazyComponent(() => import('@/ui/views/autofill/Autofil
   mainPaneRelative={false}
   main={mainPane}
   detail={detailPane}
-  onToggleSplitPane={onToggleSplitPane}
-  onWidthChange={onWidthChange}
-  onExpandSplitPane={onExpandSplitPane}
+  {onToggleSplitPane}
+  {onWidthChange}
+  {onExpandSplitPane}
 />

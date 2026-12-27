@@ -55,7 +55,10 @@ const target = $derived(size === 'touch' ? 'w-12 h-12' : size === 'sm' ? 'w-8 h-
     }}
   />
   <span
-    class="md-choice-state flex items-center justify-center rounded-full pointer-events-none transition-colors {size === 'touch' ? 'w-10 h-10' : target} {checked ? 'text-md-primary' : 'text-md-on-surface-variant'}"
+    class="md-choice-state flex items-center justify-center rounded-full pointer-events-none transition-colors {size ===
+    'touch'
+      ? 'w-10 h-10'
+      : target} {checked ? 'text-md-primary' : 'text-md-on-surface-variant'}"
     aria-hidden="true"
   >
     <span class="checkbox-box" class:checked class:disabled>
@@ -65,31 +68,41 @@ const target = $derived(size === 'touch' ? 'w-12 h-12' : size === 'sm' ? 'w-8 h-
 </span>
 
 <style>
+.checkbox-box {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--md-on-surface-variant);
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+.checkbox-box.checked {
+  border-width: 0;
+  border-color: transparent;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.checkbox-box.disabled {
+  border-color: color-mix(in srgb, var(--md-on-surface) 38%, transparent);
+}
+.checkbox-box.checked.disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--md-on-surface) 38%, transparent);
+  color: var(--md-surface);
+}
+@media (forced-colors: active) {
   .checkbox-box {
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--md-on-surface-variant);
-    border-radius: 2px;
-    box-sizing: border-box;
+    border-color: CanvasText;
   }
   .checkbox-box.checked {
-    border-width: 0;
-    border-color: transparent;
-    background: var(--md-primary);
-    color: var(--md-on-primary);
+    background: CanvasText;
+    color: Canvas;
   }
   .checkbox-box.disabled {
-    border-color: color-mix(in srgb, var(--md-on-surface) 38%, transparent);
+    border-color: GrayText;
   }
   .checkbox-box.checked.disabled {
-    border-color: transparent;
-    background: color-mix(in srgb, var(--md-on-surface) 38%, transparent);
-    color: var(--md-surface);
+    background: GrayText;
+    color: Canvas;
   }
-  @media (forced-colors: active) {
-    .checkbox-box { border-color: CanvasText; }
-    .checkbox-box.checked { background: CanvasText; color: Canvas; }
-    .checkbox-box.disabled { border-color: GrayText; }
-    .checkbox-box.checked.disabled { background: GrayText; color: Canvas; }
-  }
+}
 </style>

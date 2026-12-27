@@ -92,7 +92,12 @@ function handleKeydown(event: KeyboardEvent) {
 
 <div
   bind:this={container}
-  use:anchoredFlyout={{ anchor, placement, onClose, inlineBoundary: anchor?.closest<HTMLElement>('.sidebar-nav') || undefined }}
+  use:anchoredFlyout={{
+    anchor,
+    placement,
+    onClose,
+    inlineBoundary: anchor?.closest<HTMLElement>('.sidebar-nav') || undefined,
+  }}
   id="sidebar-address-picker"
   class="w-80 max-h-[80vh] min-w-0 rounded-xl border border-md-outline-variant/40 bg-md-surface overflow-hidden {ELEVATION.level2}"
   role="group"
@@ -114,7 +119,9 @@ function handleKeydown(event: KeyboardEvent) {
       <button
         type="button"
         data-address-option
-        class="w-full min-w-0 text-start px-2 py-2 rounded-lg {rowSurface({ active })} text-md-on-surface"
+        class="w-full min-w-0 text-start px-2 py-2 rounded-lg {rowSurface({
+          active,
+        })} text-md-on-surface"
         aria-pressed={active}
         title={row.address.address}
         onkeydown={handleKeydown}
@@ -128,12 +135,24 @@ function handleKeydown(event: KeyboardEvent) {
           {#if unread > 0}
             <span title={$t('address.unreadCount', { values: { n: unread } })}>
               <span class="sr-only">{$t('address.unreadCount', { values: { n: unread } })}</span>
-              <span aria-hidden="true"><Badge size="sm" variant="primary" label={unread > 99 ? '99+' : String(unread)} /></span>
+              <span aria-hidden="true"
+                ><Badge
+                  size="sm"
+                  variant="primary"
+                  label={unread > 99 ? '99+' : String(unread)}
+                /></span
+              >
             </span>
           {/if}
         </span>
-        <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 mt-1 ui-support text-md-on-surface-variant">
-          <ProviderPill provider={row.address.provider} instanceUrl={row.address.instanceUrl} variant="inline" />
+        <span
+          class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 mt-1 ui-support text-md-on-surface-variant"
+        >
+          <ProviderPill
+            provider={row.address.provider}
+            instanceUrl={row.address.instanceUrl}
+            variant="inline"
+          />
           <span class={status === 'expired' ? 'text-md-error' : ''}>
             {#if status === 'archived'}{$t('common.archived')}
             {:else if status === 'expired'}{$t('address.expiredStatus')}
@@ -142,12 +161,21 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
       </button>
     {:else}
-      <p class="px-2 py-3 ui-support text-md-on-surface-variant" role="status">{$t('common.noMatchesHint')}</p>
+      <p class="px-2 py-3 ui-support text-md-on-surface-variant" role="status">
+        {$t('common.noMatchesHint')}
+      </p>
     {/each}
   </div>
 </div>
 
 <style>
-  button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
-  @media (pointer: coarse) { button { min-height: 48px; } }
+button:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  button {
+    min-height: 48px;
+  }
+}
 </style>

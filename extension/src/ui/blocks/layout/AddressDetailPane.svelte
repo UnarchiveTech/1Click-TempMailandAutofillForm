@@ -106,32 +106,32 @@ const addressView = loadLazyComponent(() => import('@/ui/views/addresses/Address
 {#if addressView.component}
   {@const AddressViewCmp = addressView.component}
   <AddressViewCmp
-    currentEmailDetail={currentEmailDetail}
-    emails={emails}
-    savedLogins={savedLogins}
-    loading={loading}
+    {currentEmailDetail}
+    {emails}
+    {savedLogins}
+    {loading}
     showToolbarLabels={mode === 'split'}
-    onBack={onBack}
-    onOpenMessageDetail={onOpenMessageDetail}
-    onRefreshMessages={onRefreshMessages}
-    onExportEmail={onExportEmail}
-    onAddressDomainChanged={onAddressDomainChanged}
-    showToast={showToast}
+    {onBack}
+    {onOpenMessageDetail}
+    {onRefreshMessages}
+    {onExportEmail}
+    {onAddressDomainChanged}
+    {showToast}
     {tagUsage}
     {tagColors}
-    onNavigateToMailbox={onNavigateToMailbox}
+    {onNavigateToMailbox}
     onArchiveAddress={archiveAddress}
-    onUnarchiveAddress={onUnarchiveAddress}
+    {onUnarchiveAddress}
     onRemoveAddress={removeAddress}
-    onToggleAutoExtend={onToggleAutoExtend}
-    onExtendAddress={onExtendAddress}
+    {onToggleAutoExtend}
+    {onExtendAddress}
     onMarkAllRead={() => void markAll(true)}
     onMarkAllUnread={() => void markAll(false)}
-    onOpenTagDialog={onOpenTagDialog}
-    onOpenQrDialog={onOpenQrDialog}
-    onOpenSavedLogins={onOpenSavedLogins}
+    {onOpenTagDialog}
+    {onOpenQrDialog}
+    {onOpenSavedLogins}
     {onOpenSite}
-    onOpenIdentities={onOpenIdentities}
+    {onOpenIdentities}
   />
 {:else}
   <ViewFallback failed={addressView.failed} />

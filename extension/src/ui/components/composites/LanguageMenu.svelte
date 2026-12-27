@@ -202,8 +202,13 @@ async function handleKeys(event: KeyboardEvent) {
     type="button"
     {disabled}
     bind:this={triggerEl}
-    class="flex items-center gap-1 min-h-10 {compact ? 'px-1' : 'px-3'} py-2 rounded-lg md-action transition-colors disabled:opacity-50"
-    onclick={(e) => { e.stopPropagation(); toggleDropdown(); }}
+    class="flex items-center gap-1 min-h-10 {compact
+      ? 'px-1'
+      : 'px-3'} py-2 rounded-lg md-action transition-colors disabled:opacity-50"
+    onclick={(e) => {
+      e.stopPropagation();
+      toggleDropdown();
+    }}
     aria-label={$t('preferences.language')}
     aria-expanded={isOpen}
     aria-haspopup="listbox"
@@ -211,11 +216,22 @@ async function handleKeys(event: KeyboardEvent) {
   >
     <CountryFlag country={selectedLanguage?.country || ''} />
     {#if compact}
-      {#if !flagOnly}<span class="ui-label">{sidebar ? (sidebarLabels[currentLanguage] ?? currentLanguage.toUpperCase()) : currentLanguage.toUpperCase()}</span>{/if}
+      {#if !flagOnly}<span class="ui-label"
+          >{sidebar
+            ? (sidebarLabels[currentLanguage] ?? currentLanguage.toUpperCase())
+            : currentLanguage.toUpperCase()}</span
+        >{/if}
     {:else}
-    {#if selectedLanguage}<span class="text-sm font-medium"><bdi lang={selectedLanguage.code}>{selectedLanguage.name}</bdi>{#if localizedName(selectedLanguage)}{' | '}<bdi>{localizedName(selectedLanguage)}</bdi>{/if}</span>{/if}
+      {#if selectedLanguage}<span class="text-sm font-medium"
+          ><bdi lang={selectedLanguage.code}>{selectedLanguage.name}</bdi
+          >{#if localizedName(selectedLanguage)}{' | '}<bdi>{localizedName(selectedLanguage)}</bdi
+            >{/if}</span
+        >{/if}
     {/if}
-    {#if !flagOnly}<Icon name="chevronDown" class="w-4 h-4 {isOpen !== sidebar ? 'rotate-180' : ''} transition-transform" />{/if}
+    {#if !flagOnly}<Icon
+        name="chevronDown"
+        class="w-4 h-4 {isOpen !== sidebar ? 'rotate-180' : ''} transition-transform"
+      />{/if}
   </button>
 </div>
 
@@ -223,8 +239,10 @@ async function handleKeys(event: KeyboardEvent) {
   <div
     bind:this={menuEl}
     use:portalFlyoutAction
-    class="fixed w-52 bg-md-surface rounded-xl {ELEVATION.level2} border border-md-outline-variant {PORTAL_Z_CLASS.menu} overflow-y-auto {placed ? '' : 'invisible'}"
-    style={style}
+    class="fixed w-52 bg-md-surface rounded-xl {ELEVATION.level2} border border-md-outline-variant {PORTAL_Z_CLASS.menu} overflow-y-auto {placed
+      ? ''
+      : 'invisible'}"
+    {style}
     role="listbox"
     aria-label={$t('preferences.language')}
   >
@@ -235,13 +253,26 @@ async function handleKeys(event: KeyboardEvent) {
         role="option"
         aria-selected={currentLanguage === lang.code}
         onkeydown={(event) => void handleKeys(event)}
-        class="w-full flex items-center gap-3 px-4 py-3 text-start {rowSurface({ active: currentLanguage === lang.code })}"
-        onclick={(e) => { e.stopPropagation(); isOpen = false; triggerEl?.focus(); onSelect(lang.code); }}
-        aria-label={$t('common.switchToLanguage', { values: { lang: translatedName ? lang.name + ' | ' + translatedName : lang.name } })}
+        class="w-full flex items-center gap-3 px-4 py-3 text-start {rowSurface({
+          active: currentLanguage === lang.code,
+        })}"
+        onclick={(e) => {
+          e.stopPropagation();
+          isOpen = false;
+          triggerEl?.focus();
+          onSelect(lang.code);
+        }}
+        aria-label={$t('common.switchToLanguage', {
+          values: { lang: translatedName ? lang.name + ' | ' + translatedName : lang.name },
+        })}
         aria-current={currentLanguage === lang.code ? 'true' : undefined}
       >
         <CountryFlag country={lang.country} />
-        <span class="min-w-0 text-sm font-medium"><bdi lang={lang.code}>{lang.name}</bdi>{#if translatedName}{' | '}<bdi>{translatedName}</bdi>{/if}</span>
+        <span class="min-w-0 text-sm font-medium"
+          ><bdi lang={lang.code}>{lang.name}</bdi>{#if translatedName}{' | '}<bdi
+              >{translatedName}</bdi
+            >{/if}</span
+        >
         {#if currentLanguage === lang.code}
           <Icon name="check" class="w-4 h-4 text-md-primary ms-auto" />
         {/if}
@@ -251,7 +282,11 @@ async function handleKeys(event: KeyboardEvent) {
     <button
       type="button"
       class="w-full flex items-center gap-3 px-4 py-3 hover:bg-md-primary/10 active:bg-md-primary/30 transition-colors text-start text-md-primary"
-      onclick={(e) => { e.stopPropagation(); isOpen = false; onRequestLanguage(); }}
+      onclick={(e) => {
+        e.stopPropagation();
+        isOpen = false;
+        onRequestLanguage();
+      }}
     >
       <Icon name="globe" class="w-5 h-5 shrink-0 opacity-80" />
       <span class="text-sm font-semibold">{$t('preferences.requestLanguage')}</span>

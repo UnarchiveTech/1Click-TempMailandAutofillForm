@@ -89,14 +89,12 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { archiveSelected, deleteSelected, unarchiveSelected } = await import(
-  '@/features/address/address-bulk-actions.js'
-);
+const { archiveSelected, deleteSelected, unarchiveSelected } =
+  await import('@/features/address/address-bulk-actions.js');
 const { removeAddress } = await import('@/features/address/address-management.js');
 const { captureStorageSnapshot } = await import('@/utils/storage/storage-snapshot.js');
-const { __resetUndoGenerationForTests, isUndoCurrent, markAddressMutation } = await import(
-  '@/features/address/undo-generation.js'
-);
+const { __resetUndoGenerationForTests, isUndoCurrent, markAddressMutation } =
+  await import('@/features/address/undo-generation.js');
 
 const SUPERSEDED = 'A newer change replaced that action - nothing was undone';
 const DELETED = 'Delete undone';

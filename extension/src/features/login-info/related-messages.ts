@@ -28,7 +28,8 @@ function category(message: Email): RelatedMessageKind {
     )
   )
     return 'receipt';
-  if (/verif|confirm|activation|bestätig|確認|验证|ยืนยัน|تحقق/i.test(subject)) return 'verification';
+  if (/verif|confirm|activation|bestätig|確認|验证|ยืนยัน|تحقق/i.test(subject))
+    return 'verification';
   return 'other';
 }
 

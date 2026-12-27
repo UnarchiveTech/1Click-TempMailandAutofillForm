@@ -125,9 +125,8 @@ async function medianMs(label: string, runs: number, fn: () => unknown | Promise
 const bytes = (value: unknown) => JSON.stringify(value).length;
 
 test('delete-undo snapshot: targeted vs whole-account capture', async () => {
-  const { captureStorageSnapshotForLockedCaller } = await import(
-    '@/utils/storage/storage-snapshot.js'
-  );
+  const { captureStorageSnapshotForLockedCaller } =
+    await import('@/utils/storage/storage-snapshot.js');
   const { addresses, storage } = seedMailboxes();
   fakeBrowser.storage = { local: storage } as unknown as Browser['storage'];
 
@@ -154,7 +153,9 @@ test('delete-undo snapshot: targeted vs whole-account capture', async () => {
   );
   console.log(
     `    snapshot payload: ${(wholeBytes / 1024 / 1024).toFixed(2)} MB -> ${(
-      targetedBytes / 1024 / 1024
+      targetedBytes /
+      1024 /
+      1024
     ).toFixed(2)} MB -> ${(reusedBytes / 1024 / 1024).toFixed(2)} MB; time ${whole.toFixed(
       1
     )} -> ${targeted.toFixed(1)} -> ${reused.toFixed(1)} ms`
@@ -303,9 +304,8 @@ test('delivery trace summary: bounded whole-record read', async () => {
 });
 
 test('delivery trace: per-event commits vs one batch commit', async () => {
-  const { flushDeliveryTrace, queueDeliveryEvent, recordDeliveryEvent } = await import(
-    '@/features/diagnostics/delivery-trace.js'
-  );
+  const { flushDeliveryTrace, queueDeliveryEvent, recordDeliveryEvent } =
+    await import('@/features/diagnostics/delivery-trace.js');
   const events = Array.from({ length: 50 }, (_, index) => ({
     address: `box${index}@example.com`,
     event: {

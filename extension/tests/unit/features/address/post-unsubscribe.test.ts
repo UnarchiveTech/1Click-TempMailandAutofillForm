@@ -2,9 +2,8 @@ import { afterAll, expect, mock, test } from 'bun:test';
 
 afterAll(() => mock.restore());
 mock.module('wxt/browser', () => ({ browser: { storage: { local: { get: async () => ({}) } } } }));
-const { messagesForUnsubscribeReview, parseUnsubscribeReviews, senderDomain } = await import(
-  '@/features/address/post-unsubscribe.js'
-);
+const { messagesForUnsubscribeReview, parseUnsubscribeReviews, senderDomain } =
+  await import('@/features/address/post-unsubscribe.js');
 
 test('domain matching handles From display names, trims whitespace and never matches neighbour domains', () => {
   expect(senderDomain(' Sales <offers@shop.example> ')).toBe('shop.example');

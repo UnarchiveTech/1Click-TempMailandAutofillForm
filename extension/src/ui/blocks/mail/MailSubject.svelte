@@ -18,16 +18,21 @@ const prefix = $derived(
 );
 </script>
 
-<span class="mail-subject">{#if prefix}<span class="mail-subject-prefix">{@html highlightMatches(prefix, terms)}</span>{/if}<span class="mail-subject-text">{@html highlightMatches(subject, terms)}</span></span>
+<span class="mail-subject"
+  >{#if prefix}<span class="mail-subject-prefix">{@html highlightMatches(prefix, terms)}</span
+    >{/if}<span class="mail-subject-text">{@html highlightMatches(subject, terms)}</span></span
+>
 
 <style>
-  @media (hover: hover) and (pointer: fine) {
-    :global(.mailbox-action-row:hover) .mail-subject-prefix { display: none; }
-    :global(.email-row-expandable:hover) .mail-subject {
-      white-space: normal;
-      text-align: justify;
-      text-align-last: start;
-      display: block;
-    }
+@media (hover: hover) and (pointer: fine) {
+  :global(.mailbox-action-row:hover) .mail-subject-prefix {
+    display: none;
   }
+  :global(.email-row-expandable:hover) .mail-subject {
+    white-space: normal;
+    text-align: justify;
+    text-align-last: start;
+    display: block;
+  }
+}
 </style>

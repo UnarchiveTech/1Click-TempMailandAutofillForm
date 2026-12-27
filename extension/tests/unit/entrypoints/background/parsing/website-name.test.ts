@@ -15,9 +15,8 @@ mock.module('@/utils/security/safe-fetch.js', () => ({
   },
 }));
 afterAll(() => mock.restore());
-const { resolveEmailWebsiteName } = await import(
-  '@/entrypoints/background/parsing/website-name.js'
-);
+const { resolveEmailWebsiteName } =
+  await import('@/entrypoints/background/parsing/website-name.js');
 
 test('metadata never fetches without a host grant', async () => {
   expect(await resolveEmailWebsiteName('blocked.example')).toBeNull();

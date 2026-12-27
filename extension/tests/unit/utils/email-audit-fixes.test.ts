@@ -34,9 +34,8 @@ mock.module('@/utils/mutex.js', () => ({
   withAddressLock: <T>(task: () => Promise<T>) => task(),
 }));
 
-const { fetchEmails, parseDateString, parseTimestamp } = await import(
-  '@/utils/dsl/email-fetcher.js'
-);
+const { fetchEmails, parseDateString, parseTimestamp } =
+  await import('@/utils/dsl/email-fetcher.js');
 const { withSessionGate } = await import('@/utils/email/session-gate.js');
 const { extractEmailLinks } = await import('@/utils/email/email-links.js');
 const { extractDealSummary } = await import('@/utils/email/deal-summary.js');

@@ -357,36 +357,36 @@ function requestClose() {
     {/if}
   {/snippet}
   <div class="dialog-form" inert={saving} aria-busy={saving}>
-  <!-- Type new tag -->
-  <div class="dialog-field">
-    <label for="input-tag-name" class="dialog-field-label">{$t('tagManagement.tagName')}</label>
-    <div class="flex items-start gap-2">
-      <InputField
-        id="input-tag-name"
-        placeholder={$t('tagManagement.tagNamePlaceholder')}
-        bind:value={tagInput}
-        error={validationError}
-        class="flex-1 min-w-0"
-        oninput={(e) => handleTagInput(e.currentTarget.value)}
-        onkeydown={handleTagInputKeydown}
-      />
-      <Btn
-        variant="tonal"
-        onclick={handleAddTypedTag}
-      >
-        {$t('common.add')}
-      </Btn>
+    <!-- Type new tag -->
+    <div class="dialog-field">
+      <label for="input-tag-name" class="dialog-field-label">{$t('tagManagement.tagName')}</label>
+      <div class="flex items-start gap-2">
+        <InputField
+          id="input-tag-name"
+          placeholder={$t('tagManagement.tagNamePlaceholder')}
+          bind:value={tagInput}
+          error={validationError}
+          class="flex-1 min-w-0"
+          oninput={(e) => handleTagInput(e.currentTarget.value)}
+          onkeydown={handleTagInputKeydown}
+        />
+        <Btn variant="tonal" onclick={handleAddTypedTag}>
+          {$t('common.add')}
+        </Btn>
+      </div>
     </div>
 
-  </div>
-
-  <!-- Color selector -->
-  <div class="dialog-section">
-    <p id="tag-color-label" class="dialog-field-label">{$t('tagManagement.tagColor')}</p>
-    <div class="flex items-start gap-2">
-    <div class="tag-palette grid grid-cols-[repeat(4,48px)] shrink-0" role="radiogroup" aria-labelledby="tag-color-label">
-      {#each DEFAULT_TAG_COLORS as c, i (c)}
-        <!--
+    <!-- Color selector -->
+    <div class="dialog-section">
+      <p id="tag-color-label" class="dialog-field-label">{$t('tagManagement.tagColor')}</p>
+      <div class="flex items-start gap-2">
+        <div
+          class="tag-palette grid grid-cols-[repeat(4,48px)] shrink-0"
+          role="radiogroup"
+          aria-labelledby="tag-color-label"
+        >
+          {#each DEFAULT_TAG_COLORS as c, i (c)}
+            <!--
           The chosen swatch carries a TICK, and no other swatch does. The tick is
           ink ON the swatch's own color, so it takes the absolute contrast helper:
           the contrast helper gives the tick ink that stays legible on each
@@ -396,99 +396,116 @@ function requestClose() {
           must not be announced a second time - and `data-chosen` marks it for the
           real-extension probe (`scripts/tag-merge-shot.ts`).
         -->
-        <button
-          type="button"
-          role="radio"
-          aria-checked={chosenSwatch === c}
-          tabindex={chosenSwatch === c || (!chosenSwatch && i === 0) ? 0 : -1}
-          data-tag-swatch={c}
-          data-chosen={chosenSwatch === c ? 'true' : undefined}
-          class="md-action w-12 h-12 rounded-full shrink-0 inline-flex items-center justify-center text-md-on-surface"
-          onclick={(e) => { e.stopPropagation(); pickColor(c); }}
-          onkeydown={(e) => handleColorKeydown(e, i)}
-          aria-label={$t(TAG_COLOR_NAMES[i])}
-        >
-          <span class="w-8 h-8 rounded-full inline-flex items-center justify-center" style="background-color: {c}; color: {getContrastColor(c)}">
-            {#if chosenSwatch === c}
-              <Icon name="check" class="w-5 h-5" />
-            {/if}
-          </span>
-        </button>
-      {/each}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={chosenSwatch === c}
+              tabindex={chosenSwatch === c || (!chosenSwatch && i === 0) ? 0 : -1}
+              data-tag-swatch={c}
+              data-chosen={chosenSwatch === c ? 'true' : undefined}
+              class="md-action w-12 h-12 rounded-full shrink-0 inline-flex items-center justify-center text-md-on-surface"
+              onclick={(e) => {
+                e.stopPropagation();
+                pickColor(c);
+              }}
+              onkeydown={(e) => handleColorKeydown(e, i)}
+              aria-label={$t(TAG_COLOR_NAMES[i])}
+            >
+              <span
+                class="w-8 h-8 rounded-full inline-flex items-center justify-center"
+                style="background-color: {c}; color: {getContrastColor(c)}"
+              >
+                {#if chosenSwatch === c}
+                  <Icon name="check" class="w-5 h-5" />
+                {/if}
+              </span>
+            </button>
+          {/each}
+        </div>
+        <div class="flex min-w-0 flex-col items-center gap-1">
+          <ColorPicker
+            value={selectedColor || ''}
+            presets={[]}
+            allowClear={false}
+            disabled={saving}
+            triggerSize="touch"
+            triggerIcon="edit"
+            ariaLabel={$t('tagManagement.customColor')}
+            onChange={pickColor}
+          />
+          <span class="text-xs text-md-on-surface-variant text-center break-words max-w-full"
+            >{$t('tagManagement.customColor')}</span
+          >
+        </div>
+      </div>
+      {#if recolorsExistingTag}
+        <p class="text-xs text-md-on-surface-variant">
+          {$t('tagManagement.tagColorHint', { values: { n: recoloredAddressCount } })}
+        </p>
+      {/if}
     </div>
-    <div class="flex min-w-0 flex-col items-center gap-1">
-      <ColorPicker
-        value={selectedColor || ''}
-        presets={[]}
-        allowClear={false}
-        disabled={saving}
-        triggerSize="touch"
-        triggerIcon="edit"
-        ariaLabel={$t('tagManagement.customColor')}
-        onChange={pickColor}
-      />
-      <span class="text-xs text-md-on-surface-variant text-center break-words max-w-full">{$t('tagManagement.customColor')}</span>
-    </div>
-    </div>
-    {#if recolorsExistingTag}
-      <p class="text-xs text-md-on-surface-variant">
-        {$t('tagManagement.tagColorHint', { values: { n: recoloredAddressCount } })}
-      </p>
+
+    <!-- One preview of the tags that will be saved. Selected existing tags move
+       out of the available list below, so no name is printed twice. -->
+    {#if selectedTags.length > 0}
+      <div class="dialog-section">
+        <p class="dialog-field-label">{$t('tagManagement.preview')}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          {#each selectedTags as selected (selected.name)}
+            <TagPill
+              tag={selected.name}
+              tagColor={selected.color}
+              usage={usageOf(selected.name)}
+              onClick={() => toggleTag(selected.name, selected.color)}
+              showIcon={true}
+              removable={true}
+            />
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <!-- Existing tags list -->
+    {#if availableExistingTags.length > 0}
+      <div class="dialog-section">
+        <p class="dialog-field-label">{$t('tagManagement.existingTags')}</p>
+        <div class="flex flex-wrap gap-2">
+          {#each availableExistingTags as tag (tag)}
+            {@const color = tagColorFor(tagColors, tag) || DEFAULT_TAG_COLOR}
+            {@const usage = usageOf(tag)}
+            <TagPill
+              {tag}
+              tagColor={color}
+              {usage}
+              onClick={() => toggleTag(tag, color)}
+              showIcon={true}
+              addable={true}
+            />
+          {/each}
+        </div>
+      </div>
     {/if}
   </div>
 
-  <!-- One preview of the tags that will be saved. Selected existing tags move
-       out of the available list below, so no name is printed twice. -->
-  {#if selectedTags.length > 0}
-    <div class="dialog-section">
-      <p class="dialog-field-label">{$t('tagManagement.preview')}</p>
-      <div class="flex flex-wrap items-center gap-2">
-        {#each selectedTags as selected (selected.name)}
-          <TagPill
-            tag={selected.name}
-            tagColor={selected.color}
-            usage={usageOf(selected.name)}
-            onClick={() => toggleTag(selected.name, selected.color)}
-            showIcon={true}
-            removable={true}
-          />
-        {/each}
-      </div>
-    </div>
-  {/if}
-
-  <!-- Existing tags list -->
-  {#if availableExistingTags.length > 0}
-    <div class="dialog-section">
-      <p class="dialog-field-label">{$t('tagManagement.existingTags')}</p>
-      <div class="flex flex-wrap gap-2">
-        {#each availableExistingTags as tag (tag)}
-          {@const color = tagColorFor(tagColors, tag) || DEFAULT_TAG_COLOR}
-          {@const usage = usageOf(tag)}
-          <TagPill
-            tag={tag}
-            tagColor={color}
-            {usage}
-            onClick={() => toggleTag(tag, color)}
-            showIcon={true}
-            addable={true}
-          />
-        {/each}
-      </div>
-    </div>
-  {/if}
-  </div>
-
   {#snippet footer()}
-    <div class="w-full flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="S">
+    <div
+      class="w-full flex flex-nowrap items-center gap-2"
+      use:responsiveButtonLayout
+      data-action-tier="S"
+    >
       <button
         type="button"
         id="button-cancel-tag"
         disabled={saving}
         class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-transparent text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-        onclick={(e) => { e.stopPropagation(); requestClose(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          requestClose();
+        }}
       >
-        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.cancel')}</span>
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.cancel')}</span
+        >
       </button>
       <button
         type="button"
@@ -496,9 +513,14 @@ function requestClose() {
         disabled={saving}
         aria-busy={saving}
         class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-        onclick={(e) => { e.stopPropagation(); handleSave(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          handleSave();
+        }}
       >
-        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.save')}</span>
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.save')}</span
+        >
       </button>
     </div>
   {/snippet}

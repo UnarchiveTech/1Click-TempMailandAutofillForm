@@ -41,9 +41,8 @@ Object.defineProperty(globalThis, 'document', {
   value: printDom.window.document,
   configurable: true,
 });
-const { buildEmailPrintHtml, prepareEmailPrintFromStorage, printHtmlDocument } = await import(
-  '@/utils/email/print-email.js'
-);
+const { buildEmailPrintHtml, prepareEmailPrintFromStorage, printHtmlDocument } =
+  await import('@/utils/email/print-email.js');
 
 describe('print frame failures', () => {
   test('focus failure returns false, removes the frame and does not announce completion', () => {

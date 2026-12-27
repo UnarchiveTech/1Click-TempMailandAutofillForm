@@ -522,523 +522,592 @@ let dependenciesOpen = $state(false);
 </script>
 
 {#if dependenciesOpen && currentEmailDetail}
-  <ModalDialog open title={$t('accountWorkspace.dependencies')} onClose={() => { dependenciesOpen = false; }}>
+  <ModalDialog
+    open
+    title={$t('accountWorkspace.dependencies')}
+    onClose={() => {
+      dependenciesOpen = false;
+    }}
+  >
     <AddressDependencies addressIds={[currentEmailDetail.id]} />
   </ModalDialog>
 {/if}
 
 <div class="relative flex flex-col h-full min-h-0">
-{#if currentEmailDetail}
-  <div
-    class="scroll-body flex-1 py-3 space-y-3 overflow-y-auto"
-    style="padding-bottom: calc(var(--bottom-safe-area, 0px) + {detailToolbarHeightPx}px + 12px);"
-  >
-
-    <!-- Email address + domain selector + Copy button: a control row that owns the two
-         row-level keys - D opens the domain picker, Escape closes it. -->
+  {#if currentEmailDetail}
     <div
-      class="flex items-center gap-3 rounded-xl bg-md-surface-container-low p-3 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-md-primary/30"
-      tabindex="0"
-      role="toolbar"
-      aria-label={$t('addressView.changeDomain')}
-      onkeydown={(e) => {
-        const target = e.target as HTMLElement | null;
-        const typingInField =
-          !!target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable);
-        if (
-          !typingInField &&
-          supportsDomainChange &&
-          e.key.toLowerCase() === 'd' &&
-          !e.ctrlKey &&
-          !e.metaKey &&
-          !e.altKey &&
-          !e.shiftKey
-        ) {
-          e.preventDefault();
-          if (!domainDropdownOpen) void refreshAddressAccentColor();
-          domainDropdownOpen = !domainDropdownOpen;
-        } else if (e.key === 'Escape' && domainDropdownOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          domainDropdownOpen = false;
-        }
-      }}
+      class="scroll-body flex-1 py-3 space-y-3 overflow-y-auto"
+      style="padding-bottom: calc(var(--bottom-safe-area, 0px) + {detailToolbarHeightPx}px + 12px);"
     >
-      <!-- Letter avatar - single Avatar source -->
-      <Avatar
-        size="xl"
-        letter={currentEmailDetail.address[0] || '?'}
-        email={currentEmailDetail.address}
-        shape="square"
-        class="shrink-0"
-      />
+      <!-- Email address + domain selector + Copy button: a control row that owns the two
+         row-level keys - D opens the domain picker, Escape closes it. -->
       <div
-        class="flex-1 min-w-0 flex flex-col items-start gap-1"
-        style="direction:ltr;unicode-bidi:isolate;"
-        data-selectable-text="true"
+        class="flex items-center gap-3 rounded-xl bg-md-surface-container-low p-3 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-md-primary/30"
+        tabindex="0"
+        role="toolbar"
+        aria-label={$t('addressView.changeDomain')}
+        onkeydown={(e) => {
+          const target = e.target as HTMLElement | null;
+          const typingInField =
+            !!target &&
+            (target.tagName === 'INPUT' ||
+              target.tagName === 'TEXTAREA' ||
+              target.tagName === 'SELECT' ||
+              target.isContentEditable);
+          if (
+            !typingInField &&
+            supportsDomainChange &&
+            e.key.toLowerCase() === 'd' &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            !e.shiftKey
+          ) {
+            e.preventDefault();
+            if (!domainDropdownOpen) void refreshAddressAccentColor();
+            domainDropdownOpen = !domainDropdownOpen;
+          } else if (e.key === 'Escape' && domainDropdownOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            domainDropdownOpen = false;
+          }
+        }}
       >
-        <span class="min-w-0 truncate font-medium text-sm text-md-on-surface">{localPart}</span>
-        <span class="relative inline-flex items-center shrink-0">
-          {#if supportsDomainChange}
+        <!-- Letter avatar - single Avatar source -->
+        <Avatar
+          size="xl"
+          letter={currentEmailDetail.address[0] || '?'}
+          email={currentEmailDetail.address}
+          shape="square"
+          class="shrink-0"
+        />
+        <div
+          class="flex-1 min-w-0 flex flex-col items-start gap-1"
+          style="direction:ltr;unicode-bidi:isolate;"
+          data-selectable-text="true"
+        >
+          <span class="min-w-0 truncate font-medium text-sm text-md-on-surface">{localPart}</span>
+          <span class="relative inline-flex items-center shrink-0">
+            {#if supportsDomainChange}
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 ps-1.5 pe-1 py-0.5 rounded-md bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 transition-colors text-xs font-medium overflow-hidden max-w-full"
+                aria-label={$t('addressView.changeDomain')}
+                aria-haspopup="menu"
+                aria-expanded={domainDropdownOpen}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  if (!domainDropdownOpen) void refreshAddressAccentColor();
+                  domainDropdownOpen = !domainDropdownOpen;
+                }}
+              >
+                <span class="truncate min-w-0">@{domainPart}</span>
+                <Icon name="chevronDown" class="w-3.5 h-3.5 shrink-0" />
+              </button>
+            {:else}
+              <span class="shrink-0 font-medium text-sm text-md-on-surface">@{domainPart}</span>
+            {/if}
+            {#if domainDropdownOpen}
+              <button
+                type="button"
+                class="fixed inset-0 {PORTAL_Z_CLASS.accountMenu} cursor-default bg-transparent border-0"
+                aria-label={$t('common.close')}
+                onclick={() => (domainDropdownOpen = false)}
+              ></button>
+              <div
+                use:anchoredFlyout={{
+                  onClose: () => {
+                    domainDropdownOpen = false;
+                  },
+                }}
+                class="menu-list absolute top-full start-0 mt-1 bg-md-surface-container-low border border-md-outline-variant/50 rounded-xl {ELEVATION.level2} {PORTAL_Z_CLASS.accountMenu} overflow-y-auto max-h-56 min-w-[170px]"
+                role="menu"
+                aria-label={$t('addressView.changeDomain')}
+              >
+                {#each multiDomainList as d (d)}
+                  {@const active = d === domainPart}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="w-full flex items-center gap-2 px-3 min-h-10 text-sm text-start hover:bg-md-surface-variant active:brightness-95 transition-colors {active
+                      ? 'text-md-primary font-semibold'
+                      : 'text-md-on-surface'}"
+                    style="direction:ltr;"
+                    disabled={active}
+                    onclick={() => {
+                      domainDropdownOpen = false;
+                      if (!active) void changeAddressDomain(d);
+                    }}
+                  >
+                    {#if addressAccentColor}
+                      <span
+                        class="w-2.5 h-2.5 rounded-full shrink-0"
+                        style="background-color: {addressAccentColor};"
+                        aria-hidden="true"
+                      ></span>
+                    {/if}
+                    <span class="flex-1 truncate">@{d}</span>
+                    {#if active}<Icon name="check" class="w-3.5 h-3.5 shrink-0" />{/if}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </span>
+        </div>
+        <IconButton
+          icon="qrCode2"
+          size="sm"
+          ariaLabel={$t('inbox.showQrAria')}
+          title={$t('inbox.showQrAria')}
+          onclick={() => onOpenQrDialog(currentEmailDetail.address)}
+        />
+        <CopyButton text={currentEmailDetail.address} size="sm" variant="surface" />
+      </div>
+
+      <!-- Live expiry / renewal-failure banner -->
+      {#if expiryBanner}
+        <div
+          class="rounded-xl border flex items-center gap-2 px-3 py-2 {expiryBanner.wrapClass}"
+          role="status"
+        >
+          <Icon name={expiryBanner.icon} class="w-4 h-4 shrink-0 {expiryBanner.iconClass}" />
+          <span class="flex-1 min-w-0 text-xs font-medium text-md-on-surface">
+            {expiryBanner.message}
+          </span>
+          {#if expiryBanner.showRenew && supportsAutoRenew}
             <button
               type="button"
-              class="inline-flex items-center gap-1 ps-1.5 pe-1 py-0.5 rounded-md bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:bg-md-secondary-container/100 transition-colors text-xs font-medium overflow-hidden max-w-full"
-              aria-label={$t('addressView.changeDomain')}
-              aria-haspopup="menu"
-              aria-expanded={domainDropdownOpen}
+              class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-label-sm font-semibold border-0 transition-colors disabled:opacity-60 {expiryBanner.btnClass}"
+              disabled={renewing}
               onclick={(e) => {
                 e.stopPropagation();
-                if (!domainDropdownOpen) void refreshAddressAccentColor();
-                domainDropdownOpen = !domainDropdownOpen;
+                void renewNow();
               }}
             >
-              <span class="truncate min-w-0">@{domainPart}</span>
-              <Icon name="chevronDown" class="w-3.5 h-3.5 shrink-0" />
+              <Icon name="refresh" class="w-3.5 h-3.5 {renewing ? 'animate-spin' : ''}" />
+              {renewing ? $t('addressView.renewing') : $t('addressView.renewNow')}
             </button>
-          {:else}
-            <span class="shrink-0 font-medium text-sm text-md-on-surface">@{domainPart}</span>
           {/if}
-          {#if domainDropdownOpen}
+        </div>
+      {/if}
+
+      <!-- Provider (instance) pill + auto-renew toggle + tag row -->
+      <div class="flex flex-wrap items-center gap-2">
+        <ProviderPill
+          provider={currentEmailDetail.provider}
+          instanceUrl={currentEmailDetail.instanceUrl}
+        />
+        <AddressLabelPill label={currentEmailDetail.addressLabel} />
+        {#if isArchivedDetail}
+          <Badge variant="outline" label={$t('common.archived')} />
+        {:else if isAddressDeleted(currentEmailDetail)}
+          <Badge variant="error" label={$t('common.deleted')} />
+        {/if}
+        {#if currentEmailDetail.instanceUrl}
+          <button
+            type="button"
+            class="w-6 h-6 rounded-full flex items-center justify-center text-md-on-surface/60 hover:text-md-primary hover:bg-md-primary/10 active:bg-md-primary/20 transition-colors"
+            title={$t('addressView.openInProvider')}
+            aria-label={$t('addressView.openInProvider')}
+            onclick={(e) => {
+              e.stopPropagation();
+              openInProvider();
+            }}
+          >
+            <Icon name="globe" class="w-3.5 h-3.5" />
+          </button>
+        {/if}
+        {#if supportsAutoRenew && !isAddressDeleted(currentEmailDetail)}
+          <AutoRenewToggle
+            autoRenew={currentEmailDetail.autoExtend || false}
+            label={renewalLabel}
+            showStateText={false}
+            onToggle={() => {
+              if (currentEmailDetail) onToggleAutoExtend(currentEmailDetail);
+            }}
+          />
+        {/if}
+        {#if hasFeature($featureMode, 'organize')}
+          {#each detailTags as tag (tag.name)}
+            <TagPill
+              tag={tag.name}
+              tagColor={tagColorFor(tagColors, tag.name) ?? tag.color}
+              usage={tagUsageInfo($t, tagUsage, tag.name)}
+              onClick={onOpenTagDialog}
+            />
+          {:else}
+            <TagPill onClick={onOpenTagDialog} />
+          {/each}
+        {/if}
+      </div>
+
+      <!-- Recent emails preview -->
+      {#if recentEmails.length > 0 || !loading}
+        <div class="space-y-1.5 pt-1">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold text-md-on-surface/70">
+              {$t('addressView.recentEmails')}
+            </h2>
             <button
               type="button"
-              class="fixed inset-0 {PORTAL_Z_CLASS.accountMenu} cursor-default bg-transparent border-0"
-              aria-label={$t('common.close')}
-              onclick={() => (domainDropdownOpen = false)}
-            ></button>
-            <div
-              use:anchoredFlyout={{ onClose: () => { domainDropdownOpen = false; } }}
-              class="menu-list absolute top-full start-0 mt-1 bg-md-surface-container-low border border-md-outline-variant/50 rounded-xl {ELEVATION.level2} {PORTAL_Z_CLASS.accountMenu} overflow-y-auto max-h-56 min-w-[170px]"
-              role="menu"
-              aria-label={$t('addressView.changeDomain')}
+              class="md-action min-h-8 rounded-full px-2 text-xs font-semibold text-md-primary"
+              onclick={(event) => {
+                event.stopPropagation();
+                onNavigateToMailbox();
+              }}>{$t('addressView.viewAllEmails')}</button
             >
-              {#each multiDomainList as d (d)}
-                {@const active = d === domainPart}
+          </div>
+          {#if recentEmails.length > 0}
+            <div
+              class="rounded-xl border border-md-outline-variant/30 overflow-hidden divide-y divide-md-outline-variant/20"
+            >
+              {#each recentEmails as mail (mail.id)}
                 <button
                   type="button"
-                  role="menuitem"
-                  class="w-full flex items-center gap-2 px-3 min-h-10 text-sm text-start hover:bg-md-surface-variant active:brightness-95 transition-colors {active
-                    ? 'text-md-primary font-semibold'
-                    : 'text-md-on-surface'}"
-                  style="direction:ltr;"
-                  disabled={active}
-                  onclick={() => {
-                    domainDropdownOpen = false;
-                    if (!active) void changeAddressDomain(d);
-                  }}
+                  class="w-full text-start px-3 py-2 hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors"
+                  onclick={() => onOpenMessageDetail([mail])}
                 >
-                  {#if addressAccentColor}
-                    <span
-                      class="w-2.5 h-2.5 rounded-full shrink-0"
-                      style="background-color: {addressAccentColor};"
-                      aria-hidden="true"
-                    ></span>
-                  {/if}
-                  <span class="flex-1 truncate">@{d}</span>
-                  {#if active}<Icon name="check" class="w-3.5 h-3.5 shrink-0" />{/if}
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-label-sm font-semibold truncate text-md-on-surface">
+                      {mail.from_name || mail.from || $t('addressView.unknownSender')}
+                    </span>
+                    <span class="text-xs text-md-on-surface/45 shrink-0">
+                      {mail.time || timeAgo(mail.received_at)}
+                    </span>
+                  </div>
+                  <div class="text-label-sm text-md-on-surface/60 truncate">
+                    {mail.subject || $t('addressView.noSubject')}
+                  </div>
                 </button>
               {/each}
             </div>
-          {/if}
-        </span>
-      </div>
-      <IconButton
-        icon="qrCode2"
-        size="sm"
-        ariaLabel={$t('inbox.showQrAria')}
-        title={$t('inbox.showQrAria')}
-        onclick={() => onOpenQrDialog(currentEmailDetail.address)}
-      />
-      <CopyButton text={currentEmailDetail.address} size="sm" variant="surface" />
-    </div>
-
-    <!-- Live expiry / renewal-failure banner -->
-    {#if expiryBanner}
-      <div
-        class="rounded-xl border flex items-center gap-2 px-3 py-2 {expiryBanner.wrapClass}"
-        role="status"
-      >
-        <Icon name={expiryBanner.icon} class="w-4 h-4 shrink-0 {expiryBanner.iconClass}" />
-        <span class="flex-1 min-w-0 text-xs font-medium text-md-on-surface">
-          {expiryBanner.message}
-        </span>
-        {#if expiryBanner.showRenew && supportsAutoRenew}
-          <button
-            type="button"
-            class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-label-sm font-semibold border-0 transition-colors disabled:opacity-60 {expiryBanner.btnClass}"
-            disabled={renewing}
-            onclick={(e) => {
-              e.stopPropagation();
-              void renewNow();
-            }}
-          >
-            <Icon name="refresh" class="w-3.5 h-3.5 {renewing ? 'animate-spin' : ''}" />
-            {renewing ? $t('addressView.renewing') : $t('addressView.renewNow')}
-          </button>
-        {/if}
-      </div>
-    {/if}
-
-    <!-- Provider (instance) pill + auto-renew toggle + tag row -->
-    <div class="flex flex-wrap items-center gap-2">
-      <ProviderPill
-        provider={currentEmailDetail.provider}
-        instanceUrl={currentEmailDetail.instanceUrl}
-      />
-      <AddressLabelPill label={currentEmailDetail.addressLabel} />
-      {#if isArchivedDetail}
-        <Badge variant="outline" label={$t('common.archived')} />
-      {:else if isAddressDeleted(currentEmailDetail)}
-        <Badge variant="error" label={$t('common.deleted')} />
-      {/if}
-      {#if currentEmailDetail.instanceUrl}
-        <button
-          type="button"
-          class="w-6 h-6 rounded-full flex items-center justify-center text-md-on-surface/60 hover:text-md-primary hover:bg-md-primary/10 active:bg-md-primary/20 transition-colors"
-          title={$t('addressView.openInProvider')}
-          aria-label={$t('addressView.openInProvider')}
-          onclick={(e) => {
-            e.stopPropagation();
-            openInProvider();
-          }}
-        >
-          <Icon name="globe" class="w-3.5 h-3.5" />
-        </button>
-      {/if}
-      {#if supportsAutoRenew && !isAddressDeleted(currentEmailDetail)}
-        <AutoRenewToggle
-          autoRenew={currentEmailDetail.autoExtend || false}
-          label={renewalLabel}
-          showStateText={false}
-          onToggle={() => {
-            if (currentEmailDetail) onToggleAutoExtend(currentEmailDetail);
-          }}
-        />
-      {/if}
-      {#if hasFeature($featureMode, 'organize')}
-      {#each detailTags as tag (tag.name)}
-        <TagPill tag={tag.name} tagColor={tagColorFor(tagColors, tag.name) ?? tag.color}
-          usage={tagUsageInfo($t, tagUsage, tag.name)} onClick={onOpenTagDialog} />
-      {:else}
-        <TagPill onClick={onOpenTagDialog} />
-      {/each}
-      {/if}
-    </div>
-
-    <!-- Recent emails preview -->
-    {#if recentEmails.length > 0 || !loading}
-      <div class="space-y-1.5 pt-1">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-xs font-semibold text-md-on-surface/70">{$t('addressView.recentEmails')}</h2>
-          <button type="button" class="md-action min-h-8 rounded-full px-2 text-xs font-semibold text-md-primary"
-            onclick={(event) => { event.stopPropagation(); onNavigateToMailbox(); }}>{$t('addressView.viewAllEmails')}</button>
-        </div>
-        {#if recentEmails.length > 0}
-        <div class="rounded-xl border border-md-outline-variant/30 overflow-hidden divide-y divide-md-outline-variant/20">
-          {#each recentEmails as mail (mail.id)}
-            <button
-              type="button"
-              class="w-full text-start px-3 py-2 hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors"
-              onclick={() => onOpenMessageDetail([mail])}
+          {:else}
+            <div
+              class="rounded-xl border border-dashed border-md-outline-variant/40 bg-md-surface-container-low/40 px-4 py-5 flex flex-col items-center gap-2 text-center"
             >
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-label-sm font-semibold truncate text-md-on-surface">
-                  {mail.from_name || mail.from || $t('addressView.unknownSender')}
-                </span>
-                <span class="text-xs text-md-on-surface/45 shrink-0">
-                  {mail.time || timeAgo(mail.received_at)}
-                </span>
-              </div>
-              <div class="text-label-sm text-md-on-surface/60 truncate">
-                {mail.subject || $t('addressView.noSubject')}
-              </div>
-            </button>
-          {/each}
+              <Icon name="inbox" class="w-6 h-6 text-md-on-surface/25" />
+              <p class="text-xs text-md-on-surface/50">{$t('address.noMailYet')}</p>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 text-xs font-semibold text-md-primary hover:text-md-primary/80 transition-colors border-0 bg-transparent"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onRefreshMessages();
+                }}
+              >
+                <Icon name="refresh" class="w-3 h-3" />
+                {$t('addressView.checkForMail')}
+              </button>
+            </div>
+          {/if}
         </div>
-        {:else}
-        <div class="rounded-xl border border-dashed border-md-outline-variant/40 bg-md-surface-container-low/40 px-4 py-5 flex flex-col items-center gap-2 text-center">
-          <Icon name="inbox" class="w-6 h-6 text-md-on-surface/25" />
-          <p class="text-xs text-md-on-surface/50">{$t('address.noMailYet')}</p>
+      {/if}
+
+      <!-- Lifecycle -->
+      <details
+        class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-2"
+        data-address-stats="lifecycle"
+      >
+        <summary class="cursor-pointer ui-label text-md-on-surface"
+          >{$t('addressView.statsLifecycle')}</summary
+        >
+
+        <div class="text-xs text-md-on-surface-variant pt-2">
+          {$t('addressView.created')}
+          {createdAgo}
+        </div>
+
+        <div class="text-xs text-md-on-surface-variant">
+          {$t('addressView.receivedMails', {
+            values: {
+              n: receivedMailCount,
+              unread: unreadCount > 0 ? ` (${unreadCount})` : '',
+            },
+          })}
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-md-on-surface-variant">
+          <Icon name="lock" class="w-3 h-3 text-md-primary/60" />
+          <span>{$t('addressView.otpCount', { values: { n: otpCount } })}</span>
+        </div>
+
+        {#if supportsAutoRenew}
+          <div class="flex items-center gap-2 text-xs text-md-on-surface-variant">
+            <Icon name="refresh" class="w-3 h-3 text-md-primary/60" />
+            <span>{$t('addressView.autoRenewalCount', { values: { n: autoRenewalCount } })}</span>
+          </div>
+        {/if}
+
+        {#if defaultIdentityUsesThis}
+          <div class="flex items-center gap-1 text-label-sm text-md-tertiary font-medium">
+            <Icon name="person" class="w-3 h-3" />
+            <span>{$t('addressView.defaultInIdentity')}</span>
+          </div>
+        {/if}
+      </details>
+
+      <!-- Delivery trace: what this inbox's last checks actually did. -->
+      <details
+        class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-2"
+        data-address-trace="delivery"
+      >
+        <summary class="cursor-pointer ui-label text-md-on-surface"
+          >{$t('deliveryTrace.title')}</summary
+        >
+        <div class="flex items-start justify-between gap-2 pt-2">
+          <p class="text-xs text-md-on-surface-variant">{$t('deliveryTrace.hint')}</p>
           <button
             type="button"
-            class="inline-flex items-center gap-1 text-xs font-semibold text-md-primary hover:text-md-primary/80 transition-colors border-0 bg-transparent"
+            class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-md-on-surface/60 hover:text-md-primary hover:bg-md-primary/10 active:bg-md-primary/20 transition-colors"
+            aria-label={$t('deliveryTrace.refresh')}
+            title={$t('deliveryTrace.refresh')}
             onclick={(e) => {
               e.stopPropagation();
-              onRefreshMessages();
+              void refreshDeliveryTrace();
             }}
           >
-            <Icon name="refresh" class="w-3 h-3" />
-            {$t('addressView.checkForMail')}
+            <Icon name="refresh" class="w-3.5 h-3.5" />
           </button>
         </div>
-        {/if}
-      </div>
-    {/if}
-
-    <!-- Lifecycle -->
-    <details class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-2" data-address-stats="lifecycle">
-      <summary class="cursor-pointer ui-label text-md-on-surface">{$t('addressView.statsLifecycle')}</summary>
-
-      <div class="text-xs text-md-on-surface-variant pt-2">
-        {$t('addressView.created')} {createdAgo}
-      </div>
-
-      <div class="text-xs text-md-on-surface-variant">
-        {$t('addressView.receivedMails', {
-          values: {
-            n: receivedMailCount,
-            unread: unreadCount > 0 ? ` (${unreadCount})` : '',
-          },
-        })}
-      </div>
-
-      <div class="flex items-center gap-2 text-xs text-md-on-surface-variant">
-        <Icon name="lock" class="w-3 h-3 text-md-primary/60" />
-        <span>{$t('addressView.otpCount', { values: { n: otpCount } })}</span>
-      </div>
-
-      {#if supportsAutoRenew}
-        <div class="flex items-center gap-2 text-xs text-md-on-surface-variant">
-          <Icon name="refresh" class="w-3 h-3 text-md-primary/60" />
-          <span>{$t('addressView.autoRenewalCount', { values: { n: autoRenewalCount } })}</span>
-        </div>
-      {/if}
-
-      {#if defaultIdentityUsesThis}
-        <div class="flex items-center gap-1 text-label-sm text-md-tertiary font-medium">
-          <Icon name="person" class="w-3 h-3" />
-          <span>{$t('addressView.defaultInIdentity')}</span>
-        </div>
-      {/if}
-    </details>
-
-    <!-- Delivery trace: what this inbox's last checks actually did. -->
-    <details class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-2" data-address-trace="delivery">
-      <summary class="cursor-pointer ui-label text-md-on-surface">{$t('deliveryTrace.title')}</summary>
-      <div class="flex items-start justify-between gap-2 pt-2">
-        <p class="text-xs text-md-on-surface-variant">{$t('deliveryTrace.hint')}</p>
-        <button
-          type="button"
-          class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-md-on-surface/60 hover:text-md-primary hover:bg-md-primary/10 active:bg-md-primary/20 transition-colors"
-          aria-label={$t('deliveryTrace.refresh')}
-          title={$t('deliveryTrace.refresh')}
-          onclick={(e) => {
-            e.stopPropagation();
-            void refreshDeliveryTrace();
-          }}
-        >
-          <Icon name="refresh" class="w-3.5 h-3.5" />
-        </button>
-      </div>
-      {#if deliveryTrace && (deliveryTrace.lastCheckAt || deliveryTrace.lastSuccessAt || deliveryTrace.lastErrorAt || deliveryTrace.otpWaitActive)}
-        <div class="space-y-1.5 text-xs text-md-on-surface-variant">
-          <div class="flex items-center gap-2">
-            <Icon name="schedule" class="w-3 h-3 text-md-primary/60" />
-            <span>{$t('deliveryTrace.lastCheck')}: {deliveryAge(deliveryTrace.lastCheckAt)}</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <Icon name="mail" class="w-3 h-3 text-md-primary/60" />
-            <span>{$t('deliveryTrace.lastSuccess')}: {deliveryAge(deliveryTrace.lastSuccessAt)}</span>
-          </div>
-          {#if deliveryTrace.lastErrorAt}
-            <div class="flex items-center gap-2 text-md-warning">
-              <Icon name="warning" class="w-3 h-3" />
-              <span>{$t('deliveryTrace.lastError')}: {deliveryAge(deliveryTrace.lastErrorAt)}{deliveryErrorSuffix(deliveryTrace.lastErrorReason)}</span>
+        {#if deliveryTrace && (deliveryTrace.lastCheckAt || deliveryTrace.lastSuccessAt || deliveryTrace.lastErrorAt || deliveryTrace.otpWaitActive)}
+          <div class="space-y-1.5 text-xs text-md-on-surface-variant">
+            <div class="flex items-center gap-2">
+              <Icon name="schedule" class="w-3 h-3 text-md-primary/60" />
+              <span>{$t('deliveryTrace.lastCheck')}: {deliveryAge(deliveryTrace.lastCheckAt)}</span>
             </div>
-          {/if}
-          {#if deliveryTrace.otpWaitActive}
-            <div class="flex items-center gap-2 text-md-tertiary">
-              <Icon name="lock" class="w-3 h-3" />
-              <span>{$t('deliveryTrace.otpWaiting')}</span>
-            </div>
-          {/if}
-        </div>
-      {:else}
-        <p class="text-xs text-md-on-surface-variant">{$t('deliveryTrace.empty')}</p>
-      {/if}
-    </details>
-
-    <!-- Sender activity -->
-    {#if domainAvatarStack.senders.length > 0}
-      <details class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-2" data-address-stats="senders">
-        <summary class="cursor-pointer ui-label text-md-on-surface">{$t('addressView.statsSenders')}</summary>
-        <div class="flex items-center gap-1.5">
-          <div class="flex items-center">
-            {#each domainAvatarStack.senders as sender, i (sender.domain)}
-              <div
-                class="relative {AVATAR_BOX.md} rounded-full border-2 border-md-surface overflow-hidden flex items-center justify-center bg-md-surface-container-low flex-shrink-0"
-                style="z-index: {4 - i}; margin-inline-start: {i === 0 ? '0' : '-6px'};"
-                title="{sender.domain} ({sender.count})"
+            <div class="flex items-center gap-2">
+              <Icon name="mail" class="w-3 h-3 text-md-primary/60" />
+              <span
+                >{$t('deliveryTrace.lastSuccess')}: {deliveryAge(deliveryTrace.lastSuccessAt)}</span
               >
-                <FaviconImage
-                  email={sender.email}
-                  domain={sender.domain}
-                  size="md"
-                  class="object-cover"
-                  fallbackLetter={sender.letter}
-                  fallbackColor={avatarColor(sender.domain)}
-                />
+            </div>
+            {#if deliveryTrace.lastErrorAt}
+              <div class="flex items-center gap-2 text-md-warning">
+                <Icon name="warning" class="w-3 h-3" />
+                <span
+                  >{$t('deliveryTrace.lastError')}: {deliveryAge(
+                    deliveryTrace.lastErrorAt
+                  )}{deliveryErrorSuffix(deliveryTrace.lastErrorReason)}</span
+                >
               </div>
-            {/each}
-            {#if domainAvatarStack.remainder > 0}
-              <div
-                class="relative {AVATAR_BOX.md} rounded-full border-2 border-md-surface bg-md-surface-variant flex items-center justify-center flex-shrink-0"
-                style="z-index: 0; margin-inline-start: -6px;"
-              >
-                <span class="text-label-sm font-bold text-md-on-surface/60">+{domainAvatarStack.remainder}</span>
+            {/if}
+            {#if deliveryTrace.otpWaitActive}
+              <div class="flex items-center gap-2 text-md-tertiary">
+                <Icon name="lock" class="w-3 h-3" />
+                <span>{$t('deliveryTrace.otpWaiting')}</span>
               </div>
             {/if}
           </div>
-        </div>
+        {:else}
+          <p class="text-xs text-md-on-surface-variant">{$t('deliveryTrace.empty')}</p>
+        {/if}
       </details>
-    {/if}
 
-    <!-- Credentials & usage -->
-    <Btn variant="tonal" label={$t('accountWorkspace.dependencies')} onclick={() => { dependenciesOpen = true; }} />
-    <div class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-1.5">
-      <h3 class="ui-label text-md-on-surface">{$t('addressView.statsCredentials')}</h3>
+      <!-- Sender activity -->
+      {#if domainAvatarStack.senders.length > 0}
+        <details
+          class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-2"
+          data-address-stats="senders"
+        >
+          <summary class="cursor-pointer ui-label text-md-on-surface"
+            >{$t('addressView.statsSenders')}</summary
+          >
+          <div class="flex items-center gap-1.5">
+            <div class="flex items-center">
+              {#each domainAvatarStack.senders as sender, i (sender.domain)}
+                <div
+                  class="relative {AVATAR_BOX.md} rounded-full border-2 border-md-surface overflow-hidden flex items-center justify-center bg-md-surface-container-low flex-shrink-0"
+                  style="z-index: {4 - i}; margin-inline-start: {i === 0 ? '0' : '-6px'};"
+                  title="{sender.domain} ({sender.count})"
+                >
+                  <FaviconImage
+                    email={sender.email}
+                    domain={sender.domain}
+                    size="md"
+                    class="object-cover"
+                    fallbackLetter={sender.letter}
+                    fallbackColor={avatarColor(sender.domain)}
+                  />
+                </div>
+              {/each}
+              {#if domainAvatarStack.remainder > 0}
+                <div
+                  class="relative {AVATAR_BOX.md} rounded-full border-2 border-md-surface bg-md-surface-variant flex items-center justify-center flex-shrink-0"
+                  style="z-index: 0; margin-inline-start: -6px;"
+                >
+                  <span class="text-label-sm font-bold text-md-on-surface/60"
+                    >+{domainAvatarStack.remainder}</span
+                  >
+                </div>
+              {/if}
+            </div>
+          </div>
+        </details>
+      {/if}
 
-      <button
-        type="button"
-        class="w-full flex items-center gap-2 text-start rounded-lg px-1 py-1 hover:bg-md-primary/10 active:bg-md-primary/30 transition-colors border-0 bg-transparent"
-        title={$t('addressView.usedInAutofillsHint')}
-        aria-expanded={usageExpanded}
-        onclick={(e) => {
-          e.stopPropagation();
-          usageExpanded = !usageExpanded;
+      <!-- Credentials & usage -->
+      <Btn
+        variant="tonal"
+        label={$t('accountWorkspace.dependencies')}
+        onclick={() => {
+          dependenciesOpen = true;
         }}
+      />
+      <div
+        class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low/60 p-3 space-y-1.5"
       >
-        <Icon name="lock" class="w-3.5 h-3.5 text-md-primary shrink-0" />
-        <span class="text-xs font-semibold text-md-primary flex-1">
-          {$t('addressView.usageMapTitle', {
-            values: { n: usageSites.length || autofillCount },
-          })}
-        </span>
-        {#if usageSites.length > 0 || autofillDomains.length > 0}
-          <div class="flex -space-x-1.5">
-            {#each (usageSites.length ? usageSites.map((s) => s.domain) : autofillDomains).slice(0, 4) as domain}
-              <div
-                class="{AVATAR_BOX.sm} rounded-md bg-md-surface flex items-center justify-center overflow-hidden border border-md-outline-variant/30"
-                title={domain}
+        <h3 class="ui-label text-md-on-surface">{$t('addressView.statsCredentials')}</h3>
+
+        <button
+          type="button"
+          class="w-full flex items-center gap-2 text-start rounded-lg px-1 py-1 hover:bg-md-primary/10 active:bg-md-primary/30 transition-colors border-0 bg-transparent"
+          title={$t('addressView.usedInAutofillsHint')}
+          aria-expanded={usageExpanded}
+          onclick={(e) => {
+            e.stopPropagation();
+            usageExpanded = !usageExpanded;
+          }}
+        >
+          <Icon name="lock" class="w-3.5 h-3.5 text-md-primary shrink-0" />
+          <span class="text-xs font-semibold text-md-primary flex-1">
+            {$t('addressView.usageMapTitle', {
+              values: { n: usageSites.length || autofillCount },
+            })}
+          </span>
+          {#if usageSites.length > 0 || autofillDomains.length > 0}
+            <div class="flex -space-x-1.5">
+              {#each (usageSites.length ? usageSites.map((s) => s.domain) : autofillDomains).slice(0, 4) as domain}
+                <div
+                  class="{AVATAR_BOX.sm} rounded-md bg-md-surface flex items-center justify-center overflow-hidden border border-md-outline-variant/30"
+                  title={domain}
+                >
+                  <FaviconImage
+                    {domain}
+                    size="sm"
+                    class="object-contain"
+                    fallbackLetter={domain[0]?.toUpperCase() ?? '?'}
+                  />
+                </div>
+              {/each}
+            </div>
+          {/if}
+          <Icon
+            name={usageExpanded ? 'chevronUp' : 'chevronDown'}
+            class="w-3.5 h-3.5 text-md-on-surface/40"
+          />
+        </button>
+
+        {#if usageExpanded}
+          {#if usageSites.length > 0}
+            <ul class="max-h-40 overflow-y-auto divide-y divide-md-outline-variant/20">
+              {#each usageSites as site (site.domain)}
+                <li>
+                  <button
+                    type="button"
+                    class="w-full flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-start hover:bg-md-primary/10 active:bg-md-primary/30 disabled:opacity-55 disabled:cursor-default border-0 bg-transparent"
+                    title={site.loginCount > 0
+                      ? $t('addressView.openSavedLoginsForSite', {
+                          values: { domain: site.domain },
+                        })
+                      : $t('addressView.openSiteDetails', { values: { domain: site.domain } })}
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      if (site.loginCount > 0)
+                        onOpenSavedLogins(currentEmailDetail.address, site.domain);
+                      else onOpenSite(site.domain);
+                    }}
+                  >
+                    <div
+                      class="{AVATAR_BOX.sm} rounded-md bg-md-surface flex items-center justify-center overflow-hidden border border-md-outline-variant/30 shrink-0"
+                    >
+                      <FaviconImage
+                        domain={site.domain}
+                        size="sm"
+                        class="object-contain"
+                        fallbackLetter={site.domain[0]?.toUpperCase() ?? '?'}
+                      />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-sm font-medium text-md-on-surface truncate">
+                        {site.domain}
+                      </div>
+                      <div class="text-xs text-md-on-surface-variant">
+                        {#if site.loginCount > 0}
+                          {$t('addressView.usageLogins', { values: { n: site.loginCount } })}
+                          ·
+                        {/if}
+                        {site.lastUsedAt ? timeAgo(site.lastUsedAt) : '-'}
+                        {#if site.inSiteMemory}
+                          · {$t('addressView.usageInMemory')}
+                        {/if}
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="text-xs text-md-on-surface/50 px-1">{$t('addressView.usageMapEmpty')}</p>
+          {/if}
+        {/if}
+
+        {#if hasFeature($featureMode, 'autofill')}
+          <!-- Unified logins & identities actions -->
+          <div
+            class="flex flex-nowrap items-center gap-3 pt-2 mt-0.5 border-t border-md-outline-variant/20"
+            use:responsiveButtonLayout
+            data-action-tier="S"
+          >
+            <button
+              type="button"
+              class="flex-1 h-10 px-2 text-label-sm font-semibold rounded-lg bg-md-tertiary/10 text-md-tertiary hover:bg-md-tertiary/20 active:bg-md-tertiary/40 transition-colors flex items-center justify-center gap-1"
+              title={$t('addressView.viewAllSavedLogins')}
+              aria-label={$t('addressView.viewAllSavedLogins')}
+              onclick={(e) => {
+                e.stopPropagation();
+                onOpenSavedLogins(currentEmailDetail.address);
+              }}
+            >
+              <Icon name="lock" class="w-3.5 h-3.5" />
+              <span class="truncate"
+                >{$t('addressView.savedLoginsCount', { values: { n: autofillCount } })}</span
               >
-                <FaviconImage
-                  {domain}
-                  size="sm"
-                  class="object-contain"
-                  fallbackLetter={domain[0]?.toUpperCase() ?? '?'}
-                />
-              </div>
-            {/each}
+            </button>
+            <button
+              type="button"
+              class="flex-1 h-10 px-2 text-label-sm font-semibold rounded-lg bg-md-tertiary/10 text-md-tertiary hover:bg-md-tertiary/20 active:bg-md-tertiary/40 transition-colors flex items-center justify-center gap-1"
+              title={$t('inbox.emailActions.openIdentities')}
+              aria-label={$t('inbox.emailActions.openIdentities')}
+              onclick={(e) => {
+                e.stopPropagation();
+                onOpenIdentities(currentEmailDetail.address);
+              }}
+            >
+              <Icon name="person" class="w-3.5 h-3.5" />
+              <span class="truncate">{$t('inbox.emailActions.openIdentities')}</span>
+            </button>
           </div>
         {/if}
-        <Icon name={usageExpanded ? 'chevronUp' : 'chevronDown'} class="w-3.5 h-3.5 text-md-on-surface/40" />
-      </button>
-
-      {#if usageExpanded}
-        {#if usageSites.length > 0}
-          <ul class="max-h-40 overflow-y-auto divide-y divide-md-outline-variant/20">
-            {#each usageSites as site (site.domain)}
-              <li>
-                <button
-                  type="button"
-                  class="w-full flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-start hover:bg-md-primary/10 active:bg-md-primary/30 disabled:opacity-55 disabled:cursor-default border-0 bg-transparent"
-                  title={site.loginCount > 0
-                    ? $t('addressView.openSavedLoginsForSite', { values: { domain: site.domain } })
-                    : $t('addressView.openSiteDetails', { values: { domain: site.domain } })}
-                  onclick={(e) => {
-                    e.stopPropagation();
-                    if (site.loginCount > 0) onOpenSavedLogins(currentEmailDetail.address, site.domain);
-                    else onOpenSite(site.domain);
-                  }}
-                >
-                  <div
-                    class="{AVATAR_BOX.sm} rounded-md bg-md-surface flex items-center justify-center overflow-hidden border border-md-outline-variant/30 shrink-0"
-                  >
-                    <FaviconImage
-                      domain={site.domain}
-                      size="sm"
-                      class="object-contain"
-                      fallbackLetter={site.domain[0]?.toUpperCase() ?? '?'}
-                    />
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <div class="text-sm font-medium text-md-on-surface truncate">{site.domain}</div>
-                    <div class="text-xs text-md-on-surface-variant">
-                      {#if site.loginCount > 0}
-                        {$t('addressView.usageLogins', { values: { n: site.loginCount } })}
-                        ·
-                      {/if}
-                      {site.lastUsedAt ? timeAgo(site.lastUsedAt) : '-'}
-                      {#if site.inSiteMemory}
-                        · {$t('addressView.usageInMemory')}
-                      {/if}
-                    </div>
-                  </div>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="text-xs text-md-on-surface/50 px-1">{$t('addressView.usageMapEmpty')}</p>
-        {/if}
-      {/if}
-
-      {#if hasFeature($featureMode, 'autofill')}
-      <!-- Unified logins & identities actions -->
-      <div
-        class="flex flex-nowrap items-center gap-3 pt-2 mt-0.5 border-t border-md-outline-variant/20"
-        use:responsiveButtonLayout
-        data-action-tier="S"
-      >
-        <button
-          type="button"
-          class="flex-1 h-10 px-2 text-label-sm font-semibold rounded-lg bg-md-tertiary/10 text-md-tertiary hover:bg-md-tertiary/20 active:bg-md-tertiary/40 transition-colors flex items-center justify-center gap-1"
-          title={$t('addressView.viewAllSavedLogins')}
-          aria-label={$t('addressView.viewAllSavedLogins')}
-          onclick={(e) => {
-            e.stopPropagation();
-            onOpenSavedLogins(currentEmailDetail.address);
-          }}
-        >
-          <Icon name="lock" class="w-3.5 h-3.5" />
-          <span class="truncate">{$t('addressView.savedLoginsCount', { values: { n: autofillCount } })}</span>
-        </button>
-        <button
-          type="button"
-          class="flex-1 h-10 px-2 text-label-sm font-semibold rounded-lg bg-md-tertiary/10 text-md-tertiary hover:bg-md-tertiary/20 active:bg-md-tertiary/40 transition-colors flex items-center justify-center gap-1"
-          title={$t('inbox.emailActions.openIdentities')}
-          aria-label={$t('inbox.emailActions.openIdentities')}
-          onclick={(e) => {
-            e.stopPropagation();
-            onOpenIdentities(currentEmailDetail.address);
-          }}
-        >
-          <Icon name="person" class="w-3.5 h-3.5" />
-          <span class="truncate">{$t('inbox.emailActions.openIdentities')}</span>
-        </button>
       </div>
-      {/if}
     </div>
-
-
-
-
-
-  </div>
-{/if}
+  {/if}
 
   <!-- Bottom toolbar (same placement language as MessageDetail / Activity) -->
   <div
     class="absolute inset-x-0 {PORTAL_Z_CLASS.chrome} flex items-center justify-center px-2 pointer-events-none"
     style="bottom: calc(var(--bottom-safe-area, 0px) + 4px);"
   >
-    <div bind:this={detailToolbarEl} use:responsiveButtonLayout data-action-tier="XS" class="{DETAIL_TOOLBAR_STRIP}">
+    <div
+      bind:this={detailToolbarEl}
+      use:responsiveButtonLayout
+      data-action-tier="XS"
+      class={DETAIL_TOOLBAR_STRIP}
+    >
       <button
         type="button"
-        class="{toolbarBtn} {mailboxReadState.canMarkAllRead ? DETAIL_TOOLBAR_TONE_NEUTRAL : 'text-md-on-surface/30 cursor-not-allowed'}"
+        class="{toolbarBtn} {mailboxReadState.canMarkAllRead
+          ? DETAIL_TOOLBAR_TONE_NEUTRAL
+          : 'text-md-on-surface/30 cursor-not-allowed'}"
         title={$t('addressView.markAllRead')}
         aria-label={$t('addressView.markAllRead')}
         disabled={!mailboxReadState.canMarkAllRead}
@@ -1054,7 +1123,9 @@ let dependenciesOpen = $state(false);
       </button>
       <button
         type="button"
-        class="{toolbarBtn} {mailboxReadState.canMarkAllUnread ? DETAIL_TOOLBAR_TONE_NEUTRAL : 'text-md-on-surface/30 cursor-not-allowed'}"
+        class="{toolbarBtn} {mailboxReadState.canMarkAllUnread
+          ? DETAIL_TOOLBAR_TONE_NEUTRAL
+          : 'text-md-on-surface/30 cursor-not-allowed'}"
         title={$t('addressView.markAllUnread')}
         aria-label={$t('addressView.markAllUnread')}
         disabled={!mailboxReadState.canMarkAllUnread}
@@ -1082,7 +1153,9 @@ let dependenciesOpen = $state(false);
           }}
         >
           <Icon name={isArchivedDetail ? 'unarchive' : 'archive'} class="w-4 h-4 shrink-0" />
-          {#if showToolbarLabels}<span>{isArchivedDetail ? $t('common.unarchive') : $t('common.archive')}</span>{/if}
+          {#if showToolbarLabels}<span
+              >{isArchivedDetail ? $t('common.unarchive') : $t('common.archive')}</span
+            >{/if}
         </button>
         <button
           type="button"
@@ -1104,7 +1177,10 @@ let dependenciesOpen = $state(false);
         title={$t('addressView.refreshMessages')}
         aria-label={$t('addressView.refreshMessages')}
         disabled={loading}
-        onclick={(e) => { e.stopPropagation(); onRefreshMessages(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          onRefreshMessages();
+        }}
       >
         <Icon name="refresh" class="w-4 h-4 shrink-0 {loading ? 'animate-spin' : ''}" />
         {#if showToolbarLabels}<span>{$t('common.refresh')}</span>{/if}
@@ -1114,7 +1190,10 @@ let dependenciesOpen = $state(false);
         class="{toolbarBtn} {DETAIL_TOOLBAR_TONE_NEUTRAL}"
         title={$t('addressView.downloadEmails')}
         aria-label={$t('addressView.downloadEmails')}
-        onclick={(e) => { e.stopPropagation(); onExportEmail(); }}
+        onclick={(e) => {
+          e.stopPropagation();
+          onExportEmail();
+        }}
       >
         <Icon name="download" class="w-4 h-4 shrink-0" />
         {#if showToolbarLabels}<span>{$t('inbox.emailActions.download')}</span>{/if}

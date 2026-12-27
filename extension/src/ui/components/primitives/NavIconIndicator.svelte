@@ -44,47 +44,47 @@ $effect(() => {
   style:--nav-dot-size={`${NAV_DOT_SIZE_PX / NAV_LABEL_BASE_FONT_PX}em`}
   style:--nav-indicator-limit={`${iconSizePx / 2}px`}
   style:font-size={countText ? `${countFontPx}px` : undefined}
-  aria-hidden="true"
->{countText ?? ''}</span>
+  aria-hidden="true">{countText ?? ''}</span
+>
 
 <style>
-  .nav-badge,
-  .nav-icon-dot {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translateY(-100%);
-    background: var(--md-error);
-    color: var(--md-on-error);
-    pointer-events: none;
-    z-index: 3;
-  }
+.nav-badge,
+.nav-icon-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translateY(-100%);
+  background: var(--md-error);
+  color: var(--md-on-error);
+  pointer-events: none;
+  z-index: 3;
+}
 
-  .nav-badge {
-    /* Always smaller than the label, including when the navbar font is fitted. */
-    font-size: 0.8em;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: 0;
-    /* The full badge stays in the icon's upper-right quarter. */
-    width: var(--nav-indicator-limit);
-    height: var(--nav-indicator-limit);
-    padding: 0;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
-  }
+.nav-badge {
+  /* Always smaller than the label, including when the navbar font is fitted. */
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  /* The full badge stays in the icon's upper-right quarter. */
+  width: var(--nav-indicator-limit);
+  height: var(--nav-indicator-limit);
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
 
-  .label-anchor {
-    left: auto;
-    inset-inline-end: 0;
-  }
+.label-anchor {
+  left: auto;
+  inset-inline-end: 0;
+}
 
-  .nav-icon-dot {
-    width: var(--nav-dot-size);
-    height: var(--nav-dot-size);
-    border-radius: 50%;
-  }
+.nav-icon-dot {
+  width: var(--nav-dot-size);
+  height: var(--nav-dot-size);
+  border-radius: 50%;
+}
 </style>

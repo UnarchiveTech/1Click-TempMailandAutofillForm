@@ -598,8 +598,7 @@ export async function sendMessageViaBg<T = unknown>(
   // The counter labels the send with the caller-supplied discriminant.
   const sinkType = typeof message.type === 'string' ? message.type : 'unknown';
   return (await safeSendCall(sinkType, () => browser.runtime.sendMessage(message))) as
-    | T
-    | undefined;
+    T | undefined;
 }
 
 /** Re-read at the moment of filling: an open chooser can outlive a newly learned ban. */

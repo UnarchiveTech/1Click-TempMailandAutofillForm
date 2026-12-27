@@ -74,11 +74,9 @@ mock.module('wxt/browser', () => ({
 // absolute module and stub only the provider/network boundary.
 const mockCheckNewEmails = mock(async (): Promise<Email[]> => []);
 const mockCreateAddress = mock(async (): Promise<Address> => makeAddress());
-const mockDeleteAddress = mock(
-  async (): Promise<{ success: boolean; error?: string }> => ({
-    success: true,
-  })
-);
+const mockDeleteAddress = mock(async (): Promise<{ success: boolean; error?: string }> => ({
+  success: true,
+}));
 
 mock.module('../../../../../src/entrypoints/background/address/address-manager.js', () => ({
   checkNewEmails: mockCheckNewEmails,
@@ -86,12 +84,10 @@ mock.module('../../../../../src/entrypoints/background/address/address-manager.j
   deleteAddress: mockDeleteAddress,
 }));
 
-const { handleWebmcpTool, _resetWebmcpRateLimitsForTest } = await import(
-  '@/entrypoints/background/webmcp/tools.js'
-);
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { handleWebmcpTool, _resetWebmcpRateLimitsForTest } =
+  await import('@/entrypoints/background/webmcp/tools.js');
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -990,9 +986,8 @@ describe('create_temp_email', () => {
     const again = await handleWebmcpTool('create_temp_email', {}, 503, 'https://evil.example/page');
     expect(again.success).toBe(false);
 
-    const { readWebmcpCreateRequest, resolveWebmcpCreate } = await import(
-      '@/utils/browser/webmcp-create-approval.js'
-    );
+    const { readWebmcpCreateRequest, resolveWebmcpCreate } =
+      await import('@/utils/browser/webmcp-create-approval.js');
     const request = await readWebmcpCreateRequest();
     expect(request).toMatchObject({ tabId: 503, host: 'evil.example' });
     expect(await resolveWebmcpCreate('stale-id', true)).toBe(false);
@@ -1031,9 +1026,8 @@ describe('burn_inbox', () => {
   test('a pending token never authorizes a page to burn the inbox', async () => {
     seedActiveAddress(makeAddress({ id: 'b1', address: 'burn@test.com' }));
     store.webmcpAccessList = ['evil.example'];
-    const { generateGestureToken, storePendingGestureToken } = await import(
-      '@/utils/ui/gesture-token.js'
-    );
+    const { generateGestureToken, storePendingGestureToken } =
+      await import('@/utils/ui/gesture-token.js');
     const token = await generateGestureToken('burn-inbox', 505);
     await storePendingGestureToken(token, 'burn-inbox', 505);
     const res = await handleWebmcpTool('burn_inbox', {}, 505, 'https://evil.example/page');

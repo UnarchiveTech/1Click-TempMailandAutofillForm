@@ -161,25 +161,31 @@ async function resetOrder() {
 </script>
 
 <SubpageShell
-  onBack={onBack}
+  {onBack}
   title={$t('settings.navbarOrderTitle')}
   hint={$t('settings.navbarOrderHint')}
   resetLabel={$t('common.reset')}
-  onReset={() => { resetConfirmOpen = true; }}
+  onReset={() => {
+    resetConfirmOpen = true;
+  }}
 >
-    <!-- Items list -->
-    <div class="space-y-2">
-      <div class="flex items-center gap-2 mb-1">
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('settings.primaryNavItems')}</span>
-      </div>
-      <p class="text-xs text-md-on-surface/50">
-        <span class="font-medium">{$t('settings.navIndicatorTitle')}:</span>
-        {$t('settings.navIndicatorHint')}
-      </p>
-      <div class="space-y-1.5">
+  <!-- Items list -->
+  <div class="space-y-2">
+    <div class="flex items-center gap-2 mb-1">
+      <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+        >{$t('settings.primaryNavItems')}</span
+      >
+    </div>
+    <p class="text-xs text-md-on-surface/50">
+      <span class="font-medium">{$t('settings.navIndicatorTitle')}:</span>
+      {$t('settings.navIndicatorHint')}
+    </p>
+    <div class="space-y-1.5">
       {#each navOrder as id, idx (id)}
         {@const item = navItemFor(id)}
-        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-md-surface-container-low border border-md-outline-variant/20 shadow-xs">
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-md-surface-container-low border border-md-outline-variant/20 shadow-xs"
+        >
           <div class="flex items-center gap-3 min-w-0 flex-1 basis-40">
             <span class="text-xs font-bold text-md-on-surface/40 w-4 text-center">{idx + 1}</span>
             <Icon name={item.iconName} class="w-4 h-4 text-md-primary" />
@@ -187,43 +193,49 @@ async function resetOrder() {
           </div>
           <div class="flex items-center gap-1 ms-auto">
             {#if indicatorOptions(id).length > 0}
-            <div
-              role="group"
-              aria-label={$t('settings.navIndicatorFor', { values: { item: $t(item.labelKey) } })}
-              class="flex gap-0.5 p-0.5 rounded-lg bg-md-surface-container border border-md-outline-variant/20 me-1"
-            >
-              {#each indicatorOptions(id) as mode (mode)}
-                <button
-                  type="button"
-                  aria-pressed={navIndicatorModes[id] === mode}
-                  class="px-2 py-1 rounded-md ui-label transition-colors {navIndicatorModes[id] === mode
-                    ? 'bg-md-primary text-md-on-primary'
-                    : 'text-md-on-surface/70 hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70'}"
-                  onclick={() => void selectIndicatorMode(id, mode)}
-                >
-                  {$t(mode === 'dot' ? 'settings.navIndicatorDot' : 'settings.navIndicatorCount')}
-                </button>
-              {/each}
-            </div>
+              <div
+                role="group"
+                aria-label={$t('settings.navIndicatorFor', { values: { item: $t(item.labelKey) } })}
+                class="flex gap-0.5 p-0.5 rounded-lg bg-md-surface-container border border-md-outline-variant/20 me-1"
+              >
+                {#each indicatorOptions(id) as mode (mode)}
+                  <button
+                    type="button"
+                    aria-pressed={navIndicatorModes[id] === mode}
+                    class="px-2 py-1 rounded-md ui-label transition-colors {navIndicatorModes[
+                      id
+                    ] === mode
+                      ? 'bg-md-primary text-md-on-primary'
+                      : 'text-md-on-surface/70 hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70'}"
+                    onclick={() => void selectIndicatorMode(id, mode)}
+                  >
+                    {$t(mode === 'dot' ? 'settings.navIndicatorDot' : 'settings.navIndicatorCount')}
+                  </button>
+                {/each}
+              </div>
             {/if}
-            <div class="flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="XS">
+            <div
+              class="flex flex-nowrap items-center gap-2"
+              use:responsiveButtonLayout
+              data-action-tier="XS"
+            >
               <button
                 type="button"
                 class="h-8 flex items-center justify-center rounded-full hover:bg-md-surface-variant/60 active:bg-md-surface-variant/80 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              disabled={idx === 0}
-              onclick={() => void moveUp(idx)}
-              aria-label={$t('common.moveUp')}
-            >
-              <Icon name="chevronUp" class="w-5 h-5" />
-            </button>
+                disabled={idx === 0}
+                onclick={() => void moveUp(idx)}
+                aria-label={$t('common.moveUp')}
+              >
+                <Icon name="chevronUp" class="w-5 h-5" />
+              </button>
               <button
                 type="button"
                 class="h-8 flex items-center justify-center rounded-full hover:bg-md-surface-variant/60 active:bg-md-surface-variant/80 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              disabled={idx === navOrder.length - 1}
-              onclick={() => void moveDown(idx)}
-              aria-label={$t('common.moveDown')}
-            >
-              <Icon name="chevronDown" class="w-5 h-5" />
+                disabled={idx === navOrder.length - 1}
+                onclick={() => void moveDown(idx)}
+                aria-label={$t('common.moveDown')}
+              >
+                <Icon name="chevronDown" class="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -232,70 +244,81 @@ async function resetOrder() {
     </div>
   </div>
 
-    <!-- Primary items preference -->
-    <div class="space-y-2">
-      <div class="flex items-center gap-2 mb-1">
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('settings.primaryItemsPrefTitle')}</span>
-      </div>
-      <div
-        role="group"
-        aria-label={$t('settings.primaryItemsPrefTitle')}
-        class="flex gap-1.5 p-1 rounded-xl bg-md-surface-container-low border border-md-outline-variant/20"
+  <!-- Primary items preference -->
+  <div class="space-y-2">
+    <div class="flex items-center gap-2 mb-1">
+      <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+        >{$t('settings.primaryItemsPrefTitle')}</span
       >
-        {#each PREFS as p (p)}
-          <button
-            type="button"
-            aria-pressed={minPrimary === p}
-            class="flex-1 px-2 py-1.5 rounded-lg ui-label transition-colors {minPrimary === p
-              ? 'bg-md-primary text-md-on-primary'
-              : 'text-md-on-surface/70 hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70'}"
-            onclick={() => void selectPref(p)}
-          >
-            {p === 'auto' ? ($t('settings.primaryItemsPrefAuto')) : p}
-          </button>
-        {/each}
-      </div>
-      <p class="text-xs text-md-on-surface/50">{$t('settings.primaryItemsPrefHint')}</p>
     </div>
+    <div
+      role="group"
+      aria-label={$t('settings.primaryItemsPrefTitle')}
+      class="flex gap-1.5 p-1 rounded-xl bg-md-surface-container-low border border-md-outline-variant/20"
+    >
+      {#each PREFS as p (p)}
+        <button
+          type="button"
+          aria-pressed={minPrimary === p}
+          class="flex-1 px-2 py-1.5 rounded-lg ui-label transition-colors {minPrimary === p
+            ? 'bg-md-primary text-md-on-primary'
+            : 'text-md-on-surface/70 hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70'}"
+          onclick={() => void selectPref(p)}
+        >
+          {p === 'auto' ? $t('settings.primaryItemsPrefAuto') : p}
+        </button>
+      {/each}
+    </div>
+    <p class="text-xs text-md-on-surface/50">{$t('settings.primaryItemsPrefHint')}</p>
+  </div>
 
-    <!-- More-submenu auto-arrange -->
-    <div class="space-y-2">
-      <div class="flex items-center gap-2 mb-1">
-        <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface">{$t('settings.autoArrangeMoreTitle')}</span>
-      </div>
-      <div
-        role="group"
-        aria-label={$t('settings.autoArrangeMoreTitle')}
-        class="flex gap-1.5 p-1 rounded-xl bg-md-surface-container-low border border-md-outline-variant/20"
+  <!-- More-submenu auto-arrange -->
+  <div class="space-y-2">
+    <div class="flex items-center gap-2 mb-1">
+      <span role="heading" aria-level="2" class="text-sm font-medium text-md-on-surface"
+        >{$t('settings.autoArrangeMoreTitle')}</span
       >
-        {#each [true, false] as v (v)}
-          <button
-            type="button"
-            aria-pressed={autoArrange === v}
-            class="flex-1 px-2 py-1.5 rounded-lg ui-label transition-colors {autoArrange === v
-              ? 'bg-md-primary text-md-on-primary'
-              : 'text-md-on-surface/70 hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70'}"
-            onclick={() => void selectAutoArrange(v)}
-          >
-            {v ? ($t('common.on')) : ($t('common.off'))}
-          </button>
-        {/each}
-      </div>
-      <p class="text-xs text-md-on-surface/50">{$t('settings.autoArrangeMoreHint')}</p>
     </div>
+    <div
+      role="group"
+      aria-label={$t('settings.autoArrangeMoreTitle')}
+      class="flex gap-1.5 p-1 rounded-xl bg-md-surface-container-low border border-md-outline-variant/20"
+    >
+      {#each [true, false] as v (v)}
+        <button
+          type="button"
+          aria-pressed={autoArrange === v}
+          class="flex-1 px-2 py-1.5 rounded-lg ui-label transition-colors {autoArrange === v
+            ? 'bg-md-primary text-md-on-primary'
+            : 'text-md-on-surface/70 hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70'}"
+          onclick={() => void selectAutoArrange(v)}
+        >
+          {v ? $t('common.on') : $t('common.off')}
+        </button>
+      {/each}
+    </div>
+    <p class="text-xs text-md-on-surface/50">{$t('settings.autoArrangeMoreHint')}</p>
+  </div>
 
   <!-- Responsiveness rules hint -->
-  <div class="p-3 rounded-xl bg-md-tertiary-container/30 text-xs text-md-on-surface/70 space-y-1 leading-relaxed">
+  <div
+    class="p-3 rounded-xl bg-md-tertiary-container/30 text-xs text-md-on-surface/70 space-y-1 leading-relaxed"
+  >
     <p class="font-bold">💡 {$t('settings.responsiveOrderHintTitle')}:</p>
     <p>{$t('settings.responsiveOrderHintBody')}</p>
   </div>
-
 </SubpageShell>
 <ConfirmDialog
-  confirmDialog={resetConfirmOpen ? {
-    message: $t('settings.navbarOrderResetConfirm'),
-    confirmLabel: $t('common.reset'),
-    onConfirm: () => { void resetOrder(); },
-  } : null}
-  onClose={() => { resetConfirmOpen = false; }}
+  confirmDialog={resetConfirmOpen
+    ? {
+        message: $t('settings.navbarOrderResetConfirm'),
+        confirmLabel: $t('common.reset'),
+        onConfirm: () => {
+          void resetOrder();
+        },
+      }
+    : null}
+  onClose={() => {
+    resetConfirmOpen = false;
+  }}
 />

@@ -14,9 +14,8 @@ mock.module('wxt/browser', () => ({
 afterAll(() => {
   mock.restore();
 });
-const { handlers, CONTENT_SCRIPT_ALLOWED_HANDLERS } = await import(
-  '@/entrypoints/background/runtime/message-handler.js'
-);
+const { handlers, CONTENT_SCRIPT_ALLOWED_HANDLERS } =
+  await import('@/entrypoints/background/runtime/message-handler.js');
 beforeEach(() => {
   update.mockClear();
 });

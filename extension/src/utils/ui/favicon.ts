@@ -93,8 +93,7 @@ try {
     if (areaName !== 'local') return;
     if (!(FAVICON_CACHE_KEY in changes)) return;
     const next = changes[FAVICON_CACHE_KEY]?.newValue as
-      | Record<string, FaviconCacheEntry>
-      | undefined;
+      Record<string, FaviconCacheEntry> | undefined;
     const mirror = faviconMemoryMirror;
     if (!mirror) return; // not hydrated yet - first lookup will read fresh
     mirror.clear();

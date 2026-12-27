@@ -76,9 +76,8 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { filterMessages, rescanStoredEmails, storeNewMessages } = await import(
-  '@/entrypoints/background/address/email-storage.js'
-);
+const { filterMessages, rescanStoredEmails, storeNewMessages } =
+  await import('@/entrypoints/background/address/email-storage.js');
 const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
 
 function email(id: string, opts: Partial<Email> = {}): Email {

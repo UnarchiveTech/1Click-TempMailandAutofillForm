@@ -595,9 +595,8 @@ async function createAddressInternal(
   if (!msg.skipHealthPick) {
     try {
       // createAddress records each attempt's outcome itself.
-      const { resolveCreateProvider, getProviderFailoverOrder } = await import(
-        '@/features/intelligence/provider-health.js'
-      );
+      const { resolveCreateProvider, getProviderFailoverOrder } =
+        await import('@/features/intelligence/provider-health.js');
       const resolved = await resolveCreateProvider({
         providerIds: allIds,
         explicitProviderId: msg.provider || null,
@@ -742,9 +741,8 @@ async function issueCreateAddressToken(reason: string, hint: string, tabId: numb
     return;
   }
   try {
-    const { generateGestureToken, storePendingGestureToken } = await import(
-      '@/utils/ui/gesture-token.js'
-    );
+    const { generateGestureToken, storePendingGestureToken } =
+      await import('@/utils/ui/gesture-token.js');
     const gt = await generateGestureToken(purpose, tabId);
     await storePendingGestureToken(gt, purpose, tabId);
   } catch (e) {
@@ -1030,9 +1028,8 @@ async function commitTagEdit(
 ) {
   const next = applyTagEditToAddresses(addresses, targets, message);
   const writtenTags = messageTagList(message);
-  const { commitAddressRuleChanges, loadAddressTagRules, manualTagChangeFacts } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { commitAddressRuleChanges, loadAddressTagRules, manualTagChangeFacts } =
+    await import('@/features/address/address-automation.js');
   const rules = (await loadAddressTagRules()).filter(
     (rule) => rule.trigger === 'address.tagChanged'
   );
@@ -2110,9 +2107,8 @@ export const handlers: Partial<HandlerMap> = {
         sendResponse({ success: false });
         return;
       }
-      const { normalizeVerificationPreferences, verificationExpiresAt } = await import(
-        '@/utils/otp/verification-policy.js'
-      );
+      const { normalizeVerificationPreferences, verificationExpiresAt } =
+        await import('@/utils/otp/verification-policy.js');
       const { verificationPreferences } =
         await browser.storage.local.get('verificationPreferences');
       const { maxAgeMinutes } = normalizeVerificationPreferences(verificationPreferences);
@@ -2587,9 +2583,8 @@ export const handlers: Partial<HandlerMap> = {
         }
         const undoRevision = await markAddressMutation(browser.storage.local);
         await clearStoredEmails(record.address);
-        const { commitAddressRuleChanges, loadAddressTagRules } = await import(
-          '@/features/address/address-automation.js'
-        );
+        const { commitAddressRuleChanges, loadAddressTagRules } =
+          await import('@/features/address/address-automation.js');
         const rules =
           record.accountStatus === 'archived'
             ? []
@@ -2639,9 +2634,8 @@ export const handlers: Partial<HandlerMap> = {
         // Bring Offline Saved history back into the live bag before marking active
         await markAddressMutation(browser.storage.local);
         await restoreArchivedEmailsToStored(record.address);
-        const { commitAddressRuleChanges, loadAddressTagRules } = await import(
-          '@/features/address/address-automation.js'
-        );
+        const { commitAddressRuleChanges, loadAddressTagRules } =
+          await import('@/features/address/address-automation.js');
         const rules =
           record.accountStatus === 'archived'
             ? (await loadAddressTagRules()).filter((rule) => rule.trigger === 'address.restored')
@@ -3735,9 +3729,8 @@ export const handlers: Partial<HandlerMap> = {
             (type) => type !== 'unknown' && type === message.formType
           );
           if (formType) {
-            const { applySiteAddressAutomation } = await import(
-              '@/features/address/address-automation.js'
-            );
+            const { applySiteAddressAutomation } =
+              await import('@/features/address/address-automation.js');
             await applySiteAddressAutomation('site.visited', host, { facts: { formType } });
           }
         }
@@ -3946,9 +3939,8 @@ export const handlers: Partial<HandlerMap> = {
         actualHost &&
         normalizeDomain(actualHost) === normalizeDomain(domain)
       ) {
-        const { applySiteAddressAutomation } = await import(
-          '@/features/address/address-automation.js'
-        );
+        const { applySiteAddressAutomation } =
+          await import('@/features/address/address-automation.js');
         const { FORM_PAGE_TYPES } = await import('@/features/automation/fields.js');
         const payload = message as {
           addressId?: unknown;
@@ -3957,9 +3949,8 @@ export const handlers: Partial<HandlerMap> = {
           identityId?: unknown;
         };
         const formType = FORM_PAGE_TYPES.find((type) => type === payload.formType);
-        const { queueSiteWorkflow, siteRequiresManualSubmit } = await import(
-          '@/features/intelligence/site-rules.js'
-        );
+        const { queueSiteWorkflow, siteRequiresManualSubmit } =
+          await import('@/features/intelligence/site-rules.js');
         manualSubmit = false;
         if (formType === 'login' && typeof payload.identityId === 'string') {
           const { identities } = await browser.storage.local.get('identities');
@@ -4006,9 +3997,8 @@ export const handlers: Partial<HandlerMap> = {
       }
       const runId = requireString(message, 'runId');
       const attemptId = requireString(message, 'attemptId');
-      const { completeAccountWorkflowReview } = await import(
-        '@/features/accounts/account-workflow-runs.js'
-      );
+      const { completeAccountWorkflowReview } =
+        await import('@/features/accounts/account-workflow-runs.js');
       const success = await completeAccountWorkflowReview(
         { runId, attemptId },
         { tabId: sender.tab.id, url: sender.url }
@@ -4324,9 +4314,8 @@ export const handlers: Partial<HandlerMap> = {
           const sitePolicy = sanitizeSitePrivacySettingsMap(gates[SITE_PRIVACY_SETTINGS_KEY])[
             normalizeSitePrivacyHost(actualHost)
           ];
-          const { executeStoredSiteRule, matchStoredSiteRules } = await import(
-            '@/features/intelligence/site-rules.js'
-          );
+          const { executeStoredSiteRule, matchStoredSiteRules } =
+            await import('@/features/intelligence/site-rules.js');
           const matches = matchStoredSiteRules(actualHost, gates.siteRules);
           const disabled =
             sitePolicy?.formScanning === false ||

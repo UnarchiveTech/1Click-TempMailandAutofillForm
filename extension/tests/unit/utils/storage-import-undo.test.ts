@@ -47,9 +47,8 @@ const mockBrowser = {
 (globalThis as unknown as { browser?: unknown }).browser = mockBrowser;
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
 
-const { captureImportUndoSnapshot, restoreImportUndoSnapshot, restoreImportUndo } = await import(
-  '@/utils/storage/storage-snapshot.js'
-);
+const { captureImportUndoSnapshot, restoreImportUndoSnapshot, restoreImportUndo } =
+  await import('@/utils/storage/storage-snapshot.js');
 
 const ID_LIVE_A = 'addr-a';
 const ID_LIVE_B = 'addr-b';

@@ -59,9 +59,8 @@ mock.module('wxt/browser', () => ({ browser }));
 await import('@/utils/i18n/i18n.js');
 const { waitLocale } = await import('svelte-i18n');
 await waitLocale();
-const { renderComponent, unmountComponent, cleanupDom } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { renderComponent, unmountComponent, cleanupDom } =
+  await import('../../helpers/svelte-harness.js');
 let mounted: unknown;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function until(check: () => boolean) {

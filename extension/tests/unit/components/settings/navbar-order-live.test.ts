@@ -72,9 +72,8 @@ const { t, waitLocale } = await import('svelte-i18n');
 const { get } = await import('svelte/store');
 await waitLocale();
 
-const { cleanupDom, renderComponent, unmountComponent } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { cleanupDom, renderComponent, unmountComponent } =
+  await import('../../helpers/svelte-harness.js');
 const { DEFAULT_NAV_ORDER, normalizeNavIndicatorModes } = await import('@/utils/ui/nav-layout.js');
 
 const VIEW = 'src/ui/views/settings/NavbarOrderSettingsView.svelte';

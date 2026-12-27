@@ -66,49 +66,51 @@ let searchInputEl: HTMLInputElement | null = null;
 </script>
 
 <div
-  class="relative {PORTAL_Z_CLASS.chrome} {paddingClass} {borderBottom ? 'border-b border-md-outline-variant/15' : ''} bg-md-surface/95 backdrop-blur-sm {className}"
+  class="relative {PORTAL_Z_CLASS.chrome} {paddingClass} {borderBottom
+    ? 'border-b border-md-outline-variant/15'
+    : ''} bg-md-surface/95 backdrop-blur-sm {className}"
 >
   <div class="relative flex items-center gap-2">
-      <SearchBar
-        class="flex-1"
-        {scope}
-        refinements={presetRefinements}
-        {onApplyRefinements}
-        bind:value
-        {placeholder}
-        {ariaLabel}
-        {settingsStyle}
-        {showSlashButton}
-        {animatedPlaceholders}
-        {shortcuts}
-        {showVoiceSearch}
-        {onChange}
-        {onkeydown}
-        prefixContent={customPrefixContent}
-        trailing={customTrailing}
-        onInputRef={(el) => {
-          searchInputEl = el;
-          if (onInputRef) onInputRef(el);
-        }}
-      >
-        {#snippet filterControl()}
-          {#if customFilterControl}
-            {@render customFilterControl()}
-          {:else if showFilterButton}
-            <button
-              type="button"
-              class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors relative shrink-0 active:brightness-95 {controlSurface(
-                filterActive
-              )}"
-              onclick={onFilterClick}
-              aria-label={$t('common.filter')}
-              title={$t('common.filter')}
-            >
-              <Icon name="filter" class="w-4 h-4" />
-            </button>
-          {/if}
-        {/snippet}
-      </SearchBar>
+    <SearchBar
+      class="flex-1"
+      {scope}
+      refinements={presetRefinements}
+      {onApplyRefinements}
+      bind:value
+      {placeholder}
+      {ariaLabel}
+      {settingsStyle}
+      {showSlashButton}
+      {animatedPlaceholders}
+      {shortcuts}
+      {showVoiceSearch}
+      {onChange}
+      {onkeydown}
+      prefixContent={customPrefixContent}
+      trailing={customTrailing}
+      onInputRef={(el) => {
+        searchInputEl = el;
+        if (onInputRef) onInputRef(el);
+      }}
+    >
+      {#snippet filterControl()}
+        {#if customFilterControl}
+          {@render customFilterControl()}
+        {:else if showFilterButton}
+          <button
+            type="button"
+            class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors relative shrink-0 active:brightness-95 {controlSurface(
+              filterActive
+            )}"
+            onclick={onFilterClick}
+            aria-label={$t('common.filter')}
+            title={$t('common.filter')}
+          >
+            <Icon name="filter" class="w-4 h-4" />
+          </button>
+        {/if}
+      {/snippet}
+    </SearchBar>
 
     {#if extraActions}
       <div class="flex items-center gap-1.5 shrink-0">
@@ -118,7 +120,9 @@ let searchInputEl: HTMLInputElement | null = null;
   </div>
 
   {#if typeof filteredCount === 'number' && typeof totalCount === 'number' && value.trim().length > 0}
-    <div class="mt-2 text-xs text-md-on-surface/50 font-medium px-1 flex items-center justify-between">
+    <div
+      class="mt-2 text-xs text-md-on-surface/50 font-medium px-1 flex items-center justify-between"
+    >
       <span>{$t('common.showingCount', { values: { n: filteredCount, m: totalCount } })}</span>
       {#if value}
         <button

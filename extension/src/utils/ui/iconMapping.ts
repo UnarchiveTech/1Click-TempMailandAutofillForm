@@ -55,7 +55,7 @@ export const ICON_KEYWORD_MAPPING: Record<string, ToastType> = {
   created: 'plus',
   add: 'plus',
   added: 'plus',
-  'new': 'plus',
+  new: 'plus',
 
   // Login/Authentication → shield (shield icon)
   login: 'shield',

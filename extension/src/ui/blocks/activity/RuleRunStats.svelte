@@ -12,8 +12,13 @@ let { summary }: { summary?: RuleRunSummary } = $props();
   <div class="ui-support space-y-1">
     <p>
       {$t('automation.ruleRecentRuns')}
-      · {pluralMessage($t, { oneKey: 'automation.ruleMatchedCount', otherKey: 'automation.ruleMatchedCountPlural' }, summary.matched)}
-      · {$t('automation.runActionsCompleted')} {summary.completed.toLocaleString($locale || undefined)}
+      · {pluralMessage(
+        $t,
+        { oneKey: 'automation.ruleMatchedCount', otherKey: 'automation.ruleMatchedCountPlural' },
+        summary.matched
+      )}
+      · {$t('automation.runActionsCompleted')}
+      {summary.completed.toLocaleString($locale || undefined)}
       {#if summary.failed}
         · {$t('automation.runActionsFailed')} {summary.failed.toLocaleString($locale || undefined)}
       {/if}
@@ -23,7 +28,8 @@ let { summary }: { summary?: RuleRunSummary } = $props();
       {#if typeof summary.durationMs === 'number' && Number.isFinite(summary.durationMs)}
         · {formatMilliseconds(summary.durationMs)}
       {/if}
-      {#if summary.error && RULE_RUN_ERROR_KEYS[summary.error]} · {$t(RULE_RUN_ERROR_KEYS[summary.error])}{/if}
+      {#if summary.error && RULE_RUN_ERROR_KEYS[summary.error]}
+        · {$t(RULE_RUN_ERROR_KEYS[summary.error])}{/if}
     </p>
   </div>
 {/if}

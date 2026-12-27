@@ -24,9 +24,8 @@ mock.module('wxt/browser', () => ({
 }));
 mock.module('@/utils/logger.js', () => ({ logError }));
 
-const { applyUserAgentSpoofToTab, resolveSpoofedUserAgent } = await import(
-  '@/entrypoints/background/apply-user-agent-spoof.js'
-);
+const { applyUserAgentSpoofToTab, resolveSpoofedUserAgent } =
+  await import('@/entrypoints/background/apply-user-agent-spoof.js');
 
 /** A real preset string (USER_AGENT_PRESETS.chrome_mac) - `isSafeUserAgentString` accepts it. */
 const MAC_UA =

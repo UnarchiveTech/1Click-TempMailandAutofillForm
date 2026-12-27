@@ -66,7 +66,9 @@ const scoreTone = $derived.by((): 'error' | 'warning' | 'neutral' | 'good' => {
         <Icon name="shield" class="w-5 h-5" />
       </span>
       <span class="flex-1 min-w-0">
-        <span class="block text-xs font-bold text-md-on-surface">{$t('savedLoginInfo.healthScore')}</span>
+        <span class="block text-xs font-bold text-md-on-surface"
+          >{$t('savedLoginInfo.healthScore')}</span
+        >
         <span class="block text-label-sm text-md-on-surface/55">
           {$t('savedLoginInfo.healthAttention', {
             values: { count: summary.atRisk, total: summary.total },
@@ -90,7 +92,9 @@ const scoreTone = $derived.by((): 'error' | 'warning' | 'neutral' | 'good' => {
           {@const isActive = activeKind === item.kind}
           <button
             type="button"
-            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl text-start {rowSurface({ active: isActive })}"
+            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl text-start {rowSurface({
+              active: isActive,
+            })}"
             aria-pressed={isActive}
             onclick={(e) => {
               e.stopPropagation();
@@ -108,8 +112,7 @@ const scoreTone = $derived.by((): 'error' | 'warning' | 'neutral' | 'good' => {
               class="shrink-0 inline-flex px-1.5 py-0.5 rounded-md text-label-sm font-bold min-w-5 justify-center {healthChipClass(
                 tone,
                 isActive
-              )}"
-              >{item.count}</span
+              )}">{item.count}</span
             >
           </button>
         {/each}
@@ -117,12 +120,21 @@ const scoreTone = $derived.by((): 'error' | 'warning' | 'neutral' | 'good' => {
     {/if}
   {:else}
     <div class="flex items-center gap-2.5 px-3 py-2.5">
-      <span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 {healthChipClass('good')}" aria-hidden="true">
+      <span
+        class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 {healthChipClass(
+          'good'
+        )}"
+        aria-hidden="true"
+      >
         <Icon name="checkCircle" class="w-5 h-5" />
       </span>
       <span class="flex-1 min-w-0">
-        <span class="block text-xs font-bold text-md-on-surface">{$t('savedLoginInfo.healthScore')}</span>
-        <span class="block text-label-sm text-md-on-surface/55">{$t('savedLoginInfo.healthAllGood')}</span>
+        <span class="block text-xs font-bold text-md-on-surface"
+          >{$t('savedLoginInfo.healthScore')}</span
+        >
+        <span class="block text-label-sm text-md-on-surface/55"
+          >{$t('savedLoginInfo.healthAllGood')}</span
+        >
       </span>
       <span class="shrink-0 flex items-baseline gap-0.5 text-md-primary">
         <span class="text-base font-extrabold leading-none">{summary.score}</span>

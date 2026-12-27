@@ -118,9 +118,8 @@ export async function encryptedExplorableArchive(
   canonical: EncryptedBackupFile,
   password: string
 ): Promise<Uint8Array> {
-  const { ZipWriter, Uint8ArrayReader, Uint8ArrayWriter } = await import(
-    '@zip.js/zip.js/lib/zip-core-custom.js'
-  );
+  const { ZipWriter, Uint8ArrayReader, Uint8ArrayWriter } =
+    await import('@zip.js/zip.js/lib/zip-core-custom.js');
   const entries = archiveEntries(payload, settingsKeys, true);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const saltHex = Array.from(salt, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -162,9 +161,8 @@ export async function encryptedExplorableArchive(
 /** Null means the canonical entry requires a password. No supplementary entry is read. */
 export async function readZipBackup(bytes: Uint8Array, password?: string): Promise<string | null> {
   if (bytes.length > MAX_BYTES) throw new Error('errors.backupTooLarge');
-  const { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } = await import(
-    '@zip.js/zip.js/lib/zip-core-custom.js'
-  );
+  const { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } =
+    await import('@zip.js/zip.js/lib/zip-core-custom.js');
   const reader = new ZipReader(new Uint8ArrayReader(bytes), {
     useWebWorkers: false,
     checkAuthenticationCode: true,

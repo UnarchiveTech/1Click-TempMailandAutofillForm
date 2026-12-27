@@ -658,137 +658,173 @@ function onCredentialsScroll() {
 </script>
 
 <div class="scroll-frame flex flex-col h-full">
-{#if isLocked}
-  <div class="flex-1 flex flex-col items-center justify-center py-6 text-center space-y-4">
-    <div class="w-16 h-16 rounded-full bg-md-primary/10 border border-md-primary/20 flex items-center justify-center text-md-primary {ELEVATION.level3}">
-      <Icon name="shield" class="w-8 h-8" />
-    </div>
-
-    <div class="max-w-xs space-y-1">
-      <h3 class="text-base font-bold text-md-on-surface">{$t('savedLoginInfo.vaultLockedTitle')}</h3>
-      <p class="text-xs text-md-on-surface/60">
-        {#if vaultMode === 'password'}
-          {$t('savedLoginInfo.vaultLockedPasswordBody')}
-        {:else}
-          {$t('savedLoginInfo.vaultLockedBiometricsBody')}
-        {/if}
-      </p>
-    </div>
-
-    {#if unlockError}
-      <div class="p-2.5 rounded-xl bg-md-error-container/40 border border-md-error/30 text-xs text-md-error flex items-center gap-2 max-w-xs">
-        <Icon name="info" class="w-4 h-4 shrink-0" />
-        <span>{unlockError}</span>
-      </div>
-    {/if}
-
-    {#if vaultMode === 'password'}
-      <form class="w-full max-w-xs space-y-3" onsubmit={(e) => { e.preventDefault(); handleUnlockPassword(); }}>
-        <input
-          type="password"
-          class="w-full bg-md-surface-variant/40 border border-md-outline-variant rounded-xl px-3.5 py-2.5 text-xs text-md-on-surface outline-none focus:border-md-primary transition-colors text-center"
-          placeholder={$t('savedLoginInfo.masterPasswordPlaceholder')}
-          bind:value={unlockPassword}
-        />
-        <button
-          type="submit"
-          disabled={unlocking}
-          class="w-full py-2.5 px-4 rounded-xl bg-md-primary text-md-on-primary font-semibold text-xs hover:bg-md-primary/90 active:brightness-95 transition-colors {ELEVATION.level2} disabled:opacity-50"
-        >
-          {unlocking ? $t('savedLoginInfo.unlocking') : $t('savedLoginInfo.unlockVault')}
-        </button>
-      </form>
-    {:else}
-      <button
-        onclick={handleUnlockBiometrics}
-        disabled={unlocking}
-        class="py-2.5 px-6 rounded-xl bg-md-primary text-md-on-primary font-semibold text-xs hover:bg-md-primary/90 active:brightness-95 transition-colors {ELEVATION.level2} flex items-center gap-2 disabled:opacity-50"
+  {#if isLocked}
+    <div class="flex-1 flex flex-col items-center justify-center py-6 text-center space-y-4">
+      <div
+        class="w-16 h-16 rounded-full bg-md-primary/10 border border-md-primary/20 flex items-center justify-center text-md-primary {ELEVATION.level3}"
       >
-        <Icon name="person" class="w-4 h-4" />
-        <span>{unlocking ? $t('savedLoginInfo.verifying') : $t('savedLoginInfo.unlockBiometrics')}</span>
-      </button>
-    {/if}
-  </div>
-{:else}
-<!-- Search + Filter bar (SearchFilterHeader). Chrome layer, so its dropdowns
-     (PORTAL_Z.menu) sit above the list and the nav island sits below them. -->
-<div class="relative {PORTAL_Z_CLASS.chrome}" bind:this={searchRootEl}>
-  <div class="relative">
-    <SearchFilterHeader
-      scope="saved-logins"
-      refinements={(filterIdentityId || filterEmail || healthIssueKind) ? JSON.stringify({ filterIdentityId, filterEmail, healthIssueKind }) : undefined}
-      onApplyRefinements={(preset) => {
-        const defaults: {filterIdentityId:string|null; filterEmail:string; healthIssueKind:LoginHealthIssueKind|null} = {filterIdentityId:null, filterEmail:'', healthIssueKind:null};
-        ({ filterIdentityId, filterEmail, healthIssueKind } = restoreScopedRefinements(preset, defaults));
-      }}
-      bind:value={searchQuery}
-      placeholder={$t('savedLoginInfo.searchPlaceholder')}
-      animatedPlaceholders={[
-        $t('searchPlaceholder.domains'),
-        $t('searchPlaceholder.loginNames'),
-        $t('searchPlaceholder.emailAddresses'),
-        $t('searchPlaceholder.identityNames'),
-      ]}
-      ariaLabel={$t('savedLoginInfo.searchAria')}
-      settingsStyle={true}
-      showSlashButton={false}
-      paddingClass="px-0 pt-1 pb-2"
-    >
-      {#snippet filterControl()}
-        <button
-          id="button-savedlogin-export"
-          type="button"
-          class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 hover:bg-md-surface-variant active:brightness-95 transition-colors"
-          aria-label={$t('savedLoginInfo.exportCsv')}
-          title={$t('savedLoginInfo.exportCsv')}
-          onclick={(e) => {
-            e.stopPropagation();
-            handleExportCSV();
-          }}
-        >
-          <Icon name="download" class="w-4 h-4" />
-        </button>
-        <button
-          id="button-savedlogin-filter"
-          type="button"
-          class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors relative active:brightness-95 {controlSurface(
-            filterDropdownOpen || filterIdentityId || filterEmail || healthIssueKind
-          )}
-            {!!draggedLoginId ? 'opacity-50 pointer-events-none' : ''}"
-          aria-label={$t('common.filter')}
-          title={$t('common.filter')}
-          aria-haspopup="dialog"
-          aria-expanded={filterDropdownOpen}
-          disabled={!!draggedLoginId}
-          onclick={(e) => {
-            e.stopPropagation();
-            if (draggedLoginId) return;
-            filterDropdownOpen = !filterDropdownOpen;
-          }}
-        >
-          <Icon name="filter" class="w-4 h-4" />
-          {#if filterIdentityId || filterEmail || healthIssueKind}
-            <span class="absolute top-1 end-1 w-1.5 h-1.5 rounded-full bg-md-primary"></span>
+        <Icon name="shield" class="w-8 h-8" />
+      </div>
+
+      <div class="max-w-xs space-y-1">
+        <h3 class="text-base font-bold text-md-on-surface">
+          {$t('savedLoginInfo.vaultLockedTitle')}
+        </h3>
+        <p class="text-xs text-md-on-surface/60">
+          {#if vaultMode === 'password'}
+            {$t('savedLoginInfo.vaultLockedPasswordBody')}
+          {:else}
+            {$t('savedLoginInfo.vaultLockedBiometricsBody')}
           {/if}
+        </p>
+      </div>
+
+      {#if unlockError}
+        <div
+          class="p-2.5 rounded-xl bg-md-error-container/40 border border-md-error/30 text-xs text-md-error flex items-center gap-2 max-w-xs"
+        >
+          <Icon name="info" class="w-4 h-4 shrink-0" />
+          <span>{unlockError}</span>
+        </div>
+      {/if}
+
+      {#if vaultMode === 'password'}
+        <form
+          class="w-full max-w-xs space-y-3"
+          onsubmit={(e) => {
+            e.preventDefault();
+            handleUnlockPassword();
+          }}
+        >
+          <input
+            type="password"
+            class="w-full bg-md-surface-variant/40 border border-md-outline-variant rounded-xl px-3.5 py-2.5 text-xs text-md-on-surface outline-none focus:border-md-primary transition-colors text-center"
+            placeholder={$t('savedLoginInfo.masterPasswordPlaceholder')}
+            bind:value={unlockPassword}
+          />
+          <button
+            type="submit"
+            disabled={unlocking}
+            class="w-full py-2.5 px-4 rounded-xl bg-md-primary text-md-on-primary font-semibold text-xs hover:bg-md-primary/90 active:brightness-95 transition-colors {ELEVATION.level2} disabled:opacity-50"
+          >
+            {unlocking ? $t('savedLoginInfo.unlocking') : $t('savedLoginInfo.unlockVault')}
+          </button>
+        </form>
+      {:else}
+        <button
+          onclick={handleUnlockBiometrics}
+          disabled={unlocking}
+          class="py-2.5 px-6 rounded-xl bg-md-primary text-md-on-primary font-semibold text-xs hover:bg-md-primary/90 active:brightness-95 transition-colors {ELEVATION.level2} flex items-center gap-2 disabled:opacity-50"
+        >
+          <Icon name="person" class="w-4 h-4" />
+          <span
+            >{unlocking
+              ? $t('savedLoginInfo.verifying')
+              : $t('savedLoginInfo.unlockBiometrics')}</span
+          >
         </button>
-      {/snippet}
-    </SearchFilterHeader>
+      {/if}
+    </div>
+  {:else}
+    <!-- Search + Filter bar (SearchFilterHeader). Chrome layer, so its dropdowns
+     (PORTAL_Z.menu) sit above the list and the nav island sits below them. -->
+    <div class="relative {PORTAL_Z_CLASS.chrome}" bind:this={searchRootEl}>
+      <div class="relative">
+        <SearchFilterHeader
+          scope="saved-logins"
+          refinements={filterIdentityId || filterEmail || healthIssueKind
+            ? JSON.stringify({ filterIdentityId, filterEmail, healthIssueKind })
+            : undefined}
+          onApplyRefinements={(preset) => {
+            const defaults: {
+              filterIdentityId: string | null;
+              filterEmail: string;
+              healthIssueKind: LoginHealthIssueKind | null;
+            } = { filterIdentityId: null, filterEmail: '', healthIssueKind: null };
+            ({ filterIdentityId, filterEmail, healthIssueKind } = restoreScopedRefinements(
+              preset,
+              defaults
+            ));
+          }}
+          bind:value={searchQuery}
+          placeholder={$t('savedLoginInfo.searchPlaceholder')}
+          animatedPlaceholders={[
+            $t('searchPlaceholder.domains'),
+            $t('searchPlaceholder.loginNames'),
+            $t('searchPlaceholder.emailAddresses'),
+            $t('searchPlaceholder.identityNames'),
+          ]}
+          ariaLabel={$t('savedLoginInfo.searchAria')}
+          settingsStyle={true}
+          showSlashButton={false}
+          paddingClass="px-0 pt-1 pb-2"
+        >
+          {#snippet filterControl()}
+            <button
+              id="button-savedlogin-export"
+              type="button"
+              class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 hover:bg-md-surface-variant active:brightness-95 transition-colors"
+              aria-label={$t('savedLoginInfo.exportCsv')}
+              title={$t('savedLoginInfo.exportCsv')}
+              onclick={(e) => {
+                e.stopPropagation();
+                handleExportCSV();
+              }}
+            >
+              <Icon name="download" class="w-4 h-4" />
+            </button>
+            <button
+              id="button-savedlogin-filter"
+              type="button"
+              class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors relative active:brightness-95 {controlSurface(
+                filterDropdownOpen || filterIdentityId || filterEmail || healthIssueKind
+              )}
+            {!!draggedLoginId ? 'opacity-50 pointer-events-none' : ''}"
+              aria-label={$t('common.filter')}
+              title={$t('common.filter')}
+              aria-haspopup="dialog"
+              aria-expanded={filterDropdownOpen}
+              disabled={!!draggedLoginId}
+              onclick={(e) => {
+                e.stopPropagation();
+                if (draggedLoginId) return;
+                filterDropdownOpen = !filterDropdownOpen;
+              }}
+            >
+              <Icon name="filter" class="w-4 h-4" />
+              {#if filterIdentityId || filterEmail || healthIssueKind}
+                <span class="absolute top-1 end-1 w-1.5 h-1.5 rounded-full bg-md-primary"></span>
+              {/if}
+            </button>
+          {/snippet}
+        </SearchFilterHeader>
 
         <!-- Unified filter menu: Identity + Mailbox -->
         {#if filterDropdownOpen}
           <button
             class="fixed inset-0 {PORTAL_Z_CLASS.navMenu} bg-transparent cursor-default"
             aria-label={$t('common.close')}
-            onclick={() => filterDropdownOpen = false}
+            onclick={() => (filterDropdownOpen = false)}
           ></button>
 
-          <div use:anchoredFlyout={{ anchor: () => document.getElementById('button-savedlogin-filter'), placement: 'bottom-end', onClose: () => { filterDropdownOpen = false; } }} class="absolute top-full end-0 mt-2 bg-md-surface border border-md-outline-variant rounded-2xl {ELEVATION.level2} {PORTAL_Z_CLASS.accountMenu} overflow-hidden min-w-[220px] max-h-80 overflow-y-auto">
-            <div class="flex items-center justify-between px-4 py-3 border-b border-md-outline-variant/30">
+          <div
+            use:anchoredFlyout={{
+              anchor: () => document.getElementById('button-savedlogin-filter'),
+              placement: 'bottom-end',
+              onClose: () => {
+                filterDropdownOpen = false;
+              },
+            }}
+            class="absolute top-full end-0 mt-2 bg-md-surface border border-md-outline-variant rounded-2xl {ELEVATION.level2} {PORTAL_Z_CLASS.accountMenu} overflow-hidden min-w-[220px] max-h-80 overflow-y-auto"
+          >
+            <div
+              class="flex items-center justify-between px-4 py-3 border-b border-md-outline-variant/30"
+            >
               <span class="text-sm font-semibold text-md-on-surface">{$t('common.filter')}</span>
               <button
                 class="w-5 h-5 flex items-center justify-center text-md-on-surface/60 hover:text-md-on-surface transition-colors rounded-lg"
                 aria-label={$t('common.close')}
-                onclick={() => filterDropdownOpen = false}
+                onclick={() => (filterDropdownOpen = false)}
               >
                 <Icon name="close" class="w-3.5 h-3.5" />
               </button>
@@ -801,10 +837,14 @@ function onCredentialsScroll() {
             <button
               class="w-full flex items-center gap-3 px-4 py-2 text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 transition-colors
                 {!filterIdentityId ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
-              onclick={() => { filterIdentityId = null; }}
+              onclick={() => {
+                filterIdentityId = null;
+              }}
             >
-              <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors
-                {!filterIdentityId ? 'border-md-primary' : 'border-md-outline-variant'}">
+              <span
+                class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors
+                {!filterIdentityId ? 'border-md-primary' : 'border-md-outline-variant'}"
+              >
                 {#if !filterIdentityId}
                   <span class="w-2 h-2 rounded-full bg-md-primary"></span>
                 {/if}
@@ -814,11 +854,19 @@ function onCredentialsScroll() {
             {#each identitiesWithLogins as identity (identity.id)}
               <button
                 class="w-full flex items-center gap-3 px-4 py-2 text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 transition-colors
-                  {filterIdentityId === identity.id ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
-                onclick={() => { filterIdentityId = identity.id; }}
+                  {filterIdentityId === identity.id
+                  ? 'text-md-primary font-medium'
+                  : 'text-md-on-surface'}"
+                onclick={() => {
+                  filterIdentityId = identity.id;
+                }}
               >
-                <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors
-                  {filterIdentityId === identity.id ? 'border-md-primary' : 'border-md-outline-variant'}">
+                <span
+                  class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors
+                  {filterIdentityId === identity.id
+                    ? 'border-md-primary'
+                    : 'border-md-outline-variant'}"
+                >
                   {#if filterIdentityId === identity.id}
                     <span class="w-2 h-2 rounded-full bg-md-primary"></span>
                   {/if}
@@ -830,17 +878,23 @@ function onCredentialsScroll() {
             <div class="h-px bg-md-outline-variant/30 my-1 mx-2"></div>
 
             <!-- Mailbox section (moved from standalone mail icon) -->
-            <div class="px-3 pt-1 pb-1 text-label-sm font-bold text-md-on-surface/45 flex items-center gap-1.5">
+            <div
+              class="px-3 pt-1 pb-1 text-label-sm font-bold text-md-on-surface/45 flex items-center gap-1.5"
+            >
               <Icon name="mail" class="w-3 h-3 opacity-70" />
               {$t('savedLoginInfo.filterMailbox')}
             </div>
             <button
               class="w-full flex items-center gap-3 px-4 py-2 text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 transition-colors
                 {!filterEmail ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
-              onclick={() => { filterEmail = ''; }}
+              onclick={() => {
+                filterEmail = '';
+              }}
             >
-              <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0
-                {!filterEmail ? 'border-md-primary' : 'border-md-outline-variant'}">
+              <span
+                class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0
+                {!filterEmail ? 'border-md-primary' : 'border-md-outline-variant'}"
+              >
                 {#if !filterEmail}
                   <span class="w-2 h-2 rounded-full bg-md-primary"></span>
                 {/if}
@@ -851,10 +905,14 @@ function onCredentialsScroll() {
               <button
                 class="w-full flex items-center gap-3 px-4 py-2 text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 transition-colors
                   {filterEmail === addr ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
-                onclick={() => { filterEmail = addr; }}
+                onclick={() => {
+                  filterEmail = addr;
+                }}
               >
-                <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0
-                  {filterEmail === addr ? 'border-md-primary' : 'border-md-outline-variant'}">
+                <span
+                  class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0
+                  {filterEmail === addr ? 'border-md-primary' : 'border-md-outline-variant'}"
+                >
                   {#if filterEmail === addr}
                     <span class="w-2 h-2 rounded-full bg-md-primary"></span>
                   {/if}
@@ -864,472 +922,726 @@ function onCredentialsScroll() {
             {/each}
           </div>
         {/if}
-  </div>
-
-  {#if filterIdentityId}
-    <div class="flex items-center mt-1.5">
-      <Badge
-        variant="primary"
-        size="sm"
-        icon="person"
-        label={identities.find((identity: Identity) => identity.id === filterIdentityId)?.name || $t('savedLoginInfo.identity')}
-        onRemove={() => { filterIdentityId = null; }}
-      />
-    </div>
-  {/if}
-
-  <!-- Result count / active filter info -->
-  {#if filteredLogins.length !== savedLogins.length}
-    {#if healthIssueKind}
-      {@const activeKindItem = healthSummary.kinds.find((k) => k.kind === healthIssueKind)}
-      <div class="flex items-center gap-1.5 mt-1.5">
-        <span
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label-sm font-semibold {healthChipClass(
-            LOGIN_HEALTH_SEVERITY_TONE[activeKindItem?.severity ?? 'medium'],
-            true
-          )}"
-        >
-          <Icon name={LOGIN_HEALTH_KIND_ICON[healthIssueKind]} class="w-3 h-3 shrink-0" />
-          {$t(LOGIN_HEALTH_KIND_LABEL_KEY[healthIssueKind])}
-        </span>
-        <button
-          type="button"
-          class="w-5 h-5 flex items-center justify-center rounded-full text-md-on-surface/50 hover:bg-md-surface-variant active:brightness-95 hover:text-md-on-surface transition-colors"
-          aria-label={$t('savedLoginInfo.clearFilters')}
-          onclick={() => {
-            healthIssueKind = null;
-          }}
-        >
-          <Icon name="close" class="w-3 h-3" />
-        </button>
       </div>
-    {/if}
-    <div class="flex items-center justify-between mt-1.5">
-      <div class="text-xs text-md-on-surface/40">{$t('savedLoginInfo.shown', { values: { filtered: filteredLogins.length, total: savedLogins.length } })}</div>
-      {#if filterIdentityId || filterEmail || searchQuery || healthIssueKind}
-        <button
-          class="text-xs text-md-primary hover:underline flex items-center gap-0.5"
-          onclick={() => { filterIdentityId = null; filterEmail = ''; searchQuery = ''; healthIssueKind = null; }}
-        >
-          <Icon name="close" class="w-2.5 h-2.5" />
-          {$t('savedLoginInfo.clearFilters')}
-        </button>
-      {/if}
-    </div>
-  {/if}
-</div>
 
-<!-- Site navigation follows the search and reflects the filtered groups. -->
-{#if loginsByDomain.length > 1}
-  <div class="scroll-edge shrink-0 pt-2 pb-1 flex gap-1.5 overflow-x-auto border-b border-md-outline-variant/15" role="tablist" aria-label={$t('savedLoginInfo.domainSections')} use:selectScrolledTab>
-    {#each loginsByDomain as group (group.domain)}
-      {@const siteName = group.domain === 'unknown' ? $t('common.unknown') : emailWebsiteName(group.domain)}
-      <button type="button" role="tab" aria-selected={activeDomainSpy === group.domain} title={group.domain}
-        class="shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold {rowSurface({ active: activeDomainSpy === group.domain })} {activeDomainSpy === group.domain ? '' : 'bg-md-surface-container-high text-md-on-surface/60'}"
-        onclick={() => scrollToDomain(group.domain)}>
-        <span class="inline-flex items-center gap-1.5">
-          <FaviconImage domain={group.domain} size="xs" class="shrink-0" fallbackLetter={String(siteName).charAt(0).toUpperCase()} />
-          {siteName} ({group.logins.length})
-        </span>
-      </button>
-    {/each}
-  </div>
-{/if}
-
-<div
-  class="scroll-body scroll-body-framed relative z-0 flex-1 {savedLogins.length > 0 ? 'overflow-y-auto' : 'overflow-hidden'} border-t border-md-outline-variant/30"
-  bind:this={credentialsScrollEl}
-  onscroll={onCredentialsScroll}
->
-  {#if savedLogins.length === 0}
-      <EmptyState
-        icon="lock"
-        title={$t('savedLoginInfo.noSavedLogin')}
-        fillParent
-      />
-  {:else if filteredLogins.length === 0}
-      <EmptyState
-        icon="search"
-        title={$t('savedLoginInfo.noResultsMatchSearch')}
-        actionLabel={$t('savedLoginInfo.clearFilters')}
-        onAction={() => { filterIdentityId = null; filterEmail = ''; searchQuery = ''; healthIssueKind = null; }}
-        fillParent
-      />
-  {:else}
-    <LoginHealthScorecard
-      summary={healthSummary}
-      activeKind={healthIssueKind}
-      onToggleKind={toggleHealthKind}
-    />
-    {#each loginsByDomain as group, groupIdx (group.domain)}
-      <div class="scroll-mt-2" data-domain-section={group.domain}>
-        <!-- Domain collection header - favicon clickable to select all in domain -->
-        <div class="flex items-center gap-2 px-2.5 py-2 border-b border-md-outline-variant/30">
-          <button
-            type="button"
-            class="{AVATAR_BOX.md} rounded-lg bg-md-surface-container-high flex items-center justify-center shrink-0 overflow-hidden cursor-pointer p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30 border-2 border-transparent {controlSurface(
-              isDomainFullySelected(group.logins),
-              'border'
-            )}"
-            aria-label={$t('common.selectAll')}
-            onclick={(e) => {
-              e.stopPropagation();
-              const ids = group.logins.map((l) => l.id).filter(Boolean) as string[];
-              const allSelected = isDomainFullySelected(group.logins);
-              // One write per login, through the same entry point the disc and
-              // the keyboard use, so a domain tick cannot mean something the row
-              // tick does not.
-              for (const id of ids) setLoginSelected(id, !allSelected);
+      {#if filterIdentityId}
+        <div class="flex items-center mt-1.5">
+          <Badge
+            variant="primary"
+            size="sm"
+            icon="person"
+            label={identities.find((identity: Identity) => identity.id === filterIdentityId)
+              ?.name || $t('savedLoginInfo.identity')}
+            onRemove={() => {
+              filterIdentityId = null;
             }}
-          >
-            <FaviconImage
-              domain={group.domain}
-              size="sm"
-              class="object-contain pointer-events-none"
-              fallbackLetter={group.domain.charAt(0).toUpperCase()}
-            />
-          </button>
-          <div class="min-w-0 flex-1">
-            <div class="text-xs font-bold text-md-on-surface truncate">{group.domain === 'unknown' ? $t('common.unknown') : group.domain}</div>
-            <div class="text-xs text-md-on-surface/45">{$t('savedLoginInfo.domainLoginCount', { values: { n: group.logins.length } })}</div>
-          </div>
-        </div>
-
-    {#each group.logins as login, loginIdx (login.id)}
-      {@const domain = group.domain}
-      {@const isDragging = draggedLoginId === login.id}
-      {@const isDropTarget = dropTargetLoginId === login.id}
-      {@const signupStatus = login.signupStatus || (login.verified ? 'verified' : 'pending_submit')}
-      {@const isLoginSelected = !!login.id && selectedLoginIds.has(login.id)}
-      {@const issues = loginReports.get(login.id || '')?.issues ?? NO_ISSUES}
-      {@const loginSurface = rowSurfaceState({ selected: isLoginSelected })}
-      {@const loginInk = (role: RowInkRole) => rowInk(role, loginSurface)}
-      {@const loginKey = login.id || `${domain}:${loginIdx}`}
-      {@const detailsOpen = detailsLoginId === loginKey && !isLocked}
-      <div
-        class="relative border-b border-md-outline-variant/50 transition-colors duration-150 {isLoginSelected ? 'rounded-lg' : 'rounded-none'} {rowSurface({ selected: isLoginSelected })} {searchQuery.trim() || filterIdentityId || healthIssueKind ? '' : 'cursor-move'} {isDragging ? 'opacity-50' : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''}"
-        draggable={selectionMode || (!searchQuery.trim() && !filterIdentityId && !filterEmail && !healthIssueKind)}
-        data-drag-target={!selectionMode && !searchQuery.trim() && !filterIdentityId && !filterEmail && !healthIssueKind ? (login.email || domain) : undefined}
-        data-drag-mode="before"
-        data-drag-surface="logins"
-        role="listitem"
-        use:horizontalRowScroll={selectionMode || isLocked || !login.id ? null : { delete: () => { if (login.id) wheelDeleteTarget = { id: login.id, label: login.email ? `${login.email} · ${domain}` : domain }; } }}
-        data-login-row={login.id}
-        use:keyboardReorder={{ id: login.id || '', ids: () => group.logins.map(l => l.id || ''), disabled: !!searchQuery.trim() || !!filterIdentityId || !!filterEmail || !!healthIssueKind || selectionMode, hint: $t('keyboardShortcuts.fixedReorderRow'), moveBefore: (sourceId, targetId) => onReorder(sourceId, targetId, group.logins) }}
-        data-selectable-row={login.id}
-        tabindex="-1"
-        ondragstart={(e) => { handleLoginDragStart(e, login.id || ''); dragHintDismissed = true; }}
-        ondragover={(e) => handleLoginDragOver(e, login.id || '')}
-        ondragleave={() => handleLoginDragLeave(login.id || '')}
-        ondrop={(e) => handleLoginDrop(e, login.id || '', group.logins)}
-        ondragend={handleLoginDragEnd}
-        aria-label={$t('savedLoginInfo.dragToReorder', { values: { domain } })}
-      >
-        {#if groupIdx === 0 && loginIdx === 0 && !dragHintDismissed}
-          <DragHint
-            hintKey="dragHintSeen_savedLoginInfo"
-            text={$t('savedLoginInfo.dragHint')}
-            visible={true}
-            onDismiss={handleLoginDragHintDismiss}
           />
-        {/if}
-        <!-- Header: email/identity + timestamp + delete (domain is section title) -->
-        <div class="flex items-center gap-2 min-h-[60px] density-row px-2.5 py-2">
-          <button
-            type="button"
-            class="{AVATAR_BOX.row} rounded-full shrink-0 cursor-pointer [perspective:600px] bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
-            aria-label={$t('selection.select')}
-            aria-pressed={selectionMode && isLoginSelected}
-            onclick={(e) => {
-              e.stopPropagation();
-              setLoginSelected(login.id, !isLoginSelected);
-            }}
-          >
-            <span class="flip-card block w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {isLoginSelected ? '[transform:rotateY(180deg)]' : ''}">
-              <span class="absolute inset-0 [backface-visibility:hidden] rounded-full overflow-hidden bg-md-primary-container">
-                <FaviconImage domain={domain} size="row" class="object-contain pointer-events-none" fallbackLetter={domain.charAt(0).toUpperCase()} />
-              </span>
-              <span class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center">
-                <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
-              </span>
-            </span>
-          </button>
-          <div class="flex-1 min-w-0 py-0.5">
-            <button data-row-primary type="button" class="block w-full text-start bg-transparent border-0 p-0 font-bold text-sm leading-tight mb-0.5 truncate {loginInk('primary')} focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
-              aria-haspopup={selectionMode ? undefined : 'dialog'}
-              aria-pressed={selectionMode ? isLoginSelected : undefined}
-              title={login.email || login.username || domain}
-              onclick={(e) => { e.stopPropagation(); if (selectionMode) setLoginSelected(login.id, !isLoginSelected); else toggleLoginDetails(loginKey); }}
-            >{login.email || login.username || domain}</button>
-              {#if login.timestamp}
-                {@const autofilledAt = formatTimestamp(login.timestamp)}
-                <div class="text-xs leading-tight truncate {loginInk('meta')}" title={$t('savedLoginInfo.autofilledAt', { values: { time: autofilledAt } })}>{$t('savedLoginInfo.autofilledAt', { values: { time: autofilledAt } })}</div>
-              {/if}
-            <div class="flex items-center gap-1 flex-wrap mt-1 min-w-0">
-              <span
-                class="inline-flex px-1.5 py-0.5 rounded-full text-xs font-semibold
-                  {signupStatus === 'verified'
-                    ? 'bg-md-primary/15 text-md-primary'
-                    : signupStatus === 'failed'
-                      ? 'bg-md-error/15 text-md-error'
-                      : signupStatus === 'undetected'
-                        ? 'bg-md-surface-variant text-md-on-surface/55'
-                        : signupStatus === 'submitted'
-                          ? 'bg-md-tertiary/15 text-md-tertiary'
-                          : 'bg-md-surface-variant text-md-on-surface/50'}"
-              >
-                {#if signupStatus === 'verified'}
-                  {$t('savedLoginInfo.signupVerified')}
-                {:else if signupStatus === 'failed'}
-                  {$t('savedLoginInfo.signupFailed')}
-                {:else if signupStatus === 'undetected'}
-                  {$t('savedLoginInfo.signupUndetected')}
-                {:else if signupStatus === 'submitted'}
-                  {$t('savedLoginInfo.signupSubmitted')}
-                {:else}
-                  {$t('savedLoginInfo.signupPending')}
-                {/if}
-              </span>
-              {#if login.emailVerificationStatus === 'confirmed'}
-                <Badge size="sm" variant="success" label={$t('savedLoginInfo.emailConfirmed')} />
-              {:else if login.emailVerificationStatus === 'pending'}
-                <Badge size="sm" variant="warning" label={$t('savedLoginInfo.emailVerificationPending')} />
-              {/if}
-              {#if login.identityId}
-                {@const identityId = String(login.identityId)}
-                {@const identity = identities.find((i: Identity) => i.id === identityId)}
-                {#if identity}
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full bg-md-primary text-md-on-primary font-semibold {controlSurface(false)} transition-colors cursor-pointer min-w-0 max-w-full"
-                    title={$t('savedLoginInfo.filterByIdentityName', { values: { name: identity.name } })}
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      filterIdentityId = identityId;
-                      searchQuery = identity.name;
-                      filterDropdownOpen = false;
-                    }}
-                  >
-                    <Icon name="person" class="w-3 h-3 shrink-0" /><span class="truncate">{identity.name}</span>
-                  </button>
-                {:else}
-                  <div class="text-xs px-2 py-0.5 rounded-full bg-md-secondary-container text-md-on-secondary-container/50 font-medium">{$t('savedLoginInfo.identity')}</div>
-                {/if}
-              {/if}
-            </div>
-          </div>
-          <button type="button" class="flex items-center justify-center p-0.5 rounded-full border-0 bg-transparent hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors shrink-0 {loginInk('icon')} focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
-            aria-label={$t('savedLoginInfo.filledFields')}
-            aria-haspopup="dialog"
-            onclick={(e) => { e.stopPropagation(); toggleLoginDetails(loginKey); }}
-          ><Icon name="info" class="w-5 h-5" /></button>
-          <button
-            type="button"
-            class="flex items-center justify-center p-0.5 rounded-full border-0 bg-transparent hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 text-md-error transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
-            aria-label={$t('savedLoginInfo.deleteLogin')}
-            disabled={!login.id}
-            onclick={(e) => { e.stopPropagation(); if (login.id) onDelete(login.id); }}
-          >
-            <Icon name="delete" class="w-5 h-5" />
-          </button>
         </div>
+      {/if}
 
-        {#if issues.length > 0}
-          <!-- Health issue badges (tap to filter the list to this issue kind) -->
-          <div class="ps-[54px] pe-2.5 pb-2 flex flex-wrap gap-1" aria-label={$t('savedLoginInfo.healthScore')}>
-            {#each issues as issue (issue.kind)}
-              {@const isActive = healthIssueKind === issue.kind}
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-label-sm font-semibold transition-colors {healthChipClass(
-                  LOGIN_HEALTH_SEVERITY_TONE[issue.severity],
-                  isActive
-                )}"
-                aria-pressed={isActive}
-                onclick={(e) => {
-                  e.stopPropagation();
-                  toggleHealthKind(issue.kind);
-                }}
-              >
-                <Icon name={LOGIN_HEALTH_KIND_ICON[issue.kind]} class="w-3 h-3 shrink-0" />
-                {$t(LOGIN_HEALTH_KIND_LABEL_KEY[issue.kind])}
-              </button>
-            {/each}
+      <!-- Result count / active filter info -->
+      {#if filteredLogins.length !== savedLogins.length}
+        {#if healthIssueKind}
+          {@const activeKindItem = healthSummary.kinds.find((k) => k.kind === healthIssueKind)}
+          <div class="flex items-center gap-1.5 mt-1.5">
+            <span
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label-sm font-semibold {healthChipClass(
+                LOGIN_HEALTH_SEVERITY_TONE[activeKindItem?.severity ?? 'medium'],
+                true
+              )}"
+            >
+              <Icon name={LOGIN_HEALTH_KIND_ICON[healthIssueKind]} class="w-3 h-3 shrink-0" />
+              {$t(LOGIN_HEALTH_KIND_LABEL_KEY[healthIssueKind])}
+            </span>
+            <button
+              type="button"
+              class="w-5 h-5 flex items-center justify-center rounded-full text-md-on-surface/50 hover:bg-md-surface-variant active:brightness-95 hover:text-md-on-surface transition-colors"
+              aria-label={$t('savedLoginInfo.clearFilters')}
+              onclick={() => {
+                healthIssueKind = null;
+              }}
+            >
+              <Icon name="close" class="w-3 h-3" />
+            </button>
           </div>
         {/if}
-
-        {#if detailsOpen}
-        <ModalDialog open title={domain} subtitle={login.email || login.username || undefined} onClose={() => { detailsLoginId = null; }}>
-        <div class="space-y-2">
-          {#if login.email}
-            <button type="button" class="md-action inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-md-primary" onclick={(e) => { e.stopPropagation(); detailsLoginId = null; relatedLogin = { id: login.id, domain: login.domain, email: login.email, previousEmails: login.previousEmails }; }}>
-              <Icon name="mail" class="w-4 h-4" />{$t('relatedMessages.title')}
+        <div class="flex items-center justify-between mt-1.5">
+          <div class="text-xs text-md-on-surface/40">
+            {$t('savedLoginInfo.shown', {
+              values: { filtered: filteredLogins.length, total: savedLogins.length },
+            })}
+          </div>
+          {#if filterIdentityId || filterEmail || searchQuery || healthIssueKind}
+            <button
+              class="text-xs text-md-primary hover:underline flex items-center gap-0.5"
+              onclick={() => {
+                filterIdentityId = null;
+                filterEmail = '';
+                searchQuery = '';
+                healthIssueKind = null;
+              }}
+            >
+              <Icon name="close" class="w-2.5 h-2.5" />
+              {$t('savedLoginInfo.clearFilters')}
             </button>
           {/if}
-          {#if login.filledFields && login.filledFields.length}
-            <div class="flex items-start gap-2 mb-1">
-              <span class="text-xs text-md-on-surface/40 w-16 shrink-0 pt-0.5">{$t('savedLoginInfo.filledFields')}</span>
-              <div class="flex flex-wrap gap-1 flex-1 min-w-0">
-                {#each login.filledFields as field (field)}
-                  <span class="inline-flex px-1.5 py-0.5 rounded-md text-label-sm font-semibold bg-md-primary/12 text-md-primary">
-                    {$t(`savedLoginInfo.field_${field}`)}
-                  </span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if login.name}
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.name')}</span>
-              <span class="text-xs text-md-on-surface flex-1 truncate">{login.name}</span>
-              <CopyButton text={String(login.name)} size="sm" tooltip={$t('savedLoginInfo.copyName')} />
-            </div>
-          {/if}
-          {#if login.email}
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.email')}</span>
-              <span class="text-xs text-md-on-surface flex-1 truncate">{login.email}</span>
-              <CopyButton text={String(login.email)} size="sm" tooltip={$t('savedLoginInfo.copyEmail')} />
-            </div>
-          {/if}
-          {#if login.phone}
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.phone')}</span>
-              <span class="text-xs text-md-on-surface flex-1 truncate">{login.phone}</span>
-              <CopyButton text={String(login.phone)} size="sm" tooltip={$t('savedLoginInfo.copyPhone')} />
-            </div>
-          {/if}
-          {#if login.password}
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.password')}</span>
-              <span class="text-xs text-md-on-surface flex-1 truncate font-mono">{login.password}</span>
-              <CopyButton text={String(login.password)} sensitive size="sm" tooltip={$t('savedLoginInfo.copyPassword')} />
-            </div>
-          {:else if login.passwordNeedsReentry}
-            <!-- Stored password no longer decrypts (key rotation / vault reset):
-                 the row is dropped on purpose, but the user must see why. -->
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.password')}</span>
-              <span class="text-xs text-md-warning flex-1">{$t('savedLoginInfo.passwordNeedsReentry')}</span>
-            </div>
-          {/if}
-          {#if login.totpSecret || login.otp}
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-md-primary/60 w-16 shrink-0">{$t('savedLoginInfo.otp')}</span>
-              <div class="flex-1 min-w-0">
-                <TotpBadge secret={login.totpSecret || ''} staticOtp={typeof login.otp === 'string' ? login.otp : (typeof login.totp === 'string' ? login.totp : '')} />
-              </div>
-            </div>
-          {/if}
-          {#if true}
-            {@const linkedIdentity = login.identityId
-              ? identities.find((i: Identity) => i.id === login.identityId)
-              : undefined}
-            {@const countryVal = (login.country as string | null | undefined) || linkedIdentity?.country}
-            {@const genderVal = (login.gender as string | null | undefined) || linkedIdentity?.gender}
-            {@const dobVal = (login.dateOfBirth as string | null | undefined) || linkedIdentity?.dateOfBirth}
-            {@const pinVal = (login.pin as string | null | undefined) || linkedIdentity?.pin}
-            {#if countryVal}
-              <div class="flex items-center gap-2">
-                <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.country')}</span>
-                <span class="text-xs text-md-on-surface flex-1 truncate">{countryVal}</span>
-                <CopyButton text={String(countryVal)} size="sm" tooltip={$t('savedLoginInfo.copyCountry')} />
-              </div>
-            {/if}
-            {#if genderVal}
-              <div class="flex items-center gap-2">
-                <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.gender')}</span>
-                <span class="text-xs text-md-on-surface flex-1 truncate">{genderVal}</span>
-                <CopyButton text={String(genderVal)} size="sm" tooltip={$t('savedLoginInfo.copyGender')} />
-              </div>
-            {/if}
-            {#if dobVal}
-              <div class="flex items-center gap-2">
-                <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.dateOfBirth')}</span>
-                <span class="text-xs text-md-on-surface flex-1 truncate">{dobVal}</span>
-                <CopyButton text={String(dobVal)} size="sm" tooltip={$t('savedLoginInfo.copyDob')} />
-              </div>
-            {/if}
-            {#if pinVal}
-              <div class="flex items-center gap-2">
-                <span class="text-xs text-md-on-surface/40 w-16 shrink-0">{$t('savedLoginInfo.pinZip')}</span>
-                <span class="text-xs text-md-on-surface flex-1 truncate font-mono">{pinVal}</span>
-                <CopyButton text={String(pinVal)} size="sm" tooltip={$t('savedLoginInfo.copyPin')} />
-              </div>
-            {/if}
-          {/if}
-          {#if login.policyUrls?.length}
-            <div class="pt-1 space-y-1.5">
-              <div class="text-xs text-md-on-surface/40">{$t('savedLoginInfo.policyUrls')}</div>
-              <p class="ui-support text-md-on-surface-variant">{$t('savedLoginInfo.policyAcceptChecklist')}</p>
-              {#each login.policyUrls as policyUrl, pIdx (policyUrl + String(pIdx))}
-                {@const reviewedKey = `${login.id || login.email || ''}|${policyUrl}`}
-                {@const isReviewed = policyReviewed[reviewedKey]}
-                <div class="rounded-lg border border-md-outline-variant/30 bg-md-surface-container-low/50 px-2 py-1.5 space-y-1">
-                  <div class="flex items-center gap-2">
-                    <a
-                      href={policyUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="text-label-sm text-md-primary underline truncate flex-1 min-w-0"
-                      style="direction: ltr; unicode-bidi: isolate;"
-                      title={policyUrl}
-                    >{policyUrl}</a>
-                    <button
-                      type="button"
-                      class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-md-primary-container active:bg-md-primary-container-pressed transition-colors shrink-0"
-                      aria-label={$t('savedLoginInfo.openPolicyUrl')}
-                      title={$t('savedLoginInfo.openPolicyUrl')}
-                      onclick={async () => {
-                        try {
-                          await browser.tabs.create({ url: policyUrl });
-                        } catch (error) {
-                          logError('Failed to open saved policy URL', error);
-                          showToast($t('toasts.operationFailed'));
-                        }
-                      }}
-                    >
-                      <Icon name="expand" class="w-3.5 h-3.5 text-md-on-surface/50" />
-                    </button>
-                    <CopyButton
-                      text={policyUrl}
-                      size="sm"
-                      variant="ghost"
-                      tooltip={$t('savedLoginInfo.copyPolicyUrl')}
-                      onCopied={() => showToast($t('savedLoginInfo.policyUrlCopied'))}
-                      class="w-6 h-6 p-0"
-                    />
-                  </div>
-                  <label class="flex items-center gap-2 cursor-pointer select-none">
-                    <Checkbox
-                      checked={!!isReviewed}
-                      disabled={pendingPolicyReviews.has(reviewedKey)}
-                      onchange={(e) => { void savePolicyReview(reviewedKey, e.currentTarget.checked); }}
-                    />
-                    <span class="text-label-sm text-md-on-surface/70">
-                      {isReviewed ? $t('savedLoginInfo.policyAccepted') : $t('savedLoginInfo.policyAcceptedMark')}
-                    </span>
-                  </label>
-                </div>
-              {/each}
-            </div>
-          {/if}
         </div>
-        </ModalDialog>
-        {/if}
+      {/if}
+    </div>
+
+    <!-- Site navigation follows the search and reflects the filtered groups. -->
+    {#if loginsByDomain.length > 1}
+      <div
+        class="scroll-edge shrink-0 pt-2 pb-1 flex gap-1.5 overflow-x-auto border-b border-md-outline-variant/15"
+        role="tablist"
+        aria-label={$t('savedLoginInfo.domainSections')}
+        use:selectScrolledTab
+      >
+        {#each loginsByDomain as group (group.domain)}
+          {@const siteName =
+            group.domain === 'unknown' ? $t('common.unknown') : emailWebsiteName(group.domain)}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeDomainSpy === group.domain}
+            title={group.domain}
+            class="shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold {rowSurface({
+              active: activeDomainSpy === group.domain,
+            })} {activeDomainSpy === group.domain
+              ? ''
+              : 'bg-md-surface-container-high text-md-on-surface/60'}"
+            onclick={() => scrollToDomain(group.domain)}
+          >
+            <span class="inline-flex items-center gap-1.5">
+              <FaviconImage
+                domain={group.domain}
+                size="xs"
+                class="shrink-0"
+                fallbackLetter={String(siteName).charAt(0).toUpperCase()}
+              />
+              {siteName} ({group.logins.length})
+            </span>
+          </button>
+        {/each}
       </div>
-    {/each}
-      </div>
-    {/each}
+    {/if}
+
+    <div
+      class="scroll-body scroll-body-framed relative z-0 flex-1 {savedLogins.length > 0
+        ? 'overflow-y-auto'
+        : 'overflow-hidden'} border-t border-md-outline-variant/30"
+      bind:this={credentialsScrollEl}
+      onscroll={onCredentialsScroll}
+    >
+      {#if savedLogins.length === 0}
+        <EmptyState icon="lock" title={$t('savedLoginInfo.noSavedLogin')} fillParent />
+      {:else if filteredLogins.length === 0}
+        <EmptyState
+          icon="search"
+          title={$t('savedLoginInfo.noResultsMatchSearch')}
+          actionLabel={$t('savedLoginInfo.clearFilters')}
+          onAction={() => {
+            filterIdentityId = null;
+            filterEmail = '';
+            searchQuery = '';
+            healthIssueKind = null;
+          }}
+          fillParent
+        />
+      {:else}
+        <LoginHealthScorecard
+          summary={healthSummary}
+          activeKind={healthIssueKind}
+          onToggleKind={toggleHealthKind}
+        />
+        {#each loginsByDomain as group, groupIdx (group.domain)}
+          <div class="scroll-mt-2" data-domain-section={group.domain}>
+            <!-- Domain collection header - favicon clickable to select all in domain -->
+            <div class="flex items-center gap-2 px-2.5 py-2 border-b border-md-outline-variant/30">
+              <button
+                type="button"
+                class="{AVATAR_BOX.md} rounded-lg bg-md-surface-container-high flex items-center justify-center shrink-0 overflow-hidden cursor-pointer p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30 border-2 border-transparent {controlSurface(
+                  isDomainFullySelected(group.logins),
+                  'border'
+                )}"
+                aria-label={$t('common.selectAll')}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  const ids = group.logins.map((l) => l.id).filter(Boolean) as string[];
+                  const allSelected = isDomainFullySelected(group.logins);
+                  // One write per login, through the same entry point the disc and
+                  // the keyboard use, so a domain tick cannot mean something the row
+                  // tick does not.
+                  for (const id of ids) setLoginSelected(id, !allSelected);
+                }}
+              >
+                <FaviconImage
+                  domain={group.domain}
+                  size="sm"
+                  class="object-contain pointer-events-none"
+                  fallbackLetter={group.domain.charAt(0).toUpperCase()}
+                />
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-md-on-surface truncate">
+                  {group.domain === 'unknown' ? $t('common.unknown') : group.domain}
+                </div>
+                <div class="text-xs text-md-on-surface/45">
+                  {$t('savedLoginInfo.domainLoginCount', { values: { n: group.logins.length } })}
+                </div>
+              </div>
+            </div>
+
+            {#each group.logins as login, loginIdx (login.id)}
+              {@const domain = group.domain}
+              {@const isDragging = draggedLoginId === login.id}
+              {@const isDropTarget = dropTargetLoginId === login.id}
+              {@const signupStatus =
+                login.signupStatus || (login.verified ? 'verified' : 'pending_submit')}
+              {@const isLoginSelected = !!login.id && selectedLoginIds.has(login.id)}
+              {@const issues = loginReports.get(login.id || '')?.issues ?? NO_ISSUES}
+              {@const loginSurface = rowSurfaceState({ selected: isLoginSelected })}
+              {@const loginInk = (role: RowInkRole) => rowInk(role, loginSurface)}
+              {@const loginKey = login.id || `${domain}:${loginIdx}`}
+              {@const detailsOpen = detailsLoginId === loginKey && !isLocked}
+              <div
+                class="relative border-b border-md-outline-variant/50 transition-colors duration-150 {isLoginSelected
+                  ? 'rounded-lg'
+                  : 'rounded-none'} {rowSurface({
+                  selected: isLoginSelected,
+                })} {searchQuery.trim() || filterIdentityId || healthIssueKind
+                  ? ''
+                  : 'cursor-move'} {isDragging ? 'opacity-50' : ''} {isDropTarget
+                  ? 'ring-2 ring-inset ring-md-primary drop-target-pulse'
+                  : ''}"
+                draggable={selectionMode ||
+                  (!searchQuery.trim() && !filterIdentityId && !filterEmail && !healthIssueKind)}
+                data-drag-target={!selectionMode &&
+                !searchQuery.trim() &&
+                !filterIdentityId &&
+                !filterEmail &&
+                !healthIssueKind
+                  ? login.email || domain
+                  : undefined}
+                data-drag-mode="before"
+                data-drag-surface="logins"
+                role="listitem"
+                use:horizontalRowScroll={selectionMode || isLocked || !login.id
+                  ? null
+                  : {
+                      delete: () => {
+                        if (login.id)
+                          wheelDeleteTarget = {
+                            id: login.id,
+                            label: login.email ? `${login.email} · ${domain}` : domain,
+                          };
+                      },
+                    }}
+                data-login-row={login.id}
+                use:keyboardReorder={{
+                  id: login.id || '',
+                  ids: () => group.logins.map((l) => l.id || ''),
+                  disabled:
+                    !!searchQuery.trim() ||
+                    !!filterIdentityId ||
+                    !!filterEmail ||
+                    !!healthIssueKind ||
+                    selectionMode,
+                  hint: $t('keyboardShortcuts.fixedReorderRow'),
+                  moveBefore: (sourceId, targetId) => onReorder(sourceId, targetId, group.logins),
+                }}
+                data-selectable-row={login.id}
+                tabindex="-1"
+                ondragstart={(e) => {
+                  handleLoginDragStart(e, login.id || '');
+                  dragHintDismissed = true;
+                }}
+                ondragover={(e) => handleLoginDragOver(e, login.id || '')}
+                ondragleave={() => handleLoginDragLeave(login.id || '')}
+                ondrop={(e) => handleLoginDrop(e, login.id || '', group.logins)}
+                ondragend={handleLoginDragEnd}
+                aria-label={$t('savedLoginInfo.dragToReorder', { values: { domain } })}
+              >
+                {#if groupIdx === 0 && loginIdx === 0 && !dragHintDismissed}
+                  <DragHint
+                    hintKey="dragHintSeen_savedLoginInfo"
+                    text={$t('savedLoginInfo.dragHint')}
+                    visible={true}
+                    onDismiss={handleLoginDragHintDismiss}
+                  />
+                {/if}
+                <!-- Header: email/identity + timestamp + delete (domain is section title) -->
+                <div class="flex items-center gap-2 min-h-[60px] density-row px-2.5 py-2">
+                  <button
+                    type="button"
+                    class="{AVATAR_BOX.row} rounded-full shrink-0 cursor-pointer [perspective:600px] bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
+                    aria-label={$t('selection.select')}
+                    aria-pressed={selectionMode && isLoginSelected}
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      setLoginSelected(login.id, !isLoginSelected);
+                    }}
+                  >
+                    <span
+                      class="flip-card block w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {isLoginSelected
+                        ? '[transform:rotateY(180deg)]'
+                        : ''}"
+                    >
+                      <span
+                        class="absolute inset-0 [backface-visibility:hidden] rounded-full overflow-hidden bg-md-primary-container"
+                      >
+                        <FaviconImage
+                          {domain}
+                          size="row"
+                          class="object-contain pointer-events-none"
+                          fallbackLetter={domain.charAt(0).toUpperCase()}
+                        />
+                      </span>
+                      <span
+                        class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center"
+                      >
+                        <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
+                      </span>
+                    </span>
+                  </button>
+                  <div class="flex-1 min-w-0 py-0.5">
+                    <button
+                      data-row-primary
+                      type="button"
+                      class="block w-full text-start bg-transparent border-0 p-0 font-bold text-sm leading-tight mb-0.5 truncate {loginInk(
+                        'primary'
+                      )} focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
+                      aria-haspopup={selectionMode ? undefined : 'dialog'}
+                      aria-pressed={selectionMode ? isLoginSelected : undefined}
+                      title={login.email || login.username || domain}
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        if (selectionMode) setLoginSelected(login.id, !isLoginSelected);
+                        else toggleLoginDetails(loginKey);
+                      }}>{login.email || login.username || domain}</button
+                    >
+                    {#if login.timestamp}
+                      {@const autofilledAt = formatTimestamp(login.timestamp)}
+                      <div
+                        class="text-xs leading-tight truncate {loginInk('meta')}"
+                        title={$t('savedLoginInfo.autofilledAt', {
+                          values: { time: autofilledAt },
+                        })}
+                      >
+                        {$t('savedLoginInfo.autofilledAt', { values: { time: autofilledAt } })}
+                      </div>
+                    {/if}
+                    <div class="flex items-center gap-1 flex-wrap mt-1 min-w-0">
+                      <span
+                        class="inline-flex px-1.5 py-0.5 rounded-full text-xs font-semibold
+                  {signupStatus === 'verified'
+                          ? 'bg-md-primary/15 text-md-primary'
+                          : signupStatus === 'failed'
+                            ? 'bg-md-error/15 text-md-error'
+                            : signupStatus === 'undetected'
+                              ? 'bg-md-surface-variant text-md-on-surface/55'
+                              : signupStatus === 'submitted'
+                                ? 'bg-md-tertiary/15 text-md-tertiary'
+                                : 'bg-md-surface-variant text-md-on-surface/50'}"
+                      >
+                        {#if signupStatus === 'verified'}
+                          {$t('savedLoginInfo.signupVerified')}
+                        {:else if signupStatus === 'failed'}
+                          {$t('savedLoginInfo.signupFailed')}
+                        {:else if signupStatus === 'undetected'}
+                          {$t('savedLoginInfo.signupUndetected')}
+                        {:else if signupStatus === 'submitted'}
+                          {$t('savedLoginInfo.signupSubmitted')}
+                        {:else}
+                          {$t('savedLoginInfo.signupPending')}
+                        {/if}
+                      </span>
+                      {#if login.emailVerificationStatus === 'confirmed'}
+                        <Badge
+                          size="sm"
+                          variant="success"
+                          label={$t('savedLoginInfo.emailConfirmed')}
+                        />
+                      {:else if login.emailVerificationStatus === 'pending'}
+                        <Badge
+                          size="sm"
+                          variant="warning"
+                          label={$t('savedLoginInfo.emailVerificationPending')}
+                        />
+                      {/if}
+                      {#if login.identityId}
+                        {@const identityId = String(login.identityId)}
+                        {@const identity = identities.find((i: Identity) => i.id === identityId)}
+                        {#if identity}
+                          <button
+                            type="button"
+                            class="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full bg-md-primary text-md-on-primary font-semibold {controlSurface(
+                              false
+                            )} transition-colors cursor-pointer min-w-0 max-w-full"
+                            title={$t('savedLoginInfo.filterByIdentityName', {
+                              values: { name: identity.name },
+                            })}
+                            onclick={(e) => {
+                              e.stopPropagation();
+                              filterIdentityId = identityId;
+                              searchQuery = identity.name;
+                              filterDropdownOpen = false;
+                            }}
+                          >
+                            <Icon name="person" class="w-3 h-3 shrink-0" /><span class="truncate"
+                              >{identity.name}</span
+                            >
+                          </button>
+                        {:else}
+                          <div
+                            class="text-xs px-2 py-0.5 rounded-full bg-md-secondary-container text-md-on-secondary-container/50 font-medium"
+                          >
+                            {$t('savedLoginInfo.identity')}
+                          </div>
+                        {/if}
+                      {/if}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="flex items-center justify-center p-0.5 rounded-full border-0 bg-transparent hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors shrink-0 {loginInk(
+                      'icon'
+                    )} focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
+                    aria-label={$t('savedLoginInfo.filledFields')}
+                    aria-haspopup="dialog"
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      toggleLoginDetails(loginKey);
+                    }}><Icon name="info" class="w-5 h-5" /></button
+                  >
+                  <button
+                    type="button"
+                    class="flex items-center justify-center p-0.5 rounded-full border-0 bg-transparent hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 text-md-error transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
+                    aria-label={$t('savedLoginInfo.deleteLogin')}
+                    disabled={!login.id}
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      if (login.id) onDelete(login.id);
+                    }}
+                  >
+                    <Icon name="delete" class="w-5 h-5" />
+                  </button>
+                </div>
+
+                {#if issues.length > 0}
+                  <!-- Health issue badges (tap to filter the list to this issue kind) -->
+                  <div
+                    class="ps-[54px] pe-2.5 pb-2 flex flex-wrap gap-1"
+                    aria-label={$t('savedLoginInfo.healthScore')}
+                  >
+                    {#each issues as issue (issue.kind)}
+                      {@const isActive = healthIssueKind === issue.kind}
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-label-sm font-semibold transition-colors {healthChipClass(
+                          LOGIN_HEALTH_SEVERITY_TONE[issue.severity],
+                          isActive
+                        )}"
+                        aria-pressed={isActive}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          toggleHealthKind(issue.kind);
+                        }}
+                      >
+                        <Icon name={LOGIN_HEALTH_KIND_ICON[issue.kind]} class="w-3 h-3 shrink-0" />
+                        {$t(LOGIN_HEALTH_KIND_LABEL_KEY[issue.kind])}
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+
+                {#if detailsOpen}
+                  <ModalDialog
+                    open
+                    title={domain}
+                    subtitle={login.email || login.username || undefined}
+                    onClose={() => {
+                      detailsLoginId = null;
+                    }}
+                  >
+                    <div class="space-y-2">
+                      {#if login.email}
+                        <button
+                          type="button"
+                          class="md-action inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-md-primary"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            detailsLoginId = null;
+                            relatedLogin = {
+                              id: login.id,
+                              domain: login.domain,
+                              email: login.email,
+                              previousEmails: login.previousEmails,
+                            };
+                          }}
+                        >
+                          <Icon name="mail" class="w-4 h-4" />{$t('relatedMessages.title')}
+                        </button>
+                      {/if}
+                      {#if login.filledFields && login.filledFields.length}
+                        <div class="flex items-start gap-2 mb-1">
+                          <span class="text-xs text-md-on-surface/40 w-16 shrink-0 pt-0.5"
+                            >{$t('savedLoginInfo.filledFields')}</span
+                          >
+                          <div class="flex flex-wrap gap-1 flex-1 min-w-0">
+                            {#each login.filledFields as field (field)}
+                              <span
+                                class="inline-flex px-1.5 py-0.5 rounded-md text-label-sm font-semibold bg-md-primary/12 text-md-primary"
+                              >
+                                {$t(`savedLoginInfo.field_${field}`)}
+                              </span>
+                            {/each}
+                          </div>
+                        </div>
+                      {/if}
+                      {#if login.name}
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                            >{$t('savedLoginInfo.name')}</span
+                          >
+                          <span class="text-xs text-md-on-surface flex-1 truncate"
+                            >{login.name}</span
+                          >
+                          <CopyButton
+                            text={String(login.name)}
+                            size="sm"
+                            tooltip={$t('savedLoginInfo.copyName')}
+                          />
+                        </div>
+                      {/if}
+                      {#if login.email}
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                            >{$t('savedLoginInfo.email')}</span
+                          >
+                          <span class="text-xs text-md-on-surface flex-1 truncate"
+                            >{login.email}</span
+                          >
+                          <CopyButton
+                            text={String(login.email)}
+                            size="sm"
+                            tooltip={$t('savedLoginInfo.copyEmail')}
+                          />
+                        </div>
+                      {/if}
+                      {#if login.phone}
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                            >{$t('savedLoginInfo.phone')}</span
+                          >
+                          <span class="text-xs text-md-on-surface flex-1 truncate"
+                            >{login.phone}</span
+                          >
+                          <CopyButton
+                            text={String(login.phone)}
+                            size="sm"
+                            tooltip={$t('savedLoginInfo.copyPhone')}
+                          />
+                        </div>
+                      {/if}
+                      {#if login.password}
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                            >{$t('savedLoginInfo.password')}</span
+                          >
+                          <span class="text-xs text-md-on-surface flex-1 truncate font-mono"
+                            >{login.password}</span
+                          >
+                          <CopyButton
+                            text={String(login.password)}
+                            sensitive
+                            size="sm"
+                            tooltip={$t('savedLoginInfo.copyPassword')}
+                          />
+                        </div>
+                      {:else if login.passwordNeedsReentry}
+                        <!-- Stored password no longer decrypts (key rotation / vault reset):
+                 the row is dropped on purpose, but the user must see why. -->
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                            >{$t('savedLoginInfo.password')}</span
+                          >
+                          <span class="text-xs text-md-warning flex-1"
+                            >{$t('savedLoginInfo.passwordNeedsReentry')}</span
+                          >
+                        </div>
+                      {/if}
+                      {#if login.totpSecret || login.otp}
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs text-md-primary/60 w-16 shrink-0"
+                            >{$t('savedLoginInfo.otp')}</span
+                          >
+                          <div class="flex-1 min-w-0">
+                            <TotpBadge
+                              secret={login.totpSecret || ''}
+                              staticOtp={typeof login.otp === 'string'
+                                ? login.otp
+                                : typeof login.totp === 'string'
+                                  ? login.totp
+                                  : ''}
+                            />
+                          </div>
+                        </div>
+                      {/if}
+                      {#if true}
+                        {@const linkedIdentity = login.identityId
+                          ? identities.find((i: Identity) => i.id === login.identityId)
+                          : undefined}
+                        {@const countryVal =
+                          (login.country as string | null | undefined) || linkedIdentity?.country}
+                        {@const genderVal =
+                          (login.gender as string | null | undefined) || linkedIdentity?.gender}
+                        {@const dobVal =
+                          (login.dateOfBirth as string | null | undefined) ||
+                          linkedIdentity?.dateOfBirth}
+                        {@const pinVal =
+                          (login.pin as string | null | undefined) || linkedIdentity?.pin}
+                        {#if countryVal}
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                              >{$t('savedLoginInfo.country')}</span
+                            >
+                            <span class="text-xs text-md-on-surface flex-1 truncate"
+                              >{countryVal}</span
+                            >
+                            <CopyButton
+                              text={String(countryVal)}
+                              size="sm"
+                              tooltip={$t('savedLoginInfo.copyCountry')}
+                            />
+                          </div>
+                        {/if}
+                        {#if genderVal}
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                              >{$t('savedLoginInfo.gender')}</span
+                            >
+                            <span class="text-xs text-md-on-surface flex-1 truncate"
+                              >{genderVal}</span
+                            >
+                            <CopyButton
+                              text={String(genderVal)}
+                              size="sm"
+                              tooltip={$t('savedLoginInfo.copyGender')}
+                            />
+                          </div>
+                        {/if}
+                        {#if dobVal}
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                              >{$t('savedLoginInfo.dateOfBirth')}</span
+                            >
+                            <span class="text-xs text-md-on-surface flex-1 truncate">{dobVal}</span>
+                            <CopyButton
+                              text={String(dobVal)}
+                              size="sm"
+                              tooltip={$t('savedLoginInfo.copyDob')}
+                            />
+                          </div>
+                        {/if}
+                        {#if pinVal}
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs text-md-on-surface/40 w-16 shrink-0"
+                              >{$t('savedLoginInfo.pinZip')}</span
+                            >
+                            <span class="text-xs text-md-on-surface flex-1 truncate font-mono"
+                              >{pinVal}</span
+                            >
+                            <CopyButton
+                              text={String(pinVal)}
+                              size="sm"
+                              tooltip={$t('savedLoginInfo.copyPin')}
+                            />
+                          </div>
+                        {/if}
+                      {/if}
+                      {#if login.policyUrls?.length}
+                        <div class="pt-1 space-y-1.5">
+                          <div class="text-xs text-md-on-surface/40">
+                            {$t('savedLoginInfo.policyUrls')}
+                          </div>
+                          <p class="ui-support text-md-on-surface-variant">
+                            {$t('savedLoginInfo.policyAcceptChecklist')}
+                          </p>
+                          {#each login.policyUrls as policyUrl, pIdx (policyUrl + String(pIdx))}
+                            {@const reviewedKey = `${login.id || login.email || ''}|${policyUrl}`}
+                            {@const isReviewed = policyReviewed[reviewedKey]}
+                            <div
+                              class="rounded-lg border border-md-outline-variant/30 bg-md-surface-container-low/50 px-2 py-1.5 space-y-1"
+                            >
+                              <div class="flex items-center gap-2">
+                                <a
+                                  href={policyUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  class="text-label-sm text-md-primary underline truncate flex-1 min-w-0"
+                                  style="direction: ltr; unicode-bidi: isolate;"
+                                  title={policyUrl}>{policyUrl}</a
+                                >
+                                <button
+                                  type="button"
+                                  class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-md-primary-container active:bg-md-primary-container-pressed transition-colors shrink-0"
+                                  aria-label={$t('savedLoginInfo.openPolicyUrl')}
+                                  title={$t('savedLoginInfo.openPolicyUrl')}
+                                  onclick={async () => {
+                                    try {
+                                      await browser.tabs.create({ url: policyUrl });
+                                    } catch (error) {
+                                      logError('Failed to open saved policy URL', error);
+                                      showToast($t('toasts.operationFailed'));
+                                    }
+                                  }}
+                                >
+                                  <Icon name="expand" class="w-3.5 h-3.5 text-md-on-surface/50" />
+                                </button>
+                                <CopyButton
+                                  text={policyUrl}
+                                  size="sm"
+                                  variant="ghost"
+                                  tooltip={$t('savedLoginInfo.copyPolicyUrl')}
+                                  onCopied={() => showToast($t('savedLoginInfo.policyUrlCopied'))}
+                                  class="w-6 h-6 p-0"
+                                />
+                              </div>
+                              <label class="flex items-center gap-2 cursor-pointer select-none">
+                                <Checkbox
+                                  checked={!!isReviewed}
+                                  disabled={pendingPolicyReviews.has(reviewedKey)}
+                                  onchange={(e) => {
+                                    void savePolicyReview(reviewedKey, e.currentTarget.checked);
+                                  }}
+                                />
+                                <span class="text-label-sm text-md-on-surface/70">
+                                  {isReviewed
+                                    ? $t('savedLoginInfo.policyAccepted')
+                                    : $t('savedLoginInfo.policyAcceptedMark')}
+                                </span>
+                              </label>
+                            </div>
+                          {/each}
+                        </div>
+                      {/if}
+                    </div>
+                  </ModalDialog>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {/each}
+      {/if}
+      <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
+      <div
+        class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
+        style="height: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + 16px);"
+        aria-hidden="true"
+      ></div>
+    </div>
   {/if}
-  <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
-  <div
-    class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
-    style="height: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + 16px);"
-    aria-hidden="true"
-  ></div>
-</div>
-{/if}
 </div>
 <ConfirmDialog
   confirmDialog={csvExportConfirmOpen
@@ -1351,7 +1663,10 @@ function onCredentialsScroll() {
           },
         }
       : null}
-  onClose={() => { csvExportConfirmOpen = false; wheelDeleteTarget = undefined; }}
+  onClose={() => {
+    csvExportConfirmOpen = false;
+    wheelDeleteTarget = undefined;
+  }}
 />
 {#if relatedLogin && !isLocked}
   <RelatedMessagesDialog login={relatedLogin} onClose={closeRelatedMessages} />

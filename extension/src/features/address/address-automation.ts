@@ -359,9 +359,8 @@ function validBatch(count: number, minutes: number, minimumDelay = 1): boolean {
 }
 
 async function readBatchMatchCount(ruleId: string) {
-  const { loadMailboxRules, MAILBOX_RULES_STATS_KEY } = await import(
-    '@/features/address/mailbox-rules.js'
-  );
+  const { loadMailboxRules, MAILBOX_RULES_STATS_KEY } =
+    await import('@/features/address/mailbox-rules.js');
   const rule = (await loadMailboxRules(true)).find(({ id, enabled }) => enabled && id === ruleId);
   if (!rule) return undefined;
   const stats = (await browser.storage.local.get(MAILBOX_RULES_STATS_KEY))[
@@ -870,7 +869,7 @@ function canEnableAutomatedRenewal(address: Address): boolean {
     const config = loadProviderConfig(address.provider);
     return Boolean(
       config.expiry?.renewalMethod &&
-        (config.expiry.renewable || config.capabilities?.supportsRenew)
+      (config.expiry.renewable || config.capabilities?.supportsRenew)
     );
   } catch {
     return false;
@@ -1443,9 +1442,8 @@ export function commitAddressRuleChanges<T>(
     let reviews: Record<string, unknown> | undefined;
     let siteResults: RuleRunResult[] | undefined;
     if (siteEvent) {
-      const { planSiteWorkflowReviews, stageSiteSignupPreference } = await import(
-        '@/features/intelligence/site-rules.js'
-      );
+      const { planSiteWorkflowReviews, stageSiteSignupPreference } =
+        await import('@/features/intelligence/site-rules.js');
       const planned = await planSiteWorkflowReviews(
         siteEvent.host,
         siteEvent.triggers,
@@ -1723,9 +1721,8 @@ export async function drainAddressBackups(): Promise<void> {
 
 async function loadAddressWorkflowReviews() {
   const { loadAccountWorkspace } = await import('@/features/accounts/account-workspace.js');
-  const { readWorkflowReviews, WORKFLOW_REVIEW_KEY, MAX_WORKFLOW_REVIEWS } = await import(
-    '@/features/automation/workflow-reviews.js'
-  );
+  const { readWorkflowReviews, WORKFLOW_REVIEW_KEY, MAX_WORKFLOW_REVIEWS } =
+    await import('@/features/automation/workflow-reviews.js');
   const [{ workflows }, reviews] = await Promise.all([
     loadAccountWorkspace(),
     readWorkflowReviews(),

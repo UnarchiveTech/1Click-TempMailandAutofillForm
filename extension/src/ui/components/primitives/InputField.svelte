@@ -94,43 +94,45 @@ const borderClass = $derived(
     <label for={inputId} class="ui-label text-md-on-surface-variant">{label}</label>
   {/if}
   <div class="relative flex items-center" class:outlined-field={variant === 'outlined'}>
-  <input
-    id={inputId}
-    type={effectiveType}
-    bind:value
-    placeholder={variant === 'outlined' && label ? ' ' : placeholder}
-    aria-invalid={error ? true : undefined}
-    aria-describedby={error ? `${inputId}-error` : undefined}
-    {disabled}
-    {min}
-    {max}
-    {step}
-    {maxlength}
-    autocomplete={autocomplete as never}
-    class="{baseInput}{borderClass} {sizeClasses[size]} {showToggle && type === 'password' ? 'password-field' : ''}"
-    {oninput}
-    {onkeydown}
-    {onpaste}
-    {onblur}
-  />
-  {#if label && variant === 'outlined'}
-    <label for={inputId}>{label}</label>
-  {/if}
-  {#if showToggle && type === 'password'}
-    <IconButton
-      icon={revealed ? 'visibilityOff' : 'visibility'}
-      size="sm"
-      class="absolute end-1"
-      onclick={(e) => {
-        e.stopPropagation();
-        revealed = !revealed;
-      }}
-      disabled={disabled}
-      ariaLabel={revealed ? $t('common.hidePassword') : $t('common.showPassword')}
-      title={revealed ? $t('common.hidePassword') : $t('common.showPassword')}
-      aria-pressed={revealed}
+    <input
+      id={inputId}
+      type={effectiveType}
+      bind:value
+      placeholder={variant === 'outlined' && label ? ' ' : placeholder}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? `${inputId}-error` : undefined}
+      {disabled}
+      {min}
+      {max}
+      {step}
+      {maxlength}
+      autocomplete={autocomplete as never}
+      class="{baseInput}{borderClass} {sizeClasses[size]} {showToggle && type === 'password'
+        ? 'password-field'
+        : ''}"
+      {oninput}
+      {onkeydown}
+      {onpaste}
+      {onblur}
     />
-  {/if}
+    {#if label && variant === 'outlined'}
+      <label for={inputId}>{label}</label>
+    {/if}
+    {#if showToggle && type === 'password'}
+      <IconButton
+        icon={revealed ? 'visibilityOff' : 'visibility'}
+        size="sm"
+        class="absolute end-1"
+        onclick={(e) => {
+          e.stopPropagation();
+          revealed = !revealed;
+        }}
+        {disabled}
+        ariaLabel={revealed ? $t('common.hidePassword') : $t('common.showPassword')}
+        title={revealed ? $t('common.hidePassword') : $t('common.showPassword')}
+        aria-pressed={revealed}
+      />
+    {/if}
   </div>
   {#if error}
     <p id={`${inputId}-error`} class="text-xs text-md-error" aria-live="polite">{error}</p>
@@ -138,63 +140,76 @@ const borderClass = $derived(
 </div>
 
 <style>
-  .password-field {
-    min-height: 36px;
-    padding-inline-end: 40px;
-  }
-  .outlined-field .password-field {
-    padding-inline-end: 48px;
-  }
-  input:disabled {
-    cursor: not-allowed;
-  }
-  input:focus {
-    box-shadow: inset 0 0 0 1px var(--md-primary);
-  }
-  input[aria-invalid='true']:focus {
-    box-shadow: inset 0 0 0 1px var(--md-error);
-  }
-  .outlined-field input {
-    height: 56px;
-    padding-inline: 16px;
-    border-radius: var(--md-shape-extra-small, 4px);
-    background: transparent;
-    border-color: var(--md-outline);
-    font-size: var(--md-type-body-large-size);
-    line-height: var(--md-type-body-large-line);
-    letter-spacing: var(--md-type-body-large-tracking);
-  }
+.password-field {
+  min-height: 36px;
+  padding-inline-end: 40px;
+}
+.outlined-field .password-field {
+  padding-inline-end: 48px;
+}
+input:disabled {
+  cursor: not-allowed;
+}
+input:focus {
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+}
+input[aria-invalid='true']:focus {
+  box-shadow: inset 0 0 0 1px var(--md-error);
+}
+.outlined-field input {
+  height: 56px;
+  padding-inline: 16px;
+  border-radius: var(--md-shape-extra-small, 4px);
+  background: transparent;
+  border-color: var(--md-outline);
+  font-size: var(--md-type-body-large-size);
+  line-height: var(--md-type-body-large-line);
+  letter-spacing: var(--md-type-body-large-tracking);
+}
+.outlined-field label {
+  position: absolute;
+  inset-inline-start: 12px;
+  padding-inline: 4px;
+  color: var(--md-on-surface-variant);
+  background: var(--input-label-surface, var(--md-surface-container-high));
+  font-size: var(--md-type-body-large-size);
+  pointer-events: none;
+  transition:
+    top 150ms,
+    font-size 150ms,
+    color 150ms;
+  top: 16px;
+}
+.outlined-field input:focus + label,
+.outlined-field input:not(:placeholder-shown) + label {
+  top: -8px;
+  font-size: var(--md-type-body-small-size);
+}
+.outlined-field input:focus {
+  border-color: var(--md-primary);
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+}
+.outlined-field input:focus + label {
+  color: var(--md-primary);
+}
+.outlined-field input[aria-invalid='true'] {
+  border-color: var(--md-error);
+}
+.outlined-field input[aria-invalid='true']:focus {
+  box-shadow: inset 0 0 0 1px var(--md-error);
+}
+.outlined-field input[aria-invalid='true'] + label {
+  color: var(--md-error);
+}
+.outlined-field input:disabled {
+  opacity: 0.38;
+}
+.outlined-field input:disabled + label {
+  opacity: 0.38;
+}
+@media (prefers-reduced-motion: reduce) {
   .outlined-field label {
-    position: absolute;
-    inset-inline-start: 12px;
-    padding-inline: 4px;
-    color: var(--md-on-surface-variant);
-    background: var(--input-label-surface, var(--md-surface-container-high));
-    font-size: var(--md-type-body-large-size);
-    pointer-events: none;
-    transition: top 150ms, font-size 150ms, color 150ms;
-    top: 16px;
+    transition: none;
   }
-  .outlined-field input:focus + label,
-  .outlined-field input:not(:placeholder-shown) + label {
-    top: -8px;
-    font-size: var(--md-type-body-small-size);
-  }
-  .outlined-field input:focus {
-    border-color: var(--md-primary);
-    box-shadow: inset 0 0 0 1px var(--md-primary);
-  }
-  .outlined-field input:focus + label { color: var(--md-primary); }
-  .outlined-field input[aria-invalid='true'] {
-    border-color: var(--md-error);
-  }
-  .outlined-field input[aria-invalid='true']:focus {
-    box-shadow: inset 0 0 0 1px var(--md-error);
-  }
-  .outlined-field input[aria-invalid='true'] + label { color: var(--md-error); }
-  .outlined-field input:disabled { opacity: 0.38; }
-  .outlined-field input:disabled + label { opacity: 0.38; }
-  @media (prefers-reduced-motion: reduce) {
-    .outlined-field label { transition: none; }
-  }
+}
 </style>

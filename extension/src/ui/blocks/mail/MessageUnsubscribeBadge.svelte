@@ -35,7 +35,13 @@ async function open(event: MouseEvent) {
 </script>
 
 {#if destination}
-  <button type="button" class="inline-flex rounded-full md-action" data-unsubscribe-badge title={$t('inbox.unsubscribeHint', { values: { destination } })} onclick={open}>
+  <button
+    type="button"
+    class="inline-flex rounded-full md-action"
+    data-unsubscribe-badge
+    title={$t('inbox.unsubscribeHint', { values: { destination } })}
+    onclick={open}
+  >
     <Badge variant="neutral" size="sm" icon="mail" label={$t('inbox.unsubscribe')} />
   </button>
 {/if}

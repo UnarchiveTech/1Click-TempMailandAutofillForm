@@ -16,6 +16,12 @@ pre-commit:
       root: "extension/"
       run: bun x --no-install biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
+    - name: fmt
+      # Biome only lints; formatting is `bun fmt` (root bunfig.toml).
+      glob: "*.{js,ts,jsx,tsx,svelte,json,jsonc,css}"
+      root: "extension/"
+      run: bun fmt --no-script {staged_files}
+      stage_fixed: true
     - group:
         parallel: true
         jobs:

@@ -131,9 +131,8 @@ describe('rotateEncryptionKey', () => {
   });
 
   test('refuses rotation while the vault is password-protected (no raw key written, nothing orphaned)', async () => {
-    const { clearCachedMasterKey, MASTER_KEY_ID, rotateEncryptionKey } = await import(
-      '@/utils/security/crypto.js'
-    );
+    const { clearCachedMasterKey, MASTER_KEY_ID, rotateEncryptionKey } =
+      await import('@/utils/security/crypto.js');
 
     clearCachedMasterKey();
     resetStorage();

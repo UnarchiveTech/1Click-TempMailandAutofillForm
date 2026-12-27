@@ -357,11 +357,13 @@ export function findSites(file: string, source: string): Site[] {
   const sites: Site[] = [];
   const stripped = stripComments(source);
   // `[\s]*` around `?` and `:` so an arm pair split across lines still matches;
-  // the arms themselves are single-line class strings.
+  // the arms themselves are single-line class strings. The condition may also
+  // wrap: `bun fmt` breaks after `===`, `&&`, `||` or `(` and before a `)`.
+  const condition = String.raw`((?:[^\n?;]|(?<=[=&|(])\n|\n(?=[ \t]*[)&|=!])){1,240}?)`;
   const patterns = [
-    /([^\n?;]{1,120}?)[\s]*\?[\s]*'([^'\n]*)'[\s]*:[\s]*'([^'\n]*)'/g,
-    /([^\n?;]{1,120}?)[\s]*\?[\s]*`([^`\n]*)`[\s]*:[\s]*`([^`\n]*)`/g,
-  ];
+    String.raw`[\s]*\?[\s]*'([^'\n]*)'[\s]*:[\s]*'([^'\n]*)'`,
+    String.raw`[\s]*\?[\s]*${'`'}([^${'`'}\n]*)${'`'}[\s]*:[\s]*${'`'}([^${'`'}\n]*)${'`'}`,
+  ].map((arms) => new RegExp(condition + arms, 'g'));
   for (const pattern of patterns) {
     for (const match of stripped.matchAll(pattern)) {
       const [, rawCondition, on, off] = match;

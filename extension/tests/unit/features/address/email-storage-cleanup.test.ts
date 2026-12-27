@@ -53,12 +53,10 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { cleanupOldStoredEmails } = await import(
-  '@/entrypoints/background/address/email-storage.js'
-);
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { cleanupOldStoredEmails } =
+  await import('@/entrypoints/background/address/email-storage.js');
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = Date.now();

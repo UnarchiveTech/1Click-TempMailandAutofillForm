@@ -130,7 +130,7 @@ async function modelContextAvailable(page: Page): Promise<boolean> {
   return page.evaluate(() =>
     Boolean(
       (document as unknown as { modelContext?: unknown }).modelContext ??
-        (navigator as unknown as { modelContext?: unknown }).modelContext
+      (navigator as unknown as { modelContext?: unknown }).modelContext
     )
   );
 }

@@ -42,9 +42,8 @@ mock.module('@/features/intelligence/storage.js', () => ({
   normalizeDomain: (domain: string) => domain.toLowerCase(),
 }));
 
-const { recomputeLifecycleFromStorage, suggestLifecycleActions } = await import(
-  '@/features/intelligence/inbox-lifecycle.js'
-);
+const { recomputeLifecycleFromStorage, suggestLifecycleActions } =
+  await import('@/features/intelligence/inbox-lifecycle.js');
 
 beforeEach(() => {
   for (const key of Object.keys(localStore)) delete localStore[key];

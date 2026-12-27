@@ -82,18 +82,54 @@ async function save(reset = false) {
   }
 }
 </script>
+
 {#if facts.length || corrections[identity]}
-<section class="rounded-xl bg-md-surface-container-low p-3 space-y-2" data-message-facts>
-  <div class="flex items-center gap-2"><h3 class="ui-section-title flex-1">{$t('accountWorkspace.facts')}</h3><Btn variant="ghost" size="sm" icon="edit" label={$t('common.edit')} onclick={edit} /></div>
-  <p class="ui-support text-md-on-surface-variant">{$t('accountWorkspace.factsHint')}</p>
-  {#each facts as fact (fact.field)}
-    <div><p class="text-sm"><strong>{$t(fieldKeys[fact.field])}:</strong> {fact.value}</p><p class="ui-support text-md-on-surface-variant">{fact.evidence}</p></div>
-  {/each}
-</section>
+  <section class="rounded-xl bg-md-surface-container-low p-3 space-y-2" data-message-facts>
+    <div class="flex items-center gap-2">
+      <h3 class="ui-section-title flex-1">{$t('accountWorkspace.facts')}</h3>
+      <Btn variant="ghost" size="sm" icon="edit" label={$t('common.edit')} onclick={edit} />
+    </div>
+    <p class="ui-support text-md-on-surface-variant">{$t('accountWorkspace.factsHint')}</p>
+    {#each facts as fact (fact.field)}
+      <div>
+        <p class="text-sm"><strong>{$t(fieldKeys[fact.field])}:</strong> {fact.value}</p>
+        <p class="ui-support text-md-on-surface-variant">{fact.evidence}</p>
+      </div>
+    {/each}
+  </section>
 {/if}
 {#if open}
-  <ModalDialog open title={$t('accountWorkspace.facts')} onClose={() => { if (!busy) open = false; }}>
-    <div class="dialog-form">{#each FACT_FIELDS as field (field)}<div class="dialog-field"><label for="fact-{field}" class="ui-field-label">{$t(fieldKeys[field])}</label><InputField id="fact-{field}" bind:value={values[field]} maxlength={200} disabled={busy} /></div>{/each}</div>
-    {#snippet footer()}<ButtonGroup><Btn variant="ghost" label={$t('common.cancel')} disabled={busy} onclick={() => { open = false; }} /><Btn variant="tonal" label={$t('common.reset')} disabled={busy} onclick={() => void save(true)} /><Btn label={$t('common.save')} busy={busy} onclick={() => void save()} /></ButtonGroup>{/snippet}
+  <ModalDialog
+    open
+    title={$t('accountWorkspace.facts')}
+    onClose={() => {
+      if (!busy) open = false;
+    }}
+  >
+    <div class="dialog-form">
+      {#each FACT_FIELDS as field (field)}<div class="dialog-field">
+          <label for="fact-{field}" class="ui-field-label">{$t(fieldKeys[field])}</label><InputField
+            id="fact-{field}"
+            bind:value={values[field]}
+            maxlength={200}
+            disabled={busy}
+          />
+        </div>{/each}
+    </div>
+    {#snippet footer()}<ButtonGroup
+        ><Btn
+          variant="ghost"
+          label={$t('common.cancel')}
+          disabled={busy}
+          onclick={() => {
+            open = false;
+          }}
+        /><Btn
+          variant="tonal"
+          label={$t('common.reset')}
+          disabled={busy}
+          onclick={() => void save(true)}
+        /><Btn label={$t('common.save')} {busy} onclick={() => void save()} /></ButtonGroup
+      >{/snippet}
   </ModalDialog>
 {/if}

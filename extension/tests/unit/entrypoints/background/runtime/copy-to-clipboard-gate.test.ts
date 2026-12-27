@@ -73,9 +73,8 @@ mock.module('@/utils/clipboard/clipboard.js', () => ({
   processClipboardPurgeQueue: async () => {},
 }));
 
-const { handlers, isPlausibleClipboardText } = await import(
-  '@/entrypoints/background/runtime/message-handler'
-);
+const { handlers, isPlausibleClipboardText } =
+  await import('@/entrypoints/background/runtime/message-handler');
 
 /** Content-script sender on a real page tab. */
 function pageSender(tabUrl: string) {

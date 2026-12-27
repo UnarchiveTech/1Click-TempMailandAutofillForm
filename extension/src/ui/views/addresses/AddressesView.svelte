@@ -64,11 +64,7 @@ import {
   MARQUEE_THRESHOLD,
   normalizeMarquee,
 } from '@/utils/ui/marquee-selection.js';
-import {
-  PORTAL_Z,
-  PORTAL_Z_CLASS,
-  portalFlyoutAction,
-} from '@/utils/ui/portal-layers.js';
+import { PORTAL_Z, PORTAL_Z_CLASS, portalFlyoutAction } from '@/utils/ui/portal-layers.js';
 import { type AddressRefinements, addressMatchesRefinements } from '@/utils/ui/record-filters.js';
 import {
   controlSurface,
@@ -644,7 +640,9 @@ $effect(() => {
     lastAddressScrollTop = list.scrollTop;
     restoredAddressTab = tab;
   });
-  return () => { active = false; };
+  return () => {
+    active = false;
+  };
 });
 
 $effect(() => {
@@ -1159,9 +1157,8 @@ async function confirmAddressRule() {
   const review = target?.automationAddressReview;
   if (!target || !review) return;
   try {
-    const { claimAddressAutomationReview } = await import(
-      '@/features/address/address-automation.js'
-    );
+    const { claimAddressAutomationReview } =
+      await import('@/features/address/address-automation.js');
     const claimed = await claimAddressAutomationReview(target, review);
     if (!claimed) {
       toastStore.info($t('toasts.undoSuperseded'));
@@ -1182,795 +1179,1127 @@ async function confirmAddressRule() {
 </script>
 
 <div class="scroll-frame flex flex-col h-full relative min-h-0 w-full min-w-0">
-<!-- Tabs - pill style with drag-and-drop support -->
-<div class="address-status-tabs scroll-edge pt-3 pb-1 shrink-0" data-tour="manage-tabs">
-  <Tabs
-    idPrefix={tabsIdPrefix}
-    ariaLabel={$t('address.manageAddresses')}
-    variant="pill"
-    compact
-    fullWidth
-    showInSidebar={true}
-    sidebarView="addresses"
-    activeTab={mgmtTab === 'active' ? 'live' : 'inactive'}
-    dropTargetId={tabDropTarget}
-    dragSurface="addresses"
-    tabs={[
-      {
-        id: 'live',
-        icon: 'mail',
-        label: $t('address.live'),
-        subheading: $t('address.activeSubtitle'),
-        badge: liveCount,
-      },
-      {
-        id: 'inactive',
-        icon: 'archive',
-        label: $t('address.inactive'),
-        subheading: $t('address.inactiveSubtitle'),
-        badge: inactiveCount,
-      },
-    ]}
-    onchange={(id) => onTabChange(id === 'live' ? 'active' : 'expired')}
-    ondragover={(id, e) => handleTabDragOver(e, id as 'live' | 'inactive')}
-    ondragleave={(id) => handleTabDragLeave(id as 'live' | 'inactive')}
-    ondrop={(id, e) => handleTabDrop(e, id as 'live' | 'inactive')}
-  />
-</div>
-
-<!-- Search + Filters -->
-<div class="pb-2 shrink-0 relative {PORTAL_Z_CLASS.chrome}">
-  <SearchFilterHeader
-    scope="mailManagement"
-      refinements={hasActiveExtraFilters || listOrder !== 'custom' ? JSON.stringify({ filterDateRange, filterAutoRenew, filterHasTags, filterProvider, filterInstance, refinements, listOrder }) : undefined}
-      onApplyRefinements={(preset) => {
-        const defaults: {filterDateRange:DateRangeFilter; filterAutoRenew:boolean; filterHasTags:boolean; filterProvider:string; filterInstance:string; refinements:AddressRefinements; listOrder:AddressListOrder} = {filterDateRange:'any', filterAutoRenew:false, filterHasTags:false, filterProvider:'all', filterInstance:'all', refinements:{expiry:'any',problem:'any',mail:'any'}, listOrder:'custom'};
-        ({ filterDateRange, filterAutoRenew, filterHasTags, filterProvider, filterInstance, refinements, listOrder } = restoreScopedRefinements(preset, defaults));
-      }}
-    bind:value={mgmtSearch}
-    placeholder={$t('address.searchAddressesOrTags')}
-    ariaLabel={$t('address.searchAddresses')}
-    settingsStyle={true}
-    showSlashButton={true}
-    borderBottom={false}
-    paddingClass="p-0"
-    animatedPlaceholders={[
-      $t('searchPlaceholder.addresses'),
-      $t('searchPlaceholder.tags'),
-      $t('searchPlaceholder.providers'),
-    ]}
-    shortcuts={[
-      {
-        prefix: 'tag:',
-        label: 'tag:',
-        description: $t('address.searchAddressesOrTags'),
-      },
-    ]}
-    onChange={(v: string) => onSearchChange(v)}
-    onInputRef={(input) => { addressSearchInput = input; }}
-  >
-    {#snippet filterControl()}
-      <button
-        type="button"
-        id="button-addresses-filter"
-        bind:this={filterTriggerEl}
-        class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors relative active:brightness-95 {controlSurface(
-          filterMenuOpen || hasActiveExtraFilters
-        )}"
-        aria-label={$t('common.filter')}
-        title={$t('common.filter')}
-        aria-expanded={filterMenuOpen}
-        onclick={(e) => {
-          e.stopPropagation();
-          filterMenuOpen = !filterMenuOpen;
-        }}
-      >
-        <Icon name="filter" class="w-4 h-4" />
-        {#if hasActiveExtraFilters}
-          <span class="absolute top-1 end-1 w-1.5 h-1.5 rounded-full bg-md-primary"></span>
-        {/if}
-      </button>
-    {/snippet}
-  </SearchFilterHeader>
-
-  {#if showProviderTabs && sectionAddresses.length > 0}
-  <div class="address-provider-tabs mt-1 min-w-0">
+  <!-- Tabs - pill style with drag-and-drop support -->
+  <div class="address-status-tabs scroll-edge pt-3 pb-1 shrink-0" data-tour="manage-tabs">
     <Tabs
-      variant="filter"
+      idPrefix={tabsIdPrefix}
+      ariaLabel={$t('address.manageAddresses')}
+      variant="pill"
+      compact
       fullWidth
-      ariaLabel={$t('address.filterProvider')}
-      activeTab={filterProvider === 'all' && filterInstance === 'all' ? 'all' : JSON.stringify([filterProvider, filterInstance])}
-      tabs={providerTabs}
-      onchange={(id) => {
-        const tab = providerTabs.find((item) => item.id === id);
-        if (tab) {
-          filterProvider = tab.provider;
-          filterInstance = tab.instance;
-        }
-      }}
+      showInSidebar={true}
+      sidebarView="addresses"
+      activeTab={mgmtTab === 'active' ? 'live' : 'inactive'}
+      dropTargetId={tabDropTarget}
+      dragSurface="addresses"
+      tabs={[
+        {
+          id: 'live',
+          icon: 'mail',
+          label: $t('address.live'),
+          subheading: $t('address.activeSubtitle'),
+          badge: liveCount,
+        },
+        {
+          id: 'inactive',
+          icon: 'archive',
+          label: $t('address.inactive'),
+          subheading: $t('address.inactiveSubtitle'),
+          badge: inactiveCount,
+        },
+      ]}
+      onchange={(id) => onTabChange(id === 'live' ? 'active' : 'expired')}
+      ondragover={(id, e) => handleTabDragOver(e, id as 'live' | 'inactive')}
+      ondragleave={(id) => handleTabDragLeave(id as 'live' | 'inactive')}
+      ondrop={(id, e) => handleTabDrop(e, id as 'live' | 'inactive')}
     />
   </div>
-  {/if}
-  <ActiveFilterChips filters={activeAddressFilters} onRemove={removeAddressFilter} onClear={() => { clearAddressFilters(); removeAddressFilter('search'); }} onEmpty={() => addressSearchInput?.focus()} />
 
-  {#if filterMenuOpen}
-    <button
-      type="button"
-      use:portalFlyoutAction
-      class="fixed inset-0 {PORTAL_Z_CLASS.navMenu} bg-transparent cursor-default"
-      aria-label={$t('common.close')}
-      onclick={() => (filterMenuOpen = false)}
-    ></button>
-    <div
-      use:addressFilterFlyout
-      class="fixed {PORTAL_Z_CLASS.accountMenu} rounded-2xl border border-md-outline-variant bg-md-surface {ELEVATION.level2} overflow-y-auto"
-      role="menu"
-      aria-label={$t('address.filtersTitle')}
+  <!-- Search + Filters -->
+  <div class="pb-2 shrink-0 relative {PORTAL_Z_CLASS.chrome}">
+    <SearchFilterHeader
+      scope="mailManagement"
+      refinements={hasActiveExtraFilters || listOrder !== 'custom'
+        ? JSON.stringify({
+            filterDateRange,
+            filterAutoRenew,
+            filterHasTags,
+            filterProvider,
+            filterInstance,
+            refinements,
+            listOrder,
+          })
+        : undefined}
+      onApplyRefinements={(preset) => {
+        const defaults: {
+          filterDateRange: DateRangeFilter;
+          filterAutoRenew: boolean;
+          filterHasTags: boolean;
+          filterProvider: string;
+          filterInstance: string;
+          refinements: AddressRefinements;
+          listOrder: AddressListOrder;
+        } = {
+          filterDateRange: 'any',
+          filterAutoRenew: false,
+          filterHasTags: false,
+          filterProvider: 'all',
+          filterInstance: 'all',
+          refinements: { expiry: 'any', problem: 'any', mail: 'any' },
+          listOrder: 'custom',
+        };
+        ({
+          filterDateRange,
+          filterAutoRenew,
+          filterHasTags,
+          filterProvider,
+          filterInstance,
+          refinements,
+          listOrder,
+        } = restoreScopedRefinements(preset, defaults));
+      }}
+      bind:value={mgmtSearch}
+      placeholder={$t('address.searchAddressesOrTags')}
+      ariaLabel={$t('address.searchAddresses')}
+      settingsStyle={true}
+      showSlashButton={true}
+      borderBottom={false}
+      paddingClass="p-0"
+      animatedPlaceholders={[
+        $t('searchPlaceholder.addresses'),
+        $t('searchPlaceholder.tags'),
+        $t('searchPlaceholder.providers'),
+      ]}
+      shortcuts={[
+        {
+          prefix: 'tag:',
+          label: 'tag:',
+          description: $t('address.searchAddressesOrTags'),
+        },
+      ]}
+      onChange={(v: string) => onSearchChange(v)}
+      onInputRef={(input) => {
+        addressSearchInput = input;
+      }}
     >
-      <div class="flex items-center justify-between px-3 py-2.5 border-b border-md-outline-variant/30">
-        <span class="text-sm font-semibold text-md-on-surface">{$t('address.filtersTitle')}</span>
+      {#snippet filterControl()}
         <button
           type="button"
-          class="text-xs font-semibold text-md-primary disabled:opacity-40"
-          disabled={!hasActiveExtraFilters}
-          onclick={() => clearAddressFilters()}
-        >{$t('address.clearFilters')}</button>
-      </div>
-      <div class="p-2 space-y-2">
-        <Dropdown id="addresses-sort" value={listOrder} label={$t('address.sortBy')} ariaLabel={$t('address.sortBy')} zIndex={PORTAL_Z.submenu} options={[
-          { value: 'custom', label: $t('address.sortCustom') },
-          { value: 'expiry', label: $t('address.sortExpiry') },
-          { value: 'unread', label: $t('address.sortUnread') },
-          { value: 'recent', label: $t('address.sortRecent') },
-        ]} onchange={(value) => { listOrder = value as AddressListOrder; }} />
-        <Dropdown zIndex={PORTAL_Z.submenu} label={$t('listRefinements.expiry')} ariaLabel={$t('listRefinements.expiry')} options={expiryOptions} bind:value={refinements.expiry} />
-        <Dropdown zIndex={PORTAL_Z.submenu} label={$t('listRefinements.problems')} ariaLabel={$t('listRefinements.problems')} options={problemOptions} bind:value={refinements.problem} />
-        <Dropdown zIndex={PORTAL_Z.submenu} label={$t('listRefinements.mail')} ariaLabel={$t('listRefinements.mail')} options={mailOptions} bind:value={refinements.mail} />
-      </div>
+          id="button-addresses-filter"
+          bind:this={filterTriggerEl}
+          class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors relative active:brightness-95 {controlSurface(
+            filterMenuOpen || hasActiveExtraFilters
+          )}"
+          aria-label={$t('common.filter')}
+          title={$t('common.filter')}
+          aria-expanded={filterMenuOpen}
+          onclick={(e) => {
+            e.stopPropagation();
+            filterMenuOpen = !filterMenuOpen;
+          }}
+        >
+          <Icon name="filter" class="w-4 h-4" />
+          {#if hasActiveExtraFilters}
+            <span class="absolute top-1 end-1 w-1.5 h-1.5 rounded-full bg-md-primary"></span>
+          {/if}
+        </button>
+      {/snippet}
+    </SearchFilterHeader>
 
-      <div class="px-3 py-2 space-y-1">
-        <div class="text-xs font-bold text-md-on-surface-variant">
-          {$t('address.filterDateRange')}
-        </div>
-        {#each [
-          { id: 'any' as const, key: 'address.filterAnyTime' },
-          { id: '7' as const, key: 'address.filterLast7' },
-          { id: '30' as const, key: 'address.filterLast30' },
-          { id: '90' as const, key: 'address.filterLast90' },
-        ] as opt (opt.id)}
+    {#if showProviderTabs && sectionAddresses.length > 0}
+      <div class="address-provider-tabs mt-1 min-w-0">
+        <Tabs
+          variant="filter"
+          fullWidth
+          ariaLabel={$t('address.filterProvider')}
+          activeTab={filterProvider === 'all' && filterInstance === 'all'
+            ? 'all'
+            : JSON.stringify([filterProvider, filterInstance])}
+          tabs={providerTabs}
+          onchange={(id) => {
+            const tab = providerTabs.find((item) => item.id === id);
+            if (tab) {
+              filterProvider = tab.provider;
+              filterInstance = tab.instance;
+            }
+          }}
+        />
+      </div>
+    {/if}
+    <ActiveFilterChips
+      filters={activeAddressFilters}
+      onRemove={removeAddressFilter}
+      onClear={() => {
+        clearAddressFilters();
+        removeAddressFilter('search');
+      }}
+      onEmpty={() => addressSearchInput?.focus()}
+    />
+
+    {#if filterMenuOpen}
+      <button
+        type="button"
+        use:portalFlyoutAction
+        class="fixed inset-0 {PORTAL_Z_CLASS.navMenu} bg-transparent cursor-default"
+        aria-label={$t('common.close')}
+        onclick={() => (filterMenuOpen = false)}
+      ></button>
+      <div
+        use:addressFilterFlyout
+        class="fixed {PORTAL_Z_CLASS.accountMenu} rounded-2xl border border-md-outline-variant bg-md-surface {ELEVATION.level2} overflow-y-auto"
+        role="menu"
+        aria-label={$t('address.filtersTitle')}
+      >
+        <div
+          class="flex items-center justify-between px-3 py-2.5 border-b border-md-outline-variant/30"
+        >
+          <span class="text-sm font-semibold text-md-on-surface">{$t('address.filtersTitle')}</span>
           <button
             type="button"
-            role="menuitemradio"
-            aria-checked={filterDateRange === opt.id}
-            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70
-              {filterDateRange === opt.id ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
-            onclick={() => (filterDateRange = opt.id)}
+            class="text-xs font-semibold text-md-primary disabled:opacity-40"
+            disabled={!hasActiveExtraFilters}
+            onclick={() => clearAddressFilters()}>{$t('address.clearFilters')}</button
           >
-            <span
-              class="w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0
-                {filterDateRange === opt.id ? 'border-md-primary' : 'border-md-outline-variant'}"
-            >
-              {#if filterDateRange === opt.id}
-                <span class="w-1.5 h-1.5 rounded-full bg-md-primary"></span>
-              {/if}
-            </span>
-            {$t(opt.key)}
-          </button>
-        {/each}
-      </div>
-
-      <div class="h-px bg-md-outline-variant/30 mx-2"></div>
-
-      <div class="px-3 py-2 space-y-1">
-        <div class="text-xs font-bold text-md-on-surface-variant">
-          {$t('address.filterProvider')}
         </div>
-        {#each [{ id: 'all' as const, label: $t('address.filterAllProviders') }, ...availableProviders.map((p: string) => ({ id: p, label: p }))] as opt (opt.id)}
-          <button
-            type="button"
-            role="menuitemradio"
-            aria-checked={filterProvider === opt.id}
-            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70
-              {filterProvider === opt.id ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
-            onclick={() => { filterProvider = opt.id; filterInstance = 'all'; }}
-          >
-            <span
-              class="w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0
-                {filterProvider === opt.id ? 'border-md-primary' : 'border-md-outline-variant'}"
-            >
-              {#if filterProvider === opt.id}
-                <span class="w-1.5 h-1.5 rounded-full bg-md-primary"></span>
-              {/if}
-            </span>
-            {opt.label}
-          </button>
-        {/each}
-
-        <div class="text-xs font-bold text-md-on-surface-variant mt-2">
-          {$t('address.filterInstance')}
+        <div class="p-2 space-y-2">
+          <Dropdown
+            id="addresses-sort"
+            value={listOrder}
+            label={$t('address.sortBy')}
+            ariaLabel={$t('address.sortBy')}
+            zIndex={PORTAL_Z.submenu}
+            options={[
+              { value: 'custom', label: $t('address.sortCustom') },
+              { value: 'expiry', label: $t('address.sortExpiry') },
+              { value: 'unread', label: $t('address.sortUnread') },
+              { value: 'recent', label: $t('address.sortRecent') },
+            ]}
+            onchange={(value) => {
+              listOrder = value as AddressListOrder;
+            }}
+          />
+          <Dropdown
+            zIndex={PORTAL_Z.submenu}
+            label={$t('listRefinements.expiry')}
+            ariaLabel={$t('listRefinements.expiry')}
+            options={expiryOptions}
+            bind:value={refinements.expiry}
+          />
+          <Dropdown
+            zIndex={PORTAL_Z.submenu}
+            label={$t('listRefinements.problems')}
+            ariaLabel={$t('listRefinements.problems')}
+            options={problemOptions}
+            bind:value={refinements.problem}
+          />
+          <Dropdown
+            zIndex={PORTAL_Z.submenu}
+            label={$t('listRefinements.mail')}
+            ariaLabel={$t('listRefinements.mail')}
+            options={mailOptions}
+            bind:value={refinements.mail}
+          />
         </div>
-        {#if availableInstances.length > 0}
-          {#each [{ id: 'all' as const, label: $t('address.filterAllInstances') }, ...availableInstances.map((i: string) => ({ id: i, label: instanceDisplayName(i, filterProvider) }))] as opt (opt.id)}
+
+        <div class="px-3 py-2 space-y-1">
+          <div class="text-xs font-bold text-md-on-surface-variant">
+            {$t('address.filterDateRange')}
+          </div>
+          {#each [{ id: 'any' as const, key: 'address.filterAnyTime' }, { id: '7' as const, key: 'address.filterLast7' }, { id: '30' as const, key: 'address.filterLast30' }, { id: '90' as const, key: 'address.filterLast90' }] as opt (opt.id)}
             <button
               type="button"
               role="menuitemradio"
-              aria-checked={filterInstance === opt.id}
+              aria-checked={filterDateRange === opt.id}
               class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70
-                {filterInstance === opt.id ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
-              onclick={() => (filterInstance = opt.id)}
+              {filterDateRange === opt.id ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
+              onclick={() => (filterDateRange = opt.id)}
             >
               <span
                 class="w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0
-                  {filterInstance === opt.id ? 'border-md-primary' : 'border-md-outline-variant'}"
+                {filterDateRange === opt.id ? 'border-md-primary' : 'border-md-outline-variant'}"
               >
-                {#if filterInstance === opt.id}
+                {#if filterDateRange === opt.id}
                   <span class="w-1.5 h-1.5 rounded-full bg-md-primary"></span>
                 {/if}
               </span>
-              <span dir="auto" class="min-w-0 wrap-anywhere">{opt.label}</span>
+              {$t(opt.key)}
             </button>
           {/each}
-        {/if}
-      </div>
+        </div>
 
-      <div class="h-px bg-md-outline-variant/30 mx-2"></div>
+        <div class="h-px bg-md-outline-variant/30 mx-2"></div>
 
-      <div class="px-3 py-2 space-y-1">
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={filterAutoRenew}
-          class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 text-md-on-surface"
-          onclick={() => (filterAutoRenew = !filterAutoRenew)}
-        >
-          <span
-            class="w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0
-              {filterAutoRenew ? 'bg-md-primary border-md-primary text-md-on-primary' : 'border-md-outline-variant'}"
+        <div class="px-3 py-2 space-y-1">
+          <div class="text-xs font-bold text-md-on-surface-variant">
+            {$t('address.filterProvider')}
+          </div>
+          {#each [{ id: 'all' as const, label: $t('address.filterAllProviders') }, ...availableProviders.map( (p: string) => ({ id: p, label: p }) )] as opt (opt.id)}
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={filterProvider === opt.id}
+              class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70
+              {filterProvider === opt.id ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
+              onclick={() => {
+                filterProvider = opt.id;
+                filterInstance = 'all';
+              }}
+            >
+              <span
+                class="w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0
+                {filterProvider === opt.id ? 'border-md-primary' : 'border-md-outline-variant'}"
+              >
+                {#if filterProvider === opt.id}
+                  <span class="w-1.5 h-1.5 rounded-full bg-md-primary"></span>
+                {/if}
+              </span>
+              {opt.label}
+            </button>
+          {/each}
+
+          <div class="text-xs font-bold text-md-on-surface-variant mt-2">
+            {$t('address.filterInstance')}
+          </div>
+          {#if availableInstances.length > 0}
+            {#each [{ id: 'all' as const, label: $t('address.filterAllInstances') }, ...availableInstances.map( (i: string) => ({ id: i, label: instanceDisplayName(i, filterProvider) }) )] as opt (opt.id)}
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={filterInstance === opt.id}
+                class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70
+                {filterInstance === opt.id ? 'text-md-primary font-medium' : 'text-md-on-surface'}"
+                onclick={() => (filterInstance = opt.id)}
+              >
+                <span
+                  class="w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0
+                  {filterInstance === opt.id ? 'border-md-primary' : 'border-md-outline-variant'}"
+                >
+                  {#if filterInstance === opt.id}
+                    <span class="w-1.5 h-1.5 rounded-full bg-md-primary"></span>
+                  {/if}
+                </span>
+                <span dir="auto" class="min-w-0 wrap-anywhere">{opt.label}</span>
+              </button>
+            {/each}
+          {/if}
+        </div>
+
+        <div class="h-px bg-md-outline-variant/30 mx-2"></div>
+
+        <div class="px-3 py-2 space-y-1">
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={filterAutoRenew}
+            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 text-md-on-surface"
+            onclick={() => (filterAutoRenew = !filterAutoRenew)}
           >
-            {#if filterAutoRenew}<Icon name="check" class="w-2.5 h-2.5" />{/if}
-          </span>
-          {$t('address.filterAutoRenew')}
-        </button>
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={filterHasTags}
-          class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 text-md-on-surface"
-          onclick={() => (filterHasTags = !filterHasTags)}
-        >
-          <span
-            class="w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0
-              {filterHasTags ? 'bg-md-primary border-md-primary text-md-on-primary' : 'border-md-outline-variant'}"
+            <span
+              class="w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0
+              {filterAutoRenew
+                ? 'bg-md-primary border-md-primary text-md-on-primary'
+                : 'border-md-outline-variant'}"
+            >
+              {#if filterAutoRenew}<Icon name="check" class="w-2.5 h-2.5" />{/if}
+            </span>
+            {$t('address.filterAutoRenew')}
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={filterHasTags}
+            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-start hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 text-md-on-surface"
+            onclick={() => (filterHasTags = !filterHasTags)}
           >
-            {#if filterHasTags}<Icon name="check" class="w-2.5 h-2.5" />{/if}
-          </span>
-          {$t('address.filterHasTags')}
-        </button>
+            <span
+              class="w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0
+              {filterHasTags
+                ? 'bg-md-primary border-md-primary text-md-on-primary'
+                : 'border-md-outline-variant'}"
+            >
+              {#if filterHasTags}<Icon name="check" class="w-2.5 h-2.5" />{/if}
+            </span>
+            {$t('address.filterHasTags')}
+          </button>
+        </div>
       </div>
-    </div>
-  {/if}
-</div>
+    {/if}
+  </div>
 
-<!-- Selection is entered on the rows themselves (hold, marquee, checkbox,
+  <!-- Selection is entered on the rows themselves (hold, marquee, checkbox,
      context menu) and acted on by the shell's one strip - this view used to
      render its own always-visible Select row and its own actions strip. -->
 
-<!-- Address list (hold row / marquee to multi-select) -->
-<div
-  id="{tabsIdPrefix}-panel-{mgmtTab === 'active' ? 'live' : 'inactive'}"
-  class="flex flex-col flex-1 min-h-0 overflow-hidden"
-  role="tabpanel"
-  aria-labelledby="{tabsIdPrefix}-tab-{mgmtTab === 'active' ? 'live' : 'inactive'}"
-  tabindex="0"
->
-<div
-  class="address-list-scroll scroll-body scroll-body-framed flex-1 {loadingAddresses || displayedAddresses.length > 0 ? 'overflow-y-auto' : 'overflow-hidden'} border-t border-md-outline-variant/30 divide-y divide-md-outline-variant/50 relative"
-  role="list"
-  bind:this={listRootEl}
-  onscroll={handleAddressListScroll}
-  onpointerdown={onAddressesMarqueeDown}
->
-  {#if loadingAddresses && displayedAddresses.length === 0}
-    <!-- Skeleton loader -->
-    {#each Array(addressSkeletonCount) as _, i (i)}
-      <div class="flex items-center gap-3 px-3 py-2 min-h-[60px]">
-        <Skeleton width="1.25rem" height="1.25rem" radius="0.5rem" class="shrink-0" />
-        <div class="flex-1 space-y-2">
-          <Skeleton width="75%" height="1rem" />
-          <Skeleton width="50%" height="0.75rem" />
-          <Skeleton width="66%" height="0.75rem" />
-        </div>
-        <div class="flex gap-1">
-          <Skeleton width="2rem" height="2rem" radius="0.5rem" />
-          <Skeleton width="2rem" height="2rem" radius="0.5rem" />
-        </div>
-      </div>
-    {/each}
-  {:else}
-    {#each displayedAddresses as account (account.id)}
-      {@const isDragging = draggedAddressId === account.id}
-      {@const isDropTarget = dropTargetAddressId === account.id}
-      {@const accountEmails = asEmailList(storedEmails?.[account.address])}
-      {@const { senders, remainder } = getSenderAvatars(accountEmails)}
-      {@const isChecked = selectedAddresses.has(account.id)}
-      {@const pill = getStatusPill(account)}
-      {@const unread = unreadCount(accountEmails)}
-      {@const expiryText = expiryLabel(account, Date.now())}
-      {@const expiryCap = expiryCaption(account, Date.now())}
-      {@const retryCap = renewalRetryCaption(account, Date.now())}
-      {@const effectiveMinutes = effectiveRenewalMinutes(account)}
-      {@const isHighlighted =
-        !!highlightAddress &&
-        (account.address === highlightAddress ||
-          account.address.toLowerCase() === highlightAddress.toLowerCase())}
-      <!-- The row's surface and its ink come from the shared row contract: a
+  <!-- Address list (hold row / marquee to multi-select) -->
+  <div
+    id="{tabsIdPrefix}-panel-{mgmtTab === 'active' ? 'live' : 'inactive'}"
+    class="flex flex-col flex-1 min-h-0 overflow-hidden"
+    role="tabpanel"
+    aria-labelledby="{tabsIdPrefix}-tab-{mgmtTab === 'active' ? 'live' : 'inactive'}"
+    tabindex="0"
+  >
+    <div
+      class="address-list-scroll scroll-body scroll-body-framed flex-1 {loadingAddresses ||
+      displayedAddresses.length > 0
+        ? 'overflow-y-auto'
+        : 'overflow-hidden'} border-t border-md-outline-variant/30 divide-y divide-md-outline-variant/50 relative"
+      role="list"
+      bind:this={listRootEl}
+      onscroll={handleAddressListScroll}
+      onpointerdown={onAddressesMarqueeDown}
+    >
+      {#if loadingAddresses && displayedAddresses.length === 0}
+        <!-- Skeleton loader -->
+        {#each Array(addressSkeletonCount) as _, i (i)}
+          <div class="flex items-center gap-3 px-3 py-2 min-h-[60px]">
+            <Skeleton width="1.25rem" height="1.25rem" radius="0.5rem" class="shrink-0" />
+            <div class="flex-1 space-y-2">
+              <Skeleton width="75%" height="1rem" />
+              <Skeleton width="50%" height="0.75rem" />
+              <Skeleton width="66%" height="0.75rem" />
+            </div>
+            <div class="flex gap-1">
+              <Skeleton width="2rem" height="2rem" radius="0.5rem" />
+              <Skeleton width="2rem" height="2rem" radius="0.5rem" />
+            </div>
+          </div>
+        {/each}
+      {:else}
+        {#each displayedAddresses as account (account.id)}
+          {@const isDragging = draggedAddressId === account.id}
+          {@const isDropTarget = dropTargetAddressId === account.id}
+          {@const accountEmails = asEmailList(storedEmails?.[account.address])}
+          {@const { senders, remainder } = getSenderAvatars(accountEmails)}
+          {@const isChecked = selectedAddresses.has(account.id)}
+          {@const pill = getStatusPill(account)}
+          {@const unread = unreadCount(accountEmails)}
+          {@const expiryText = expiryLabel(account, Date.now())}
+          {@const expiryCap = expiryCaption(account, Date.now())}
+          {@const retryCap = renewalRetryCaption(account, Date.now())}
+          {@const effectiveMinutes = effectiveRenewalMinutes(account)}
+          {@const isHighlighted =
+            !!highlightAddress &&
+            (account.address === highlightAddress ||
+              account.address.toLowerCase() === highlightAddress.toLowerCase())}
+          <!-- The row's surface and its ink come from the shared row contract: a
            view does not pick a fill alpha, a ring or a hover wash of its own. -->
-      {@const surfaceState = rowSurfaceState({
-        selected: selectionMode && isChecked,
-        highlighted: isHighlighted,
-        unread: unread > 0,
-      })}
-      {@const ink = (role: RowInkRole) => rowInk(role, surfaceState)}
-      <div
-        class="relative flex flex-wrap min-h-[60px] items-center gap-2 px-2.5 py-2 density-row transition-colors duration-150 {selectionMode && isChecked ? 'rounded-lg' : 'rounded-none'} {rowSurface({ selected: selectionMode && isChecked, highlighted: isHighlighted, unread: unread > 0 })} {isDragging ? 'opacity-50' : ''} {isDropTarget ? 'ring-2 ring-inset ring-md-primary drop-target-pulse' : ''} {isHighlighted ? 'address-highlight' : ''}"
-        draggable={selectionMode || (listOrder === 'custom' && !mgmtSearch)}
-        data-drag-target={listOrder === 'custom' && !selectionMode ? account.address : undefined}
-        data-drag-mode="before"
-        data-drag-surface="addresses"
-        role="listitem"
-        use:horizontalRowScroll={selectionMode || pill === 'deleted' ? null : {
-          archive: pill === 'archived' ? (canUnarchive(account) ? () => onUnarchiveAddress(account) : undefined) : () => onArchiveAddress(account),
-          delete: () => onDeleteAddresses([account]),
-        }}
-        data-address={account.address}
-        data-marquee-id={account.id}
-        data-selectable-row={account.id}
-        use:keyboardReorder={{ id: account.id, ids: () => displayedAddresses.map((a: Address) => a.id), disabled: listOrder !== 'custom' || !!mgmtSearch || selectionMode, hint: $t('keyboardShortcuts.fixedReorderRow'), moveBefore: onReorderAddresses }}
-        tabindex="-1"
-        ondragstart={(e) => handleAddressDragStart(e, account.id)}
-        ondragover={(e) => handleAddressDragOver(e, account.id)}
-        ondragleave={() => handleAddressDragLeave(account.id)}
-        ondrop={(e) => handleAddressDrop(e, account.id)}
-        ondragend={handleAddressDragEnd}
-        onpointerdown={() => { if (!selectionMode) startHold(account.id); }}
-        onpointerup={() => cancelHold(account.id)}
-        onpointerleave={() => cancelHold(account.id)}
-        oncontextmenu={(e) => {
-          e.preventDefault();
-          selectionMode = true;
-          if (!selectedAddresses.has(account.id)) onToggleSelect(account.id);
-        }}
-        aria-label={$t('address.dragToReorder', { values: { address: account.address } })}
-      >
-
-        <!-- Leading icon: 3D flip to tick checkmark when selected -->
-        <button
-          type="button"
-          class="{AVATAR_BOX.row} self-center shrink-0 rounded-full flex items-center justify-center [perspective:600px] bg-transparent p-0 border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-md-primary/30"
-          aria-label={$t('address.selectAddress', { values: { address: account.address } })}
-          aria-pressed={isChecked}
-          onclick={(e) => {
-            e.stopPropagation();
-            if (shouldSuppressClick()) return;
-            // Ticking a row IS entering selection mode, exactly as the identity
-            // row's own tick does: the flip shows a check the moment it is
-            // tapped, and the row contract states the tick as `selected`, so a
-            // tick that left `selectionMode` false painted a check on a row that
-            // showed no state at all.
-            if (!selectionMode) selectionMode = true;
-            onToggleSelect(account.id);
-          }}
-        >
-          <div class="flip-card w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {isChecked ? '[transform:rotateY(180deg)]' : ''}">
-            <!-- Front Face: Letter Avatar - single Avatar source -->
-            <div class="absolute inset-0 [backface-visibility:hidden] rounded-full overflow-hidden">
-              <Avatar size="row" letter={account.address[0] || '?'} email={account.address} />
-            </div>
-            <!-- Back Face: Tick checkmark -->
-            <div class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center">
-              <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
-            </div>
-          </div>
-        </button>
-
-        <!-- Match the mailbox hierarchy: heading, supporting text, then badges. -->
-        <div
-          role="presentation"
-          class="flex-1 min-w-0 text-start px-0 py-0.5 cursor-pointer"
-          onclick={(e) => {
-            e.stopPropagation();
-            if (shouldSuppressClick()) return;
-            if (selectionMode) {
-              onToggleSelect(account.id);
-            } else {
-              onOpenAddressView(account);
-            }
-          }}
-        >
-          <div class="flex items-center justify-between gap-1 mb-0.5 min-w-0">
-            <button type="button" data-row-primary class="py-1 -my-1 font-medium text-start text-sm truncate leading-tight flex-1 min-w-0 cursor-pointer {ink('primary')}" style="direction:ltr;unicode-bidi:isolate;" title={account.address}>{account.address}</button>
-            {#if expiryText && expiryCap}
-              <span class="text-xs font-medium cursor-help {ink('meta')} shrink-0 tabular-nums" title={$t(expiryCap.key, { values: expiryCap.values })}>{expiryText}</span>
-            {/if}
-          </div>
-
-          {#if account.automationAddressReview && !account.automationAddressReview.handled}
-            {@const review = account.automationAddressReview}
-            {@const availableAt = review.availableAt ?? review.requestedAt}
-            {#if availableAt > $filterClock}
-              <p class="ui-support">{$t('automation.addressReviewAvailableAt', { values: { time: new Date(availableAt).toLocaleString() } })}</p>
-            {:else if $filterClock - availableAt < 7 * 86_400_000}
-            <Btn variant="tonal" onclick={(event) => { event.stopPropagation(); reviewingAddress = account; }}>
-              {$t('automation.addressRuleReviewAction', { values: { action: reviewActionLabels[review.action] } })}
-            </Btn>
-            {/if}
-          {/if}
-          {#if account.nickname}<div class="ui-support truncate" dir="auto">{account.nickname}</div>{/if}
-          {#if account.automationNote}
-            <Btn variant="ghost" onclick={(event) => { event.stopPropagation(); void showAddressNote(account); }}>
-              {$t('automation.addressRuleNote')}
-            </Btn>
-          {/if}
-          <div class="flex items-center justify-between gap-2 min-w-0 {ink('primary')}">
-            {#if senders.length === 0}
-              <span class="text-xs {ink('meta')} truncate leading-tight">{$t('address.noMailYet')}</span>
-            {:else}
-              <span class="flex items-center gap-1 shrink-0">
-              {#if unread > 0}
-                <span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-md-primary text-md-on-primary text-xs font-bold flex items-center justify-center tabular-nums" title={$t('address.unreadCount', { values: { n: unread } })}>{unread > 99 ? '99+' : unread}</span>
-              {/if}
-              <button
-                type="button"
-                class="flex items-center shrink-0 p-0.5 -m-0.5 cursor-pointer {controlSurface(false)} focus:outline-none focus:ring-2 focus:ring-md-primary/30 rounded-full"
-                aria-label={$t('selection.select')}
-                onclick={(e) => {
-                  e.stopPropagation();
-                  if (shouldSuppressClick()) return;
-                  if (!selectionMode) selectionMode = true;
-                  onToggleSelect(account.id);
+          {@const surfaceState = rowSurfaceState({
+            selected: selectionMode && isChecked,
+            highlighted: isHighlighted,
+            unread: unread > 0,
+          })}
+          {@const ink = (role: RowInkRole) => rowInk(role, surfaceState)}
+          <div
+            class="relative flex flex-wrap min-h-[60px] items-center gap-2 px-2.5 py-2 density-row transition-colors duration-150 {selectionMode &&
+            isChecked
+              ? 'rounded-lg'
+              : 'rounded-none'} {rowSurface({
+              selected: selectionMode && isChecked,
+              highlighted: isHighlighted,
+              unread: unread > 0,
+            })} {isDragging ? 'opacity-50' : ''} {isDropTarget
+              ? 'ring-2 ring-inset ring-md-primary drop-target-pulse'
+              : ''} {isHighlighted ? 'address-highlight' : ''}"
+            draggable={selectionMode || (listOrder === 'custom' && !mgmtSearch)}
+            data-drag-target={listOrder === 'custom' && !selectionMode
+              ? account.address
+              : undefined}
+            data-drag-mode="before"
+            data-drag-surface="addresses"
+            role="listitem"
+            use:horizontalRowScroll={selectionMode || pill === 'deleted'
+              ? null
+              : {
+                  archive:
+                    pill === 'archived'
+                      ? canUnarchive(account)
+                        ? () => onUnarchiveAddress(account)
+                        : undefined
+                      : () => onArchiveAddress(account),
+                  delete: () => onDeleteAddresses([account]),
                 }}
+            data-address={account.address}
+            data-marquee-id={account.id}
+            data-selectable-row={account.id}
+            use:keyboardReorder={{
+              id: account.id,
+              ids: () => displayedAddresses.map((a: Address) => a.id),
+              disabled: listOrder !== 'custom' || !!mgmtSearch || selectionMode,
+              hint: $t('keyboardShortcuts.fixedReorderRow'),
+              moveBefore: onReorderAddresses,
+            }}
+            tabindex="-1"
+            ondragstart={(e) => handleAddressDragStart(e, account.id)}
+            ondragover={(e) => handleAddressDragOver(e, account.id)}
+            ondragleave={() => handleAddressDragLeave(account.id)}
+            ondrop={(e) => handleAddressDrop(e, account.id)}
+            ondragend={handleAddressDragEnd}
+            onpointerdown={() => {
+              if (!selectionMode) startHold(account.id);
+            }}
+            onpointerup={() => cancelHold(account.id)}
+            onpointerleave={() => cancelHold(account.id)}
+            oncontextmenu={(e) => {
+              e.preventDefault();
+              selectionMode = true;
+              if (!selectedAddresses.has(account.id)) onToggleSelect(account.id);
+            }}
+            aria-label={$t('address.dragToReorder', { values: { address: account.address } })}
+          >
+            <!-- Leading icon: 3D flip to tick checkmark when selected -->
+            <button
+              type="button"
+              class="{AVATAR_BOX.row} self-center shrink-0 rounded-full flex items-center justify-center [perspective:600px] bg-transparent p-0 border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-md-primary/30"
+              aria-label={$t('address.selectAddress', { values: { address: account.address } })}
+              aria-pressed={isChecked}
+              onclick={(e) => {
+                e.stopPropagation();
+                if (shouldSuppressClick()) return;
+                // Ticking a row IS entering selection mode, exactly as the identity
+                // row's own tick does: the flip shows a check the moment it is
+                // tapped, and the row contract states the tick as `selected`, so a
+                // tick that left `selectionMode` false painted a check on a row that
+                // showed no state at all.
+                if (!selectionMode) selectionMode = true;
+                onToggleSelect(account.id);
+              }}
+            >
+              <div
+                class="flip-card w-full h-full relative transition-transform duration-300 [transform-style:preserve-3d] {isChecked
+                  ? '[transform:rotateY(180deg)]'
+                  : ''}"
               >
-                {#each senders as sender, i (sender.email + (sender.domain || ''))}
+                <!-- Front Face: Letter Avatar - single Avatar source -->
+                <div
+                  class="absolute inset-0 [backface-visibility:hidden] rounded-full overflow-hidden"
+                >
+                  <Avatar size="row" letter={account.address[0] || '?'} email={account.address} />
+                </div>
+                <!-- Back Face: Tick checkmark -->
+                <div
+                  class="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-full bg-md-secondary text-md-on-secondary flex items-center justify-center"
+                >
+                  <Icon name="check" class="{AVATAR_INK.row} text-md-on-secondary" />
+                </div>
+              </div>
+            </button>
+
+            <!-- Match the mailbox hierarchy: heading, supporting text, then badges. -->
+            <div
+              role="presentation"
+              class="flex-1 min-w-0 text-start px-0 py-0.5 cursor-pointer"
+              onclick={(e) => {
+                e.stopPropagation();
+                if (shouldSuppressClick()) return;
+                if (selectionMode) {
+                  onToggleSelect(account.id);
+                } else {
+                  onOpenAddressView(account);
+                }
+              }}
+            >
+              <div class="flex items-center justify-between gap-1 mb-0.5 min-w-0">
+                <button
+                  type="button"
+                  data-row-primary
+                  class="py-1 -my-1 font-medium text-start text-sm truncate leading-tight flex-1 min-w-0 cursor-pointer {ink(
+                    'primary'
+                  )}"
+                  style="direction:ltr;unicode-bidi:isolate;"
+                  title={account.address}>{account.address}</button
+                >
+                {#if expiryText && expiryCap}
                   <span
-                    class="relative {AVATAR_BOX.sm} rounded-full ring-2 ring-md-surface overflow-hidden flex items-center justify-center bg-md-surface-container-low flex-shrink-0 pointer-events-none"
-                    style="z-index: {MAX_AVATARS - i}; margin-inline-start: {i === 0 ? '0' : '-6px'};"
-                    title={sender.domain || sender.email}
+                    class="text-xs font-medium cursor-help {ink('meta')} shrink-0 tabular-nums"
+                    title={$t(expiryCap.key, { values: expiryCap.values })}>{expiryText}</span
                   >
-                    <FaviconImage email={sender.email} domain={sender.domain} size="sm" class="object-cover pointer-events-none" fallbackLetter={sender.letter} />
-                  </span>
-                {/each}
-                {#if remainder > 0}
-                  <span
-                    class="relative flex-shrink-0 {AVATAR_BOX.sm} rounded-full ring-2 ring-md-surface bg-md-surface-variant flex items-center justify-center pointer-events-none"
-                    style="z-index: 0; margin-inline-start: -6px;"
-                    title={$t('address.moreSenders', { values: { n: remainder } })}
+                {/if}
+              </div>
+
+              {#if account.automationAddressReview && !account.automationAddressReview.handled}
+                {@const review = account.automationAddressReview}
+                {@const availableAt = review.availableAt ?? review.requestedAt}
+                {#if availableAt > $filterClock}
+                  <p class="ui-support">
+                    {$t('automation.addressReviewAvailableAt', {
+                      values: { time: new Date(availableAt).toLocaleString() },
+                    })}
+                  </p>
+                {:else if $filterClock - availableAt < 7 * 86_400_000}
+                  <Btn
+                    variant="tonal"
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      reviewingAddress = account;
+                    }}
                   >
-                    <span class="text-label-sm font-bold text-md-on-surface/60 leading-none">{$t('common.plusN', { values: { n: remainder } })}</span>
+                    {$t('automation.addressRuleReviewAction', {
+                      values: { action: reviewActionLabels[review.action] },
+                    })}
+                  </Btn>
+                {/if}
+              {/if}
+              {#if account.nickname}<div class="ui-support truncate" dir="auto">
+                  {account.nickname}
+                </div>{/if}
+              {#if account.automationNote}
+                <Btn
+                  variant="ghost"
+                  onclick={(event) => {
+                    event.stopPropagation();
+                    void showAddressNote(account);
+                  }}
+                >
+                  {$t('automation.addressRuleNote')}
+                </Btn>
+              {/if}
+              <div class="flex items-center justify-between gap-2 min-w-0 {ink('primary')}">
+                {#if senders.length === 0}
+                  <span class="text-xs {ink('meta')} truncate leading-tight"
+                    >{$t('address.noMailYet')}</span
+                  >
+                {:else}
+                  <span class="flex items-center gap-1 shrink-0">
+                    {#if unread > 0}
+                      <span
+                        class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-md-primary text-md-on-primary text-xs font-bold flex items-center justify-center tabular-nums"
+                        title={$t('address.unreadCount', { values: { n: unread } })}
+                        >{unread > 99 ? '99+' : unread}</span
+                      >
+                    {/if}
+                    <button
+                      type="button"
+                      class="flex items-center shrink-0 p-0.5 -m-0.5 cursor-pointer {controlSurface(
+                        false
+                      )} focus:outline-none focus:ring-2 focus:ring-md-primary/30 rounded-full"
+                      aria-label={$t('selection.select')}
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        if (shouldSuppressClick()) return;
+                        if (!selectionMode) selectionMode = true;
+                        onToggleSelect(account.id);
+                      }}
+                    >
+                      {#each senders as sender, i (sender.email + (sender.domain || ''))}
+                        <span
+                          class="relative {AVATAR_BOX.sm} rounded-full ring-2 ring-md-surface overflow-hidden flex items-center justify-center bg-md-surface-container-low flex-shrink-0 pointer-events-none"
+                          style="z-index: {MAX_AVATARS - i}; margin-inline-start: {i === 0
+                            ? '0'
+                            : '-6px'};"
+                          title={sender.domain || sender.email}
+                        >
+                          <FaviconImage
+                            email={sender.email}
+                            domain={sender.domain}
+                            size="sm"
+                            class="object-cover pointer-events-none"
+                            fallbackLetter={sender.letter}
+                          />
+                        </span>
+                      {/each}
+                      {#if remainder > 0}
+                        <span
+                          class="relative flex-shrink-0 {AVATAR_BOX.sm} rounded-full ring-2 ring-md-surface bg-md-surface-variant flex items-center justify-center pointer-events-none"
+                          style="z-index: 0; margin-inline-start: -6px;"
+                          title={$t('address.moreSenders', { values: { n: remainder } })}
+                        >
+                          <span class="text-label-sm font-bold text-md-on-surface/60 leading-none"
+                            >{$t('common.plusN', { values: { n: remainder } })}</span
+                          >
+                        </span>
+                      {/if}
+                    </button>
                   </span>
                 {/if}
-              </button>
-              </span>
-            {/if}
-            <ProviderPill provider={account.provider} instanceUrl={account.instanceUrl} variant="inline" />
-          </div>
+                <ProviderPill
+                  provider={account.provider}
+                  instanceUrl={account.instanceUrl}
+                  variant="inline"
+                />
+              </div>
 
-          {#if (expiryCap && !retryCap && effectiveMinutes == null) || pill === 'expired'}
-            <div class="flex items-center gap-1 mt-0.5 min-w-0 text-xs {ink('meta')} leading-tight">
-              {#if expiryCap}
-                <Icon name="schedule" class="w-3 h-3 shrink-0" />
-                <span class="truncate tabular-nums" title={$t(expiryCap.key, { values: expiryCap.values })}>{account.autoExtend && supportsRenew(account) ? $t('address.autoRenewIn', { values: { time: expiryText ?? '' } }) : $t('address.expiresIn', { values: { time: expiryText ?? '' } })}</span>
-              {:else}
-                <span class="truncate">{$t('address.expiredHint')}</span>
+              {#if (expiryCap && !retryCap && effectiveMinutes == null) || pill === 'expired'}
+                <div
+                  class="flex items-center gap-1 mt-0.5 min-w-0 text-xs {ink('meta')} leading-tight"
+                >
+                  {#if expiryCap}
+                    <Icon name="schedule" class="w-3 h-3 shrink-0" />
+                    <span
+                      class="truncate tabular-nums"
+                      title={$t(expiryCap.key, { values: expiryCap.values })}
+                      >{account.autoExtend && supportsRenew(account)
+                        ? $t('address.autoRenewIn', { values: { time: expiryText ?? '' } })
+                        : $t('address.expiresIn', { values: { time: expiryText ?? '' } })}</span
+                    >
+                  {:else}
+                    <span class="truncate">{$t('address.expiredHint')}</span>
+                  {/if}
+                </div>
               {/if}
-            </div>
-          {/if}
-          {#if retryCap || effectiveMinutes != null}
-            <div class="flex items-center gap-1 mt-0.5 min-w-0 text-xs {ink('meta')} leading-tight">
-              <Icon name="autoRenew" class="w-3 h-3 shrink-0" />
-              {#if retryCap}
-                <span class="truncate tabular-nums" title={$t('address.autoRenewRetryTooltip')}>{$t(retryCap.key, { values: retryCap.values })}</span>
-              {:else if effectiveMinutes != null}
-                <span class="truncate tabular-nums" title={$t('address.autoRenewWindowTooltip')}>{$t('address.autoRenewWindowHint', { values: { n: effectiveMinutes } })}</span>
+              {#if retryCap || effectiveMinutes != null}
+                <div
+                  class="flex items-center gap-1 mt-0.5 min-w-0 text-xs {ink('meta')} leading-tight"
+                >
+                  <Icon name="autoRenew" class="w-3 h-3 shrink-0" />
+                  {#if retryCap}
+                    <span class="truncate tabular-nums" title={$t('address.autoRenewRetryTooltip')}
+                      >{$t(retryCap.key, { values: retryCap.values })}</span
+                    >
+                  {:else if effectiveMinutes != null}
+                    <span class="truncate tabular-nums" title={$t('address.autoRenewWindowTooltip')}
+                      >{$t('address.autoRenewWindowHint', {
+                        values: { n: effectiveMinutes },
+                      })}</span
+                    >
+                  {/if}
+                </div>
               {/if}
-            </div>
-          {/if}
 
-          {#if account.tags?.length || pill !== 'live'}
-          <div class="flex flex-wrap items-center gap-1 mt-1 min-w-0 w-full">
-            {#each (Array.isArray(account.tags) ? account.tags : []) as tagEntry (tagEntry.name)}
-              {@const usage = tagUsageFor(tagEntry.name)}
-              {@const chipColor = tagColorFor(tagColors, tagEntry.name) ?? tagEntry.color}
-              <button
-                type="button"
-                data-tag-chip
-                class="text-xs px-1.5 py-0.5 rounded-full truncate max-w-full cursor-pointer {controlSurface(false)} transition-colors
+              {#if account.tags?.length || pill !== 'live'}
+                <div class="flex flex-wrap items-center gap-1 mt-1 min-w-0 w-full">
+                  {#each Array.isArray(account.tags) ? account.tags : [] as tagEntry (tagEntry.name)}
+                    {@const usage = tagUsageFor(tagEntry.name)}
+                    {@const chipColor = tagColorFor(tagColors, tagEntry.name) ?? tagEntry.color}
+                    <button
+                      type="button"
+                      data-tag-chip
+                      class="text-xs px-1.5 py-0.5 rounded-full truncate max-w-full cursor-pointer {controlSurface(
+                        false
+                      )} transition-colors
                   {chipColor
-                    ? 'text-md-on-primary'
-                    : 'bg-md-surface-variant text-md-on-surface/60'}"
-                style={chipColor
-                  ? `background-color: ${chipColor}; color: ${tagInkColor(chipColor)};`
-                  : undefined}
-                title={usage?.label ??
-                  $t('address.filterByTag', { values: { tag: tagEntry.name } })}
-                onclick={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  onSearchChange(`tag:${tagEntry.name}`);
-                }}
-                >{tagEntry.name}{#if usage}<span
-                  class="ms-1 opacity-75 tabular-nums font-semibold"
-                  aria-hidden="true">{usage.count}</span
-                >{/if}</button
-              >
-            {/each}
-            {#if pill !== 'live'}
-              <Badge
-                variant={pill === 'deleted' ? 'error' : pill === 'expired' ? 'warning' : 'neutral'}
-                size="sm"
-                label={$t(statusPillLabel(pill))}
-                class="font-bold shrink-0"
-              />
-            {/if}
-          </div>
-          {/if}
-        </div>
+                        ? 'text-md-on-primary'
+                        : 'bg-md-surface-variant text-md-on-surface/60'}"
+                      style={chipColor
+                        ? `background-color: ${chipColor}; color: ${tagInkColor(chipColor)};`
+                        : undefined}
+                      title={usage?.label ??
+                        $t('address.filterByTag', { values: { tag: tagEntry.name } })}
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        onSearchChange(`tag:${tagEntry.name}`);
+                      }}
+                      >{tagEntry.name}{#if usage}<span
+                          class="ms-1 opacity-75 tabular-nums font-semibold"
+                          aria-hidden="true">{usage.count}</span
+                        >{/if}</button
+                    >
+                  {/each}
+                  {#if pill !== 'live'}
+                    <Badge
+                      variant={pill === 'deleted'
+                        ? 'error'
+                        : pill === 'expired'
+                          ? 'warning'
+                          : 'neutral'}
+                      size="sm"
+                      label={$t(statusPillLabel(pill))}
+                      class="font-bold shrink-0"
+                    />
+                  {/if}
+                </div>
+              {/if}
+            </div>
 
-        <!-- ⋮ menu -->
-        <div class="flex items-center shrink-0 self-center {selectionMode ? 'opacity-40 pointer-events-none' : ''}" data-no-marquee>
-          <button
-            type="button"
-            class="flex items-center justify-center p-0.5 rounded-full border-0 bg-transparent hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
-            aria-label={$t('address.moreActions')}
-            aria-controls="address-actions-list-{account.id}"
-            aria-expanded={rowMenuOpenId === account.id}
-            onclick={(e) => openRowMenu(e, account.id)}
-          >
-            <Icon name={rowMenuOpenId === account.id ? "chevronUp" : "chevronDown"} class="w-5 h-5 {ink('icon')}" />
-          </button>
-        </div>
-        {#if rowMenuOpenId === account.id}
-          <div id="address-actions-list-{account.id}" role="group" aria-label={$t('address.moreActions')} class="grid grid-rows-2 grid-flow-col auto-cols-fr gap-1 basis-full min-w-0" data-no-marquee>
+            <!-- ⋮ menu -->
+            <div
+              class="flex items-center shrink-0 self-center {selectionMode
+                ? 'opacity-40 pointer-events-none'
+                : ''}"
+              data-no-marquee
+            >
+              <button
+                type="button"
+                class="flex items-center justify-center p-0.5 rounded-full border-0 bg-transparent hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/30"
+                aria-label={$t('address.moreActions')}
+                aria-controls="address-actions-list-{account.id}"
+                aria-expanded={rowMenuOpenId === account.id}
+                onclick={(e) => openRowMenu(e, account.id)}
+              >
+                <Icon
+                  name={rowMenuOpenId === account.id ? 'chevronUp' : 'chevronDown'}
+                  class="w-5 h-5 {ink('icon')}"
+                />
+              </button>
+            </div>
+            {#if rowMenuOpenId === account.id}
+              <div
+                id="address-actions-list-{account.id}"
+                role="group"
+                aria-label={$t('address.moreActions')}
+                class="grid grid-rows-2 grid-flow-col auto-cols-fr gap-1 basis-full min-w-0"
+                data-no-marquee
+              >
                 {#if pill !== 'deleted'}
-                <button type="button" class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action" onclick={(event) => { event.stopPropagation(); closeRowMenu(); void onOpenMailbox(account); }}>
-                  <Icon name="mail" class="w-3.5 h-3.5" />{$t('address.openInMailbox')}
+                  <button
+                    type="button"
+                    class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action"
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      closeRowMenu();
+                      void onOpenMailbox(account);
+                    }}
+                  >
+                    <Icon name="mail" class="w-3.5 h-3.5" />{$t('address.openInMailbox')}
+                  </button>
+                {/if}
+                {#if pill === 'archived' && canUnarchive(account)}
+                  <button
+                    type="button"
+                    class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40"
+                    onclick={() => {
+                      closeRowMenu();
+                      onUnarchiveAddress(account);
+                    }}
+                  >
+                    <Icon name="unarchive" class="w-3.5 h-3.5" />{$t('common.unarchive')}
+                  </button>
+                {:else if pill !== 'deleted'}
+                  <button
+                    type="button"
+                    class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40"
+                    onclick={() => {
+                      closeRowMenu();
+                      onArchiveAddress(account);
+                    }}
+                  >
+                    <Icon name="archive" class="w-3.5 h-3.5" />{$t('common.archive')}
+                  </button>
+                {/if}
+                <button
+                  type="button"
+                  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 is-danger"
+                  onclick={() => {
+                    closeRowMenu();
+                    onDeleteAddresses([account]);
+                  }}
+                >
+                  <Icon name="delete" class="w-3.5 h-3.5" />{$t('common.delete')}
                 </button>
-              {/if}
-              {#if pill === 'archived' && canUnarchive(account)}
-                <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => { closeRowMenu(); onUnarchiveAddress(account); }}>
-                  <Icon name="unarchive" class="w-3.5 h-3.5" />{$t('common.unarchive')}
+                {#if hasFeature($featureMode, 'organize')}
+                  <button
+                    type="button"
+                    class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40"
+                    onclick={() => {
+                      closeRowMenu();
+                      onTagAddress(account);
+                    }}
+                  >
+                    <Icon name="add" class="w-3.5 h-3.5" />{$t('common.addTag')}
+                  </button>
+                {/if}
+                {#if canRenewInactiveAddress(account)}
+                  <button
+                    type="button"
+                    class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action"
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      closeRowMenu();
+                      onRenewAddresses([account]);
+                    }}
+                  >
+                    <Icon name="refresh" class="w-3.5 h-3.5" />{$t('address.renewAddresses')}
+                  </button>
+                {/if}
+                {#if supportsRenew(account)}
+                  <button
+                    type="button"
+                    class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40"
+                    onclick={() => handleAutoRenewClick(account)}
+                  >
+                    <Icon name="refresh" class="w-3.5 h-3.5" />
+                    {account.autoExtend ? $t('address.autoRenewOff') : $t('address.autoRenewOn')}
+                  </button>
+                {/if}
+                <button
+                  type="button"
+                  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40"
+                  onclick={() => {
+                    closeRowMenu();
+                    onExportAddressEmails(account);
+                  }}
+                >
+                  <Icon name="download" class="w-3.5 h-3.5" />{$t('addressView.downloadEmails')}
                 </button>
-              {:else if pill !== 'deleted'}
-                <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => { closeRowMenu(); onArchiveAddress(account); }}>
-                  <Icon name="archive" class="w-3.5 h-3.5" />{$t('common.archive')}
+                <button
+                  type="button"
+                  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 {getMailboxReadState(
+                    accountEmails
+                  ).canMarkAllUnread
+                    ? ''
+                    : 'is-disabled'}"
+                  disabled={!getMailboxReadState(accountEmails).canMarkAllUnread}
+                  aria-disabled={!getMailboxReadState(accountEmails).canMarkAllUnread}
+                  onclick={() => {
+                    if (!getMailboxReadState(accountEmails).canMarkAllUnread) return;
+                    closeRowMenu();
+                    onMarkAddressAllUnread(account);
+                  }}
+                >
+                  <Icon name="mark_email_unread" class="w-3.5 h-3.5" />{$t(
+                    'addressView.markAllUnread'
+                  )}
                 </button>
-              {/if}
-              <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 is-danger" onclick={() => { closeRowMenu(); onDeleteAddresses([account]); }}>
-                <Icon name="delete" class="w-3.5 h-3.5" />{$t('common.delete')}
-              </button>
-              {#if hasFeature($featureMode, 'organize')}
-              <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => { closeRowMenu(); onTagAddress(account); }}>
-                <Icon name="add" class="w-3.5 h-3.5" />{$t('common.addTag')}
-              </button>
-              {/if}
-              {#if canRenewInactiveAddress(account)}
-                <button type="button" class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action" onclick={(event) => { event.stopPropagation(); closeRowMenu(); onRenewAddresses([account]); }}>
-                  <Icon name="refresh" class="w-3.5 h-3.5" />{$t('address.renewAddresses')}
+                <button
+                  type="button"
+                  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 {getMailboxReadState(
+                    accountEmails
+                  ).canMarkAllRead
+                    ? ''
+                    : 'is-disabled'}"
+                  disabled={!getMailboxReadState(accountEmails).canMarkAllRead}
+                  aria-disabled={!getMailboxReadState(accountEmails).canMarkAllRead}
+                  onclick={() => {
+                    if (!getMailboxReadState(accountEmails).canMarkAllRead) return;
+                    closeRowMenu();
+                    onMarkAddressAllRead(account);
+                  }}
+                >
+                  <Icon name="mark_email_read" class="w-3.5 h-3.5" />{$t('addressView.markAllRead')}
                 </button>
+              </div>
+              {#if renewalUnavailableKey(account)}
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  class="basis-full px-1 text-start text-xs text-md-on-surface-variant focus-visible:outline-2 focus-visible:outline-md-primary"
+                  >{$t(renewalUnavailableKey(account)!)}</button
+                >
               {/if}
-              {#if supportsRenew(account)}
-                <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => handleAutoRenewClick(account)}>
-                  <Icon name="refresh" class="w-3.5 h-3.5" />
-                  {account.autoExtend ? $t('address.autoRenewOff') : $t('address.autoRenewOn')}
-                </button>
-              {/if}
-              <button type="button"  class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40" onclick={() => { closeRowMenu(); onExportAddressEmails(account); }}>
-                <Icon name="download" class="w-3.5 h-3.5" />{$t('addressView.downloadEmails')}
-              </button>
-              <button
-                type="button"
-                
-                class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 {getMailboxReadState(accountEmails).canMarkAllUnread ? '' : 'is-disabled'}"
-                disabled={!getMailboxReadState(accountEmails).canMarkAllUnread}
-                aria-disabled={!getMailboxReadState(accountEmails).canMarkAllUnread}
-                onclick={() => {
-                  if (!getMailboxReadState(accountEmails).canMarkAllUnread) return;
-                  closeRowMenu();
-                  onMarkAddressAllUnread(account);
-                }}
-              >
-                <Icon name="mark_email_unread" class="w-3.5 h-3.5" />{$t('addressView.markAllUnread')}
-              </button>
-              <button
-                type="button"
-                
-                class="w-full min-w-0 min-h-12 px-1 py-1 flex flex-col items-center justify-center gap-1 rounded-lg text-xs leading-tight text-center md-action disabled:opacity-40 {getMailboxReadState(accountEmails).canMarkAllRead ? '' : 'is-disabled'}"
-                disabled={!getMailboxReadState(accountEmails).canMarkAllRead}
-                aria-disabled={!getMailboxReadState(accountEmails).canMarkAllRead}
-                onclick={() => {
-                  if (!getMailboxReadState(accountEmails).canMarkAllRead) return;
-                  closeRowMenu();
-                  onMarkAddressAllRead(account);
-                }}
-              >
-                <Icon name="mark_email_read" class="w-3.5 h-3.5" />{$t('addressView.markAllRead')}
-              </button>
+            {/if}
           </div>
-          {#if renewalUnavailableKey(account)}
-            <button type="button" aria-disabled="true" class="basis-full px-1 text-start text-xs text-md-on-surface-variant focus-visible:outline-2 focus-visible:outline-md-primary">{$t(renewalUnavailableKey(account)!)}</button>
-          {/if}
-        {/if}
-      </div>
-    {:else}
-      {#if sectionAddresses.length > 0}
-        <EmptyState icon="search" title={$t('address.noMatchingAddresses')} description={$t('common.noMatchesHint')} actionLabel={$t('address.clearFilters')} onAction={() => { clearAddressFilters(); removeAddressFilter('search'); }} fillParent />
-      {:else if mgmtTab === 'active'}
-        <EmptyState
-          icon="inbox"
-          title={$t('address.noLiveAddresses')}
-          description={renewableInactiveCount > 0 ? pluralMessage($t, {
-            oneKey: 'address.renewableInactiveHint',
-            otherKey: 'address.renewableInactiveHintPlural',
-          }, renewableInactiveCount) : ''}
-          actionLabel={renewableInactiveCount > 0 ? $t('address.viewInactiveAddresses') : $t('address.generateNewAddress')}
-          onAction={renewableInactiveCount > 0 ? () => onTabChange('expired') : onGenerateNewAddress}
-          fillParent
-        >
-          {#if renewableInactiveCount > 0}
-            <Btn variant="outline" size="sm" onclick={(event) => { event.stopPropagation(); onGenerateNewAddress(); }}>
-              {$t('address.generateNewAddress')}
-            </Btn>
-          {/if}
-        </EmptyState>
-      {:else}
-        <EmptyState
-          icon="inbox"
-          title={$t('address.noInactiveAddresses')}
-          actionLabel={hasLiveAddresses ? $t('address.viewLiveAddresses') : $t('address.generateNewAddress')}
-          onAction={hasLiveAddresses ? () => onTabChange('active') : onGenerateNewAddress}
-          fillParent
-        />
-      {/if}
-    {/each}
-  {/if}
-  <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
-  <div
-    class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
-    style="height: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + 12px);"
-    aria-hidden="true"
-  ></div>
-</div>
-</div>
-
-{#if marqueeActive && marqueeRect}
-  <div
-    class="fixed pointer-events-none {PORTAL_Z_CLASS.marquee} border border-md-primary/70 bg-md-primary/15 rounded-sm"
-    style="left:{marqueeRect.left}px;top:{marqueeRect.top}px;width:{marqueeRect.right - marqueeRect.left}px;height:{marqueeRect.bottom - marqueeRect.top}px;"
-    aria-hidden="true"
-  ></div>
-{/if}
-
-<!-- Cross-tab drag confirm -->
-{#if crossTabPrompt}
-  <ModalDialog
-    open={!!crossTabPrompt}
-    title={crossTabPrompt.direction === 'toInactive'
-      ? $t('address.dragToInactiveTitleMany')
-      : $t('address.dragToLiveTitleMany')}
-    onClose={() => (crossTabPrompt = null)}
-    maxWidth="xs"
-  >
-    {#if crossTabPrompt.direction === 'toInactive'}
-      <p class="text-sm text-md-on-surface-variant">
-        {$t('address.dragToInactiveBodyMany', { values: { n: crossTabPrompt.accounts.length } })}
-      </p>
-    {:else}
-      <p class="text-sm text-md-on-surface-variant">
-        {$t('address.dragToLiveBodyMany', { values: { n: crossTabPrompt.accounts.length } })}
-      </p>
-    {/if}
-    {#snippet footer()}
-      {#if crossTabPrompt}
-        {@const prompt = crossTabPrompt}
-        <div class="flex flex-col gap-2 w-full">
-          {#if prompt.direction === 'toInactive'}
-            <Btn
-              variant="warningOutline"
-              class="w-full"
-              onClick={() => applyToInactive('archive')}
+        {:else}
+          {#if sectionAddresses.length > 0}
+            <EmptyState
+              icon="search"
+              title={$t('address.noMatchingAddresses')}
+              description={$t('common.noMatchesHint')}
+              actionLabel={$t('address.clearFilters')}
+              onAction={() => {
+                clearAddressFilters();
+                removeAddressFilter('search');
+              }}
+              fillParent
+            />
+          {:else if mgmtTab === 'active'}
+            <EmptyState
+              icon="inbox"
+              title={$t('address.noLiveAddresses')}
+              description={renewableInactiveCount > 0
+                ? pluralMessage(
+                    $t,
+                    {
+                      oneKey: 'address.renewableInactiveHint',
+                      otherKey: 'address.renewableInactiveHintPlural',
+                    },
+                    renewableInactiveCount
+                  )
+                : ''}
+              actionLabel={renewableInactiveCount > 0
+                ? $t('address.viewInactiveAddresses')
+                : $t('address.generateNewAddress')}
+              onAction={renewableInactiveCount > 0
+                ? () => onTabChange('expired')
+                : onGenerateNewAddress}
+              fillParent
             >
-              {$t('common.archive')} ({prompt.accounts.length})
-            </Btn>
-            <Btn
-              variant="danger"
-              class="w-full"
-              onClick={() => applyToInactive('delete')}
-            >
-              {$t('common.delete')} ({prompt.accounts.length})
-            </Btn>
+              {#if renewableInactiveCount > 0}
+                <Btn
+                  variant="outline"
+                  size="sm"
+                  onclick={(event) => {
+                    event.stopPropagation();
+                    onGenerateNewAddress();
+                  }}
+                >
+                  {$t('address.generateNewAddress')}
+                </Btn>
+              {/if}
+            </EmptyState>
           {:else}
-            {#if anyArchived(prompt.accounts)}
-              <Btn
-                variant="outline"
-                class="w-full text-md-success border-md-success/30 hover:bg-md-success/10 active:bg-md-success/30"
-                onClick={() => applyToLive('unarchive')}
-              >
-                {$t('common.unarchive')} ({prompt.accounts.length})
-              </Btn>
-            {/if}
-            {#if anyRenewable(prompt.accounts)}
-              <Btn
-                variant="primary"
-                class="w-full"
-                onClick={() => applyToLive('renew')}
-              >
-                {$t('address.renewAddresses')} ({prompt.accounts.length})
-              </Btn>
-            {/if}
-            {#if !anyArchived(prompt.accounts) && !anyRenewable(prompt.accounts)}
-              <p class="text-sm text-md-on-surface-variant">{$t('address.dragToLiveNoAction')}</p>
-            {/if}
+            <EmptyState
+              icon="inbox"
+              title={$t('address.noInactiveAddresses')}
+              actionLabel={hasLiveAddresses
+                ? $t('address.viewLiveAddresses')
+                : $t('address.generateNewAddress')}
+              onAction={hasLiveAddresses ? () => onTabChange('active') : onGenerateNewAddress}
+              fillParent
+            />
           {/if}
-          <Btn
-            variant="ghost"
-            class="w-full"
-            onClick={() => (crossTabPrompt = null)}
-          >
-            {$t('common.cancel')}
-          </Btn>
-        </div>
+        {/each}
       {/if}
-    {/snippet}
-  </ModalDialog>
-{/if}
+      <!-- Dynamic End-of-List Spacer: allows content to flow behind floating nav & strips while ensuring the final item can scroll cleanly above controls -->
+      <div
+        class="w-full shrink-0 transition-[height] duration-200 ease-in-out pointer-events-none"
+        style="height: calc(var(--bottom-safe-area, 0px) + var(--selection-bar-offset, 0px) + 12px);"
+        aria-hidden="true"
+      ></div>
+    </div>
+  </div>
+
+  {#if marqueeActive && marqueeRect}
+    <div
+      class="fixed pointer-events-none {PORTAL_Z_CLASS.marquee} border border-md-primary/70 bg-md-primary/15 rounded-sm"
+      style="left:{marqueeRect.left}px;top:{marqueeRect.top}px;width:{marqueeRect.right -
+        marqueeRect.left}px;height:{marqueeRect.bottom - marqueeRect.top}px;"
+      aria-hidden="true"
+    ></div>
+  {/if}
+
+  <!-- Cross-tab drag confirm -->
+  {#if crossTabPrompt}
+    <ModalDialog
+      open={!!crossTabPrompt}
+      title={crossTabPrompt.direction === 'toInactive'
+        ? $t('address.dragToInactiveTitleMany')
+        : $t('address.dragToLiveTitleMany')}
+      onClose={() => (crossTabPrompt = null)}
+      maxWidth="xs"
+    >
+      {#if crossTabPrompt.direction === 'toInactive'}
+        <p class="text-sm text-md-on-surface-variant">
+          {$t('address.dragToInactiveBodyMany', { values: { n: crossTabPrompt.accounts.length } })}
+        </p>
+      {:else}
+        <p class="text-sm text-md-on-surface-variant">
+          {$t('address.dragToLiveBodyMany', { values: { n: crossTabPrompt.accounts.length } })}
+        </p>
+      {/if}
+      {#snippet footer()}
+        {#if crossTabPrompt}
+          {@const prompt = crossTabPrompt}
+          <div class="flex flex-col gap-2 w-full">
+            {#if prompt.direction === 'toInactive'}
+              <Btn
+                variant="warningOutline"
+                class="w-full"
+                onClick={() => applyToInactive('archive')}
+              >
+                {$t('common.archive')} ({prompt.accounts.length})
+              </Btn>
+              <Btn variant="danger" class="w-full" onClick={() => applyToInactive('delete')}>
+                {$t('common.delete')} ({prompt.accounts.length})
+              </Btn>
+            {:else}
+              {#if anyArchived(prompt.accounts)}
+                <Btn
+                  variant="outline"
+                  class="w-full text-md-success border-md-success/30 hover:bg-md-success/10 active:bg-md-success/30"
+                  onClick={() => applyToLive('unarchive')}
+                >
+                  {$t('common.unarchive')} ({prompt.accounts.length})
+                </Btn>
+              {/if}
+              {#if anyRenewable(prompt.accounts)}
+                <Btn variant="primary" class="w-full" onClick={() => applyToLive('renew')}>
+                  {$t('address.renewAddresses')} ({prompt.accounts.length})
+                </Btn>
+              {/if}
+              {#if !anyArchived(prompt.accounts) && !anyRenewable(prompt.accounts)}
+                <p class="text-sm text-md-on-surface-variant">{$t('address.dragToLiveNoAction')}</p>
+              {/if}
+            {/if}
+            <Btn variant="ghost" class="w-full" onClick={() => (crossTabPrompt = null)}>
+              {$t('common.cancel')}
+            </Btn>
+          </div>
+        {/if}
+      {/snippet}
+    </ModalDialog>
+  {/if}
 </div>
 
 {#if reviewingAddress?.automationAddressReview}
   {@const review = reviewingAddress.automationAddressReview}
-  {@const providerName = getAllProviderConfigs().find(({ id }) => id === review.providerId)?.displayName}
-  <ConfirmDialog confirmDialog={{
-    message: review.action === 'switchProvider' && providerName
-      ? $t('automation.switchProviderConfirm', { values: { provider: providerName } })
-      : $t('automation.addressRuleConfirm', { values: { address: reviewingAddress.address,
-        action: reviewActionLabels[review.action] } }),
-    destructive: reviewingAddress.automationAddressReview.action === 'delete',
-    dependencyAddressIds: reviewingAddress.automationAddressReview.action === 'delete' ? [reviewingAddress.id] : undefined,
-    onConfirm: () => void confirmAddressRule(),
-  }} onClose={() => { reviewingAddress = null; }} />
+  {@const providerName = getAllProviderConfigs().find(
+    ({ id }) => id === review.providerId
+  )?.displayName}
+  <ConfirmDialog
+    confirmDialog={{
+      message:
+        review.action === 'switchProvider' && providerName
+          ? $t('automation.switchProviderConfirm', { values: { provider: providerName } })
+          : $t('automation.addressRuleConfirm', {
+              values: {
+                address: reviewingAddress.address,
+                action: reviewActionLabels[review.action],
+              },
+            }),
+      destructive: reviewingAddress.automationAddressReview.action === 'delete',
+      dependencyAddressIds:
+        reviewingAddress.automationAddressReview.action === 'delete'
+          ? [reviewingAddress.id]
+          : undefined,
+      onConfirm: () => void confirmAddressRule(),
+    }}
+    onClose={() => {
+      reviewingAddress = null;
+    }}
+  />
 {/if}
 
 {#if addressing}
-  <ModalDialog open title={reviewActionLabels[addressing.action]} onClose={() => { addressing = null; }}>
+  <ModalDialog
+    open
+    title={reviewActionLabels[addressing.action]}
+    onClose={() => {
+      addressing = null;
+    }}
+  >
     <p class="break-all" dir="ltr">{addressing.address}</p>
-    <Btn disabled={executingAddressAction} onclick={(event) => { event.stopPropagation(); void executeAddressAction(); }}>
+    <Btn
+      disabled={executingAddressAction}
+      onclick={(event) => {
+        event.stopPropagation();
+        void executeAddressAction();
+      }}
+    >
       {reviewActionLabels[addressing.action]}
     </Btn>
   </ModalDialog>
 {/if}
 
 {#if visibleNote}
-  <ModalDialog open title={$t('automation.addressRuleNote')} onClose={() => { visibleNote = null; }}>
+  <ModalDialog
+    open
+    title={$t('automation.addressRuleNote')}
+    onClose={() => {
+      visibleNote = null;
+    }}
+  >
     <p class="break-all" dir="ltr">{visibleNote.address}</p>
     <p class="whitespace-pre-wrap break-words" dir="auto">{visibleNote.text}</p>
   </ModalDialog>
 {/if}
 
 <style>
-  /* Keep a classic scrollbar from changing the shared popup gutters when the list overflows. */
-  :global(.page-inset) .address-list-scroll { scrollbar-width: none; }
-  .address-status-tabs { align-self: stretch; min-width: 0; }
-  .address-status-tabs :global([role="tab"]) { flex-basis: 0; min-width: 0; }
-  .address-status-tabs > :global([role="tablist"]),
-  .address-provider-tabs > :global([role="tablist"]) { padding-inline: 0; }
-  .address-highlight {
-    animation: address-highlight-pulse 1.6s ease-in-out 2;
+/* Keep a classic scrollbar from changing the shared popup gutters when the list overflows. */
+:global(.page-inset) .address-list-scroll {
+  scrollbar-width: none;
+}
+.address-status-tabs {
+  align-self: stretch;
+  min-width: 0;
+}
+.address-status-tabs :global([role='tab']) {
+  flex-basis: 0;
+  min-width: 0;
+}
+.address-status-tabs > :global([role='tablist']),
+.address-provider-tabs > :global([role='tablist']) {
+  padding-inline: 0;
+}
+.address-highlight {
+  animation: address-highlight-pulse 1.6s ease-in-out 2;
+}
+@keyframes address-highlight-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-primary, #445e91) 0%, transparent);
   }
-  @keyframes address-highlight-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-primary, #445e91) 0%, transparent);
-    }
-    50% {
-      box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary, #445e91) 25%, transparent);
-    }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary, #445e91) 25%, transparent);
   }
+}
 </style>

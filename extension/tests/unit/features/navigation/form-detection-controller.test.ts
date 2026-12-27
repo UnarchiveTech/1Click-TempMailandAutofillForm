@@ -43,8 +43,10 @@ test('reports a gate-only verification page before any form appears and clears o
 describe('verification-state freshness', () => {
   test('an old tab response cannot restore a stale challenge warning', async () => {
     let activate: ((info: { tabId: number }) => void) | undefined;
-    let releaseOld: (value: { formDetected: boolean; verificationRequired: boolean }) => void =
-      () => {};
+    let releaseOld: (value: {
+      formDetected: boolean;
+      verificationRequired: boolean;
+    }) => void = () => {};
     const oldResponse = new Promise<{ formDetected: boolean; verificationRequired: boolean }>(
       (resolve) => {
         releaseOld = resolve;

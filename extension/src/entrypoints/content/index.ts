@@ -89,13 +89,11 @@ export default defineContentScript({
       reportingOutcome = true;
       try {
         const privacy = (await browser.runtime.sendMessage({ type: 'getSitePrivacySettings' })) as
-          | { success?: boolean; settings?: { formScanning?: boolean } }
-          | undefined;
+          { success?: boolean; settings?: { formScanning?: boolean } } | undefined;
         if (gateStopped || !privacy?.success || privacy.settings?.formScanning !== true) return;
         if (!outcomeAttempt?.submitted) {
           const response = (await browser.runtime.sendMessage({ type: 'getSignupAttempt' })) as
-            | { success?: boolean; attempt?: SignupAttemptRef }
-            | undefined;
+            { success?: boolean; attempt?: SignupAttemptRef } | undefined;
           outcomeAttempt = response?.success ? (response.attempt ?? null) : null;
           if (!outcomeAttempt) unmatchedOutcomeLookups += 1;
         }

@@ -334,9 +334,8 @@ async function persistWorkspaceTaskChange(
   logins?: CredentialsHistoryItem[]
 ): Promise<void> {
   const patch = { [ACCOUNT_WORKSPACE_KEY]: state, ...(logins ? { loginInfo: logins } : {}) };
-  const { commitAddressRuleChanges, loadAddressTagRules } = await import(
-    '@/features/address/address-automation.js'
-  );
+  const { commitAddressRuleChanges, loadAddressTagRules } =
+    await import('@/features/address/address-automation.js');
   const rules = (await loadAddressTagRules()).filter(
     (rule) => rule.trigger === 'workspace.changed'
   );

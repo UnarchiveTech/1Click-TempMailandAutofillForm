@@ -39,9 +39,8 @@ afterAll(() => {
     else Reflect.deleteProperty(globalThis, key);
   }
 });
-const { resolveAutofillPreviewTargets } = await import(
-  '@/entrypoints/content/autofill/form-filler'
-);
+const { resolveAutofillPreviewTargets } =
+  await import('@/entrypoints/content/autofill/form-filler');
 function form(html: string) {
   document.body.innerHTML = `<form>${html}</form>`;
   for (const input of document.querySelectorAll('input')) {

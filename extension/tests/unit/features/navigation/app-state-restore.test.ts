@@ -5,9 +5,8 @@ import type { Email } from '@/utils/types.js';
 
 afterAll(() => mock.restore());
 mock.module('@/utils/storage/vault-lock.js', () => ({ isVaultLocked: async () => false }));
-const { createAppStateRestoreController } = await import(
-  '@/features/navigation/app-state-restore.js'
-);
+const { createAppStateRestoreController } =
+  await import('@/features/navigation/app-state-restore.js');
 
 function harness(state: Record<string, unknown>, selectedEmail = '') {
   const local: Record<string, unknown> = { expandedAppState: state };

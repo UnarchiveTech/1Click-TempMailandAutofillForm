@@ -43,9 +43,8 @@ try {
   syncIndicatorCapabilities(resolve(import.meta.dirname, '../../extension'), true);
   // nav-layout.ts validates its registry at module load, so importing it is
   // itself the check - a misconfigured flag throws right here.
-  const { NAV_FLAGS, validateNavFlags } = await import(
-    '../../extension/src/utils/ui/nav-layout.js'
-  );
+  const { NAV_FLAGS, validateNavFlags } =
+    await import('../../extension/src/utils/ui/nav-layout.js');
   validateNavFlags(NAV_FLAGS);
   const orders = NAV_FLAGS.map((f) => `${f.key}=${f.order}`).join(', ');
   console.log(`nav-flags: ${NAV_FLAGS.length} navbar flags OK (${orders})`);

@@ -743,9 +743,8 @@ async function processNewMessages(
     const ruleSilenced = new Set<string>();
     let ruleNotificationPreferences = new Map<string, RuleNotificationPreference>();
     try {
-      const { applyMailboxRulesToNewMessages } = await import(
-        '@/features/address/mailbox-rules.js'
-      );
+      const { applyMailboxRulesToNewMessages } =
+        await import('@/features/address/mailbox-rules.js');
       const ruleResult = holdReceipt
         ? await runDurableIncomingMailboxRules(addressId, uniqueNewMessages)
         : await applyMailboxRulesToNewMessages(record, uniqueNewMessages);
@@ -989,9 +988,8 @@ async function processNewMessages(
         let toNotify = uniqueNewMessages;
         let useDigest = false;
         try {
-          const { filterEmailsForNotification } = await import(
-            '@/features/intelligence/notification-policy.js'
-          );
+          const { filterEmailsForNotification } =
+            await import('@/features/intelligence/notification-policy.js');
           const decision = await filterEmailsForNotification(uniqueNewMessages, {
             automationQuiet,
             notifyIds: new Set(
@@ -1134,9 +1132,8 @@ async function processNewMessages(
 
       // Lifecycle: mail signals for this inbox
       try {
-        const { recordAddressMailSignals } = await import(
-          '@/features/intelligence/inbox-lifecycle.js'
-        );
+        const { recordAddressMailSignals } =
+          await import('@/features/intelligence/inbox-lifecycle.js');
         await recordAddressMailSignals(record.id, record.address, uniqueNewMessages);
       } catch {
         /* ignore */

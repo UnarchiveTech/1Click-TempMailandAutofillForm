@@ -10,7 +10,7 @@ import { logError } from '@/utils/logger.js';
 import { isObjectRecord } from '@/utils/storage/storage-shape-guards.js';
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
 
-let _dompurify: typeof import('dompurify')['default'] | null = null;
+let _dompurify: (typeof import('dompurify'))['default'] | null = null;
 let _cssTree: typeof import('css-tree') | null = null;
 let _loading: Promise<void> | null = null;
 

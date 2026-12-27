@@ -81,9 +81,8 @@ mock.module('@/utils/notifications/notification-sound.js', () => ({
   playNotificationSound: async () => {},
 }));
 
-const { enterDemoMode, exitDemoMode, createDemoAddress, simulateDemoReceive } = await import(
-  '@/features/demo/demo-mode.js'
-);
+const { enterDemoMode, exitDemoMode, createDemoAddress, simulateDemoReceive } =
+  await import('@/features/demo/demo-mode.js');
 const { withLock } = await import('@/utils/mutex.js');
 const { reorderAddressesById } = await import('@/features/address/address-bulk-ui.js');
 const {
@@ -93,9 +92,8 @@ const {
   restoreStorageSnapshot,
 } = await import('@/utils/storage/storage-snapshot.js');
 const { markAddressMutation } = await import('@/utils/storage/undo-generation.js');
-const { resolveLatestOtpForCopy } = await import(
-  '@/entrypoints/background/address/latest-otp-shortcut.js'
-);
+const { resolveLatestOtpForCopy } =
+  await import('@/entrypoints/background/address/latest-otp-shortcut.js');
 const { isOtpCacheFresh } = await import('@/utils/otp/otp-cache.js');
 
 /** 10 minutes - the shortcut's own freshness window, restated as a bound. */

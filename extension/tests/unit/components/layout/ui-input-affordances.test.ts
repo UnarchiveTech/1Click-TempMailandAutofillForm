@@ -27,9 +27,8 @@ const { waitLocale } = await import('svelte-i18n');
 await waitLocale();
 const { showToast } = await import('@/ui/blocks/layout/use-toast.js');
 const { installKeytips } = await import('@/ui/blocks/overlays/keytips.js');
-const { createKeyboardTooltipController } = await import(
-  '@/ui/blocks/layout/use-keyboard-tooltip.svelte.js'
-);
+const { createKeyboardTooltipController } =
+  await import('@/ui/blocks/layout/use-keyboard-tooltip.svelte.js');
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 

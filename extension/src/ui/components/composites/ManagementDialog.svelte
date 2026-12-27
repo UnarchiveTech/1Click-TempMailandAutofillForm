@@ -94,15 +94,25 @@ setContext<ManagementDialogContext>(MANAGEMENT_DIALOG, {
   }}
 >
   {#snippet headerActions()}
-    <Btn variant="ghost" disabled={!!discard || step?.busy()} onclick={() => leave('close')}>{$t('common.close')}</Btn>
+    <Btn variant="ghost" disabled={!!discard || step?.busy()} onclick={() => leave('close')}
+      >{$t('common.close')}</Btn
+    >
   {/snippet}
-  <div bind:this={listing} class="min-h-0 flex-1 flex-col" class:flex={!step} hidden={!!step} inert={!!step}>
+  <div
+    bind:this={listing}
+    class="min-h-0 flex-1 flex-col"
+    class:flex={!step}
+    hidden={!!step}
+    inert={!!step}
+  >
     {@render children()}
   </div>
   {#if step}
     <div class="shrink-0 pb-2">
       {#if !directEditor}
-        <Btn variant="ghost" disabled={!!discard || step.busy()} onclick={() => leave('back')}>{$t('common.back')}</Btn>
+        <Btn variant="ghost" disabled={!!discard || step.busy()} onclick={() => leave('back')}
+          >{$t('common.back')}</Btn
+        >
       {/if}
       <h3 bind:this={stepHeading} tabindex="-1" class="dialog-heading">{step.title()}</h3>
       {#if step.subtitle()}
@@ -118,13 +128,23 @@ setContext<ManagementDialogContext>(MANAGEMENT_DIALOG, {
       <div class="w-full space-y-2">
         <p id={discardId} class="dialog-description">{$t('identities.discardChangesPrompt')}</p>
         <div class="flex flex-wrap justify-end gap-2">
-          <Btn variant="dangerOutline" aria-describedby={discardId} onclick={() => leave(discard ?? 'back', true)}>{$t('identities.discardChanges')}</Btn>
-          <span bind:this={keepButton}><Btn variant="tonal" aria-describedby={discardId} onclick={keepEditing}>{$t('identities.keepEditing')}</Btn></span>
+          <Btn
+            variant="dangerOutline"
+            aria-describedby={discardId}
+            onclick={() => leave(discard ?? 'back', true)}>{$t('identities.discardChanges')}</Btn
+          >
+          <span bind:this={keepButton}
+            ><Btn variant="tonal" aria-describedby={discardId} onclick={keepEditing}
+              >{$t('identities.keepEditing')}</Btn
+            ></span
+          >
         </div>
       </div>
     {:else if step}
       {#if !step.footer()}
-        <Btn variant="ghost" disabled={step.busy()} onclick={() => leave('back')}>{$t('common.cancel')}</Btn>
+        <Btn variant="ghost" disabled={step.busy()} onclick={() => leave('back')}
+          >{$t('common.cancel')}</Btn
+        >
       {/if}
       {@render step.footer()?.()}
     {/if}

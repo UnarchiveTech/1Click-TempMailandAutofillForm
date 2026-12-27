@@ -951,7 +951,9 @@ $effect(() => {
   pointer-events only on interactive children so content can receive clicks around the island.
 -->
 <div
-  class="footer-float pointer-events-none shrink-0 w-full {scrollChromeHidden ? 'scroll-chrome-hidden' : ''}"
+  class="footer-float pointer-events-none shrink-0 w-full {scrollChromeHidden
+    ? 'scroll-chrome-hidden'
+    : ''}"
   data-scroll-hidden={scrollChromeHidden ? 'true' : 'false'}
   bind:this={footerRootEl}
   style="--footer-float-inset: {NAV_FLOAT_INSET_PX}px; --footer-float-bottom: {NAV_FLOAT_BOTTOM_PX}px; --fab-size: {NAV_FAB_SIZE_PX}px; --nav-font-size: {NAV_LABEL_DEFAULT_FONT_PX}px; {navTokenStyle()};"
@@ -963,7 +965,11 @@ $effect(() => {
   {#if moreOpen && moreItems.length > 0}
     <!-- The shared flyout handles outside clicks without covering its own trigger. -->
     <div
-      use:anchoredFlyout={{ anchor: () => floatingNavEl, placement: 'top-center', onClose: closeMoreNow }}
+      use:anchoredFlyout={{
+        anchor: () => floatingNavEl,
+        placement: 'top-center',
+        onClose: closeMoreNow,
+      }}
       class="pointer-events-auto absolute bottom-full mb-2 left-1/2 -translate-x-1/2 {PORTAL_Z_CLASS.accountMenu} more-menu-nav"
       role="group"
       tabindex="-1"
@@ -975,31 +981,42 @@ $effect(() => {
       {#each moreRows ?? [] as row, ri (ri)}
         <div class="more-menu-row">
           {#each row as item (item.view)}
-        <!-- The SAME predicate the pill uses. The inline `currentView ===
+            <!-- The SAME predicate the pill uses. The inline `currentView ===
              item.view` copy this replaces only ever matched the hub itself, so
              with a hub in More a deep view (mailView, addressView, loginInfo,
              identities…) left every menu item unhighlighted. -->
-        {@const active = isPrimaryActive(item.view)}
-        {@const indicator = navIndicators[navKeyForView(item.view)]}
-        {@const indicated = hasIndicator(item.view)}
-        {@const countText = countIndicatorTextFor(item.view)}
-        {@const itemLabel = $t(item.labelKey)}
-        {@const itemDot = indicated && !countText}
-        <button
-          type="button"
-          class="more-menu-item {active ? 'active' : ''} {countText ? 'has-badge' : ''} {itemDot ? 'has-dot' : ''}"
-          style="--more-menu-pad-x-end: {moreBadgeEndPadPx}px; --nav-font-size: {moreItemFontPx[item.view] ?? navFontPx}px; --nav-icon-size: {navIconSizePx(moreItemFontPx[item.view] ?? navFontPx)}px; --nav-badge-bottom: {moreItemBadgeBottomFor(item)}px; --nav-dot-size: {NAV_DOT_SIZE_PX}px; --nav-dot-gap: {NAV_DOT_GAP_PX}px;"
-          onclick={() => handleMoreItem(item.view)}
-          aria-current={active ? 'page' : undefined}
-          aria-label={indicated ? indicator?.ariaLabel : undefined}
-          data-tooltip={indicated ? indicator?.tooltip : undefined}
-        >
-          <span class="nav-icon" aria-hidden="true">
-            <Icon name={item.iconName} class="w-full h-full" filled={active} />
-            {#if countText || itemDot}<NavIconIndicator {countText} iconSizePx={navIconSizePx(moreItemFontPx[item.view] ?? navFontPx)} />{/if}
-          </span>
-          <span class="nav-label">{itemLabel}</span>
-        </button>
+            {@const active = isPrimaryActive(item.view)}
+            {@const indicator = navIndicators[navKeyForView(item.view)]}
+            {@const indicated = hasIndicator(item.view)}
+            {@const countText = countIndicatorTextFor(item.view)}
+            {@const itemLabel = $t(item.labelKey)}
+            {@const itemDot = indicated && !countText}
+            <button
+              type="button"
+              class="more-menu-item {active ? 'active' : ''} {countText ? 'has-badge' : ''} {itemDot
+                ? 'has-dot'
+                : ''}"
+              style="--more-menu-pad-x-end: {moreBadgeEndPadPx}px; --nav-font-size: {moreItemFontPx[
+                item.view
+              ] ?? navFontPx}px; --nav-icon-size: {navIconSizePx(
+                moreItemFontPx[item.view] ?? navFontPx
+              )}px; --nav-badge-bottom: {moreItemBadgeBottomFor(
+                item
+              )}px; --nav-dot-size: {NAV_DOT_SIZE_PX}px; --nav-dot-gap: {NAV_DOT_GAP_PX}px;"
+              onclick={() => handleMoreItem(item.view)}
+              aria-current={active ? 'page' : undefined}
+              aria-label={indicated ? indicator?.ariaLabel : undefined}
+              data-tooltip={indicated ? indicator?.tooltip : undefined}
+            >
+              <span class="nav-icon" aria-hidden="true">
+                <Icon name={item.iconName} class="w-full h-full" filled={active} />
+                {#if countText || itemDot}<NavIconIndicator
+                    {countText}
+                    iconSizePx={navIconSizePx(moreItemFontPx[item.view] ?? navFontPx)}
+                  />{/if}
+              </span>
+              <span class="nav-label">{itemLabel}</span>
+            </button>
           {/each}
         </div>
       {/each}
@@ -1009,13 +1026,17 @@ $effect(() => {
   <!-- Floating island: nav pill + FAB. The pill needs a real horizontal inset
        (--footer-float-inset) on BOTH sides so it reads as floating instead of
        hugging the shell edges. -->
-  <div class="bottom-nav-container pointer-events-auto flex items-stretch justify-center gap-1.5 w-full">
+  <div
+    class="bottom-nav-container pointer-events-auto flex items-stretch justify-center gap-1.5 w-full"
+  >
     <nav
       class="floating-nav relative flex items-center min-w-0 max-w-full"
       bind:this={floatingNavEl}
       aria-label={$t('nav.mainNav')}
       data-tour="footer-nav"
-      style="--nav-font-size: {navFontPx}px; --nav-icon-size: {navIconSizePx(navFontPx)}px; --nav-item-pad-x: {navPadX}px; --nav-item-pad-x-end: {navPadXEnd}px; --nav-item-pad-block-start: {navPadBlockStartPx}px; --nav-item-pad-block-end: {NAV_ITEM_PAD_BLOCK_PX}px; --nav-badge-bottom: {navBadgeBottomPx}px; --nav-badge-inset: {navPadX}px; --nav-dot-size: {NAV_DOT_SIZE_PX}px; --nav-dot-gap: {NAV_DOT_GAP_PX}px;"
+      style="--nav-font-size: {navFontPx}px; --nav-icon-size: {navIconSizePx(
+        navFontPx
+      )}px; --nav-item-pad-x: {navPadX}px; --nav-item-pad-x-end: {navPadXEnd}px; --nav-item-pad-block-start: {navPadBlockStartPx}px; --nav-item-pad-block-end: {NAV_ITEM_PAD_BLOCK_PX}px; --nav-badge-bottom: {navBadgeBottomPx}px; --nav-badge-inset: {navPadX}px; --nav-dot-size: {NAV_DOT_SIZE_PX}px; --nav-dot-gap: {NAV_DOT_GAP_PX}px;"
       data-nav-overflow={navOverBudgetPx > 0 ? 'true' : undefined}
       onpointerdown={startNavbarLongPress}
       onpointermove={checkNavbarPointerMove}
@@ -1041,8 +1062,13 @@ $effect(() => {
         {@const labelDot = indicated && !isMore && !countText}
         <button
           type="button"
-          class="nav-item {isActive ? 'active' : ''} {countText ? 'has-badge' : ''} {labelDot || (isMore && moreHasIndicator) ? 'has-dot' : ''}"
-          style="--nav-badge-bottom: {item.view !== 'more' ? primaryBadgeBottomFor(item) : navBadgeBottomPx}px;"
+          class="nav-item {isActive ? 'active' : ''} {countText ? 'has-badge' : ''} {labelDot ||
+          (isMore && moreHasIndicator)
+            ? 'has-dot'
+            : ''}"
+          style="--nav-badge-bottom: {item.view !== 'more'
+            ? primaryBadgeBottomFor(item)
+            : navBadgeBottomPx}px;"
           use:navItemAction={item.view}
           aria-label={indicated ? indicator?.ariaLabel || label : label}
           aria-current={isActive ? 'page' : undefined}
@@ -1064,15 +1090,29 @@ $effect(() => {
           onmouseleave={() => {
             if (item.view === 'more') scheduleCloseMore();
           }}
-          data-tooltip={indicated ? indicator?.tooltip : isMore && moreHasIndicator ? moreIndicatorTooltip() : undefined}
+          data-tooltip={indicated
+            ? indicator?.tooltip
+            : isMore && moreHasIndicator
+              ? moreIndicatorTooltip()
+              : undefined}
         >
           <span class="nav-icon" aria-hidden="true">
             <Icon name={item.iconName} class="w-full h-full" filled={isActive} />
-            {#if isActive && (countText || labelDot || (isMore && moreHasIndicator))}<NavIconIndicator {countText} iconSizePx={navIconSizePx(navFontPx)} />{/if}
+            {#if isActive && (countText || labelDot || (isMore && moreHasIndicator))}<NavIconIndicator
+                {countText}
+                iconSizePx={navIconSizePx(navFontPx)}
+              />{/if}
           </span>
-          <span class="nav-label" class:label-indicated={!!(countText || labelDot || (isMore && moreHasIndicator))}>
+          <span
+            class="nav-label"
+            class:label-indicated={!!(countText || labelDot || (isMore && moreHasIndicator))}
+          >
             <span class="nav-label-text">{label}</span>
-            {#if !isActive && (countText || labelDot || (isMore && moreHasIndicator))}<NavIconIndicator {countText} anchor="label" iconSizePx={navIconSizePx(navFontPx)} />{/if}
+            {#if !isActive && (countText || labelDot || (isMore && moreHasIndicator))}<NavIconIndicator
+                {countText}
+                anchor="label"
+                iconSizePx={navIconSizePx(navFontPx)}
+              />{/if}
           </span>
         </button>
       {/each}
@@ -1113,115 +1153,125 @@ $effect(() => {
   </div>
 
   {#if (providerMenuOpen && fabKind === 'createAddress') || providerMenu.resolved}
-  {#if providerMenu.component}
-  {@const ProviderCreateMenu = providerMenu.component}
-  <ProviderCreateMenu
-    open={providerMenuOpen && fabKind === 'createAddress'}
-    x={providerMenuPos.x}
-    y={providerMenuPos.y}
-    {providerInstances}
-    onClose={() => (providerMenuOpen = false)}
-    onPick={pickProvider}
-    onOpenProviderSettings={() => {
-      providerMenuOpen = false;
-      onOpenProviderSettings();
-    }}
-  />
-  {:else if providerMenuOpen && fabKind === 'createAddress'}<LazyOverlayFallback failed={providerMenu.failed} onClose={() => (providerMenuOpen = false)} />{/if}
+    {#if providerMenu.component}
+      {@const ProviderCreateMenu = providerMenu.component}
+      <ProviderCreateMenu
+        open={providerMenuOpen && fabKind === 'createAddress'}
+        x={providerMenuPos.x}
+        y={providerMenuPos.y}
+        {providerInstances}
+        onClose={() => (providerMenuOpen = false)}
+        onPick={pickProvider}
+        onOpenProviderSettings={() => {
+          providerMenuOpen = false;
+          onOpenProviderSettings();
+        }}
+      />
+    {:else if providerMenuOpen && fabKind === 'createAddress'}<LazyOverlayFallback
+        failed={providerMenu.failed}
+        onClose={() => (providerMenuOpen = false)}
+      />{/if}
   {/if}
 </div>
 
 <style>
-  /*
+/*
    * Floating footer island - Google Photos-style pill nav + circular FAB.
    * Uses MD theme tokens so light/dark schemes stay consistent.
    */
-  .footer-float {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 20;
-    /* The three float vars (inset / bottom gap / label font default) are set on
+.footer-float {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  /* The three float vars (inset / bottom gap / label font default) are set on
        this element by the template from the nav-layout constants, so the whole
        subtree inherits one value each - no per-declaration literal fallbacks,
        which is how 15 ended up written in four places. */
-    padding: 0 0 var(--footer-float-bottom) 0;
-    background: transparent;
-    transition: opacity 180ms ease, transform 180ms ease, visibility 180ms ease;
-  }
+  padding: 0 0 var(--footer-float-bottom) 0;
+  background: transparent;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease,
+    visibility 180ms ease;
+}
 
-  .footer-float.scroll-chrome-hidden {
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(calc(100% + 8px));
-    pointer-events: none;
-  }
+.footer-float.scroll-chrome-hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(calc(100% + 8px));
+  pointer-events: none;
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    .footer-float {
-      transition: none;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .footer-float {
+    transition: none;
   }
+}
 
-  /* Symmetric x-axis inset - the floating pill keeps clear space on BOTH
+/* Symmetric x-axis inset - the floating pill keeps clear space on BOTH
      sides, so it looks like a floating island, not a full-width bar. */
-  .bottom-nav-container {
-    padding-inline: var(--footer-float-inset);
-  }
+.bottom-nav-container {
+  padding-inline: var(--footer-float-inset);
+}
 
-  .floating-nav {
-    display: flex;
-    align-items: center;
-    position: relative;
-    /* Apple Liquid Glass material: the fill stays very translucent - the blur
+.floating-nav {
+  display: flex;
+  align-items: center;
+  position: relative;
+  /* Apple Liquid Glass material: the fill stays very translucent - the blur
        and saturation do the work - with a bright specular rim and inner glow.
        The MD surface token keeps it theme-aware (flips with light/dark). */
-    background-color: color-mix(in srgb, var(--md-surface-container-high) 32%, transparent);
-    backdrop-filter: blur(42px) saturate(1.8) brightness(1.08);
-    border-radius: var(--nav-island-radius);
-    padding: 0px;
-    border: 0;
-    /* MD3 floating-surface elevation level 2. The border and translucent
+  background-color: color-mix(in srgb, var(--md-surface-container-high) 32%, transparent);
+  backdrop-filter: blur(42px) saturate(1.8) brightness(1.08);
+  border-radius: var(--nav-island-radius);
+  padding: 0px;
+  border: 0;
+  /* MD3 floating-surface elevation level 2. The border and translucent
        surface provide the glass treatment without a second custom shadow. */
-    box-shadow: var(--md-elevation-2);
-  }
+  box-shadow: var(--md-elevation-2);
+}
 
-  /* Specular rim: a 1px glass border that is brightest along the top edge and
+/* Specular rim: a 1px glass border that is brightest along the top edge and
      fades toward the bottom - the "light catches the rim" liquid-glass look.
      (Gradient + mask-composite keeps the rounded pill corners intact.) */
-  .floating-nav::before,
-  .more-menu-nav::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--md-on-surface) 32%, transparent) 0%,
-      color-mix(in srgb, var(--md-on-surface) 12%, transparent) 35%,
-      color-mix(in srgb, var(--md-on-surface) 6%, transparent) 70%,
-      color-mix(in srgb, var(--md-on-surface) 2%, transparent) 100%
-    );
-    -webkit-mask: linear-gradient(var(--md-on-surface) 0 0) content-box, linear-gradient(var(--md-on-surface) 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(var(--md-on-surface) 0 0) content-box, linear-gradient(var(--md-on-surface) 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-    z-index: 3;
-  }
+.floating-nav::before,
+.more-menu-nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--md-on-surface) 32%, transparent) 0%,
+    color-mix(in srgb, var(--md-on-surface) 12%, transparent) 35%,
+    color-mix(in srgb, var(--md-on-surface) 6%, transparent) 70%,
+    color-mix(in srgb, var(--md-on-surface) 2%, transparent) 100%
+  );
+  -webkit-mask:
+    linear-gradient(var(--md-on-surface) 0 0) content-box,
+    linear-gradient(var(--md-on-surface) 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(var(--md-on-surface) 0 0) content-box,
+    linear-gradient(var(--md-on-surface) 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 3;
+}
 
-  .pill-indicator {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    height: 100%;
-    min-height: 100%;
-    background-color: var(--md-secondary-container);
-    border-radius: var(--nav-item-radius);
-    /* The selected segment has to read against the GLASS island, not against
+.pill-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  height: 100%;
+  min-height: 100%;
+  background-color: var(--md-secondary-container);
+  border-radius: var(--nav-item-radius);
+  /* The selected segment has to read against the GLASS island, not against
        the opaque MD3 surface the container token is tuned for. Measured over the
        composited island, `secondaryContainer` is only 1.21:1 in light-standard
        (#dce7c8 on #f8f8f4) - so the selection was effectively invisible and the
@@ -1234,102 +1284,104 @@ $effect(() => {
        rejected: mixing the container 20% toward its on-color took the active
        label to 3.45:1 in light-medium, below AA, and still lost separation in
        the high-contrast themes. */
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-on-surface) 22%, transparent);
-    z-index: 1;
-    pointer-events: none;
-    box-sizing: border-box;
-    transition:
-      transform var(--motion-slow, 0.35s) var(--motion-ease, cubic-bezier(0.2, 0, 0, 1)),
-      width var(--motion-slow, 0.35s) var(--motion-ease, cubic-bezier(0.2, 0, 0, 1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-on-surface) 22%, transparent);
+  z-index: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+  transition:
+    transform var(--motion-slow, 0.35s) var(--motion-ease, cubic-bezier(0.2, 0, 0, 1)),
+    width var(--motion-slow, 0.35s) var(--motion-ease, cubic-bezier(0.2, 0, 0, 1));
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-indicator {
+    transition: none;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .pill-indicator {
-      transition: none;
-    }
-    .nav-icon {
-      transition: none;
-    }
-    .fab-btn {
-      transition: none;
-    }
+  .nav-icon {
+    transition: none;
   }
+  .fab-btn {
+    transition: none;
+  }
+}
 
-  /* More overflow menu - pill island matching floating-nav.
+/* More overflow menu - pill island matching floating-nav.
      Rows are arranged by `more-menu-layout.ts` (fewest rows that fit, no
      orphan row) and frozen while the menu is open; the menu inherits the
      pill's fitted label size, so items read exactly like their pill siblings.
      The menu grows freely upward with more pages - the max-height is only a
      viewport belt for an absurd future, never a row cap. */
-  .more-menu-nav {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    flex-wrap: nowrap;
-    justify-content: center;
-    gap: 4px 4px;
-    max-width: calc(100% - 2 * var(--footer-float-inset));
-    max-height: 60vh;
-    overflow-y: auto;
-    padding: 4px;
-    /* Same corner radius as the navbar items inside it: the floating pill
+.more-menu-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 4px 4px;
+  max-width: calc(100% - 2 * var(--footer-float-inset));
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 4px;
+  /* Same corner radius as the navbar items inside it: the floating pill
        reads as one shape because its items sit flush (padding 0) and the
        selection floats mid-island, never against the island's own corners -
        while here the corner items sit 4px from the island's corners, so a
        larger island radius (36 vs the items' 28) is compared directly and
        reads as a bubble around mini pills. */
-    border-radius: var(--nav-item-radius);
-    /* Same Apple Liquid Glass material as the floating-nav pill */
-    background-color: color-mix(in srgb, var(--md-surface-container-high) 32%, transparent);
-    backdrop-filter: blur(42px) saturate(1.8) brightness(1.08);
-    border: 0;
-    /* Menus use MD3 elevation level 2 rather than the floating-nav level. */
-    box-shadow: var(--md-elevation-2);
-  }
-  /* One arranged row: items keep their fitted width (never shrink - the rows
+  border-radius: var(--nav-item-radius);
+  /* Same Apple Liquid Glass material as the floating-nav pill */
+  background-color: color-mix(in srgb, var(--md-surface-container-high) 32%, transparent);
+  backdrop-filter: blur(42px) saturate(1.8) brightness(1.08);
+  border: 0;
+  /* Menus use MD3 elevation level 2 rather than the floating-nav level. */
+  box-shadow: var(--md-elevation-2);
+}
+/* One arranged row: items keep their fitted width (never shrink - the rows
      were packed to fit), centered like the pill row above. */
-  .more-menu-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    width: 100%;
-  }
-  .more-menu-item {
-    position: relative;
-    z-index: 2;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--md-on-surface-variant);
-    font-size: var(--nav-font-size);
-    /* Painted from the same constant every measurement passes (see
+.more-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+.more-menu-item {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--md-on-surface-variant);
+  font-size: var(--nav-font-size);
+  /* Painted from the same constant every measurement passes (see
        NAV_LABEL_FONT_WEIGHT): a bolder face is wider, so a fit that measured a
        lighter one shaves the label's last letter. */
-    font-weight: var(--nav-label-weight);
-    /* The block-start half is the count's superscript lane here too (the menu
+  font-weight: var(--nav-label-weight);
+  /* The block-start half is the count's superscript lane here too (the menu
        reserves the same room from its own authored padding). */
-    padding: var(--more-menu-pad-block-start) var(--more-menu-pad-x) var(--more-menu-pad-block-end);
-    border-radius: var(--nav-item-radius);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: color 0.25s ease, background-color 0.2s ease;
-    /* The rows are packed to fit, so the flex box must never shave them -
+  padding: var(--more-menu-pad-block-start) var(--more-menu-pad-x) var(--more-menu-pad-block-end);
+  border-radius: var(--nav-item-radius);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 0.25s ease,
+    background-color 0.2s ease;
+  /* The rows are packed to fit, so the flex box must never shave them -
        the fitter's answer has to stay achievable (see `fit-nav-pill.ts`). */
-    flex-shrink: 0;
-    /* The shrink belt's other half. An item the arrangement could not fit is
+  flex-shrink: 0;
+  /* The shrink belt's other half. An item the arrangement could not fit is
        CLAMPED to its own row and its label cuts with the ellipsis below, instead
        of widening the panel past its `max-width` cap and spilling into a
        horizontal scrollbar (the panel's `overflow-y: auto` computes
        overflow-x: auto too). Without this the item had no width limit at all, so
        the ellipsis rule could never paint - the belt was a promise the CSS did
        not keep. */
-    max-width: 100%;
-    overflow: hidden;
-  }
-  /* A shrunk single item cuts its label with an ellipsis. Scoped to the menu:
+  max-width: 100%;
+  overflow: hidden;
+}
+/* A shrunk single item cuts its label with an ellipsis. Scoped to the menu:
      the pill keeps its clip belt for the over-budget report.
 
      `min-width: 0` is load-bearing, not tidiness. Clamping the ITEM (above) is
@@ -1339,290 +1391,292 @@ $effect(() => {
      full-width label without ever ellipsizing it). With the floor lifted the
      label shrinks to the item's content box and the ellipsis paints - the
      vertical half of the shared rule stays untouched, so descenders still show. */
-  .more-menu-item .nav-label {
-    text-overflow: ellipsis;
-    min-width: 0;
-  }
-  /* Hover may not touch the ACTIVE item - and may not impersonate it either: a
+.more-menu-item .nav-label {
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+/* Hover may not touch the ACTIVE item - and may not impersonate it either: a
      wash on an inactive item is the same pill shape as the selection, so the
      only thing telling them apart would be a ~1.1:1 lightness difference in the
      default themes. The selection keeps its edge (above); hover stays a plain
      wash. */
-  .more-menu-item:hover:not(.active) {
-    color: var(--md-on-surface);
-    background-color: color-mix(in srgb, var(--md-on-surface-variant) 8%, transparent);
-  }
-  .more-menu-item.active {
-    color: var(--md-on-secondary-container);
-    background-color: var(--md-secondary-container);
-  }
-  /* Same reserve as the pill's badge item, from the same helper: the count can
+.more-menu-item:hover:not(.active) {
+  color: var(--md-on-surface);
+  background-color: color-mix(in srgb, var(--md-on-surface-variant) 8%, transparent);
+}
+.more-menu-item.active {
+  color: var(--md-on-secondary-container);
+  background-color: var(--md-secondary-container);
+}
+/* Same reserve as the pill's badge item, from the same helper: the count can
      never sit on the label, in any locale. */
-  .more-menu-item.has-badge {
-    padding-inline-end: var(--more-menu-pad-x);
-  }
-  .more-menu-item.has-dot {
-    padding-inline-end: var(--more-menu-pad-x);
-    overflow: visible;
-  }
-  /* Menu items always show their icon (unlike the collapsing nav pill). */
-  .more-menu-item .nav-icon {
-    display: inline-flex;
-    width: var(--nav-icon-size);
-    height: var(--nav-icon-size);
-    opacity: 1;
-    margin-inline-end: var(--nav-icon-gap);
-    flex-shrink: 0;
-    transform: scale(1);
-  }
+.more-menu-item.has-badge {
+  padding-inline-end: var(--more-menu-pad-x);
+}
+.more-menu-item.has-dot {
+  padding-inline-end: var(--more-menu-pad-x);
+  overflow: visible;
+}
+/* Menu items always show their icon (unlike the collapsing nav pill). */
+.more-menu-item .nav-icon {
+  display: inline-flex;
+  width: var(--nav-icon-size);
+  height: var(--nav-icon-size);
+  opacity: 1;
+  margin-inline-end: var(--nav-icon-gap);
+  flex-shrink: 0;
+  transform: scale(1);
+}
 
-  .nav-item {
-    position: relative;
-    z-index: 2;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--md-on-surface-variant);
-    font-size: var(--nav-font-size);
-    /* Painted from the same constant every measurement passes (see
+.nav-item {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--md-on-surface-variant);
+  font-size: var(--nav-font-size);
+  /* Painted from the same constant every measurement passes (see
        NAV_LABEL_FONT_WEIGHT): a bolder face is wider, so a fit that measured a
        lighter one shaves the label's last letter. */
-    font-weight: var(--nav-label-weight);
-    /* Fitted, not authored: the inline padding is the fitter's second lever once
+  font-weight: var(--nav-label-weight);
+  /* Fitted, not authored: the inline padding is the fitter's second lever once
        the font floor is reached (floor = the XS/S tiers' 4px minimum side
        padding), and the block-start padding is the count's superscript lane -
        the room the badge needs ABOVE the label's ink, which no `top:` on the
        button can express. The lane is reserved on every item so unread mail
        cannot resize the island. */
-    padding: var(--nav-item-pad-block-start) var(--nav-item-pad-x) var(--nav-item-pad-block-end);
-    border-radius: var(--nav-item-radius);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    white-space: nowrap;
-    min-width: 0;
-    max-width: none;
-    box-sizing: border-box;
-    transition: color 0.25s ease, background-color 0.25s ease;
-  }
+  padding: var(--nav-item-pad-block-start) var(--nav-item-pad-x) var(--nav-item-pad-block-end);
+  border-radius: var(--nav-item-radius);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+  transition:
+    color 0.25s ease,
+    background-color 0.25s ease;
+}
 
-  .nav-item:hover:not(.active) {
-    color: var(--md-on-surface);
-    background-color: color-mix(in srgb, var(--md-on-surface-variant) 8%, transparent);
-  }
+.nav-item:hover:not(.active) {
+  color: var(--md-on-surface);
+  background-color: color-mix(in srgb, var(--md-on-surface-variant) 8%, transparent);
+}
 
-  .nav-item.active {
-    color: var(--md-on-secondary-container);
-  }
+.nav-item.active {
+  color: var(--md-on-secondary-container);
+}
 
-  .nav-item:focus-visible {
-    outline: 2px solid var(--md-primary);
-    outline-offset: 2px;
-  }
+.nav-item:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
 
-  /* Icon collapses when inactive; expands when active (Gemini reference) */
-  .nav-icon {
-    position: relative;
-    display: inline-flex;
-    width: 0;
-    height: var(--nav-icon-size);
-    opacity: 0;
-    margin-inline-end: 0;
-    flex-shrink: 0;
-    transform: scale(0.6);
-    overflow: visible;
-    /* Bolding is the OFFICIAL FILL1 glyph (icon-variants.ts), driven per item by
+/* Icon collapses when inactive; expands when active (Gemini reference) */
+.nav-icon {
+  position: relative;
+  display: inline-flex;
+  width: 0;
+  height: var(--nav-icon-size);
+  opacity: 0;
+  margin-inline-end: 0;
+  flex-shrink: 0;
+  transform: scale(0.6);
+  overflow: visible;
+  /* Bolding is the OFFICIAL FILL1 glyph (icon-variants.ts), driven per item by
        the `filled` prop - the MD3 active-destination rule - not a CSS stroke:
        stroke double-bolded the already-solid filled glyph and bolded inactive
        menu icons the spec leaves outlined. */
-    transition:
-      opacity 0.25s ease 0.05s,
-      transform 0.25s ease 0.05s,
-      width 0.28s cubic-bezier(0.2, 0, 0, 1),
-      margin 0.28s cubic-bezier(0.2, 0, 0, 1);
-  }
+  transition:
+    opacity 0.25s ease 0.05s,
+    transform 0.25s ease 0.05s,
+    width 0.28s cubic-bezier(0.2, 0, 0, 1),
+    margin 0.28s cubic-bezier(0.2, 0, 0, 1);
+}
 
-  .nav-item.active .nav-icon {
-    width: var(--nav-icon-size);
-    margin-inline-end: var(--nav-icon-gap);
-    opacity: 1;
-    transform: scale(1);
-  }
+.nav-item.active .nav-icon {
+  width: var(--nav-icon-size);
+  margin-inline-end: var(--nav-icon-gap);
+  opacity: 1;
+  transform: scale(1);
+}
 
-  .nav-label {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    /* The FITTED size, explicitly. The global strip rule
+.nav-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  /* The FITTED size, explicitly. The global strip rule
        (`styles.css` → `.nav-label`) pins every strip label to
        `--md-type-label-medium-size` (12px), which silently overrode the fit: a row
        the fitter sized at 11px painted 12px, i.e. ~8% wider than reserved, and the
        flexbox took that back by shaving the last letter off every item. The label
        is the one thing that must render at exactly the size the fitter bought. */
-    font-size: var(--nav-font-size);
-    line-height: 1;
-    /* The text child clips to its fitted width; the indicator must remain
+  font-size: var(--nav-font-size);
+  line-height: 1;
+  /* The text child clips to its fitted width; the indicator must remain
        visible in the label's reserved upper corner. */
-    overflow-x: visible;
-    overflow-y: visible;
-    min-width: 0;
-    text-overflow: clip;
-    white-space: nowrap;
-  }
-  .nav-label-text {
-    overflow: clip;
-    min-width: 0;
-  }
-  .nav-label.label-indicated {
-    padding-inline-end: calc(var(--nav-icon-size) / 2);
-  }
-  .nav-icon :global(svg) {
-    width: var(--nav-icon-size);
-    height: var(--nav-icon-size);
-    flex-shrink: 0;
-  }
-  .nav-label.has-dot {
-    overflow: visible;
-  }
-  .nav-item.has-dot {
-    padding-inline-end: var(--nav-item-pad-x);
-  }
+  overflow-x: visible;
+  overflow-y: visible;
+  min-width: 0;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.nav-label-text {
+  overflow: clip;
+  min-width: 0;
+}
+.nav-label.label-indicated {
+  padding-inline-end: calc(var(--nav-icon-size) / 2);
+}
+.nav-icon :global(svg) {
+  width: var(--nav-icon-size);
+  height: var(--nav-icon-size);
+  flex-shrink: 0;
+}
+.nav-label.has-dot {
+  overflow: visible;
+}
+.nav-item.has-dot {
+  padding-inline-end: var(--nav-item-pad-x);
+}
 
-  /* The badge item deliberately clips NOTHING. `overflow: clip` here also
+/* The badge item deliberately clips NOTHING. `overflow: clip` here also
      rounds the clip at the item's 28px radius, and the count sits in exactly
      that corner: the box's top-right was sliced by the pill's own rim (deeper
      the taller the item grew), so the count read as coming through the edge
      instead of sitting inside it. The label contains its own ink via
      `.nav-label { overflow-x: clip }`, so the item-level clip was never
      load-bearing for it. */
-  .nav-item.has-badge {
-    /* Set from the measured badge box plus the row's own side padding, not a
+.nav-item.has-badge {
+  /* Set from the measured badge box plus the row's own side padding, not a
        flat 22px guess: a two-digit count needs more room than the round "9" the
        old value was sized for, and the reserve is also what keeps the count a
        full side-padding clear of the segment's rim. */
-    padding-inline-end: var(--nav-item-pad-x);
-  }
+  padding-inline-end: var(--nav-item-pad-x);
+}
 
-  .nav-item-dot {
-    position: absolute;
-    left: var(--nav-dot-x);
-    top: var(--nav-dot-y);
-    width: var(--nav-dot-size);
-    height: var(--nav-dot-size);
-    border-radius: 50%;
-    background: var(--md-error);
-    pointer-events: none;
-  }
+.nav-item-dot {
+  position: absolute;
+  left: var(--nav-dot-x);
+  top: var(--nav-dot-y);
+  width: var(--nav-dot-size);
+  height: var(--nav-dot-size);
+  border-radius: 50%;
+  background: var(--md-error);
+  pointer-events: none;
+}
 
-  .nav-dot {
-    position: absolute;
-    left: var(--nav-dot-x);
-    top: var(--nav-dot-y);
-    width: var(--nav-dot-size);
-    height: var(--nav-dot-size);
-    border-radius: 50%;
-    background: var(--md-error);
-    pointer-events: none;
-  }
+.nav-dot {
+  position: absolute;
+  left: var(--nav-dot-x);
+  top: var(--nav-dot-y);
+  width: var(--nav-dot-size);
+  height: var(--nav-dot-size);
+  border-radius: 50%;
+  background: var(--md-error);
+  pointer-events: none;
+}
 
-  /* Circular FAB - height matches floating-nav via stretch + aspect-ratio */
-  .fab-btn {
-    align-self: stretch;
-    width: auto;
-    height: auto;
-    aspect-ratio: 1 / 1;
-    /* Square, and stretched to the pill's height: the floor is
+/* Circular FAB - height matches floating-nav via stretch + aspect-ratio */
+.fab-btn {
+  align-self: stretch;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  /* Square, and stretched to the pill's height: the floor is
        NAV_FAB_SIZE_PX (see nav-layout.ts), injected as --fab-size. */
-    min-width: var(--fab-size);
-    min-height: var(--fab-size);
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    border: none;
-    outline: none;
-    box-shadow: var(--md-elevation-3);
-    transition:
-      transform var(--motion-fast, 120ms) var(--motion-ease, ease-out),
-      box-shadow var(--motion-fast, 120ms) var(--motion-ease, ease-out),
-      background-color var(--motion-fast, 120ms) var(--motion-ease, ease-out),
-      opacity var(--motion-fast, 120ms) linear;
-  }
+  min-width: var(--fab-size);
+  min-height: var(--fab-size);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  box-shadow: var(--md-elevation-3);
+  transition:
+    transform var(--motion-fast, 120ms) var(--motion-ease, ease-out),
+    box-shadow var(--motion-fast, 120ms) var(--motion-ease, ease-out),
+    background-color var(--motion-fast, 120ms) var(--motion-ease, ease-out),
+    opacity var(--motion-fast, 120ms) linear;
+}
 
-  .fab-btn:hover:not(:disabled) {
-    transform: scale(1.02);
-    /* MD3 FAB interaction: level 3 resting → level 4 hovered. */
-    box-shadow: var(--md-elevation-4);
-  }
+.fab-btn:hover:not(:disabled) {
+  transform: scale(1.02);
+  /* MD3 FAB interaction: level 3 resting → level 4 hovered. */
+  box-shadow: var(--md-elevation-4);
+}
 
-  .fab-btn:active:not(:disabled) {
-    transform: scale(0.98);
-    box-shadow: var(--md-elevation-2);
-  }
+.fab-btn:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow: var(--md-elevation-2);
+}
 
-  .fab-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+.fab-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 
-  .fab-btn:focus-visible {
-    outline: 2px solid var(--md-primary);
-    outline-offset: 2px;
-  }
+.fab-btn:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
 
-  .fab-primary {
-    background-color: var(--md-primary);
-    color: var(--md-on-primary);
-  }
+.fab-primary {
+  background-color: var(--md-primary);
+  color: var(--md-on-primary);
+}
 
-  .fab-primary:hover:not(:disabled) {
-    filter: brightness(1.08);
-  }
+.fab-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
 
-  .fab-ghost {
-    background-color: color-mix(in srgb, var(--md-surface-container-high) 92%, transparent);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    color: var(--md-primary);
-    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
-  }
+.fab-ghost {
+  background-color: color-mix(in srgb, var(--md-surface-container-high) 92%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: var(--md-primary);
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
+}
 
-  .fab-ghost:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface-container-high));
-  }
+.fab-ghost:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface-container-high));
+}
 
-  .fab-pop {
-    animation: fab-in 160ms var(--motion-ease, ease-out);
-  }
+.fab-pop {
+  animation: fab-in 160ms var(--motion-ease, ease-out);
+}
 
-  /* Entry animations declare no fill mode: a retaining fill keeps the animated
+/* Entry animations declare no fill mode: a retaining fill keeps the animated
      transform, which leaves a permanent stacking context behind and jails every
      overlay inside the element (see the rule at the top of src/styles.css and
      `bun run audit-z-layers`). The `to` pose is the element's own. */
-  @keyframes fab-in {
-    from {
-      opacity: 0;
-      transform: scale(0.96) translateY(4px);
-    }
-    to {
-      opacity: 1;
-    }
+@keyframes fab-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
   }
+  to {
+    opacity: 1;
+  }
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    .pill-indicator {
-      transition: none;
-    }
-    .nav-icon {
-      transition: none;
-    }
-    .fab-pop {
-      animation: none;
-    }
-    .fab-btn {
-      transition: none;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .pill-indicator {
+    transition: none;
   }
+  .nav-icon {
+    transition: none;
+  }
+  .fab-pop {
+    animation: none;
+  }
+  .fab-btn {
+    transition: none;
+  }
+}
 </style>

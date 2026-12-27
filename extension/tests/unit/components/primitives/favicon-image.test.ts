@@ -73,9 +73,8 @@ const fakeBrowser = {
 };
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 
-const { renderComponent, unmountComponent, cleanupDom, setupDom } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { renderComponent, unmountComponent, cleanupDom, setupDom } =
+  await import('../../helpers/svelte-harness.js');
 
 // Import the favicon module through the SAME resolution the compiled component
 // uses (the harness rewrites `@/utils/ui/favicon.js` to this file URL), so the

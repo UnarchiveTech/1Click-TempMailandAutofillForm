@@ -166,12 +166,17 @@ onDestroy(() => {
     id="button-account-notifications"
     type="button"
     bind:this={bell}
-    class="md-action flex h-10 w-10 shrink-0 items-center justify-center rounded-full {notifSnoozeOpen ? 'bg-md-primary-container text-md-on-primary-container' : 'bg-md-surface-container-high text-md-on-surface-variant'}"
+    class="md-action flex h-10 w-10 shrink-0 items-center justify-center rounded-full {notifSnoozeOpen
+      ? 'bg-md-primary-container text-md-on-primary-container'
+      : 'bg-md-surface-container-high text-md-on-surface-variant'}"
     aria-label={$t('mailProvider.notifications')}
     aria-haspopup="dialog"
     aria-expanded={notifSnoozeOpen}
     aria-controls={notifSnoozeOpen ? 'workspace-notifications' : undefined}
-    onclick={(event) => { event.stopPropagation(); void openNotifications(); }}
+    onclick={(event) => {
+      event.stopPropagation();
+      void openNotifications();
+    }}
   >
     <Icon name={notificationsEnabled ? 'notifications' : 'notificationsOff'} class="h-5 w-5" />
   </button>
@@ -179,72 +184,153 @@ onDestroy(() => {
     <div
       id="workspace-notifications"
       bind:this={panel}
-      use:anchoredFlyout={{ anchor: () => bell, placement: 'bottom-end', onClose: () => (notifSnoozeOpen = false) }}
+      use:anchoredFlyout={{
+        anchor: () => bell,
+        placement: 'bottom-end',
+        onClose: () => (notifSnoozeOpen = false),
+      }}
       role="dialog"
       aria-labelledby="workspace-notifications-title"
       class="w-[312px] max-w-[90vw] rounded-xl border border-md-outline-variant bg-md-surface-container p-3 {ELEVATION.level2} {PORTAL_Z_CLASS.menu}"
     >
-      <h2 id="workspace-notifications-title" class="border-b border-md-outline-variant/60 pb-2 text-base font-semibold">{$t('mailProvider.notifications')}</h2>
+      <h2
+        id="workspace-notifications-title"
+        class="border-b border-md-outline-variant/60 pb-2 text-base font-semibold"
+      >
+        {$t('mailProvider.notifications')}
+      </h2>
       <div class="flex min-h-12 items-center justify-between gap-3 text-sm">
         <label for="workspace-receive-notifications">{$t('header.receiveNotifications')}</label>
-        <Toggle id="workspace-receive-notifications" checked={notificationsEnabled} disabled={saving} ariaLabel={$t('header.receiveNotifications')} onChange={() => void toggleNotifications()} />
+        <Toggle
+          id="workspace-receive-notifications"
+          checked={notificationsEnabled}
+          disabled={saving}
+          ariaLabel={$t('header.receiveNotifications')}
+          onChange={() => void toggleNotifications()}
+        />
       </div>
       {#if selectedEmail}
         <details class="border-t border-md-outline-variant/60 pt-2">
-          <summary class="cursor-pointer rounded-lg px-1 py-1 text-sm">{$t('inbox.snoozeNotifications')}</summary>
-          <p class="truncate px-1 pb-2 text-xs text-md-on-surface-variant" dir="ltr">{selectedEmail}</p>
-        <div class="grid grid-cols-4 rounded-xl border border-md-outline-variant/50 overflow-hidden" role="group" aria-label={$t('inbox.snoozeNotifications')}>
-          <button
-            type="button"
-            class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors {selectedSnoozeOption === '5m' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-            aria-pressed={selectedSnoozeOption === '5m'}
-            onclick={() => { selectedSnoozeOption = '5m'; void applyBellSnooze(5 * 60 * 1000); }}
-          >{$t('inbox.snooze5m')}</button>
-          <button
-            type="button"
-            class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption === '30m' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-            aria-pressed={selectedSnoozeOption === '30m'}
-            onclick={() => { selectedSnoozeOption = '30m'; void applyBellSnooze(30 * 60 * 1000); }}
-          >{$t('inbox.snooze30m')}</button>
-          <button
-            type="button"
-            class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption === '1d' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-            aria-pressed={selectedSnoozeOption === '1d'}
-            onclick={() => { selectedSnoozeOption = '1d'; void applyBellSnooze(24 * 60 * 60 * 1000); }}
-          >{$t('inbox.snooze1d')}</button>
-          <button
-            type="button"
-            class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption === 'custom' ? 'bg-md-primary text-md-on-primary' : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-            aria-pressed={selectedSnoozeOption === 'custom'}
-            aria-expanded={selectedSnoozeOption === 'custom'}
-            onclick={() => (selectedSnoozeOption = 'custom')}
-          >{$t('inbox.snoozeCustom')}</button>
-        </div>
-
-        {#if selectedSnoozeOption === 'custom'}
-          <div class="mt-2 rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low p-2.5" role="group" aria-label={$t('inbox.snoozeCustom')}>
-            <div class="grid grid-cols-3 gap-2">
-              <label class="ui-label min-w-0 text-md-on-surface-variant">
-                <span class="block mb-1 truncate">{$t('inbox.snoozeUnitMin')}</span>
-                <input type="number" min="0" max="999" bind:value={snoozeCustomMin} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomMin')} />
-              </label>
-              <label class="ui-label min-w-0 text-md-on-surface-variant">
-                <span class="block mb-1 truncate">{$t('inbox.snoozeUnitHrs')}</span>
-                <input type="number" min="0" max="999" bind:value={snoozeCustomHrs} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomHrs')} />
-              </label>
-              <label class="ui-label min-w-0 text-md-on-surface-variant">
-                <span class="block mb-1 truncate">{$t('inbox.snoozeUnitDays')}</span>
-                <input type="number" min="0" max="365" bind:value={snoozeCustomDays} class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40" aria-label={$t('inbox.snoozeCustomDays')} />
-              </label>
-            </div>
-            <Btn variant="primary" size="sm" class="w-full mt-2" onclick={() => void applyCustomSnooze()}>{$t('common.apply')}</Btn>
+          <summary class="cursor-pointer rounded-lg px-1 py-1 text-sm"
+            >{$t('inbox.snoozeNotifications')}</summary
+          >
+          <p class="truncate px-1 pb-2 text-xs text-md-on-surface-variant" dir="ltr">
+            {selectedEmail}
+          </p>
+          <div
+            class="grid grid-cols-4 rounded-xl border border-md-outline-variant/50 overflow-hidden"
+            role="group"
+            aria-label={$t('inbox.snoozeNotifications')}
+          >
+            <button
+              type="button"
+              class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors {selectedSnoozeOption ===
+              '5m'
+                ? 'bg-md-primary text-md-on-primary'
+                : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+              aria-pressed={selectedSnoozeOption === '5m'}
+              onclick={() => {
+                selectedSnoozeOption = '5m';
+                void applyBellSnooze(5 * 60 * 1000);
+              }}>{$t('inbox.snooze5m')}</button
+            >
+            <button
+              type="button"
+              class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption ===
+              '30m'
+                ? 'bg-md-primary text-md-on-primary'
+                : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+              aria-pressed={selectedSnoozeOption === '30m'}
+              onclick={() => {
+                selectedSnoozeOption = '30m';
+                void applyBellSnooze(30 * 60 * 1000);
+              }}>{$t('inbox.snooze30m')}</button
+            >
+            <button
+              type="button"
+              class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption ===
+              '1d'
+                ? 'bg-md-primary text-md-on-primary'
+                : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+              aria-pressed={selectedSnoozeOption === '1d'}
+              onclick={() => {
+                selectedSnoozeOption = '1d';
+                void applyBellSnooze(24 * 60 * 60 * 1000);
+              }}>{$t('inbox.snooze1d')}</button
+            >
+            <button
+              type="button"
+              class="min-w-0 px-1.5 py-2 text-xs font-semibold whitespace-nowrap border-s border-md-outline-variant/50 transition-colors {selectedSnoozeOption ===
+              'custom'
+                ? 'bg-md-primary text-md-on-primary'
+                : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
+              aria-pressed={selectedSnoozeOption === 'custom'}
+              aria-expanded={selectedSnoozeOption === 'custom'}
+              onclick={() => (selectedSnoozeOption = 'custom')}>{$t('inbox.snoozeCustom')}</button
+            >
           </div>
-        {/if}
 
-        {#if snoozeUntil > Date.now()}
-          <div class="border-t border-md-outline-variant/40 mt-2 pt-1"></div>
-          <button type="button" class="w-full text-start px-2 min-h-10 rounded-lg text-sm font-medium text-md-primary hover:bg-md-surface-variant active:brightness-95 transition-colors" onclick={() => { selectedSnoozeOption = null; void clearBellSnooze(); }}>{$t('inbox.clearSnooze')}</button>
-        {/if}
+          {#if selectedSnoozeOption === 'custom'}
+            <div
+              class="mt-2 rounded-xl border border-md-outline-variant/40 bg-md-surface-container-low p-2.5"
+              role="group"
+              aria-label={$t('inbox.snoozeCustom')}
+            >
+              <div class="grid grid-cols-3 gap-2">
+                <label class="ui-label min-w-0 text-md-on-surface-variant">
+                  <span class="block mb-1 truncate">{$t('inbox.snoozeUnitMin')}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="999"
+                    bind:value={snoozeCustomMin}
+                    class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40"
+                    aria-label={$t('inbox.snoozeCustomMin')}
+                  />
+                </label>
+                <label class="ui-label min-w-0 text-md-on-surface-variant">
+                  <span class="block mb-1 truncate">{$t('inbox.snoozeUnitHrs')}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="999"
+                    bind:value={snoozeCustomHrs}
+                    class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40"
+                    aria-label={$t('inbox.snoozeCustomHrs')}
+                  />
+                </label>
+                <label class="ui-label min-w-0 text-md-on-surface-variant">
+                  <span class="block mb-1 truncate">{$t('inbox.snoozeUnitDays')}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="365"
+                    bind:value={snoozeCustomDays}
+                    class="w-full px-2 py-1.5 text-sm rounded-lg bg-md-surface border border-md-outline-variant/50 tabular-nums outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary/40"
+                    aria-label={$t('inbox.snoozeCustomDays')}
+                  />
+                </label>
+              </div>
+              <Btn
+                variant="primary"
+                size="sm"
+                class="w-full mt-2"
+                onclick={() => void applyCustomSnooze()}>{$t('common.apply')}</Btn
+              >
+            </div>
+          {/if}
+
+          {#if snoozeUntil > Date.now()}
+            <div class="border-t border-md-outline-variant/40 mt-2 pt-1"></div>
+            <button
+              type="button"
+              class="w-full text-start px-2 min-h-10 rounded-lg text-sm font-medium text-md-primary hover:bg-md-surface-variant active:brightness-95 transition-colors"
+              onclick={() => {
+                selectedSnoozeOption = null;
+                void clearBellSnooze();
+              }}>{$t('inbox.clearSnooze')}</button
+            >
+          {/if}
         </details>
       {/if}
     </div>

@@ -21,8 +21,21 @@ async function save(value: string | number) {
   }
 }
 </script>
-<SettingCard title={$t('mailTimestamp.format')} titleClass="text-sm font-bold text-md-on-surface" description={$t('mailTimestamp.formatHint')} descriptionClass="text-xs text-md-on-surface/60">
-  <Dropdown value={$mailTimeFormat} disabled={busy} ariaLabel={$t('mailTimestamp.format')}
-    options={[{ value: '12', label: $t('mailTimestamp.hour12') }, { value: '24', label: $t('mailTimestamp.hour24') }]}
-    onchange={(value) => void save(value)} />
+
+<SettingCard
+  title={$t('mailTimestamp.format')}
+  titleClass="text-sm font-bold text-md-on-surface"
+  description={$t('mailTimestamp.formatHint')}
+  descriptionClass="text-xs text-md-on-surface/60"
+>
+  <Dropdown
+    value={$mailTimeFormat}
+    disabled={busy}
+    ariaLabel={$t('mailTimestamp.format')}
+    options={[
+      { value: '12', label: $t('mailTimestamp.hour12') },
+      { value: '24', label: $t('mailTimestamp.hour24') },
+    ]}
+    onchange={(value) => void save(value)}
+  />
 </SettingCard>

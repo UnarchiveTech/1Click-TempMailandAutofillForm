@@ -301,10 +301,9 @@ async function unlockEncrypted() {
   parseError = '';
   try {
     if (pendingArchive) {
-      const text = await (await import('@/features/backup/explorable-archive.js')).readZipBackup(
-        pendingArchive,
-        decryptPassword
-      );
+      const text = await (
+        await import('@/features/backup/explorable-archive.js')
+      ).readZipBackup(pendingArchive, decryptPassword);
       if (text === null)
         throw new BaseExtensionError(
           'errors.backupDecryptionFailed',
@@ -619,8 +618,7 @@ async function reauthenticateAll() {
       type: 'reauthenticateAddresses',
       addressIds: ids,
     })) as
-      | { results?: Array<{ addressId?: string; success?: boolean; error?: string }> }
-      | undefined;
+      { results?: Array<{ addressId?: string; success?: boolean; error?: string }> } | undefined;
     results = Array.isArray(res?.results) ? res.results : [];
   } catch (e) {
     logError('Bulk re-authentication request failed', e);
@@ -643,9 +641,9 @@ async function reauthenticateAll() {
 </script>
 
 <ModalDialog
-    {open}
-    activityDialogKey="dialog:import"
-    title={$t('backup.importTitle')}
+  {open}
+  activityDialogKey="dialog:import"
+  title={$t('backup.importTitle')}
   subtitle={$t('backup.importSubtitle')}
   maxWidth="sm"
   bodyScroll={false}
@@ -661,442 +659,440 @@ async function reauthenticateAll() {
     <!-- Step progress indicator -->
     {#if !isDone}
       <div class="dialog-field scroll-edge shrink-0">
-      <div class="flex items-center gap-1 text-xs font-semibold">
-        {#each [1, 2, 3] as s (s)}
-          <div
-            class="flex-1 h-1 rounded-full {step >= s ? 'bg-md-primary' : 'bg-md-surface-variant/50'}"
-          ></div>
-        {/each}
-      </div>
-      <div class="flex justify-between text-xs text-md-on-surface/45">
-        <span class={step === 1 ? 'text-md-primary font-bold' : ''}>{$t('backup.stepFile')}</span>
-        <span class={step === 2 ? 'text-md-primary font-bold' : ''}>{$t('backup.stepChoose')}</span>
-        <span class={step === 3 ? 'text-md-primary font-bold' : ''}>{$t('common.confirm')}</span>
-      </div>
+        <div class="flex items-center gap-1 text-xs font-semibold">
+          {#each [1, 2, 3] as s (s)}
+            <div
+              class="flex-1 h-1 rounded-full {step >= s
+                ? 'bg-md-primary'
+                : 'bg-md-surface-variant/50'}"
+            ></div>
+          {/each}
+        </div>
+        <div class="flex justify-between text-xs text-md-on-surface/45">
+          <span class={step === 1 ? 'text-md-primary font-bold' : ''}>{$t('backup.stepFile')}</span>
+          <span class={step === 2 ? 'text-md-primary font-bold' : ''}
+            >{$t('backup.stepChoose')}</span
+          >
+          <span class={step === 3 ? 'text-md-primary font-bold' : ''}>{$t('common.confirm')}</span>
+        </div>
       </div>
     {/if}
 
-
-
-      <div class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto space-y-3">
-        {#if isDone}
-          <div class="dialog-body-padding flex flex-col items-center gap-2 text-center">
-            <div class="w-12 h-12 rounded-full bg-md-primary/15 text-md-primary flex items-center justify-center">
-              <Icon name="checkCircle" class="w-7 h-7" />
-            </div>
-            <h3 class="text-sm font-bold">{$t('backup.importComplete')}</h3>
-            <p class="text-xs text-md-on-surface/60">{$t('backup.importCompleteHint')}</p>
-          </div>
-
-          {#if undecryptableCount > 0}
-            <div class="rounded-xl border border-md-warning/40 bg-md-warning/10 p-3 space-y-1 text-start">
-              <div class="text-xs font-bold flex items-center gap-1.5 text-md-warning">
-                <Icon name="warning" class="w-4 h-4 shrink-0" />
-                {$t('backup.undecryptableSecretsTitle')}
-              </div>
-              <p class="text-xs text-md-on-surface/70 leading-snug">
-                {$t('backup.undecryptableSecretsWarning', { values: { n: undecryptableCount } })}
-              </p>
-            </div>
-          {/if}
-
-          {#if reauthQueue.length > 0}
-            <div class="rounded-xl border border-md-warning/40 bg-md-warning/10 p-3 space-y-2">
-              <div class="text-xs font-bold flex items-center gap-1.5 text-md-warning">
-                <Icon name="warning" class="w-4 h-4 shrink-0" />
-                {$t('backup.reauthNeededTitle')}
-              </div>
-              <p class="text-xs text-md-on-surface/70 leading-snug">{$t('backup.reauthNeededHint')}</p>
-              <div class="flex flex-col gap-1.5">
-                {#each reauthQueue as item (item.id)}
-                  <div class="flex items-center gap-2 rounded-lg bg-md-surface-container px-2.5 py-2">
-                    <div class="min-w-0 flex-1">
-                      <div class="text-xs font-semibold truncate">{item.address}</div>
-                      <div class="text-xs text-md-on-surface-variant truncate">{item.provider}</div>
-                    </div>
-                    {#if item.status === 'done'}
-                      <span class="text-xs text-md-success flex items-center gap-1 shrink-0">
-                        <Icon name="checkCircle" class="w-3.5 h-3.5" />{$t('backup.reauthDone')}
-                      </span>
-                    {:else if item.status === 'working'}
-                      <span class="text-xs text-md-on-surface/50 shrink-0">{$t('backup.reauthWorking')}</span>
-                    {:else if item.status === 'failed'}
-                      <span class="text-xs text-md-error shrink-0" title={item.error}>{$t('backup.reauthFailed')}</span>
-                    {:else}
-                      <button
-                        type="button"
-                        class="shrink-0 px-2.5 py-1 text-xs font-semibold rounded-lg bg-md-primary text-md-on-primary"
-                        onclick={() => void reauthenticateOne(item.id)}
-                      >
-                        {$t('backup.reauthAction')}
-                      </button>
-                    {/if}
-                  </div>
-                {/each}
-              </div>
-              {#if reauthPending > 0}
-                <Btn
-                  variant="warningTonal"
-                  size="sm"
-                  class="w-full"
-                  onclick={() => void reauthenticateAll()}
-                >
-                  {$t('backup.reauthAll', { values: { n: reauthPending } })}
-                </Btn>
-              {:else if reauthAllDone}
-                <p class="text-xs font-semibold text-md-success flex items-center gap-1.5">
-                  <Icon name="checkCircle" class="w-3.5 h-3.5 shrink-0" />
-                  {$t('backup.reauthAllDone')}
-                </p>
-              {/if}
-            </div>
-          {/if}
-        {:else if step === 1}
-          <!-- File step -->
-          <input
-            bind:this={fileInputRef}
-            type="file"
-            accept=".zip,.json,.jsonc,.txt,application/zip,application/json,text/json,text/plain,*/*"
-            class="hidden"
-            onchange={(e) => void onFileSelected(e)}
-          />
+    <div class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto space-y-3">
+      {#if isDone}
+        <div class="dialog-body-padding flex flex-col items-center gap-2 text-center">
           <div
-            class="dialog-body-padding rounded-xl border-2 border-dashed px-4 text-center transition-colors {dragOver
-              ? 'border-md-primary bg-md-primary/10'
-              : 'border-md-primary/30 bg-md-surface-container-low/40'}"
-            role="button"
-            tabindex="0"
-            ondragenter={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              dragOver = true;
-            }}
-            ondragover={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-              dragOver = true;
-            }}
-            ondragleave={(e) => {
-              e.preventDefault();
-              dragOver = false;
-            }}
-            ondrop={(e) => void onDrop(e)}
+            class="w-12 h-12 rounded-full bg-md-primary/15 text-md-primary flex items-center justify-center"
+          >
+            <Icon name="checkCircle" class="w-7 h-7" />
+          </div>
+          <h3 class="text-sm font-bold">{$t('backup.importComplete')}</h3>
+          <p class="text-xs text-md-on-surface/60">{$t('backup.importCompleteHint')}</p>
+        </div>
+
+        {#if undecryptableCount > 0}
+          <div
+            class="rounded-xl border border-md-warning/40 bg-md-warning/10 p-3 space-y-1 text-start"
+          >
+            <div class="text-xs font-bold flex items-center gap-1.5 text-md-warning">
+              <Icon name="warning" class="w-4 h-4 shrink-0" />
+              {$t('backup.undecryptableSecretsTitle')}
+            </div>
+            <p class="text-xs text-md-on-surface/70 leading-snug">
+              {$t('backup.undecryptableSecretsWarning', { values: { n: undecryptableCount } })}
+            </p>
+          </div>
+        {/if}
+
+        {#if reauthQueue.length > 0}
+          <div class="rounded-xl border border-md-warning/40 bg-md-warning/10 p-3 space-y-2">
+            <div class="text-xs font-bold flex items-center gap-1.5 text-md-warning">
+              <Icon name="warning" class="w-4 h-4 shrink-0" />
+              {$t('backup.reauthNeededTitle')}
+            </div>
+            <p class="text-xs text-md-on-surface/70 leading-snug">
+              {$t('backup.reauthNeededHint')}
+            </p>
+            <div class="flex flex-col gap-1.5">
+              {#each reauthQueue as item (item.id)}
+                <div class="flex items-center gap-2 rounded-lg bg-md-surface-container px-2.5 py-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold truncate">{item.address}</div>
+                    <div class="text-xs text-md-on-surface-variant truncate">{item.provider}</div>
+                  </div>
+                  {#if item.status === 'done'}
+                    <span class="text-xs text-md-success flex items-center gap-1 shrink-0">
+                      <Icon name="checkCircle" class="w-3.5 h-3.5" />{$t('backup.reauthDone')}
+                    </span>
+                  {:else if item.status === 'working'}
+                    <span class="text-xs text-md-on-surface/50 shrink-0"
+                      >{$t('backup.reauthWorking')}</span
+                    >
+                  {:else if item.status === 'failed'}
+                    <span class="text-xs text-md-error shrink-0" title={item.error}
+                      >{$t('backup.reauthFailed')}</span
+                    >
+                  {:else}
+                    <button
+                      type="button"
+                      class="shrink-0 px-2.5 py-1 text-xs font-semibold rounded-lg bg-md-primary text-md-on-primary"
+                      onclick={() => void reauthenticateOne(item.id)}
+                    >
+                      {$t('backup.reauthAction')}
+                    </button>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+            {#if reauthPending > 0}
+              <Btn
+                variant="warningTonal"
+                size="sm"
+                class="w-full"
+                onclick={() => void reauthenticateAll()}
+              >
+                {$t('backup.reauthAll', { values: { n: reauthPending } })}
+              </Btn>
+            {:else if reauthAllDone}
+              <p class="text-xs font-semibold text-md-success flex items-center gap-1.5">
+                <Icon name="checkCircle" class="w-3.5 h-3.5 shrink-0" />
+                {$t('backup.reauthAllDone')}
+              </p>
+            {/if}
+          </div>
+        {/if}
+      {:else if step === 1}
+        <!-- File step -->
+        <input
+          bind:this={fileInputRef}
+          type="file"
+          accept=".zip,.json,.jsonc,.txt,application/zip,application/json,text/json,text/plain,*/*"
+          class="hidden"
+          onchange={(e) => void onFileSelected(e)}
+        />
+        <div
+          class="dialog-body-padding rounded-xl border-2 border-dashed px-4 text-center transition-colors {dragOver
+            ? 'border-md-primary bg-md-primary/10'
+            : 'border-md-primary/30 bg-md-surface-container-low/40'}"
+          role="button"
+          tabindex="0"
+          ondragenter={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dragOver = true;
+          }}
+          ondragover={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+            dragOver = true;
+          }}
+          ondragleave={(e) => {
+            e.preventDefault();
+            dragOver = false;
+          }}
+          ondrop={(e) => void onDrop(e)}
+          onclick={() => {
+            fileInputRef?.click();
+          }}
+          onkeydown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              fileInputRef?.click();
+            }
+          }}
+        >
+          <Icon name="upload" class="w-8 h-8 mx-auto text-md-primary/70 mb-2" />
+          <p class="text-sm font-semibold text-md-primary">{$t('backup.dropOrChoose')}</p>
+          <p class="text-xs text-md-on-surface/50 mt-1">{$t('backup.chooseFile')}</p>
+          <p class="text-xs text-md-on-surface/40 mt-2 px-2">{$t('backup.importPopupHint')}</p>
+        </div>
+
+        <div
+          class="w-full flex flex-nowrap items-center gap-3"
+          use:responsiveButtonLayout
+          data-action-tier="S"
+        >
+          <button
+            type="button"
+            class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
             onclick={() => {
               fileInputRef?.click();
             }}
-            onkeydown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                fileInputRef?.click();
-              }
+          >
+            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+              >{$t('backup.chooseFile')}</span
+            >
+          </button>
+          <button
+            type="button"
+            class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
+            onclick={() => {
+              void openImportInFullPage();
             }}
           >
-            <Icon name="upload" class="w-8 h-8 mx-auto text-md-primary/70 mb-2" />
-            <p class="text-sm font-semibold text-md-primary">{$t('backup.dropOrChoose')}</p>
-            <p class="text-xs text-md-on-surface/50 mt-1">{$t('backup.chooseFile')}</p>
-            <p class="text-xs text-md-on-surface/40 mt-2 px-2">{$t('backup.importPopupHint')}</p>
+            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+              >{$t('backup.openFullPage')}</span
+            >
+          </button>
+          <button
+            type="button"
+            class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
+            onclick={() => {
+              void pasteFromClipboard();
+            }}
+          >
+            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+              >{$t('backup.pasteClipboard')}</span
+            >
+          </button>
+        </div>
+
+        {#if parseError}
+          <div role="alert" class="text-xs text-md-error bg-md-error/10 rounded-xl px-3 py-2">
+            {parseError}
           </div>
+        {/if}
 
-          <div class="w-full flex flex-nowrap items-center gap-3" use:responsiveButtonLayout data-action-tier="S">
+        {#if fileName}
+          <div class="text-xs text-md-on-surface/60 rounded-lg bg-md-surface-variant/25 px-3 py-2">
+            <span class="font-semibold text-md-on-surface/80">{fileName}</span>
+            {#if fileBytes}
+              <span class="ms-1">· {formatBytes(fileBytes)}</span>
+            {/if}
+          </div>
+        {/if}
+
+        {#if needsPassword && (parsed?.kind === 'encrypted' || pendingArchive)}
+          <div class="space-y-2">
+            <p class="text-sm text-md-on-surface-variant">
+              {$t('preferences.decryptBackupPrompt')}
+            </p>
+            <input
+              type="password"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-md-outline-variant/40 bg-md-surface-container"
+              placeholder={$t('preferences.enterPassword')}
+              bind:value={decryptPassword}
+              autocomplete="current-password"
+            />
             <button
               type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={() => { fileInputRef?.click(); }}
+              class="w-full px-3 py-2 text-sm font-semibold rounded-xl bg-md-primary text-md-on-primary"
+              onclick={(e) => {
+                e.stopPropagation();
+                void unlockEncrypted();
+              }}
             >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('backup.chooseFile')}</span>
-            </button>
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={() => { void openImportInFullPage(); }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('backup.openFullPage')}</span>
-            </button>
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={() => { void pasteFromClipboard(); }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('backup.pasteClipboard')}</span>
+              {$t('backup.unlockBackup')}
             </button>
           </div>
+        {/if}
+      {:else if step === 2 && payload && inspection}
+        <!-- Choose step -->
+        {#if inspection.exportDate || inspection.version}
+          <p class="text-xs text-md-on-surface/50">
+            {#if inspection.version}v{inspection.version}{/if}
+            {#if inspection.exportDate}
+              · {new Date(inspection.exportDate).toLocaleString($locale || 'en')}
+            {/if}
+            {#if inspection.approximateBytes}
+              · {formatBytes(inspection.approximateBytes)}
+            {/if}
+            {#if inspection.secretsExcluded}
+              · {$t('backup.fileSecretsExcluded')}
+            {/if}
+          </p>
+        {/if}
 
-          {#if parseError}
-            <div role="alert" class="text-xs text-md-error bg-md-error/10 rounded-xl px-3 py-2">{parseError}</div>
-          {/if}
+        {#if inspection.counts.addressesTotal > 0}
+          <p class="text-xs text-md-on-surface/55 leading-snug">
+            {$t('backup.addressSummary', {
+              values: {
+                total: inspection.counts.addressesTotal,
+                expired: inspection.counts.addressesExpired,
+                renewable: inspection.counts.addressesExpiredRenewable,
+                nonRenewable: inspection.counts.addressesExpiredNonRenewable,
+              },
+            })}
+          </p>
+        {/if}
 
-          {#if fileName}
-            <div class="text-xs text-md-on-surface/60 rounded-lg bg-md-surface-variant/25 px-3 py-2">
-              <span class="font-semibold text-md-on-surface/80">{fileName}</span>
-              {#if fileBytes}
-                <span class="ms-1">· {formatBytes(fileBytes)}</span>
-              {/if}
-            </div>
-          {/if}
+        <div
+          class="w-full flex flex-nowrap items-center gap-3"
+          use:responsiveButtonLayout
+          data-action-tier="S"
+        >
+          <button
+            type="button"
+            class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
+            onclick={() => {
+              selectAllPresent();
+            }}
+          >
+            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+              >{$t('common.selectAll')}</span
+            >
+          </button>
+          <button
+            type="button"
+            class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
+            onclick={() => {
+              clearAll();
+            }}
+          >
+            <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+              >{$t('common.clear')}</span
+            >
+          </button>
+        </div>
 
-          {#if needsPassword && (parsed?.kind === 'encrypted' || pendingArchive)}
-            <div class="space-y-2">
-              <p class="text-sm text-md-on-surface-variant">{$t('preferences.decryptBackupPrompt')}</p>
-              <input
-                type="password"
-                class="w-full px-3 py-2 text-sm rounded-xl border border-md-outline-variant/40 bg-md-surface-container"
-                placeholder={$t('preferences.enterPassword')}
-                bind:value={decryptPassword}
-                autocomplete="current-password"
+        <p class="text-sm font-medium text-md-on-surface">{$t('backup.chooseWhatToImport')}</p>
+
+        <div class="flex flex-col gap-1.5">
+          {#each presentCategories as cat (cat)}
+            <label
+              class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer {selected[cat]
+                ? 'border-md-primary'
+                : 'border-md-outline-variant/20 bg-md-surface-container-low/50'}"
+            >
+              <Checkbox
+                class="shrink-0"
+                checked={selected[cat]}
+                onchange={() => toggle(cat)}
+                disabled={isProcessing}
               />
-              <button
-                type="button"
-                class="w-full px-3 py-2 text-sm font-semibold rounded-xl bg-md-primary text-md-on-primary"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  void unlockEncrypted();
-                }}
-              >
-                {$t('backup.unlockBackup')}
-              </button>
-            </div>
-          {/if}
-        {:else if step === 2 && payload && inspection}
-          <!-- Choose step -->
-          {#if inspection.exportDate || inspection.version}
-            <p class="text-xs text-md-on-surface/50">
-              {#if inspection.version}v{inspection.version}{/if}
-              {#if inspection.exportDate}
-                · {new Date(inspection.exportDate).toLocaleString($locale || 'en')}
-              {/if}
-              {#if inspection.approximateBytes}
-                · {formatBytes(inspection.approximateBytes)}
-              {/if}
-              {#if inspection.secretsExcluded}
-                · {$t('backup.fileSecretsExcluded')}
-              {/if}
-            </p>
-          {/if}
-
-          {#if inspection.counts.addressesTotal > 0}
-            <p class="text-xs text-md-on-surface/55 leading-snug">
-              {$t('backup.addressSummary', {
-                values: {
-                  total: inspection.counts.addressesTotal,
-                  expired: inspection.counts.addressesExpired,
-                  renewable: inspection.counts.addressesExpiredRenewable,
-                  nonRenewable: inspection.counts.addressesExpiredNonRenewable,
-                },
-              })}
-            </p>
-          {/if}
-
-          <div class="w-full flex flex-nowrap items-center gap-3" use:responsiveButtonLayout data-action-tier="S">
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={() => { selectAllPresent(); }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.selectAll')}</span>
-            </button>
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={() => { clearAll(); }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.clear')}</span>
-            </button>
-          </div>
-
-          <p class="text-sm font-medium text-md-on-surface">{$t('backup.chooseWhatToImport')}</p>
-
-          <div class="flex flex-col gap-1.5">
-            {#each presentCategories as cat (cat)}
-              <label
-                class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer {selected[cat]
-                  ? 'border-md-primary'
-                  : 'border-md-outline-variant/20 bg-md-surface-container-low/50'}"
-              >
-                <Checkbox
-                  class="shrink-0"
-                  checked={selected[cat]}
-                  onchange={() => toggle(cat)}
-                  disabled={isProcessing}
-                />
-                <Icon name={BACKUP_CATEGORY_META[cat].icon} class="w-4 h-4 text-md-primary/80 shrink-0" />
-                <div class="flex-1 min-w-0">
-                  <div class="text-sm font-semibold">{$t(`backup.category.${cat}`)}</div>
-                  <div class="text-xs text-md-on-surface/50 truncate">
-                    {$t(`backup.category.${cat}Hint`)}
-                  </div>
+              <Icon
+                name={BACKUP_CATEGORY_META[cat].icon}
+                class="w-4 h-4 text-md-primary/80 shrink-0"
+              />
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-semibold">{$t(`backup.category.${cat}`)}</div>
+                <div class="text-xs text-md-on-surface/50 truncate">
+                  {$t(`backup.category.${cat}Hint`)}
                 </div>
-                {#if categoryCountLabel(cat)}
-                  <span class="text-xs font-mono text-md-on-surface/45">({categoryCountLabel(cat)})</span>
-                {/if}
-              </label>
-            {/each}
-          </div>
-
-          <!-- Conflict policy -->
-          <div class="space-y-1.5">
-            <div class="text-sm font-semibold text-md-on-surface">{$t('backup.conflictPolicy')}</div>
-            <label class="flex items-start gap-2 text-sm cursor-pointer">
-              <Radio
-                checked={conflictPolicy === 'merge'}
-                onchange={() => {
-                  conflictPolicy = 'merge';
-                  void refreshDryRun();
-                }}
-              />
-              <span>
-                <span class="font-semibold">{$t('backup.policyMerge')}</span>
-                <span class="block text-xs text-md-on-surface/50">{$t('backup.policyMergeHint')}</span>
-              </span>
+              </div>
+              {#if categoryCountLabel(cat)}
+                <span class="text-xs font-mono text-md-on-surface/45"
+                  >({categoryCountLabel(cat)})</span
+                >
+              {/if}
             </label>
-            <label class="flex items-start gap-2 text-sm cursor-pointer">
-              <Radio
-                checked={conflictPolicy === 'replace'}
-                onchange={() => {
-                  conflictPolicy = 'replace';
-                  void refreshDryRun();
-                }}
-              />
-              <span>
-                <span class="font-semibold">{$t('backup.policyReplace')}</span>
-                <span class="block text-xs text-md-on-surface/50">{$t('backup.policyReplaceHint')}</span>
-              </span>
-            </label>
-          </div>
+          {/each}
+        </div>
 
-          {#if selected.addresses && presentCategories.includes('addresses')}
-            <div class="ms-0.5 ps-3 border-s-2 border-md-primary/30 space-y-2">
-              <label
-                class="flex items-start gap-2 text-sm {selected.addresses
-                  ? 'cursor-pointer'
-                  : 'opacity-40 pointer-events-none'}"
+        <!-- Conflict policy -->
+        <div class="space-y-1.5">
+          <div class="text-sm font-semibold text-md-on-surface">{$t('backup.conflictPolicy')}</div>
+          <label class="flex items-start gap-2 text-sm cursor-pointer">
+            <Radio
+              checked={conflictPolicy === 'merge'}
+              onchange={() => {
+                conflictPolicy = 'merge';
+                void refreshDryRun();
+              }}
+            />
+            <span>
+              <span class="font-semibold">{$t('backup.policyMerge')}</span>
+              <span class="block text-xs text-md-on-surface/50">{$t('backup.policyMergeHint')}</span
               >
-                <Checkbox
-                  class="mt-0.5"
-                  bind:checked={includeEmails}
-                  disabled={isProcessing || !selected.addresses}
-                  onchange={() => void refreshDryRun()}
+            </span>
+          </label>
+          <label class="flex items-start gap-2 text-sm cursor-pointer">
+            <Radio
+              checked={conflictPolicy === 'replace'}
+              onchange={() => {
+                conflictPolicy = 'replace';
+                void refreshDryRun();
+              }}
+            />
+            <span>
+              <span class="font-semibold">{$t('backup.policyReplace')}</span>
+              <span class="block text-xs text-md-on-surface/50"
+                >{$t('backup.policyReplaceHint')}</span
+              >
+            </span>
+          </label>
+        </div>
+
+        {#if selected.addresses && presentCategories.includes('addresses')}
+          <div class="ms-0.5 ps-3 border-s-2 border-md-primary/30 space-y-2">
+            <label
+              class="flex items-start gap-2 text-sm {selected.addresses
+                ? 'cursor-pointer'
+                : 'opacity-40 pointer-events-none'}"
+            >
+              <Checkbox
+                class="mt-0.5"
+                bind:checked={includeEmails}
+                disabled={isProcessing || !selected.addresses}
+                onchange={() => void refreshDryRun()}
+              />
+              <span>
+                <span class="font-semibold">{$t('backup.includeEmails')}</span>
+                <span class="block text-xs text-md-on-surface/50"
+                  >{$t('backup.includeEmailsHint')}</span
+                >
+              </span>
+            </label>
+
+            <div class="text-sm font-semibold text-md-on-surface">
+              {$t('backup.expiredModeTitle')}
+            </div>
+            {#each [{ value: 'skip' as const, label: 'expiredSkip', hint: 'expiredSkipHint' }, { value: 'renewableOnly' as const, label: 'expiredRenewableOnly', hint: 'expiredRenewableOnlyHint' }, { value: 'all' as const, label: 'expiredAll', hint: 'expiredAllHint' }] as opt (opt.value)}
+              <label class="flex items-start gap-2 text-sm cursor-pointer">
+                <Radio
+                  checked={expiredMode === opt.value}
+                  onchange={() => {
+                    expiredMode = opt.value;
+                    void refreshDryRun();
+                  }}
                 />
                 <span>
-                  <span class="font-semibold">{$t('backup.includeEmails')}</span>
-                  <span class="block text-xs text-md-on-surface/50">{$t('backup.includeEmailsHint')}</span>
+                  <span class="font-semibold">{$t(`backup.${opt.label}`)}</span>
+                  <span class="block text-xs text-md-on-surface/50 leading-snug"
+                    >{$t(`backup.${opt.hint}`)}</span
+                  >
                 </span>
               </label>
+            {/each}
 
-              <div class="text-sm font-semibold text-md-on-surface">{$t('backup.expiredModeTitle')}</div>
-              {#each [
-                { value: 'skip' as const, label: 'expiredSkip', hint: 'expiredSkipHint' },
-                { value: 'renewableOnly' as const, label: 'expiredRenewableOnly', hint: 'expiredRenewableOnlyHint' },
-                { value: 'all' as const, label: 'expiredAll', hint: 'expiredAllHint' },
-              ] as opt (opt.value)}
-                <label class="flex items-start gap-2 text-sm cursor-pointer">
-                  <Radio
-                    checked={expiredMode === opt.value}
-                    onchange={() => {
-                      expiredMode = opt.value;
-                      void refreshDryRun();
-                    }}
-                  />
-                  <span>
-                    <span class="font-semibold">{$t(`backup.${opt.label}`)}</span>
-                    <span class="block text-xs text-md-on-surface/50 leading-snug"
-                      >{$t(`backup.${opt.hint}`)}</span
-                    >
-                  </span>
-                </label>
-              {/each}
-
-              {#if expiredMode === 'all' && inspection.counts.addressesExpiredNonRenewable > 0}
-                <p class="text-xs text-md-warning leading-snug">
-                  {$t('backup.nonRenewableWarning', {
-                    values: { n: inspection.counts.addressesExpiredNonRenewable },
-                  })}
-                </p>
-              {/if}
-              {#if expiredMode === 'skip' && inspection.counts.addressesExpired > 0}
-                <p class="text-xs text-md-on-surface/55 leading-snug">
-                  {$t('backup.expiredWillSkip', {
-                    values: { n: inspection.counts.addressesExpired },
-                  })}
-                </p>
-              {/if}
-            </div>
-          {/if}
-
-          {#if dryRun}
-            <div class="rounded-xl bg-md-surface-variant/30 border border-md-outline-variant/20 px-3 py-2 text-xs text-md-on-surface/70 leading-relaxed">
-              <div class="font-semibold text-md-on-surface/85 mb-0.5">{$t('backup.dryRunTitle')}</div>
-              {$t('backup.dryRunBody', {
-                values: {
-                  newIdentities: dryRun.newIdentities,
-                  skipIdentities: dryRun.skippedExistingIdentities,
-                  newAddresses: dryRun.addressesNew,
-                  skipExpired: dryRun.skippedExpiredAddresses,
-                  policy: dryRun.willReplace
-                    ? $t('backup.policyReplace')
-                    : $t('backup.policyMerge'),
-                },
-              })}
-              {#if dryRun.secretsImportBlocked}
-                <p class="text-xs text-md-error flex items-start gap-1.5 mt-2 leading-snug">
-                  <Icon name="warning" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  {$t('backup.dryRunSecretsBlocked')}
-                </p>
-              {:else if dryRun.secretsDroppable > 0}
-                <p class="text-xs text-md-warning flex items-start gap-1.5 mt-2 leading-snug">
-                  <Icon name="warning" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  {$t('backup.dryRunSecretsDropped', {
-                    values: { n: dryRun.secretsDroppable },
-                  })}
-                </p>
-              {/if}
-            </div>
-          {/if}
-        {:else if step === 3 && dryRun}
-          <!-- Confirm step -->
-          <div class="rounded-xl border border-md-outline-variant/25 p-3 space-y-2 text-xs">
-            <div class="font-bold text-sm">{$t('backup.confirmTitle')}</div>
-            <ul class="text-sm text-md-on-surface-variant space-y-1 list-disc ps-4">
-              <li>
-                {$t('backup.confirmCategories', {
-                  values: { n: selectedCategories.length },
+            {#if expiredMode === 'all' && inspection.counts.addressesExpiredNonRenewable > 0}
+              <p class="text-xs text-md-warning leading-snug">
+                {$t('backup.nonRenewableWarning', {
+                  values: { n: inspection.counts.addressesExpiredNonRenewable },
                 })}
-              </li>
-              <li>
-                {conflictPolicy === 'replace'
-                  ? $t('backup.policyReplace')
-                  : $t('backup.policyMerge')}
-              </li>
-              {#if selected.addresses}
-                <li>
-                  {$t('backup.confirmAddresses', {
-                    values: {
-                      n: dryRun.addressesToImport,
-                      skipped: dryRun.skippedExpiredAddresses,
-                    },
-                  })}
-                </li>
-              {/if}
-              {#if dryRun.newIdentities || dryRun.skippedExistingIdentities}
-                <li>
-                  {$t('backup.confirmIdentities', {
-                    values: {
-                      add: dryRun.newIdentities,
-                      skip: dryRun.skippedExistingIdentities,
-                    },
-                  })}
-                </li>
-              {/if}
-            </ul>
-            {#if conflictPolicy === 'replace'}
-              <p class="text-xs text-md-warning">{$t('backup.replaceWarning')}</p>
+              </p>
             {/if}
+            {#if expiredMode === 'skip' && inspection.counts.addressesExpired > 0}
+              <p class="text-xs text-md-on-surface/55 leading-snug">
+                {$t('backup.expiredWillSkip', {
+                  values: { n: inspection.counts.addressesExpired },
+                })}
+              </p>
+            {/if}
+          </div>
+        {/if}
+
+        {#if dryRun}
+          <div
+            class="rounded-xl bg-md-surface-variant/30 border border-md-outline-variant/20 px-3 py-2 text-xs text-md-on-surface/70 leading-relaxed"
+          >
+            <div class="font-semibold text-md-on-surface/85 mb-0.5">{$t('backup.dryRunTitle')}</div>
+            {$t('backup.dryRunBody', {
+              values: {
+                newIdentities: dryRun.newIdentities,
+                skipIdentities: dryRun.skippedExistingIdentities,
+                newAddresses: dryRun.addressesNew,
+                skipExpired: dryRun.skippedExpiredAddresses,
+                policy: dryRun.willReplace ? $t('backup.policyReplace') : $t('backup.policyMerge'),
+              },
+            })}
             {#if dryRun.secretsImportBlocked}
-              <p class="text-xs text-md-error flex items-start gap-1.5 leading-snug">
+              <p class="text-xs text-md-error flex items-start gap-1.5 mt-2 leading-snug">
                 <Icon name="warning" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 {$t('backup.dryRunSecretsBlocked')}
               </p>
             {:else if dryRun.secretsDroppable > 0}
-              <p class="text-xs text-md-warning flex items-start gap-1.5 leading-snug">
+              <p class="text-xs text-md-warning flex items-start gap-1.5 mt-2 leading-snug">
                 <Icon name="warning" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 {$t('backup.dryRunSecretsDropped', {
                   values: { n: dryRun.secretsDroppable },
@@ -1105,76 +1101,156 @@ async function reauthenticateAll() {
             {/if}
           </div>
         {/if}
-        {#if importError}
-          <p role="alert" class="rounded-xl bg-md-error-container p-3 text-sm text-md-on-error-container">{importError}</p>
-        {/if}
-      </div>
-
+      {:else if step === 3 && dryRun}
+        <!-- Confirm step -->
+        <div class="rounded-xl border border-md-outline-variant/25 p-3 space-y-2 text-xs">
+          <div class="font-bold text-sm">{$t('backup.confirmTitle')}</div>
+          <ul class="text-sm text-md-on-surface-variant space-y-1 list-disc ps-4">
+            <li>
+              {$t('backup.confirmCategories', {
+                values: { n: selectedCategories.length },
+              })}
+            </li>
+            <li>
+              {conflictPolicy === 'replace' ? $t('backup.policyReplace') : $t('backup.policyMerge')}
+            </li>
+            {#if selected.addresses}
+              <li>
+                {$t('backup.confirmAddresses', {
+                  values: {
+                    n: dryRun.addressesToImport,
+                    skipped: dryRun.skippedExpiredAddresses,
+                  },
+                })}
+              </li>
+            {/if}
+            {#if dryRun.newIdentities || dryRun.skippedExistingIdentities}
+              <li>
+                {$t('backup.confirmIdentities', {
+                  values: {
+                    add: dryRun.newIdentities,
+                    skip: dryRun.skippedExistingIdentities,
+                  },
+                })}
+              </li>
+            {/if}
+          </ul>
+          {#if conflictPolicy === 'replace'}
+            <p class="text-xs text-md-warning">{$t('backup.replaceWarning')}</p>
+          {/if}
+          {#if dryRun.secretsImportBlocked}
+            <p class="text-xs text-md-error flex items-start gap-1.5 leading-snug">
+              <Icon name="warning" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              {$t('backup.dryRunSecretsBlocked')}
+            </p>
+          {:else if dryRun.secretsDroppable > 0}
+            <p class="text-xs text-md-warning flex items-start gap-1.5 leading-snug">
+              <Icon name="warning" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              {$t('backup.dryRunSecretsDropped', {
+                values: { n: dryRun.secretsDroppable },
+              })}
+            </p>
+          {/if}
+        </div>
+      {/if}
+      {#if importError}
+        <p
+          role="alert"
+          class="rounded-xl bg-md-error-container p-3 text-sm text-md-on-error-container"
+        >
+          {importError}
+        </p>
+      {/if}
+    </div>
   </div>
 </ModalDialog>
 
 {#snippet importFooter()}
-        <div class="w-full flex flex-nowrap gap-2" use:responsiveButtonLayout data-action-tier="S">
-          {#if isDone}
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={onClose}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.close')}</span>
-            </button>
-          {:else if step === 1}
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
-              disabled={isProcessing}
-              onclick={onClose}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.cancel')}</span>
-            </button>
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
-              disabled={!payload || needsPassword}
-              onclick={() => { step = 2; }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.continue')}</span>
-            </button>
-          {:else if step === 2}
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-              onclick={() => { step = 1; }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.back')}</span>
-            </button>
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
-              disabled={!canImport}
-              onclick={() => { goConfirm(); }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.continue')}</span>
-            </button>
-          {:else}
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
-              disabled={isProcessing}
-              onclick={() => { step = 2; }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.back')}</span>
-            </button>
-            <button
-              type="button"
-              class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
-              disabled={!canImport || isProcessing}
-              onclick={() => { void handleImport(); }}
-            >
-              <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{isProcessing ? $t('backup.importing') : $t('backup.importAction')}</span>
-            </button>
-          {/if}
-        </div>
+  <div class="w-full flex flex-nowrap gap-2" use:responsiveButtonLayout data-action-tier="S">
+    {#if isDone}
+      <button
+        type="button"
+        class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
+        onclick={onClose}
+      >
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.close')}</span
+        >
+      </button>
+    {:else if step === 1}
+      <button
+        type="button"
+        class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
+        disabled={isProcessing}
+        onclick={onClose}
+      >
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.cancel')}</span
+        >
+      </button>
+      <button
+        type="button"
+        class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
+        disabled={!payload || needsPassword}
+        onclick={() => {
+          step = 2;
+        }}
+      >
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.continue')}</span
+        >
+      </button>
+    {:else if step === 2}
+      <button
+        type="button"
+        class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
+        onclick={() => {
+          step = 1;
+        }}
+      >
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.back')}</span
+        >
+      </button>
+      <button
+        type="button"
+        class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
+        disabled={!canImport}
+        onclick={() => {
+          goConfirm();
+        }}
+      >
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.continue')}</span
+        >
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-md-outline text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
+        disabled={isProcessing}
+        onclick={() => {
+          step = 2;
+        }}
+      >
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{$t('common.back')}</span
+        >
+      </button>
+      <button
+        type="button"
+        class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible disabled:opacity-50 disabled:pointer-events-none"
+        disabled={!canImport || isProcessing}
+        onclick={() => {
+          void handleImport();
+        }}
+      >
+        <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+          >{isProcessing ? $t('backup.importing') : $t('backup.importAction')}</span
+        >
+      </button>
+    {/if}
+  </div>
 {/snippet}
 
 {#if showClipboardFallback}
@@ -1191,23 +1267,33 @@ async function reauthenticateAll() {
     <textarea
       class="w-full min-h-32 rounded-xl border border-md-outline-variant/40 bg-md-surface-container px-3 py-2 text-sm outline-none focus:border-md-primary"
       bind:value={clipboardFallbackText}
-      aria-label={$t('backup.pastePrompt')}
-    ></textarea>
+      aria-label={$t('backup.pastePrompt')}></textarea>
     {#snippet footer()}
-      <div class="w-full flex flex-nowrap items-center gap-2" use:responsiveButtonLayout data-action-tier="S">
+      <div
+        class="w-full flex flex-nowrap items-center gap-2"
+        use:responsiveButtonLayout
+        data-action-tier="S"
+      >
         <button
           type="button"
           class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-transparent text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
-          onclick={() => { showClipboardFallback = false; clipboardFallbackText = ''; }}
+          onclick={() => {
+            showClipboardFallback = false;
+            clipboardFallbackText = '';
+          }}
         >
-          <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.cancel')}</span>
+          <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+            >{$t('common.cancel')}</span
+          >
         </button>
         <button
           type="button"
           class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-md-primary text-md-on-primary transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
           onclick={acceptClipboardFallback}
         >
-          <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.continue')}</span>
+          <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+            >{$t('common.continue')}</span
+          >
         </button>
       </div>
     {/snippet}

@@ -86,7 +86,9 @@ async function onHardReset() {
   {#snippet failed(rawError: unknown, reset: () => void)}
     {@const error = rawError as Error}
     <div class="flex items-center justify-center min-h-[200px] h-full bg-md-error/10 p-4">
-      <div class="max-w-md w-full bg-md-surface rounded-2xl {ELEVATION.level3} p-6 border border-md-error/20">
+      <div
+        class="max-w-md w-full bg-md-surface rounded-2xl {ELEVATION.level3} p-6 border border-md-error/20"
+      >
         <div class="flex items-center gap-3 mb-4">
           <Icon name="warning" class="w-8 h-8 text-md-error shrink-0" />
           <h2 class="text-lg font-bold text-md-error">{$t('errorBoundary.title')}</h2>
@@ -99,7 +101,8 @@ async function onHardReset() {
             <summary class="cursor-pointer font-medium text-sm text-md-on-surface/60">
               {$t('errorBoundary.details')}
             </summary>
-            <pre class="mt-2 text-xs text-md-on-surface/50 overflow-auto whitespace-pre-wrap">{error.message}</pre>
+            <pre
+              class="mt-2 text-xs text-md-on-surface/50 overflow-auto whitespace-pre-wrap">{error.message}</pre>
           </details>
         {/if}
         {#if statusMsg}
@@ -122,7 +125,9 @@ async function onHardReset() {
 
         {#if hardResetConfirm}
           <div class="mb-4 p-3 rounded-xl border border-md-error/30 bg-md-error/5 space-y-2">
-            <p class="text-sm font-semibold text-md-error">{$t('errorBoundary.hardResetConfirmTitle')}</p>
+            <p class="text-sm font-semibold text-md-error">
+              {$t('errorBoundary.hardResetConfirmTitle')}
+            </p>
             <p class="text-xs text-md-on-surface/70">
               {#if lastExportAt}
                 {$t('errorBoundary.hardResetExportedHint', {
@@ -132,13 +137,19 @@ async function onHardReset() {
                 {$t('errorBoundary.hardResetNoExportWarn')}
               {/if}
             </p>
-            <div class="flex flex-nowrap gap-3 pt-1" use:responsiveButtonLayout data-action-tier="S">
+            <div
+              class="flex flex-nowrap gap-3 pt-1"
+              use:responsiveButtonLayout
+              data-action-tier="S"
+            >
               <Btn
                 variant="ghost"
                 size="md"
                 class="flex-1"
                 disabled={busy}
-                onclick={() => { hardResetConfirm = false; }}
+                onclick={() => {
+                  hardResetConfirm = false;
+                }}
               >
                 {$t('common.cancel')}
               </Btn>
@@ -147,7 +158,9 @@ async function onHardReset() {
                 size="md"
                 class="flex-1"
                 disabled={busy}
-                onclick={() => { void onHardReset(); }}
+                onclick={() => {
+                  void onHardReset();
+                }}
               >
                 {$t('errorBoundary.hardReset')}
               </Btn>
@@ -162,7 +175,9 @@ async function onHardReset() {
               size="md"
               class="w-full"
               disabled={busy || hardResetConfirm}
-              onclick={() => { void onRevert(reset); }}
+              onclick={() => {
+                void onRevert(reset);
+              }}
             >
               {$t('errorBoundary.revertLast')}
             </Btn>
@@ -171,7 +186,9 @@ async function onHardReset() {
               size="md"
               class="w-full"
               disabled={busy || hardResetConfirm}
-              onclick={() => { void prepareHardReset(); }}
+              onclick={() => {
+                void prepareHardReset();
+              }}
             >
               {$t('errorBoundary.hardReset')}
             </Btn>
@@ -182,7 +199,10 @@ async function onHardReset() {
               size="md"
               class="flex-1"
               disabled={busy}
-              onclick={() => { if (onRetry) onRetry(); reset(); }}
+              onclick={() => {
+                if (onRetry) onRetry();
+                reset();
+              }}
             >
               {$t('errorBoundary.tryAgain')}
             </Btn>
@@ -191,7 +211,9 @@ async function onHardReset() {
               size="md"
               class="flex-1"
               disabled={busy}
-              onclick={() => { window.location.reload(); }}
+              onclick={() => {
+                window.location.reload();
+              }}
             >
               {$t('errorBoundary.refresh')}
             </Btn>

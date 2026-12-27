@@ -57,9 +57,8 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 
 const { deleteAddresses } = await import('@/entrypoints/background/address/address-manager.js');
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 const { __clearMutexRegistryForTests } = await import('@/utils/mutex.js');
 const { restoreStorageSnapshot } = await import('@/utils/storage/storage-snapshot.js');
 

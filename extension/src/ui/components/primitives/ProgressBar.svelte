@@ -85,20 +85,20 @@ const isDeterminate = $derived(!indeterminate);
 </div>
 
 <style>
+.pb-indeterminate {
+  animation: pb-slide 1.2s ease-in-out infinite;
+}
+@keyframes pb-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
   .pb-indeterminate {
-    animation: pb-slide 1.2s ease-in-out infinite;
+    animation: none;
   }
-  @keyframes pb-slide {
-    0% {
-      transform: translateX(-100%);
-    }
-    100% {
-      transform: translateX(400%);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pb-indeterminate {
-      animation: none;
-    }
-  }
+}
 </style>

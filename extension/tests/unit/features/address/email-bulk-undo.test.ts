@@ -22,9 +22,8 @@ mock.module('@/features/address/address-actions.js', () => ({
   },
 }));
 
-const { archiveSelectedEmails, deleteSelectedEmails } = await import(
-  '@/features/address/email-bulk-ui.js'
-);
+const { archiveSelectedEmails, deleteSelectedEmails } =
+  await import('@/features/address/email-bulk-ui.js');
 
 async function runAndUndo(action: typeof deleteSelectedEmails, rows: Email[]) {
   calls.length = 0;

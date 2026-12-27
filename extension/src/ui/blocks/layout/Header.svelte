@@ -75,9 +75,16 @@ let effectivePageIcon = $derived(dynamicHeader?.icon ?? pageIcon);
     <div class="absolute inset-0 grid grid-cols-3 items-center gap-2">
       <div class="flex items-center gap-1.5 min-w-0 ps-0.5">
         {#if effectivePageIcon}
-          <Icon name={effectivePageIcon} class="w-4 h-4 shrink-0 text-md-primary" aria-hidden="true" />
+          <Icon
+            name={effectivePageIcon}
+            class="w-4 h-4 shrink-0 text-md-primary"
+            aria-hidden="true"
+          />
         {/if}
-        <span class="text-sm font-semibold text-md-on-surface truncate block" title={effectivePageTitle}>{effectivePageTitle}</span>
+        <span
+          class="text-sm font-semibold text-md-on-surface truncate block"
+          title={effectivePageTitle}>{effectivePageTitle}</span
+        >
       </div>
       <div class="flex items-center justify-center min-w-0">
         <button

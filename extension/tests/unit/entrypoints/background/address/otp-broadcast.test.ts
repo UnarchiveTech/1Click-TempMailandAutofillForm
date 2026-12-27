@@ -16,9 +16,8 @@ mock.module('wxt/browser', () => ({
   },
 }));
 
-const { broadcastOtpToTabs, claimOtpOffer } = await import(
-  '@/entrypoints/background/address/otp-broadcast.js'
-);
+const { broadcastOtpToTabs, claimOtpOffer } =
+  await import('@/entrypoints/background/address/otp-broadcast.js');
 
 describe('broadcastOtpToTabs', () => {
   beforeEach(() => {

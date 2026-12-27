@@ -102,24 +102,50 @@ async function allowWebsiteAccess(event: MouseEvent) {
 }
 </script>
 
-<div class="rounded-xl bg-md-surface-container-low border border-md-outline-variant/20 p-3 space-y-2">
+<div
+  class="rounded-xl bg-md-surface-container-low border border-md-outline-variant/20 p-3 space-y-2"
+>
   <form onsubmit={save} class="space-y-2">
     <fieldset disabled={saving} class="min-w-0">
       <legend class="text-sm font-medium text-md-on-surface">{$t('featureMode.title')}</legend>
       <label class="flex items-start gap-2 py-2 cursor-pointer">
-        <input type="radio" name="feature-mode" checked={selection.mode === 'minimal'} onchange={() => selectMode('minimal')} />
-        <span><span class="block text-sm font-medium">{$t('featureMode.minimal')}</span><span class="block text-xs text-md-on-surface-variant">{$t('featureMode.minimalDescription')}</span></span>
+        <input
+          type="radio"
+          name="feature-mode"
+          checked={selection.mode === 'minimal'}
+          onchange={() => selectMode('minimal')}
+        />
+        <span
+          ><span class="block text-sm font-medium">{$t('featureMode.minimal')}</span><span
+            class="block text-xs text-md-on-surface-variant"
+            >{$t('featureMode.minimalDescription')}</span
+          ></span
+        >
       </label>
       <label class="flex items-start gap-2 py-2 cursor-pointer">
-        <input type="radio" name="feature-mode" checked={selection.mode === 'extended'} onchange={() => selectMode('extended')} />
-        <span><span class="block text-sm font-medium">{$t('featureMode.extended')}</span><span class="block text-xs text-md-on-surface-variant">{$t('featureMode.extendedDescription')}</span></span>
+        <input
+          type="radio"
+          name="feature-mode"
+          checked={selection.mode === 'extended'}
+          onchange={() => selectMode('extended')}
+        />
+        <span
+          ><span class="block text-sm font-medium">{$t('featureMode.extended')}</span><span
+            class="block text-xs text-md-on-surface-variant"
+            >{$t('featureMode.extendedDescription')}</span
+          ></span
+        >
       </label>
       {#if selection.mode === 'extended'}
         <fieldset class="min-w-0 ps-4">
           <legend class="sr-only">{$t('featureMode.features')}</legend>
           {#each EXTENDED_FEATURES as feature (feature)}
             <label class="flex items-start gap-2 py-2 cursor-pointer">
-              <input type="checkbox" checked={selection.features[feature]} onchange={(event) => selectFeature(feature, event.currentTarget.checked)} />
+              <input
+                type="checkbox"
+                checked={selection.features[feature]}
+                onchange={(event) => selectFeature(feature, event.currentTarget.checked)}
+              />
               <span class="text-sm">{$t(descriptions[feature])}</span>
             </label>
           {/each}
@@ -129,7 +155,11 @@ async function allowWebsiteAccess(event: MouseEvent) {
           <legend class="sr-only">{$t('featureMode.features')}</legend>
           {#each PREVIEW_FEATURES.filter((feature) => $featureMode.minimalFeatures?.[feature]) as feature (feature)}
             <label class="flex items-start gap-2 py-2 cursor-pointer">
-              <input type="checkbox" checked={selection.minimalFeatures?.[feature] === true} onchange={(event) => selectMinimalFeature(feature, event.currentTarget.checked)} />
+              <input
+                type="checkbox"
+                checked={selection.minimalFeatures?.[feature] === true}
+                onchange={(event) => selectMinimalFeature(feature, event.currentTarget.checked)}
+              />
               <span class="text-sm">{$t(descriptions[feature])}</span>
             </label>
           {/each}
@@ -137,12 +167,23 @@ async function allowWebsiteAccess(event: MouseEvent) {
       {/if}
     </fieldset>
     {#if draft}
-      <button type="submit" class="md-action min-h-10 rounded-full px-4 bg-md-primary text-md-on-primary text-sm font-medium disabled:opacity-50" disabled={saving} onclick={(event) => event.stopPropagation()}>{$t('common.save')}</button>
+      <button
+        type="submit"
+        class="md-action min-h-10 rounded-full px-4 bg-md-primary text-md-on-primary text-sm font-medium disabled:opacity-50"
+        disabled={saving}
+        onclick={(event) => event.stopPropagation()}>{$t('common.save')}</button
+      >
     {/if}
   </form>
   {#if hasFeature($featureMode, 'autofill') && !accessGranted}
     <p class="text-xs text-md-on-surface-variant">{$t('featureMode.websiteAccessDescription')}</p>
-    <button type="button" onclick={allowWebsiteAccess} disabled={requesting} class="md-action min-h-10 rounded-full px-4 bg-md-secondary-container text-md-on-secondary-container text-sm font-medium disabled:opacity-50">{$t('featureMode.allowWebsiteAccess')}</button>
+    <button
+      type="button"
+      onclick={allowWebsiteAccess}
+      disabled={requesting}
+      class="md-action min-h-10 rounded-full px-4 bg-md-secondary-container text-md-on-secondary-container text-sm font-medium disabled:opacity-50"
+      >{$t('featureMode.allowWebsiteAccess')}</button
+    >
   {/if}
   <div role="status" class="text-sm">
     {#if status === 'saved'}{$t('common.saved')}
@@ -152,11 +193,11 @@ async function allowWebsiteAccess(event: MouseEvent) {
 </div>
 
 <style>
-  input {
-    accent-color: var(--md-primary);
-    inline-size: 1rem;
-    block-size: 1rem;
-    flex-shrink: 0;
-    margin-block-start: 0.15rem;
-  }
+input {
+  accent-color: var(--md-primary);
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex-shrink: 0;
+  margin-block-start: 0.15rem;
+}
 </style>

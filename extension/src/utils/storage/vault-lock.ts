@@ -222,8 +222,7 @@ async function unlockVaultWithPasswordUnlocked(password: string): Promise<{
       unknown
     >;
     const lockout = lockoutRes[VAULT_LOCKOUT_KEY] as
-      | { attempts: number; lockedUntil: number; tier: number }
-      | undefined;
+      { attempts: number; lockedUntil: number; tier: number } | undefined;
 
     const now = Date.now();
     if (lockout?.lockedUntil && lockout.lockedUntil > now) {
@@ -768,8 +767,7 @@ async function sweepRekeyStash(): Promise<void> {
  */
 export async function stashVaultRekeyRollback(config: VaultConfig): Promise<boolean> {
   const oldKeyJson = (await browser.storage.session.get([MASTER_KEY_ID]))[MASTER_KEY_ID] as
-    | string
-    | undefined;
+    string | undefined;
   if (!oldKeyJson) {
     // Can't offer a rollback without the old key - refuse rather than
     // commit a change we couldn't undo.
@@ -854,8 +852,7 @@ export async function verifyVaultRekey(newPassword: string): Promise<{
 
     // Preserve the NEW key for rollback, then wipe all session state.
     const newKeyJson = (await browser.storage.session.get([MASTER_KEY_ID]))[MASTER_KEY_ID] as
-      | string
-      | undefined;
+      string | undefined;
     if (newKeyJson) {
       await browser.storage.session.set({ [VAULT_NEW_KEY_SESSION_KEY]: newKeyJson });
     }

@@ -11,9 +11,8 @@ mock.module('@/entrypoints/content/dom/shadow-dom.js', () => ({
   getOrCreateShadowRoot: () => shadowRoot,
 }));
 
-const { clearInjectedFeedback, showConflictChip, showFillMicroStatus, showTooltip } = await import(
-  '@/entrypoints/content/dom/tooltip.js'
-);
+const { clearInjectedFeedback, showConflictChip, showFillMicroStatus, showTooltip } =
+  await import('@/entrypoints/content/dom/tooltip.js');
 
 beforeEach(() => {
   dom?.window.close();

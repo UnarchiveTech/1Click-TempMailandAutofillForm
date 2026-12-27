@@ -31,10 +31,24 @@ onMount(() => {
 });
 </script>
 
-<div bind:this={root} class="dialog-content-stack outline-none" tabindex="-1" role="region" aria-label={$t('attachmentLibrary.viewMessage')}>
+<div
+  bind:this={root}
+  class="dialog-content-stack outline-none"
+  tabindex="-1"
+  role="region"
+  aria-label={$t('attachmentLibrary.viewMessage')}
+>
   <div><Btn variant="ghost" icon="back" label={$t('common.backToResults')} onclick={onBack} /></div>
-  <p class="ui-row-primary text-md-on-surface break-words">{message.subject || $t('addressView.noSubject')}</p>
-  <p class="ui-support text-md-on-surface-variant break-words"><bdi>{message.from_name || message.from || $t('attachmentLibrary.unknownSender')}</bdi></p>
-  <p class="ui-support text-md-on-surface-variant break-words"><bdi>{inbox}</bdi> · {absoluteMailTime(message.received_at, $locale || 'en', $mailTimeFormat)}</p>
-  <p class="text-body-sm text-md-on-surface whitespace-pre-wrap break-words" data-selectable-text>{body || $t('attachmentLibrary.bodyMissing')}</p>
+  <p class="ui-row-primary text-md-on-surface break-words">
+    {message.subject || $t('addressView.noSubject')}
+  </p>
+  <p class="ui-support text-md-on-surface-variant break-words">
+    <bdi>{message.from_name || message.from || $t('attachmentLibrary.unknownSender')}</bdi>
+  </p>
+  <p class="ui-support text-md-on-surface-variant break-words">
+    <bdi>{inbox}</bdi> · {absoluteMailTime(message.received_at, $locale || 'en', $mailTimeFormat)}
+  </p>
+  <p class="text-body-sm text-md-on-surface whitespace-pre-wrap break-words" data-selectable-text>
+    {body || $t('attachmentLibrary.bodyMissing')}
+  </p>
 </div>

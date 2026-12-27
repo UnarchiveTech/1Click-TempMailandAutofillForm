@@ -699,16 +699,22 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
       <div
         data-marquee-id={account.id}
         data-drag-target={selectorSelectedIds.size > 1 ? undefined : account.address}
-        data-drag-mode="before" data-drag-surface="addressSelector"
+        data-drag-mode="before"
+        data-drag-surface="addressSelector"
         class="border-b border-md-outline-variant/50"
         ondrop={(e) => handleDrop(e, account, section)}
         ondragover={(e) => handleDragOver(e, account)}
         role="listitem"
-        use:keyboardReorder={{ id: account.id, ids: () => items.map(a => a.id), hint: $t('keyboardShortcuts.fixedReorderRow'), moveBefore: async (sourceId, targetId) => {
-          const source = items.find(a => a.id === sourceId);
-          const target = items.find(a => a.id === targetId);
-          if (source && target) await reorderDrawerAddress(source, target);
-        } }}
+        use:keyboardReorder={{
+          id: account.id,
+          ids: () => items.map((a) => a.id),
+          hint: $t('keyboardShortcuts.fixedReorderRow'),
+          moveBefore: async (sourceId, targetId) => {
+            const source = items.find((a) => a.id === sourceId);
+            const target = items.find((a) => a.id === targetId);
+            if (source && target) await reorderDrawerAddress(source, target);
+          },
+        }}
       >
         <AddressCard
           {account}
@@ -718,7 +724,8 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
           selected={selectorSelectedIds.has(account.id)}
           onToggleSelection={() => {
             const next = new Set(selectorSelectedIds);
-            if (next.has(account.id)) next.delete(account.id); else next.add(account.id);
+            if (next.has(account.id)) next.delete(account.id);
+            else next.add(account.id);
             selectorSelectedIds = next;
           }}
           tagUsage={tagAddressUsage}
@@ -733,14 +740,18 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
           onSelectAddress={(address) => {
             if (selectorSelectedIds.size) {
               const next = new Set(selectorSelectedIds);
-              if (next.has(account.id)) next.delete(account.id); else next.add(account.id);
+              if (next.has(account.id)) next.delete(account.id);
+              else next.add(account.id);
               selectorSelectedIds = next;
-            } else { onSelectAddress(address); closeOverlay(); }
+            } else {
+              onSelectAddress(address);
+              closeOverlay();
+            }
           }}
-          onToggleAutoExtend={onToggleAutoExtend}
+          {onToggleAutoExtend}
           onArchiveAddress={wrappedOnArchiveAddress}
           onUnarchiveAddress={wrappedOnUnarchiveAddress}
-          onEditAddress={onEditAddress}
+          {onEditAddress}
           onRemoveAddress={wrappedOnRemoveAddress}
           onRestoreAddress={wrappedOnRestoreAddress}
           onTagAddress={openTagDialogForAddress}
@@ -753,101 +764,123 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
 {/snippet}
 
 {#snippet selectorPane()}
-    <!-- Preserve vertical inset; the compact horizontal gutter is shared. -->
+  <!-- Preserve vertical inset; the compact horizontal gutter is shared. -->
+  <div
+    class="relative z-10 flex flex-col w-full min-h-0 h-full {presentation === 'bottomSheet'
+      ? ''
+      : 'dialog-viewport-inset'}"
+    style={presentation === 'bottomSheet' ? undefined : 'padding-block: 25px;'}
+    data-account-selector-pane
+  >
+    {#if presentation !== 'bottomSheet'}
+      <button
+        id="button-close-dialog"
+        type="button"
+        class="self-end shrink-0 mb-2 w-9 h-9 rounded-full bg-md-surface hover:bg-md-surface-variant active:bg-md-surface-variant/80 flex items-center justify-center {ELEVATION.level2} transition-colors"
+        aria-label={$t('common.close')}
+        title={$t('common.close')}
+        onclick={closeOverlay}
+      >
+        <Icon name="close" class="w-4 h-4 text-md-on-surface/70" />
+      </button>
+    {/if}
+
+    <!-- Dialog card fills remaining space -->
     <div
-      class="relative z-10 flex flex-col w-full min-h-0 h-full {presentation === 'bottomSheet' ? '' : 'dialog-viewport-inset'}"
-      style={presentation === 'bottomSheet' ? undefined : 'padding-block: 25px;'}
-      data-account-selector-pane
+      id="account-selector-dialog"
+      bind:this={dialogRef}
+      class="{presentation === 'bottomSheet'
+        ? 'h-full px-2'
+        : 'flex-1 rounded-xl ring-1 ring-inset ring-md-outline-variant/30'} bg-md-surface {presentation ===
+      'bottomSheet'
+        ? ''
+        : ELEVATION.level3} py-2 flex flex-col gap-1 w-full min-h-0 overflow-hidden"
     >
-      {#if presentation !== 'bottomSheet'}
-        <button
-          id="button-close-dialog"
-          type="button"
-          class="self-end shrink-0 mb-2 w-9 h-9 rounded-full bg-md-surface hover:bg-md-surface-variant active:bg-md-surface-variant/80 flex items-center justify-center {ELEVATION.level2} transition-colors"
-          aria-label={$t('common.close')}
-          title={$t('common.close')}
-          onclick={closeOverlay}
-        >
-          <Icon name="close" class="w-4 h-4 text-md-on-surface/70" />
-        </button>
-      {/if}
+      <div class="flex-1 min-h-0 flex flex-col gap-1">
+        {#if selectorSelectedIds.size}
+          <div class="flex items-center justify-between gap-2">
+            <span class="ui-support"
+              >{$t('address.selectedCount', { values: { n: selectorSelectedIds.size } })}</span
+            >
+            <Btn
+              variant="ghost"
+              label={$t('inbox.emailActions.deselectAll')}
+              onclick={() => {
+                selectorSelectedIds = new Set();
+              }}
+            />
+          </div>
+        {/if}
+        <!-- Live/Inactive tabs (drop targets for drag). -->
+        <Tabs
+          idPrefix={tabsIdPrefix}
+          ariaLabel={$t('address.selectEmail')}
+          variant="pill"
+          fullWidth
+          activeTab={openSection}
+          dropTargetId={tabDropTarget}
+          tabs={[
+            {
+              id: 'live',
+              label: $t('address.live'),
+              badge: accountsByCategory.live.length,
+            },
+            {
+              id: 'inactive',
+              label: $t('address.inactive'),
+              badge: accountsByCategory.available.length + accountsByCategory.unavailable.length,
+            },
+          ]}
+          onchange={(id) => toggleSection(id as 'live' | 'inactive')}
+          ondragover={(id, e) => {
+            if (!draggedItems('addressSelector')) return;
+            e.preventDefault();
+            tabDropTarget = id as 'live' | 'inactive';
+          }}
+          dragSurface="addressSelector"
+          ondragleave={(id) => {
+            if (tabDropTarget === id) tabDropTarget = null;
+          }}
+          ondrop={(id, e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            tabDropTarget = null;
+            handleTabDrop(id as 'live' | 'inactive', e);
+          }}
+        />
 
-      <!-- Dialog card fills remaining space -->
-      <div id="account-selector-dialog" bind:this={dialogRef} class="{presentation === 'bottomSheet' ? 'h-full px-2' : 'flex-1 rounded-xl ring-1 ring-inset ring-md-outline-variant/30'} bg-md-surface {presentation === 'bottomSheet' ? '' : ELEVATION.level3} py-2 flex flex-col gap-1 w-full min-h-0 overflow-hidden">
-        <div class="flex-1 min-h-0 flex flex-col gap-1">
-          {#if selectorSelectedIds.size}
-            <div class="flex items-center justify-between gap-2">
-              <span class="ui-support">{$t('address.selectedCount', { values: { n: selectorSelectedIds.size } })}</span>
-              <Btn variant="ghost" label={$t('inbox.emailActions.deselectAll')} onclick={() => { selectorSelectedIds = new Set(); }} />
-            </div>
-          {/if}
-          <!-- Live/Inactive tabs (drop targets for drag). -->
-          <Tabs
-            idPrefix={tabsIdPrefix}
-            ariaLabel={$t('address.selectEmail')}
-            variant="pill"
-            fullWidth
-            activeTab={openSection}
-            dropTargetId={tabDropTarget}
-            tabs={[
-              {
-                id: 'live',
-                label: $t('address.live'),
-                badge: accountsByCategory.live.length,
-              },
-              {
-                id: 'inactive',
-                label: $t('address.inactive'),
-                badge: accountsByCategory.available.length + accountsByCategory.unavailable.length,
-              },
-            ]}
-            onchange={(id) => toggleSection(id as 'live' | 'inactive')}
-            ondragover={(id, e) => {
-              if (!draggedItems('addressSelector')) return;
-              e.preventDefault();
-              tabDropTarget = id as 'live' | 'inactive';
-            }}
-            dragSurface="addressSelector"
-            ondragleave={(id) => {
-              if (tabDropTarget === id) tabDropTarget = null;
-            }}
-            ondrop={(id, e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              tabDropTarget = null;
-              handleTabDrop(id as 'live' | 'inactive', e);
-            }}
-          />
-
-          <!-- Search stays below the section tabs. -->
+        <!-- Search stays below the section tabs. -->
         <div class="relative shrink-0">
           <SearchBar
             scope="account-selector"
-      refinements={selectedTagFilter ? JSON.stringify({ selectedTagFilter }) : undefined}
-      onApplyRefinements={(preset) => {
-        ({ selectedTagFilter } = restoreScopedRefinements(preset, {selectedTagFilter:null as string | null}));
-      }}
+            refinements={selectedTagFilter ? JSON.stringify({ selectedTagFilter }) : undefined}
+            onApplyRefinements={(preset) => {
+              ({ selectedTagFilter } = restoreScopedRefinements(preset, {
+                selectedTagFilter: null as string | null,
+              }));
+            }}
             inputId="account-selector-search"
             bind:value={dropdownSearch}
             placeholder={$t('address.searchAddressesOrTags')}
-            animatedPlaceholders={[
-              $t('searchPlaceholder.addresses'),
-              $t('searchPlaceholder.tags'),
-            ]}
+            animatedPlaceholders={[$t('searchPlaceholder.addresses'), $t('searchPlaceholder.tags')]}
             ariaLabel={$t('address.searchAddressesOrTags')}
             settingsStyle={true}
             showSlashButton={false}
             showVoiceSearch={false}
             onInputRef={(el) => (searchInputRef = el)}
             onkeydown={(e) => {
-              const activeList = openSection === 'live' ? accountsByCategory.live : [...accountsByCategory.available, ...accountsByCategory.unavailable];
+              const activeList =
+                openSection === 'live'
+                  ? accountsByCategory.live
+                  : [...accountsByCategory.available, ...accountsByCategory.unavailable];
               if (activeList.length === 0) return;
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 activeAddressIndex = (activeAddressIndex + 1) % activeList.length;
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                activeAddressIndex = (activeAddressIndex - 1 + activeList.length) % activeList.length;
+                activeAddressIndex =
+                  (activeAddressIndex - 1 + activeList.length) % activeList.length;
               } else if (e.key === 'Enter') {
                 e.preventDefault();
                 const target = activeList[activeAddressIndex];
@@ -860,13 +893,13 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
           />
         </div>
 
-          <div
-            id="{tabsIdPrefix}-panel-{openSection}"
-            class="flex flex-col flex-1 min-h-0 overflow-hidden"
-            role="tabpanel"
-            aria-labelledby="{tabsIdPrefix}-tab-{openSection}"
-            tabindex="0"
-          >
+        <div
+          id="{tabsIdPrefix}-panel-{openSection}"
+          class="flex flex-col flex-1 min-h-0 overflow-hidden"
+          role="tabpanel"
+          aria-labelledby="{tabsIdPrefix}-tab-{openSection}"
+          tabindex="0"
+        >
           <!-- Live tab content -->
           {#if openSection === 'live'}
             {@render addressSection(
@@ -896,7 +929,8 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
                 class="text-xs px-2 py-0.5 rounded-full bg-md-surface-variant text-md-on-surface/60 active:brightness-95 transition-colors {controlSurface(
                   selectedTagFilter === 'archived'
                 )}"
-                onclick={() => (selectedTagFilter = selectedTagFilter === 'archived' ? null : 'archived')}
+                onclick={() =>
+                  (selectedTagFilter = selectedTagFilter === 'archived' ? null : 'archived')}
               >
                 {$t('common.archived')}
               </button>
@@ -905,7 +939,8 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
                 class="text-xs px-2 py-0.5 rounded-full bg-md-surface-variant text-md-on-surface/60 active:brightness-95 transition-colors {controlSurface(
                   selectedTagFilter === 'deleted'
                 )}"
-                onclick={() => (selectedTagFilter = selectedTagFilter === 'deleted' ? null : 'deleted')}
+                onclick={() =>
+                  (selectedTagFilter = selectedTagFilter === 'deleted' ? null : 'deleted')}
               >
                 {$t('common.deleted')}
               </button>
@@ -914,7 +949,8 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
                 class="text-xs px-2 py-0.5 rounded-full bg-md-surface-variant text-md-on-surface/60 active:brightness-95 transition-colors {controlSurface(
                   selectedTagFilter === 'expired'
                 )}"
-                onclick={() => (selectedTagFilter = selectedTagFilter === 'expired' ? null : 'expired')}
+                onclick={() =>
+                  (selectedTagFilter = selectedTagFilter === 'expired' ? null : 'expired')}
               >
                 {$t('address.expiredStatus')}
               </button>
@@ -927,8 +963,13 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
                 class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-md-surface-variant active:brightness-95 transition-colors"
                 onclick={() => (availableCollapsed = !availableCollapsed)}
               >
-                <span class="text-xs font-semibold text-md-on-surface">{$t('address.available')} ({accountsByCategory.available.length})</span>
-                <Icon name="chevronDown" class={`w-4 h-4 text-md-on-surface/50 transition-transform ${availableCollapsed ? 'rotate-180' : ''}`} />
+                <span class="text-xs font-semibold text-md-on-surface"
+                  >{$t('address.available')} ({accountsByCategory.available.length})</span
+                >
+                <Icon
+                  name="chevronDown"
+                  class={`w-4 h-4 text-md-on-surface/50 transition-transform ${availableCollapsed ? 'rotate-180' : ''}`}
+                />
               </button>
               {#if !availableCollapsed && accountsByCategory.available.length > 0}
                 {@render addressSection(
@@ -948,8 +989,13 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
                 class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-md-surface-variant active:brightness-95 transition-colors"
                 onclick={() => (unavailableCollapsed = !unavailableCollapsed)}
               >
-                <span class="text-xs font-semibold text-md-on-surface">{$t('address.unavailable')} ({accountsByCategory.unavailable.length})</span>
-                <Icon name="chevronDown" class={`w-4 h-4 text-md-on-surface/50 transition-transform ${unavailableCollapsed ? 'rotate-180' : ''}`} />
+                <span class="text-xs font-semibold text-md-on-surface"
+                  >{$t('address.unavailable')} ({accountsByCategory.unavailable.length})</span
+                >
+                <Icon
+                  name="chevronDown"
+                  class={`w-4 h-4 text-md-on-surface/50 transition-transform ${unavailableCollapsed ? 'rotate-180' : ''}`}
+                />
               </button>
               {#if !unavailableCollapsed && accountsByCategory.unavailable.length > 0}
                 {@render addressSection(
@@ -962,146 +1008,214 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
               {/if}
             </div>
           {/if}
-          </div>
         </div>
-
-        <!-- Quick actions: drop targets (divs - buttons often swallow HTML5 drop) -->
-        <!-- Four stacked XS actions share one spacing contract in both presentations. -->
-        <ButtonGroup tier="XS" stacked>
-          <Btn
-            as="div"
-            id="button-strip-archive"
-            data-drag-target={$t('common.archive')} data-drag-mode="action" data-drag-surface="addressSelector"
-            title={$t('common.archive')}
-            variant="surface"
-            icon="archive"
-            label={$t('common.archive')}
-            dropActive={stripDropTarget === 'archive'}
-            dropTone="warning"
-            ondragover={(e) => { e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; stripDropTarget = 'archive'; }}
-            ondragenter={(e) => { e.preventDefault(); stripDropTarget = 'archive'; }}
-            ondragleave={() => { if (stripDropTarget === 'archive') stripDropTarget = null; }}
-            ondrop={(e) => { e.preventDefault(); e.stopPropagation(); handleActionStripDrop('archive', e); }}
-            onclick={(e) => {
-              e.stopPropagation();
-              runDrawerAction('archive', currentActionTargets());
-            }}
-          />
-          <Btn
-            as="div"
-            id="button-strip-delete"
-            data-drag-target={$t('common.delete')} data-drag-mode="action" data-drag-surface="addressSelector"
-            title={$t('common.delete')}
-            variant="danger"
-            icon="delete"
-            label={$t('common.delete')}
-            dropActive={stripDropTarget === 'delete'}
-            dropTone="danger"
-            ondragover={(e) => { e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; stripDropTarget = 'delete'; }}
-            ondragenter={(e) => { e.preventDefault(); stripDropTarget = 'delete'; }}
-            ondragleave={() => { if (stripDropTarget === 'delete') stripDropTarget = null; }}
-            ondrop={(e) => { e.preventDefault(); e.stopPropagation(); handleActionStripDrop('delete', e); }}
-            onclick={(e) => {
-              e.stopPropagation();
-              runDrawerAction('delete', currentActionTargets());
-            }}
-          />
-          <Btn
-            as="div"
-            id="button-strip-tag"
-            data-drag-target={$t('common.addTag')} data-drag-mode="action" data-drag-surface="addressSelector"
-            title={$t('common.addTag')}
-            variant="surface"
-            icon="add"
-            label={$t('common.addTag')}
-            dropActive={stripDropTarget === 'tag'}
-            dropTone="primary"
-            ondragover={(e) => { e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; stripDropTarget = 'tag'; }}
-            ondragenter={(e) => { e.preventDefault(); stripDropTarget = 'tag'; }}
-            ondragleave={() => { if (stripDropTarget === 'tag') stripDropTarget = null; }}
-            ondrop={(e) => { e.preventDefault(); e.stopPropagation(); handleActionStripDrop('tag', e); }}
-            onclick={(e) => {
-              e.stopPropagation();
-              runDrawerAction('tag', currentActionTargets());
-            }}
-          />
-          <Btn
-            as="div"
-            id="button-strip-autorenew"
-            data-drag-target={$t('address.autoRenew')} data-drag-mode="action" data-drag-surface="addressSelector"
-            title={$t('address.autoRenew')}
-            variant="surface"
-            icon="autoRenew"
-            label={$t('address.autoRenew')}
-            dropActive={stripDropTarget === 'autoRenew'}
-            dropTone="tertiary"
-            ondragover={(e) => { e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; stripDropTarget = 'autoRenew'; }}
-            ondragenter={(e) => { e.preventDefault(); stripDropTarget = 'autoRenew'; }}
-            ondragleave={() => { if (stripDropTarget === 'autoRenew') stripDropTarget = null; }}
-            ondrop={(e) => { e.preventDefault(); e.stopPropagation(); handleActionStripDrop('autoRenew', e); }}
-            onclick={(e) => {
-              e.stopPropagation();
-              runDrawerAction('autoRenew', currentActionTargets());
-            }}
-          />
-        </ButtonGroup>
-
-        <!-- Sticky footer: Create + Manage always visible while list scrolls -->
-        <ButtonGroup
-          class="account-selector-sticky-actions shrink-0 pt-2 mt-auto border-t border-md-outline-variant/25 bg-md-surface"
-        >
-          <Btn
-            id="button-create-new-mail"
-            variant="primary"
-            icon="add"
-            label={$t('address.newMailAddress')}
-            onclick={() => { closeOverlay(); onCreateAddress(); }}
-          />
-          <Btn
-            id="button-manage-addresses"
-            variant="surface"
-            icon="layers"
-            label={$t('address.manageAddresses')}
-            onclick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              closeOverlay();
-              queueMicrotask(() => {
-                removePortalOverlay();
-                onNavigateToManage();
-              });
-            }}
-          />
-        </ButtonGroup>
       </div>
-      <!-- /dialog card -->
 
-      {#if marqueeActive && marqueeRect}
-        <div
-          class="fixed pointer-events-none {PORTAL_Z_CLASS.marqueeBorder} border border-md-primary/70 bg-md-primary/15 rounded-sm"
-          style="left:{marqueeRect.left}px;top:{marqueeRect.top}px;width:{marqueeRect.right - marqueeRect.left}px;height:{marqueeRect.bottom - marqueeRect.top}px;"
-          aria-hidden="true"
-        ></div>
-      {/if}
-
-      <!-- Tag dialog inside overlay pane -->
-      {#if tagDialogOpen && tagTargetAddress}
-        <TagDialog
-          open={tagDialogOpen}
-          currentTags={addressTagsList(tagTargetAddress)}
-          onClose={closeTagDialog}
-          onManageTags={() => {
-            onClose();
-            onManageTags();
+      <!-- Quick actions: drop targets (divs - buttons often swallow HTML5 drop) -->
+      <!-- Four stacked XS actions share one spacing contract in both presentations. -->
+      <ButtonGroup tier="XS" stacked>
+        <Btn
+          as="div"
+          id="button-strip-archive"
+          data-drag-target={$t('common.archive')}
+          data-drag-mode="action"
+          data-drag-surface="addressSelector"
+          title={$t('common.archive')}
+          variant="surface"
+          icon="archive"
+          label={$t('common.archive')}
+          dropActive={stripDropTarget === 'archive'}
+          dropTone="warning"
+          ondragover={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            stripDropTarget = 'archive';
           }}
-          onSaveTags={saveTags}
-          existingTags={existingTagNames(allAddresses, $addressTagCatalogStore)}
-          tagColors={allTagColors}
-          tagAddresses={tagAddressUsage}
-          portal={false}
+          ondragenter={(e) => {
+            e.preventDefault();
+            stripDropTarget = 'archive';
+          }}
+          ondragleave={() => {
+            if (stripDropTarget === 'archive') stripDropTarget = null;
+          }}
+          ondrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleActionStripDrop('archive', e);
+          }}
+          onclick={(e) => {
+            e.stopPropagation();
+            runDrawerAction('archive', currentActionTargets());
+          }}
         />
-      {/if}
+        <Btn
+          as="div"
+          id="button-strip-delete"
+          data-drag-target={$t('common.delete')}
+          data-drag-mode="action"
+          data-drag-surface="addressSelector"
+          title={$t('common.delete')}
+          variant="danger"
+          icon="delete"
+          label={$t('common.delete')}
+          dropActive={stripDropTarget === 'delete'}
+          dropTone="danger"
+          ondragover={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            stripDropTarget = 'delete';
+          }}
+          ondragenter={(e) => {
+            e.preventDefault();
+            stripDropTarget = 'delete';
+          }}
+          ondragleave={() => {
+            if (stripDropTarget === 'delete') stripDropTarget = null;
+          }}
+          ondrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleActionStripDrop('delete', e);
+          }}
+          onclick={(e) => {
+            e.stopPropagation();
+            runDrawerAction('delete', currentActionTargets());
+          }}
+        />
+        <Btn
+          as="div"
+          id="button-strip-tag"
+          data-drag-target={$t('common.addTag')}
+          data-drag-mode="action"
+          data-drag-surface="addressSelector"
+          title={$t('common.addTag')}
+          variant="surface"
+          icon="add"
+          label={$t('common.addTag')}
+          dropActive={stripDropTarget === 'tag'}
+          dropTone="primary"
+          ondragover={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+            stripDropTarget = 'tag';
+          }}
+          ondragenter={(e) => {
+            e.preventDefault();
+            stripDropTarget = 'tag';
+          }}
+          ondragleave={() => {
+            if (stripDropTarget === 'tag') stripDropTarget = null;
+          }}
+          ondrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleActionStripDrop('tag', e);
+          }}
+          onclick={(e) => {
+            e.stopPropagation();
+            runDrawerAction('tag', currentActionTargets());
+          }}
+        />
+        <Btn
+          as="div"
+          id="button-strip-autorenew"
+          data-drag-target={$t('address.autoRenew')}
+          data-drag-mode="action"
+          data-drag-surface="addressSelector"
+          title={$t('address.autoRenew')}
+          variant="surface"
+          icon="autoRenew"
+          label={$t('address.autoRenew')}
+          dropActive={stripDropTarget === 'autoRenew'}
+          dropTone="tertiary"
+          ondragover={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+            stripDropTarget = 'autoRenew';
+          }}
+          ondragenter={(e) => {
+            e.preventDefault();
+            stripDropTarget = 'autoRenew';
+          }}
+          ondragleave={() => {
+            if (stripDropTarget === 'autoRenew') stripDropTarget = null;
+          }}
+          ondrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleActionStripDrop('autoRenew', e);
+          }}
+          onclick={(e) => {
+            e.stopPropagation();
+            runDrawerAction('autoRenew', currentActionTargets());
+          }}
+        />
+      </ButtonGroup>
+
+      <!-- Sticky footer: Create + Manage always visible while list scrolls -->
+      <ButtonGroup
+        class="account-selector-sticky-actions shrink-0 pt-2 mt-auto border-t border-md-outline-variant/25 bg-md-surface"
+      >
+        <Btn
+          id="button-create-new-mail"
+          variant="primary"
+          icon="add"
+          label={$t('address.newMailAddress')}
+          onclick={() => {
+            closeOverlay();
+            onCreateAddress();
+          }}
+        />
+        <Btn
+          id="button-manage-addresses"
+          variant="surface"
+          icon="layers"
+          label={$t('address.manageAddresses')}
+          onclick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            closeOverlay();
+            queueMicrotask(() => {
+              removePortalOverlay();
+              onNavigateToManage();
+            });
+          }}
+        />
+      </ButtonGroup>
     </div>
+    <!-- /dialog card -->
+
+    {#if marqueeActive && marqueeRect}
+      <div
+        class="fixed pointer-events-none {PORTAL_Z_CLASS.marqueeBorder} border border-md-primary/70 bg-md-primary/15 rounded-sm"
+        style="left:{marqueeRect.left}px;top:{marqueeRect.top}px;width:{marqueeRect.right -
+          marqueeRect.left}px;height:{marqueeRect.bottom - marqueeRect.top}px;"
+        aria-hidden="true"
+      ></div>
+    {/if}
+
+    <!-- Tag dialog inside overlay pane -->
+    {#if tagDialogOpen && tagTargetAddress}
+      <TagDialog
+        open={tagDialogOpen}
+        currentTags={addressTagsList(tagTargetAddress)}
+        onClose={closeTagDialog}
+        onManageTags={() => {
+          onClose();
+          onManageTags();
+        }}
+        onSaveTags={saveTags}
+        existingTags={existingTagNames(allAddresses, $addressTagCatalogStore)}
+        tagColors={allTagColors}
+        tagAddresses={tagAddressUsage}
+        portal={false}
+      />
+    {/if}
+  </div>
 {/snippet}
 
 {#if open}
@@ -1158,7 +1272,9 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
     showCloseButton={false}
     onClose={() => (crossTabPrompt = null)}
   >
-    <p class="ui-support break-all" style="direction:ltr;unicode-bidi:isolate;">{prompt.accounts.map(account => account.address).join(', ')}</p>
+    <p class="ui-support break-all" style="direction:ltr;unicode-bidi:isolate;">
+      {prompt.accounts.map((account) => account.address).join(', ')}
+    </p>
     <p class="text-sm text-md-on-surface-variant">
       {prompt.direction === 'toInactive'
         ? $t('address.dragToInactiveBody')
@@ -1169,10 +1285,20 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
     {#snippet footer()}
       <div class="flex flex-col gap-1.5 w-full">
         {#if prompt.direction === 'toInactive'}
-          <Btn variant="primary" size="md" class="w-full" onclick={() => applyTabDropToInactive('archive')}>
+          <Btn
+            variant="primary"
+            size="md"
+            class="w-full"
+            onclick={() => applyTabDropToInactive('archive')}
+          >
             {$t('common.archive')}
           </Btn>
-          <Btn variant="danger" size="md" class="w-full" onclick={() => applyTabDropToInactive('delete')}>
+          <Btn
+            variant="danger"
+            size="md"
+            class="w-full"
+            onclick={() => applyTabDropToInactive('delete')}
+          >
             {$t('common.delete')}
           </Btn>
         {:else if prompt.direction === 'toLiveRenew'}
@@ -1185,12 +1311,19 @@ async function reorderDrawerAddress(sourceDragged: Address, targetAddress: Addre
             size="md"
             class="w-full"
             disabled={!prompt.accounts.every(canUnarchive)}
-            title={!prompt.accounts.every(canUnarchive) ? $t('address.unarchiveNotAvailable') : undefined}
+            title={!prompt.accounts.every(canUnarchive)
+              ? $t('address.unarchiveNotAvailable')
+              : undefined}
             onclick={() => applyTabDropToLive('unarchive')}
           >
             {$t('common.unarchive')}
           </Btn>
-          <Btn variant="tertiary" size="md" class="w-full" onclick={() => applyTabDropToLive('restore')}>
+          <Btn
+            variant="tertiary"
+            size="md"
+            class="w-full"
+            onclick={() => applyTabDropToLive('restore')}
+          >
             {$t('common.restore')}
           </Btn>
         {/if}

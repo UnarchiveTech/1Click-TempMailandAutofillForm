@@ -128,10 +128,10 @@ function handleFabClick(kind: FooterFabKind) {
     {unreadByAddress}
     {loading}
     {providerInstances}
-    onNavigate={onNavigate}
-    onLongPressNavbar={onLongPressNavbar}
-    onCreateAddressWithProvider={onCreateAddressWithProvider}
-    onOpenProviderSettings={onOpenProviderSettings}
+    {onNavigate}
+    {onLongPressNavbar}
+    {onCreateAddressWithProvider}
+    {onOpenProviderSettings}
     onFabClick={handleFabClick}
   />
 </div>

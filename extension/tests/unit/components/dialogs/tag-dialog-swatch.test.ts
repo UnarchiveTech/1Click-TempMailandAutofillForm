@@ -44,9 +44,8 @@ await import('@/utils/i18n/i18n.js');
 const { waitLocale } = await import('svelte-i18n');
 await waitLocale();
 
-const { cleanupDom, renderComponent, unmountComponent } = await import(
-  '../../helpers/svelte-harness.js'
-);
+const { cleanupDom, renderComponent, unmountComponent } =
+  await import('../../helpers/svelte-harness.js');
 
 const INDIGO = '#6366F1';
 const EMERALD = '#10B981';

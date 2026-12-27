@@ -63,13 +63,11 @@ mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { clearStoredEmails, rescanStoredEmails } = await import(
-  '@/entrypoints/background/address/email-storage.js'
-);
+const { clearStoredEmails, rescanStoredEmails } =
+  await import('@/entrypoints/background/address/email-storage.js');
 const { withLock } = await import('@/utils/mutex.js');
-const { archivedEmailsByAddressKey, storedEmailsByAddressKey } = await import(
-  '@/utils/storage/storage-keys.js'
-);
+const { archivedEmailsByAddressKey, storedEmailsByAddressKey } =
+  await import('@/utils/storage/storage-keys.js');
 
 /** Register an address record + index entry and store its ID-keyed bag. */
 function seedMailbox(address: string, emails: import('@/utils/types.js').Email[]): void {

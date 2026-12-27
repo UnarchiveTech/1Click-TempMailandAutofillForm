@@ -56,124 +56,6 @@ let {
 const tagInk = $derived(tagColor ? getTagInkColor(tagColor) : null);
 </script>
 
-<style>
-  /* Match AutoRenewToggle.pill-toggle geometry (height, radius, border, type) */
-  .tag-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 9999px;
-    border: 1px solid var(--md-outline-variant, #c4c6d0);
-    background: var(--md-surface-container-low, #f7f2fa);
-    user-select: none;
-    overflow: hidden;
-    max-width: 100%;
-    height: 1.5rem;
-    min-height: 1.5rem;
-    padding: 0 0.55rem;
-    font-size: var(--md-type-label-medium-size, 0.75rem);
-    font-weight: var(--md-type-label-medium-weight, 500);
-    font-family: inherit;
-    line-height: var(--md-type-label-medium-line, 1rem);
-    white-space: nowrap;
-    cursor: pointer;
-    color: var(--md-on-surface, #1b1b1f);
-    transition: border-color 0.2s;
-    box-sizing: border-box;
-  }
-
-  .tag-pill.is-removable,
-  .tag-pill.is-addable {
-    min-height: 2.5rem;
-    height: auto;
-    padding-inline: 0.75rem;
-  }
-
-  .tag-pill.is-addable {
-    background: var(--md-surface-container, #f3edf7);
-    color: var(--md-on-surface, #1b1b1f);
-    border-color: var(--md-outline-variant, #c4c6d0);
-  }
-
-  .tag-pill.has-color {
-    /* Ink set inline from luminance; border from tag bg */
-    color: var(--tag-ink, #ffffff);
-    border-color: color-mix(in srgb, var(--tag-bg, #888) 70%, #000);
-  }
-
-  .tag-pill.empty {
-    color: var(--md-on-surface-variant, #44474f);
-  }
-
-  .tag-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .tag-prefix {
-    display: inline-flex;
-    align-items: center;
-    min-width: 0;
-    font: inherit;
-  }
-
-  .tag-hash {
-    font: inherit;
-    font-size: 1.1em;
-    flex-shrink: 0;
-  }
-
-  .tag-color-dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    flex-shrink: 0;
-    background: var(--tag-bg, var(--md-primary));
-  }
-
-  .more-count {
-    flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* A preview is not a control, so it must not offer a control's affordance. */
-  .tag-pill.is-preview {
-    cursor: default;
-  }
-
-  .tag-pill :global(svg) {
-    width: 0.65rem;
-    height: 0.65rem;
-    flex-shrink: 0;
-    opacity: 0.75;
-  }
-
-  .tag-pill.has-color :global(svg) {
-    opacity: 0.95;
-  }
-
-  .tag-pill.is-removable :global(svg) {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  /*
-   * How many addresses carry the tag. Inked from the pill's own `currentColor`,
-   * so it stays readable on a user-chosen fill (whose ink is picked for contrast
-   * in `tagInk`) as well as on the neutral pill.
-   */
-  .tag-pill .count {
-    flex-shrink: 0;
-    padding: 0 0.3rem;
-    border-radius: 9999px;
-    background: color-mix(in srgb, currentColor 18%, transparent);
-    font-size: var(--md-type-label-small-size, 0.6875rem);
-    font-variant-numeric: tabular-nums;
-    line-height: var(--md-type-label-small-line, 1rem);
-  }
-</style>
-
 {#snippet pillBody()}
   {#if addable}
     <span class="tag-color-dot" aria-hidden="true"></span>
@@ -222,7 +104,9 @@ const tagInk = $derived(tagColor ? getTagInkColor(tagColor) : null);
     type="button"
     data-tag-chip={removable || addable ? undefined : true}
     data-tag-chip-preview={removable ? true : undefined}
-    class="tag-pill md-action {removable ? 'is-removable' : ''} {addable ? 'is-addable' : ''} {tagColor && !addable ? 'has-color' : ''} {!tag ? 'empty' : ''}"
+    class="tag-pill md-action {removable ? 'is-removable' : ''} {addable
+      ? 'is-addable'
+      : ''} {tagColor && !addable ? 'has-color' : ''} {!tag ? 'empty' : ''}"
     style:background-color={addable ? undefined : tagColor || undefined}
     style:--tag-bg={tagColor || undefined}
     style:--tag-ink={tagInk || undefined}
@@ -234,17 +118,148 @@ const tagInk = $derived(tagColor ? getTagInkColor(tagColor) : null);
       ? $t('tagManagement.removeSelectedTag', { values: { name: tag ?? '' } })
       : addable
         ? $t('tagManagement.addExistingTag', { values: { name: tag ?? '' } })
-      : moreTags.length > 0
-        ? $t('tagManagement.setTagsIncluding', { values: { names: [tag, ...moreTags].filter(Boolean).join(', ') } })
-        : tag ? $t('tagManagement.editTag', { values: { name: tag } }) : $t('common.addTag')}
+        : moreTags.length > 0
+          ? $t('tagManagement.setTagsIncluding', {
+              values: { names: [tag, ...moreTags].filter(Boolean).join(', ') },
+            })
+          : tag
+            ? $t('tagManagement.editTag', { values: { name: tag } })
+            : $t('common.addTag')}
     title={removable
       ? $t('tagManagement.removeSelectedTag', { values: { name: tag ?? '' } })
       : addable
         ? (usage?.label ?? $t('tagManagement.addExistingTag', { values: { name: tag ?? '' } }))
-      : moreTags.length > 0
-        ? [usage?.label, $t('tagManagement.setTagsIncluding', { values: { names: [tag, ...moreTags].filter(Boolean).join(', ') } })].filter(Boolean).join(' · ')
-        : tag ? (usage?.label ?? tag) : $t('common.addTag')}
+        : moreTags.length > 0
+          ? [
+              usage?.label,
+              $t('tagManagement.setTagsIncluding', {
+                values: { names: [tag, ...moreTags].filter(Boolean).join(', ') },
+              }),
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : tag
+            ? (usage?.label ?? tag)
+            : $t('common.addTag')}
   >
     {@render pillBody()}
   </button>
 {/if}
+
+<style>
+/* Match AutoRenewToggle.pill-toggle geometry (height, radius, border, type) */
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  border: 1px solid var(--md-outline-variant, #c4c6d0);
+  background: var(--md-surface-container-low, #f7f2fa);
+  user-select: none;
+  overflow: hidden;
+  max-width: 100%;
+  height: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0 0.55rem;
+  font-size: var(--md-type-label-medium-size, 0.75rem);
+  font-weight: var(--md-type-label-medium-weight, 500);
+  font-family: inherit;
+  line-height: var(--md-type-label-medium-line, 1rem);
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--md-on-surface, #1b1b1f);
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+
+.tag-pill.is-removable,
+.tag-pill.is-addable {
+  min-height: 2.5rem;
+  height: auto;
+  padding-inline: 0.75rem;
+}
+
+.tag-pill.is-addable {
+  background: var(--md-surface-container, #f3edf7);
+  color: var(--md-on-surface, #1b1b1f);
+  border-color: var(--md-outline-variant, #c4c6d0);
+}
+
+.tag-pill.has-color {
+  /* Ink set inline from luminance; border from tag bg */
+  color: var(--tag-ink, #ffffff);
+  border-color: color-mix(in srgb, var(--tag-bg, #888) 70%, #000);
+}
+
+.tag-pill.empty {
+  color: var(--md-on-surface-variant, #44474f);
+}
+
+.tag-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag-prefix {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  font: inherit;
+}
+
+.tag-hash {
+  font: inherit;
+  font-size: 1.1em;
+  flex-shrink: 0;
+}
+
+.tag-color-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--tag-bg, var(--md-primary));
+}
+
+.more-count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A preview is not a control, so it must not offer a control's affordance. */
+.tag-pill.is-preview {
+  cursor: default;
+}
+
+.tag-pill :global(svg) {
+  width: 0.65rem;
+  height: 0.65rem;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.tag-pill.has-color :global(svg) {
+  opacity: 0.95;
+}
+
+.tag-pill.is-removable :global(svg) {
+  width: 1rem;
+  height: 1rem;
+}
+
+/*
+   * How many addresses carry the tag. Inked from the pill's own `currentColor`,
+   * so it stays readable on a user-chosen fill (whose ink is picked for contrast
+   * in `tagInk`) as well as on the neutral pill.
+   */
+.tag-pill .count {
+  flex-shrink: 0;
+  padding: 0 0.3rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  font-size: var(--md-type-label-small-size, 0.6875rem);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--md-type-label-small-line, 1rem);
+}
+</style>

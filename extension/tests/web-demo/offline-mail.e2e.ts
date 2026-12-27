@@ -20,8 +20,7 @@ test('offline signup verifies an OTP and login verifies the delivered magic link
     .poll(() =>
       page.locator('#sample').evaluate((frame: HTMLIFrameElement) => {
         const sampleWindow = frame.contentWindow as
-          | (Window & { __previewMessageListeners?: () => number })
-          | null;
+          (Window & { __previewMessageListeners?: () => number }) | null;
         return sampleWindow?.__previewMessageListeners?.() ?? 0;
       })
     )

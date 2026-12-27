@@ -31,12 +31,10 @@ mock.module('@/utils/logger.js', () => ({ logError: () => {} }));
 afterAll(() => {
   mock.restore();
 });
-const { updatePendingSignupUsername } = await import(
-  '@/entrypoints/background/credentials/username-recovery.js'
-);
-const { normalizeSavedLoginCredential } = await import(
-  '@/utils/security/login-credential-normalization.js'
-);
+const { updatePendingSignupUsername } =
+  await import('@/entrypoints/background/credentials/username-recovery.js');
+const { normalizeSavedLoginCredential } =
+  await import('@/utils/security/login-credential-normalization.js');
 const update = {
   credentialId: 'signup-1',
   domain: 'signup.example',
@@ -127,9 +125,8 @@ describe('pending signup username updates', () => {
 });
 
 test('a replaced signup address is saved, and only over the address it replaced', async () => {
-  const { updatePendingSignupEmail } = await import(
-    '@/entrypoints/background/credentials/username-recovery.js'
-  );
+  const { updatePendingSignupEmail } =
+    await import('@/entrypoints/background/credentials/username-recovery.js');
   const change = {
     credentialId: 'signup-1',
     domain: 'signup.example',

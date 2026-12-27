@@ -158,7 +158,9 @@ function showBadge(tab: TabItem): boolean {
 {#if variant === 'pill' || variant === 'filter'}
   <!-- ── Pill / segmented tabs ─────────────────────────────────────────── -->
   <div
-    class="tabs-m3 flex gap-1 shrink-0 overflow-x-auto {variant === 'pill' ? 'py-1 rounded-full bg-md-surface-variant' : 'py-0.5 items-center'} {fullWidth ? 'w-full' : ''}"
+    class="tabs-m3 flex gap-1 shrink-0 overflow-x-auto {variant === 'pill'
+      ? 'py-1 rounded-full bg-md-surface-variant'
+      : 'py-0.5 items-center'} {fullWidth ? 'w-full' : ''}"
     role="tablist"
     tabindex="-1"
     hidden={showInSidebar && $sidebarTabsVisible}
@@ -179,13 +181,24 @@ function showBadge(tab: TabItem): boolean {
         aria-selected={isActive}
         title={tab.description ?? tab.subheading}
         data-drag-target={dragSurface ? tab.label : undefined}
-        data-drag-mode="move" data-drag-surface={dragSurface}
+        data-drag-mode="move"
+        data-drag-surface={dragSurface}
         tabindex={isActive ? 0 : -1}
         onclick={() => handleTabClick(tab.id)}
         onkeydown={(event) => handleTabKeydown(event, tab.id)}
-        class="{variant === 'filter' ? 'flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors ' + (isActive ? 'bg-md-secondary-container text-md-on-secondary-container' : 'border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low hover:bg-md-secondary-container active:bg-md-secondary-container-pressed hover:text-md-on-secondary-container active:text-md-on-secondary-container') : 'flex items-center justify-center gap-2 ' + (compact ? 'px-1.5' : 'px-3') + ' py-1.5 h-10 min-h-10 max-h-10 rounded-full text-md-on-surface/40 transition-colors duration-200'} {variant === 'filter' ? '' : fullWidth
-          ? 'grow shrink-0 basis-auto'
-          : 'flex-none min-w-[80px]'}
+        class="{variant === 'filter'
+          ? 'flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors ' +
+            (isActive
+              ? 'bg-md-secondary-container text-md-on-secondary-container'
+              : 'control-surface border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low')
+          : 'flex items-center justify-center gap-2 ' +
+            (compact ? 'px-1.5' : 'px-3') +
+            ' py-1.5 h-10 min-h-10 max-h-10 rounded-full text-md-on-surface/40 transition-colors duration-200'} {variant ===
+        'filter'
+          ? ''
+          : fullWidth
+            ? 'grow shrink-0 basis-auto'
+            : 'flex-none min-w-[80px]'}
           {variant === 'filter' ? '' : controlSurface(isActive)}
           {isDropTarget ? 'ring-2 ring-md-primary ring-inset' : ''}"
         ondragover={hasDragListeners
@@ -194,12 +207,8 @@ function showBadge(tab: TabItem): boolean {
               ondragover(tab.id, event);
             }
           : undefined}
-        ondragenter={hasDragListeners
-          ? (event) => ondragenter(tab.id, event)
-          : undefined}
-        ondragleave={hasDragListeners
-          ? (event) => ondragleave(tab.id, event)
-          : undefined}
+        ondragenter={hasDragListeners ? (event) => ondragenter(tab.id, event) : undefined}
+        ondragleave={hasDragListeners ? (event) => ondragleave(tab.id, event) : undefined}
         ondrop={hasDragListeners
           ? (event) => {
               event.preventDefault();
@@ -215,7 +224,11 @@ function showBadge(tab: TabItem): boolean {
           <Icon name={tab.icon} class="w-3.5 h-3.5 shrink-0" />
         {/if}
         <span class="flex items-center justify-center leading-none min-w-0">
-          <span class="nav-label font-bold whitespace-nowrap" style:font-size={variant === 'filter' ? undefined : 'var(--nav-font-size, 12px)'}>{tab.label}</span>
+          <span
+            class="nav-label font-bold whitespace-nowrap"
+            style:font-size={variant === 'filter' ? undefined : 'var(--nav-font-size, 12px)'}
+            >{tab.label}</span
+          >
         </span>
         {#if showBadge(tab) && variant === 'filter'}
           <span>({tab.badge})</span>
@@ -257,7 +270,8 @@ function showBadge(tab: TabItem): boolean {
         aria-selected={isActive}
         title={tab.description ?? tab.subheading}
         data-drag-target={dragSurface ? tab.label : undefined}
-        data-drag-mode="move" data-drag-surface={dragSurface}
+        data-drag-mode="move"
+        data-drag-surface={dragSurface}
         tabindex={isActive ? 0 : -1}
         onclick={() => handleTabClick(tab.id)}
         onkeydown={(event) => handleTabKeydown(event, tab.id)}
@@ -267,12 +281,8 @@ function showBadge(tab: TabItem): boolean {
               ondragover(tab.id, event);
             }
           : undefined}
-        ondragenter={hasDragListeners
-          ? (event) => ondragenter(tab.id, event)
-          : undefined}
-        ondragleave={hasDragListeners
-          ? (event) => ondragleave(tab.id, event)
-          : undefined}
+        ondragenter={hasDragListeners ? (event) => ondragenter(tab.id, event) : undefined}
+        ondragleave={hasDragListeners ? (event) => ondragleave(tab.id, event) : undefined}
         ondrop={hasDragListeners
           ? (event) => {
               event.preventDefault();
@@ -292,7 +302,9 @@ function showBadge(tab: TabItem): boolean {
           {/if}
           <span class="text-sm font-semibold">{tab.label}</span>
           {#if showBadge(tab)}
-            <span class="inline-flex items-center justify-center bg-md-secondary-container text-md-on-secondary-container text-label-sm font-bold px-1.5 py-0.5 rounded-full min-w-[16px] h-[16px]">
+            <span
+              class="inline-flex items-center justify-center bg-md-secondary-container text-md-on-secondary-container text-label-sm font-bold px-1.5 py-0.5 rounded-full min-w-[16px] h-[16px]"
+            >
               {tab.badge}
             </span>
           {/if}
@@ -304,11 +316,6 @@ function showBadge(tab: TabItem): boolean {
 
 {#each tabs as tab (tab.id)}
   {#if activeTab !== tab.id}
-    <div
-      id={tabPanelId(tab.id)}
-      role="tabpanel"
-      aria-labelledby={tabId(tab.id)}
-      hidden
-    ></div>
+    <div id={tabPanelId(tab.id)} role="tabpanel" aria-labelledby={tabId(tab.id)} hidden></div>
   {/if}
 {/each}

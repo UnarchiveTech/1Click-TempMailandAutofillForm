@@ -230,8 +230,8 @@ const addressAccentColorsView = loadLazyComponent(
       <KeyboardShortcutsViewCmp
         onBack={onCloseSecondary}
         {keybindings}
-        onSetKeybindings={onSetKeybindings}
-        onSaveSettings={onSaveSettings}
+        {onSetKeybindings}
+        {onSaveSettings}
       />
     {:else}
       <ViewFallback failed={keyboardShortcutsView.failed} />
@@ -252,18 +252,18 @@ const addressAccentColorsView = loadLazyComponent(
         {selectedProviderInstance}
         {defaultDomain}
         {allAddresses}
-        onProviderChange={onProviderChange}
-        onSetAutoRenew={onSetAutoRenew}
-        onSetNotificationsEnabled={onSetNotificationsEnabled}
-        onSetSoundEnabled={onSetSoundEnabled}
-        onSetExpiryWarningThreshold={onSetExpiryWarningThreshold}
-        onSetAutoRefreshInterval={onSetAutoRefreshInterval}
-        onSetEmailPreviewMode={onSetEmailPreviewMode}
-        onSetProviderInstance={onSetProviderInstance}
-        onAddCustomInstance={onAddCustomInstance}
-        onLoadProviderInstances={onLoadProviderInstances}
-        onSetDefaultDomain={onSetDefaultDomain}
-        onSaveSettings={onSaveSettings}
+        {onProviderChange}
+        {onSetAutoRenew}
+        {onSetNotificationsEnabled}
+        {onSetSoundEnabled}
+        {onSetExpiryWarningThreshold}
+        {onSetAutoRefreshInterval}
+        {onSetEmailPreviewMode}
+        {onSetProviderInstance}
+        {onAddCustomInstance}
+        {onLoadProviderInstances}
+        {onSetDefaultDomain}
+        {onSaveSettings}
       />
     {:else}
       <ViewFallback failed={mailProviderView.failed} />
@@ -275,10 +275,10 @@ const addressAccentColorsView = loadLazyComponent(
         onBack={onCloseSecondary}
         {faviconCaching}
         {emailRetentionDays}
-        onSetFaviconCaching={onSetFaviconCaching}
-        onSetEmailRetentionDays={onSetEmailRetentionDays}
-        onSaveSettings={onSaveSettings}
-        onClearOldEmails={onClearOldEmails}
+        {onSetFaviconCaching}
+        {onSetEmailRetentionDays}
+        {onSaveSettings}
+        {onClearOldEmails}
       />
     {:else}
       <ViewFallback failed={storagePerformanceView.failed} />
@@ -305,7 +305,9 @@ const addressAccentColorsView = loadLazyComponent(
       <ViewFallback failed={diagnosticsView.failed} />
     {/if}
   {:else}
-    <div class="flex-1 flex flex-col items-center justify-center px-6 text-center gap-3 bg-md-surface-container-low/40">
+    <div
+      class="flex-1 flex flex-col items-center justify-center px-6 text-center gap-3 bg-md-surface-container-low/40"
+    >
       <Icon name="settings" class="w-12 h-12 text-md-on-surface/20" />
       <div class="text-sm font-semibold text-md-on-surface/70">{$t('settings.selectSetting')}</div>
     </div>
@@ -325,7 +327,7 @@ const addressAccentColorsView = loadLazyComponent(
   listMaxWidthPct={45}
   main={mainPane}
   detail={detailPane}
-  onToggleSplitPane={onToggleSplitPane}
-  onWidthChange={onWidthChange}
-  onExpandSplitPane={onExpandSplitPane}
+  {onToggleSplitPane}
+  {onWidthChange}
+  {onExpandSplitPane}
 />

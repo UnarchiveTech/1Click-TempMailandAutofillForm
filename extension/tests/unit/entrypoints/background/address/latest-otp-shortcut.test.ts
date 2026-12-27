@@ -85,9 +85,8 @@ mock.module('@/utils/notifications/notification-sound.js', () => ({
   playNotificationSoundIfEnabled: playSound,
 }));
 
-const { handleCopyLatestOtpCommand, resolveLatestOtpForCopy } = await import(
-  '@/entrypoints/background/address/latest-otp-shortcut.js'
-);
+const { handleCopyLatestOtpCommand, resolveLatestOtpForCopy } =
+  await import('@/entrypoints/background/address/latest-otp-shortcut.js');
 
 beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];

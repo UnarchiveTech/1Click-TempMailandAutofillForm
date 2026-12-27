@@ -45,9 +45,8 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-const { forgetAddressesFromIntelligence, forgetIdentitiesFromIntelligence } = await import(
-  '@/features/intelligence/storage.js'
-);
+const { forgetAddressesFromIntelligence, forgetIdentitiesFromIntelligence } =
+  await import('@/features/intelligence/storage.js');
 
 beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];

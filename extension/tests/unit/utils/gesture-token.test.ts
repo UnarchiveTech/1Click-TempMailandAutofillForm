@@ -234,9 +234,8 @@ describe('gesture-token', () => {
   test('pending tokens are isolated by purpose and tab', async () => {
     const first = await generateGestureToken('autofill-create-address', TAB_ID);
     const second = await generateGestureToken('autofill-create-address', TAB_ID + 1);
-    const { storePendingGestureToken, consumePendingGestureToken } = await import(
-      '@/utils/ui/gesture-token.js'
-    );
+    const { storePendingGestureToken, consumePendingGestureToken } =
+      await import('@/utils/ui/gesture-token.js');
     await storePendingGestureToken(first, 'autofill-create-address', TAB_ID);
     await storePendingGestureToken(second, 'autofill-create-address', TAB_ID + 1);
     expect(await consumePendingGestureToken('autofill-create-address', TAB_ID)).toBe(first.token);

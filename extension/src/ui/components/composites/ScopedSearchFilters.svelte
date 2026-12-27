@@ -92,23 +92,76 @@ async function remove(filter: ScopedSearchFilter) {
   title={$t('inbox.savedFiltersAria')}
   aria-expanded={open}
   aria-controls={open ? panelId : undefined}
-  onclick={(event) => { event.stopPropagation(); open = !open; }}
-><Icon name="star" class="size-4" /></button>
+  onclick={(event) => {
+    event.stopPropagation();
+    open = !open;
+  }}><Icon name="star" class="size-4" /></button
+>
 {#if open}
-  <section id={panelId} aria-label={$t('inbox.savedFiltersAria')} use:anchoredFlyout={{ anchor: () => anchor ?? null, placement: 'bottom-end', onClose: () => { open = false; } }} class="w-64 max-h-64 overflow-auto rounded-xl border border-md-outline-variant bg-md-surface p-2 text-md-on-surface {ELEVATION.level2}">
+  <section
+    id={panelId}
+    aria-label={$t('inbox.savedFiltersAria')}
+    use:anchoredFlyout={{
+      anchor: () => anchor ?? null,
+      placement: 'bottom-end',
+      onClose: () => {
+        open = false;
+      },
+    }}
+    class="w-64 max-h-64 overflow-auto rounded-xl border border-md-outline-variant bg-md-surface p-2 text-md-on-surface {ELEVATION.level2}"
+  >
     {#if filters.length === 0}
-      <p class="p-2 ui-support text-md-on-surface-variant">{$t('filtersManagement.noSavedFilters')}</p>
+      <p class="p-2 ui-support text-md-on-surface-variant">
+        {$t('filtersManagement.noSavedFilters')}
+      </p>
     {/if}
     {#each filters as filter (filter.name)}
       <div class="flex items-center gap-1">
-        <button type="button" class="md-action min-w-0 flex-1 truncate rounded-lg p-2 text-start ui-label" title={filter.query} onclick={(event) => { event.stopPropagation(); open = false; onApply(filter); anchor?.focus(); }}>{filter.name}</button>
-        <button type="button" disabled={busy} class="md-action flex size-8 shrink-0 items-center justify-center rounded-lg text-md-error" aria-label={$t('filtersManagement.deleteFilter', { values: { name: filter.name } })} onclick={(event) => { event.stopPropagation(); void remove(filter); }}><Icon name="delete" class="size-4" /></button>
+        <button
+          type="button"
+          class="md-action min-w-0 flex-1 truncate rounded-lg p-2 text-start ui-label"
+          title={filter.query}
+          onclick={(event) => {
+            event.stopPropagation();
+            open = false;
+            onApply(filter);
+            anchor?.focus();
+          }}>{filter.name}</button
+        >
+        <button
+          type="button"
+          disabled={busy}
+          class="md-action flex size-8 shrink-0 items-center justify-center rounded-lg text-md-error"
+          aria-label={$t('filtersManagement.deleteFilter', { values: { name: filter.name } })}
+          onclick={(event) => {
+            event.stopPropagation();
+            void remove(filter);
+          }}><Icon name="delete" class="size-4" /></button
+        >
       </div>
     {/each}
     {#if query.trim() || refinements}
-      <form class="flex flex-wrap gap-1 border-t border-md-outline-variant pt-2" onsubmit={(event) => { event.preventDefault(); event.stopPropagation(); void save(); }}>
-        <input class="min-w-0 flex-1 rounded border border-md-outline-variant bg-md-surface p-1 ui-label" bind:value={name} maxlength={80} aria-label={$t('filtersManagement.filterName')} placeholder={$t('filtersManagement.filterName')} />
-        <button type="submit" disabled={busy || !name.trim()} class="md-action rounded p-1 ui-label text-md-primary disabled:opacity-50">{$t('filtersManagement.saveFilterAction')}</button>
+      <form
+        class="flex flex-wrap gap-1 border-t border-md-outline-variant pt-2"
+        onsubmit={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void save();
+        }}
+      >
+        <input
+          class="min-w-0 flex-1 rounded border border-md-outline-variant bg-md-surface p-1 ui-label"
+          bind:value={name}
+          maxlength={80}
+          aria-label={$t('filtersManagement.filterName')}
+          placeholder={$t('filtersManagement.filterName')}
+        />
+        <button
+          type="submit"
+          disabled={busy || !name.trim()}
+          class="md-action rounded p-1 ui-label text-md-primary disabled:opacity-50"
+          >{$t('filtersManagement.saveFilterAction')}</button
+        >
       </form>
     {/if}
   </section>

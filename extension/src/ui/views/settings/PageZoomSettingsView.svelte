@@ -40,7 +40,9 @@ function pageLabelKey(view: View): string {
 </script>
 
 <div class="scroll-frame h-full min-h-0 flex flex-col bg-md-surface text-md-on-surface">
-  <div class="scroll-edge flex items-center gap-2 py-3 border-b border-md-outline-variant/20 shrink-0">
+  <div
+    class="scroll-edge flex items-center gap-2 py-3 border-b border-md-outline-variant/20 shrink-0"
+  >
     <button
       type="button"
       class="p-1.5 rounded-full hover:bg-md-surface-variant/50 active:bg-md-surface-variant/70 text-md-on-surface transition-colors"
@@ -60,7 +62,9 @@ function pageLabelKey(view: View): string {
 
   <div class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto py-3 space-y-3">
     {#if !globalZoomEnabled}
-      <p class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-2 text-xs text-md-on-surface-variant">
+      <p
+        class="rounded-xl border border-md-outline-variant/30 bg-md-surface-container-low px-3 py-2 text-xs text-md-on-surface-variant"
+      >
         {$t('preferences.pageZoomMasterRequired')}
       </p>
     {/if}

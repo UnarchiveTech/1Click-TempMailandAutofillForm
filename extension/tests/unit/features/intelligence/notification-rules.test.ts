@@ -21,9 +21,8 @@ mock.module('@/features/intelligence/storage.js', () => ({
   loadNotificationIntelligence: async () => settings,
   normalizeDomain: (value: string) => value.trim().toLowerCase(),
 }));
-const { filterEmailsForNotification } = await import(
-  '@/features/intelligence/notification-policy.js'
-);
+const { filterEmailsForNotification } =
+  await import('@/features/intelligence/notification-policy.js');
 const message = (id: string, from = 'sender@example.test'): Email => ({
   id,
   from,

@@ -69,15 +69,29 @@ async function check() {
 
 {#if enabled}
   <div class="flex min-w-0 flex-col gap-1" data-attachment-reputation>
-    <Btn size="sm" variant="tonal" icon="shield" disabled={busy} onclick={() => void check()}>{busy ? $t('common.loading') : $t('virusTotal.check')}</Btn>
+    <Btn size="sm" variant="tonal" icon="shield" disabled={busy} onclick={() => void check()}
+      >{busy ? $t('common.loading') : $t('virusTotal.check')}</Btn
+    >
     {#if result}
       <div role="status" class="text-xs text-md-on-surface-variant break-words">
         {#if result.status === 'report'}
-          <span class:text-md-error={(result.malicious || 0) + (result.suspicious || 0) > 0}>{$t('virusTotal.report', { values: { malicious: result.malicious || 0, suspicious: result.suspicious || 0 } })}</span>
+          <span class:text-md-error={(result.malicious || 0) + (result.suspicious || 0) > 0}
+            >{$t('virusTotal.report', {
+              values: { malicious: result.malicious || 0, suspicious: result.suspicious || 0 },
+            })}</span
+          >
           <p>{$t('virusTotal.notGuarantee')}</p>
-          {#if result.analyzedAt}<p>{absoluteMailTime(result.analyzedAt, $locale || 'en', $mailTimeFormat)}</p>{/if}
+          {#if result.analyzedAt}<p>
+              {absoluteMailTime(result.analyzedAt, $locale || 'en', $mailTimeFormat)}
+            </p>{/if}
         {:else}{$t(STATUS_KEYS[result.status])}{/if}
-        {#if result.sha256}<a class="underline" target="_blank" rel="noreferrer" href={`https://www.virustotal.com/gui/file/${result.sha256}`}>{$t('virusTotal.openReport')}</a>{/if}
+        {#if result.sha256}<a
+            class="underline"
+            target="_blank"
+            rel="noreferrer"
+            href={`https://www.virustotal.com/gui/file/${result.sha256}`}
+            >{$t('virusTotal.openReport')}</a
+          >{/if}
       </div>
     {/if}
   </div>

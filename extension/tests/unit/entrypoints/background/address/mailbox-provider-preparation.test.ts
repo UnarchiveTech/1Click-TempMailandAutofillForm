@@ -59,9 +59,8 @@ mock.module('@/entrypoints/background/address/address-manager.js', () => ({
   createAddress,
 }));
 
-const { setupOnboardingPreparation, adoptOnboardingAddress } = await import(
-  '@/entrypoints/background/address/onboarding-preparation.js'
-);
+const { setupOnboardingPreparation, adoptOnboardingAddress } =
+  await import('@/entrypoints/background/address/onboarding-preparation.js');
 
 test('the mailbox picker prepares all enabled instances and adopts only the one selected', async () => {
   setupOnboardingPreparation();

@@ -173,7 +173,9 @@ async function handleSubmit() {
 {#if isOpen}
   <div
     bind:this={overlayEl}
-    class="dialog-viewport-inset fixed inset-0 bg-md-scrim-modal backdrop-blur-sm {PORTAL_Z_CLASS.dialog} flex {useBottomSheet ? 'items-end' : 'items-center'} justify-center p-4"
+    class="dialog-viewport-inset fixed inset-0 bg-md-scrim-modal backdrop-blur-sm {PORTAL_Z_CLASS.dialog} flex {useBottomSheet
+      ? 'items-end'
+      : 'items-center'} justify-center p-4"
     role="dialog"
     aria-modal="true"
     aria-labelledby="master-password-modal-title"
@@ -184,16 +186,23 @@ async function handleSubmit() {
     <div
       class="fixed inset-0 -z-10 cursor-default"
       aria-hidden="true"
-      onclick={(e) => { e.stopPropagation(); onClose(); }}
+      onclick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
     ></div>
     <div
-      class="dialog-padding dialog-content-stack scroll-body bg-md-surface-container border border-md-outline-variant/60 {useBottomSheet ? 'rounded-t-2xl max-w-full' : 'rounded-2xl max-w-sm'} w-full max-h-[90dvh] overflow-y-auto {ELEVATION.level3} relative"
+      class="dialog-padding dialog-content-stack scroll-body bg-md-surface-container border border-md-outline-variant/60 {useBottomSheet
+        ? 'rounded-t-2xl max-w-full'
+        : 'rounded-2xl max-w-sm'} w-full max-h-[90dvh] overflow-y-auto {ELEVATION.level3} relative"
       bind:this={dialogRef}
       tabindex="-1"
     >
       <div class="dialog-header">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-md-primary-container flex items-center justify-center text-md-on-primary-container shrink-0">
+          <div
+            class="w-10 h-10 rounded-full bg-md-primary-container flex items-center justify-center text-md-on-primary-container shrink-0"
+          >
             <Icon name="shield" class="w-6 h-6" />
           </div>
           <h2 id="master-password-modal-title" class="dialog-heading min-w-0 flex-1 break-words">
@@ -203,13 +212,13 @@ async function handleSubmit() {
                 : $t('settings.masterPasswordVerifyTitle')
               : mode === 'confirm'
                 ? $t('settings.masterPasswordCurrentPlaceholder')
-              : mode === 'setup'
-                ? $t('settings.setMasterPassword')
-                : mode === 'change'
-                  ? $t('settings.masterPasswordChangeTitle')
-                  : mode === 'switch'
-                    ? $t('settings.masterPasswordSwitchTitle')
-                    : $t('settings.masterPasswordRotateTitle')}
+                : mode === 'setup'
+                  ? $t('settings.setMasterPassword')
+                  : mode === 'change'
+                    ? $t('settings.masterPasswordChangeTitle')
+                    : mode === 'switch'
+                      ? $t('settings.masterPasswordSwitchTitle')
+                      : $t('settings.masterPasswordRotateTitle')}
           </h2>
           <IconButton
             icon="close"
@@ -220,12 +229,12 @@ async function handleSubmit() {
           />
         </div>
         <p id="master-password-modal-description" class="dialog-description">
-            {phase === 'verify'
-              ? biometricRotate
-                ? $t('settings.masterPasswordVerifyBiometricSubtitle')
-                : $t('settings.masterPasswordVerifySubtitle')
-              : mode === 'confirm'
-                ? $t('preferences.vaultProtectionDescription')
+          {phase === 'verify'
+            ? biometricRotate
+              ? $t('settings.masterPasswordVerifyBiometricSubtitle')
+              : $t('settings.masterPasswordVerifySubtitle')
+            : mode === 'confirm'
+              ? $t('preferences.vaultProtectionDescription')
               : mode === 'setup'
                 ? $t('settings.masterPasswordSubtitle')
                 : mode === 'change'
@@ -237,7 +246,9 @@ async function handleSubmit() {
       </div>
 
       {#if error}
-        <div class="p-2.5 rounded-lg bg-md-error-container/40 border border-md-error/30 text-xs text-md-error flex items-center gap-2">
+        <div
+          class="p-2.5 rounded-lg bg-md-error-container/40 border border-md-error/30 text-xs text-md-error flex items-center gap-2"
+        >
           <Icon name="info" class="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -247,7 +258,11 @@ async function handleSubmit() {
         {#if phase === 'verify'}
           {#if !biometricRotate}
             <div>
-              <label for="input-verify-master-password" class="block text-xs font-medium text-md-on-surface/80 mb-1">{$t('settings.masterPasswordVerifyPlaceholder')}</label>
+              <label
+                for="input-verify-master-password"
+                class="block text-xs font-medium text-md-on-surface/80 mb-1"
+                >{$t('settings.masterPasswordVerifyPlaceholder')}</label
+              >
               <InputField
                 id="input-verify-master-password"
                 type="password"
@@ -260,17 +275,25 @@ async function handleSubmit() {
           {/if}
         {:else}
           {#if mode === 'rotate' && preflight}
-            <div class="p-2.5 rounded-lg bg-md-primary/10 border border-md-primary/30 text-xs text-md-on-surface flex items-start gap-2">
+            <div
+              class="p-2.5 rounded-lg bg-md-primary/10 border border-md-primary/30 text-xs text-md-on-surface flex items-start gap-2"
+            >
               <Icon name="shield" class="w-4 h-4 shrink-0 text-md-primary mt-0.5" />
               <span class="space-y-1 block">
                 <span class="block">
                   {preflight.checked
-                    ? $t('preferences.masterPasswordRotatePreflight', { values: { count: preflight.migratable } })
-                    : $t('preferences.masterPasswordRotatePreflightLocked', { values: { count: preflight.migratable } })}
+                    ? $t('preferences.masterPasswordRotatePreflight', {
+                        values: { count: preflight.migratable },
+                      })
+                    : $t('preferences.masterPasswordRotatePreflightLocked', {
+                        values: { count: preflight.migratable },
+                      })}
                 </span>
                 {#if preflight.undecryptable > 0}
                   <span class="block text-md-error">
-                    {$t('preferences.masterPasswordRotateUndecryptable', { values: { count: preflight.undecryptable } })}
+                    {$t('preferences.masterPasswordRotateUndecryptable', {
+                      values: { count: preflight.undecryptable },
+                    })}
                   </span>
                 {/if}
               </span>
@@ -279,7 +302,11 @@ async function handleSubmit() {
 
           {#if needsCurrentPassword}
             <div>
-              <label for="input-current-master-password" class="block text-xs font-medium text-md-on-surface/80 mb-1">{$t('settings.masterPasswordCurrentPlaceholder')}</label>
+              <label
+                for="input-current-master-password"
+                class="block text-xs font-medium text-md-on-surface/80 mb-1"
+                >{$t('settings.masterPasswordCurrentPlaceholder')}</label
+              >
               <InputField
                 id="input-current-master-password"
                 type="password"
@@ -293,7 +320,11 @@ async function handleSubmit() {
 
           {#if needsNewPassword}
             <div>
-              <label for="input-master-password" class="block text-xs font-medium text-md-on-surface/80 mb-1">{$t('settings.masterPasswordPlaceholder')}</label>
+              <label
+                for="input-master-password"
+                class="block text-xs font-medium text-md-on-surface/80 mb-1"
+                >{$t('settings.masterPasswordPlaceholder')}</label
+              >
               <InputField
                 id="input-master-password"
                 type="password"
@@ -305,7 +336,11 @@ async function handleSubmit() {
             </div>
 
             <div>
-              <label for="input-confirm-master-password" class="block text-xs font-medium text-md-on-surface/80 mb-1">{$t('settings.confirmMasterPassword')}</label>
+              <label
+                for="input-confirm-master-password"
+                class="block text-xs font-medium text-md-on-surface/80 mb-1"
+                >{$t('settings.confirmMasterPassword')}</label
+              >
               <InputField
                 id="input-confirm-master-password"
                 type="password"
@@ -318,13 +353,19 @@ async function handleSubmit() {
         {/if}
       </div>
 
-      <div class="w-full flex flex-nowrap items-center gap-2 pt-2" use:responsiveButtonLayout data-action-tier="S">
+      <div
+        class="w-full flex flex-nowrap items-center gap-2 pt-2"
+        use:responsiveButtonLayout
+        data-action-tier="S"
+      >
         <button
           type="button"
           class="md-action flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-transparent text-md-on-surface transition-colors inline-flex items-center justify-center gap-1.5 font-bold tracking-wide whitespace-nowrap overflow-visible"
           onclick={onClose}
         >
-          <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible">{$t('common.cancel')}</span>
+          <span class="btn-label leading-tight self-center whitespace-nowrap overflow-visible"
+            >{$t('common.cancel')}</span
+          >
         </button>
         <button
           type="button"
@@ -338,9 +379,9 @@ async function handleSubmit() {
                 : $t('settings.masterPasswordVerifyButton')
               : mode === 'confirm'
                 ? $t('common.confirm')
-              : mode === 'rotate'
-                ? $t('settings.masterPasswordRotateButton')
-                : $t('settings.masterPasswordSave')}
+                : mode === 'rotate'
+                  ? $t('settings.masterPasswordRotateButton')
+                  : $t('settings.masterPasswordSave')}
           </span>
         </button>
       </div>

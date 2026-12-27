@@ -476,9 +476,8 @@ test.each(['site.visited', 'autofill.completed'] as const)(
   '%s queues one review for the exact workflow host and revision',
   async (trigger) => {
     store.featureMode = { mode: 'extended' };
-    const { queueSiteWorkflow, upsertSiteRule } = await import(
-      '@/features/intelligence/site-rules.js'
-    );
+    const { queueSiteWorkflow, upsertSiteRule } =
+      await import('@/features/intelligence/site-rules.js');
     const {
       getAutomationWorkflowReviews,
       openAutomationWorkflowReview,
@@ -542,9 +541,8 @@ test('an address event queues a revision-bound playbook with the exact existing 
   } as const;
   store.addressTagRules = [rule];
   const { applyAddressAutomationEvent } = await import('@/features/address/address-automation.js');
-  const { getAutomationWorkflowReviews, openAutomationWorkflowReview } = await import(
-    '@/features/automation/workflow-reviews.js'
-  );
+  const { getAutomationWorkflowReviews, openAutomationWorkflowReview } =
+    await import('@/features/automation/workflow-reviews.js');
   await applyAddressAutomationEvent('workspace.changed', new Set([target.id]), 'other.example');
   expect(await getAutomationWorkflowReviews()).toEqual([]);
   await applyAddressAutomationEvent('workspace.changed', new Set([target.id]), flow.domain);
@@ -595,9 +593,8 @@ test('playbook resume recognizes the exact inbox when provider creation committe
     createdAt: Date.now(),
   } as Address;
   store.addresses = [address('unrelated'), expected];
-  const { claimAutomatedAddressCreation, commitAutomatedAddressCreation } = await import(
-    '@/features/automation/address-creation-receipts.js'
-  );
+  const { claimAutomatedAddressCreation, commitAutomatedAddressCreation } =
+    await import('@/features/automation/address-creation-receipts.js');
   const operationKey = JSON.stringify(['playbook', interrupted.attempt?.id]);
   expect(sent).toMatchObject([{ automationAttemptId: interrupted.attempt?.id }]);
   expect(await claimAutomatedAddressCreation(operationKey)).toBe(true);

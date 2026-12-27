@@ -459,221 +459,263 @@ let store = $derived(storeUrl());
 {/snippet}
 
 <div class="scroll-body flex flex-col h-full min-h-0 overflow-y-auto">
-    <div class="flex flex-col items-center gap-4 py-5">
-      <h2 class="font-bold text-base text-center">{$t('about.title')}</h2>
-      <div class="flex items-center justify-center gap-2 -mt-2 flex-wrap">
-        <Badge variant="primary" size="sm">v{version}</Badge>
-        {#if installationType !== null}
-          <Badge variant="neutral" size="sm" class="capitalize">
-            {$t('about.installationType')}: {installationType}
-          </Badge>
-        {/if}
-      </div>
-      <p class="text-sm text-md-on-surface/60 text-center leading-relaxed">
-        {$t('about.description')}
-      </p>
-
-      <div class="w-full max-w-[520px] mx-auto space-y-2" role="group" aria-label={$t('about.linksToolbar')} data-about-actions>
-        <ButtonGroup>
-          <Btn variant="primaryOutline" icon="info" label={$t('productTour.replay')} disabled={!onStartProductTour} onclick={() => onStartProductTour?.()} />
-          {@render externalLink($t('about.demo'), CONSTANTS.DEMO_URL, 'monitor')}
-        </ButtonGroup>
-        <ButtonGroup>
-          {@render externalLink($t('about.website'), CONSTANTS.WEBSITE_URL, 'globe')}
-          {@render externalLink($t('about.documentation'), CONSTANTS.DOCS_URL, 'description')}
-        </ButtonGroup>
-        <ButtonGroup>
-          {#if store.href}
-            {@render externalLink(store.label, store.href, store.icon)}
-          {:else}
-            <Btn variant="outline" icon={store.icon} label={store.label} disabled />
-          {/if}
-          <Btn variant="outline" icon="code" label={$t('about.sourceCode')} onclick={() => { sourceCodeOpen = true; }} />
-        </ButtonGroup>
-        <ButtonGroup>
-          {#if onOpenDiagnostics}
-            <Btn variant="outline" icon="analytics" label={$t('diagnostics.title')} onclick={onOpenDiagnostics} />
-          {/if}
-          {@render externalLink($t('about.reportIssue'), CONSTANTS.GITHUB_ISSUES_URL, 'warning')}
-        </ButtonGroup>
-      </div>
-
-      {#if onOpenKeyboardShortcuts}
-        <div class="w-full max-w-[520px] mx-auto border-t border-md-outline-variant pt-3">
-          <ButtonGroup>
-            <Btn variant="tonal" icon="keyboard" label={$t('nav.keyboardShortcuts')} onclick={() => onOpenKeyboardShortcuts?.()} />
-          </ButtonGroup>
-        </div>
+  <div class="flex flex-col items-center gap-4 py-5">
+    <h2 class="font-bold text-base text-center">{$t('about.title')}</h2>
+    <div class="flex items-center justify-center gap-2 -mt-2 flex-wrap">
+      <Badge variant="primary" size="sm">v{version}</Badge>
+      {#if installationType !== null}
+        <Badge variant="neutral" size="sm" class="capitalize">
+          {$t('about.installationType')}: {installationType}
+        </Badge>
       {/if}
     </div>
+    <p class="text-sm text-md-on-surface/60 text-center leading-relaxed">
+      {$t('about.description')}
+    </p>
 
-    <ModalDialog open={sourceCodeOpen} title={$t('about.sourceCode')} maxWidth="sm" onClose={() => { sourceCodeOpen = false; }}>
-      <div class="dialog-content-stack" data-source-code-dialog>
+    <div
+      class="w-full max-w-[520px] mx-auto space-y-2"
+      role="group"
+      aria-label={$t('about.linksToolbar')}
+      data-about-actions
+    >
+      <ButtonGroup>
+        <Btn
+          variant="primaryOutline"
+          icon="info"
+          label={$t('productTour.replay')}
+          disabled={!onStartProductTour}
+          onclick={() => onStartProductTour?.()}
+        />
+        {@render externalLink($t('about.demo'), CONSTANTS.DEMO_URL, 'monitor')}
+      </ButtonGroup>
+      <ButtonGroup>
+        {@render externalLink($t('about.website'), CONSTANTS.WEBSITE_URL, 'globe')}
+        {@render externalLink($t('about.documentation'), CONSTANTS.DOCS_URL, 'description')}
+      </ButtonGroup>
+      <ButtonGroup>
+        {#if store.href}
+          {@render externalLink(store.label, store.href, store.icon)}
+        {:else}
+          <Btn variant="outline" icon={store.icon} label={store.label} disabled />
+        {/if}
+        <Btn
+          variant="outline"
+          icon="code"
+          label={$t('about.sourceCode')}
+          onclick={() => {
+            sourceCodeOpen = true;
+          }}
+        />
+      </ButtonGroup>
+      <ButtonGroup>
+        {#if onOpenDiagnostics}
+          <Btn
+            variant="outline"
+            icon="analytics"
+            label={$t('diagnostics.title')}
+            onclick={onOpenDiagnostics}
+          />
+        {/if}
+        {@render externalLink($t('about.reportIssue'), CONSTANTS.GITHUB_ISSUES_URL, 'warning')}
+      </ButtonGroup>
+    </div>
+
+    {#if onOpenKeyboardShortcuts}
+      <div class="w-full max-w-[520px] mx-auto border-t border-md-outline-variant pt-3">
         <ButtonGroup>
-          {@render externalLink('GitHub', CONSTANTS.GITHUB_REPO_URL, 'github')}
+          <Btn
+            variant="tonal"
+            icon="keyboard"
+            label={$t('nav.keyboardShortcuts')}
+            onclick={() => onOpenKeyboardShortcuts?.()}
+          />
         </ButtonGroup>
-        {#each ['GitLab', 'Codeberg', 'Gitee'] as platform (platform)}
-          <ButtonGroup>
-            <Btn variant="outline" icon="code" label={$t('about.mirrorComingSoon', { values: { platform } })} disabled />
-          </ButtonGroup>
-        {/each}
       </div>
-    </ModalDialog>
+    {/if}
+  </div>
 
-    <!--
+  <ModalDialog
+    open={sourceCodeOpen}
+    title={$t('about.sourceCode')}
+    maxWidth="sm"
+    onClose={() => {
+      sourceCodeOpen = false;
+    }}
+  >
+    <div class="dialog-content-stack" data-source-code-dialog>
+      <ButtonGroup>
+        {@render externalLink('GitHub', CONSTANTS.GITHUB_REPO_URL, 'github')}
+      </ButtonGroup>
+      {#each ['GitLab', 'Codeberg', 'Gitee'] as platform (platform)}
+        <ButtonGroup>
+          <Btn
+            variant="outline"
+            icon="code"
+            label={$t('about.mirrorComingSoon', { values: { platform } })}
+            disabled
+          />
+        </ButtonGroup>
+      {/each}
+    </div>
+  </ModalDialog>
+
+  <!--
       FAQs - CSS Grid with 1/2/3 columns chosen by measuring each localized
       question’s natural single-line width (no wrap / truncate / font shrink).
     -->
-    <section class="px-0 pb-4" aria-label={$t('about.faqTitle')} data-tour="about-faq">
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <h3 class="text-sm font-bold text-md-on-surface">{$t('about.faqTitle')}</h3>
-        <button
-          type="button"
-          class="text-xs font-semibold text-md-primary hover:underline shrink-0 py-1 -my-1"
-          onclick={() => setExpandAllFaqs(!faqExpandAll)}
-        >
-          {faqExpandAll ? $t('about.faqCollapseAll') : $t('about.faqExpandAll')}
-        </button>
-      </div>
-
-      <!-- Off-screen probe: same chrome as FAQ question buttons for accurate width -->
-      <div class="faq-measure-host" aria-hidden="true">
-        <div class="faq-measure-row" bind:this={faqMeasureRowEl}>
-          <span class="faq-measure-text" bind:this={faqMeasureTextEl}></span>
-          <span class="faq-measure-icon"></span>
-        </div>
-      </div>
-
-      <div
-        class="faq-grid {faqLayoutReady ? '' : 'invisible'}"
-        bind:this={faqGridEl}
-        style="grid-template-columns: repeat({faqCols}, minmax(0, 1fr));"
-        data-faq-cols={faqCols}
+  <section class="px-0 pb-4" aria-label={$t('about.faqTitle')} data-tour="about-faq">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <h3 class="text-sm font-bold text-md-on-surface">{$t('about.faqTitle')}</h3>
+      <button
+        type="button"
+        class="text-xs font-semibold text-md-primary hover:underline shrink-0 py-1 -my-1"
+        onclick={() => setExpandAllFaqs(!faqExpandAll)}
       >
-        {#each FAQ_IDS as id (id)}
-          <div class="faq-item rounded-xl bg-md-surface-container-low overflow-hidden border border-md-outline-variant/20">
-            <button
-              type="button"
-              class="faq-question w-full flex items-center gap-2 px-3 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-md-primary"
-              aria-expanded={isFaqOpen(id)}
-              onclick={() => toggleFaqItem(id)}
-            >
-              <span class="faq-question-label flex-1 text-sm font-semibold text-md-on-surface">
-                {$t(`about.faq.${id}.q`)}
-              </span>
-              <Icon
-                name="chevronDown"
-                class="w-3.5 h-3.5 text-md-on-surface/50 shrink-0 transition-transform {isFaqOpen(id)
-                  ? 'rotate-180'
-                  : ''}"
-              />
-            </button>
-            {#if isFaqOpen(id)}
-              <div
-                class="px-3 pb-3 text-sm text-md-on-surface-variant border-t border-md-outline-variant/20 pt-2 faq-answer-justify"
-                transition:slide={{ duration: motionPreference.enabled ? 0 : 180, easing: cubicOut }}
-              >
-                {$t(`about.faq.${id}.a`)}
-              </div>
-            {/if}
-          </div>
-        {/each}
-      </div>
-    </section>
+        {faqExpandAll ? $t('about.faqCollapseAll') : $t('about.faqExpandAll')}
+      </button>
+    </div>
 
-    <!-- Contributors -->
-    <section class="px-0 pb-3" aria-label={$t('about.contributors')}>
-      <h3 class="text-sm font-bold text-md-on-surface mb-2">{$t('about.contributors')}</h3>
-      <div class="flex flex-wrap gap-2">
-        {#each contributors as c (c.html_url + c.login)}
-          <a
-            href={c.html_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-md-surface-variant/60 hover:bg-md-surface-variant active:brightness-95 text-xs font-medium text-md-on-surface transition-colors"
-            title={c.login}
+    <!-- Off-screen probe: same chrome as FAQ question buttons for accurate width -->
+    <div class="faq-measure-host" aria-hidden="true">
+      <div class="faq-measure-row" bind:this={faqMeasureRowEl}>
+        <span class="faq-measure-text" bind:this={faqMeasureTextEl}></span>
+        <span class="faq-measure-icon"></span>
+      </div>
+    </div>
+
+    <div
+      class="faq-grid {faqLayoutReady ? '' : 'invisible'}"
+      bind:this={faqGridEl}
+      style="grid-template-columns: repeat({faqCols}, minmax(0, 1fr));"
+      data-faq-cols={faqCols}
+    >
+      {#each FAQ_IDS as id (id)}
+        <div
+          class="faq-item rounded-xl bg-md-surface-container-low overflow-hidden border border-md-outline-variant/20"
+        >
+          <button
+            type="button"
+            class="faq-question w-full flex items-center gap-2 px-3 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-md-primary"
+            aria-expanded={isFaqOpen(id)}
+            onclick={() => toggleFaqItem(id)}
           >
-            {#if c.avatar_url && !brokenAvatars.has(c.login)}
-              <img
-                src={c.avatar_url}
-                alt=""
-                class="{AVATAR_BOX.sm} rounded-full"
-                width="20"
-                height="20"
-                onerror={() => brokenAvatars.add(c.login)}
-              />
-            {:else}
-              <Avatar size="sm" letter={c.login || '?'} email={c.login || '?'} class="shrink-0" />
-            {/if}
-            <span class="truncate max-w-[8rem]">{c.login}</span>
-          </a>
-        {/each}
-      </div>
-    </section>
+            <span class="faq-question-label flex-1 text-sm font-semibold text-md-on-surface">
+              {$t(`about.faq.${id}.q`)}
+            </span>
+            <Icon
+              name="chevronDown"
+              class="w-3.5 h-3.5 text-md-on-surface/50 shrink-0 transition-transform {isFaqOpen(id)
+                ? 'rotate-180'
+                : ''}"
+            />
+          </button>
+          {#if isFaqOpen(id)}
+            <div
+              class="px-3 pb-3 text-sm text-md-on-surface-variant border-t border-md-outline-variant/20 pt-2 faq-answer-justify"
+              transition:slide={{ duration: motionPreference.enabled ? 0 : 180, easing: cubicOut }}
+            >
+              {$t(`about.faq.${id}.a`)}
+            </div>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  </section>
 
-    <!-- Made with - last -->
-    <p class="text-xs text-md-on-surface/40 text-center px-3 pb-8 pt-2">{$t('about.madeBy')}</p>
+  <!-- Contributors -->
+  <section class="px-0 pb-3" aria-label={$t('about.contributors')}>
+    <h3 class="text-sm font-bold text-md-on-surface mb-2">{$t('about.contributors')}</h3>
+    <div class="flex flex-wrap gap-2">
+      {#each contributors as c (c.html_url + c.login)}
+        <a
+          href={c.html_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-md-surface-variant/60 hover:bg-md-surface-variant active:brightness-95 text-xs font-medium text-md-on-surface transition-colors"
+          title={c.login}
+        >
+          {#if c.avatar_url && !brokenAvatars.has(c.login)}
+            <img
+              src={c.avatar_url}
+              alt=""
+              class="{AVATAR_BOX.sm} rounded-full"
+              width="20"
+              height="20"
+              onerror={() => brokenAvatars.add(c.login)}
+            />
+          {:else}
+            <Avatar size="sm" letter={c.login || '?'} email={c.login || '?'} class="shrink-0" />
+          {/if}
+          <span class="truncate max-w-[8rem]">{c.login}</span>
+        </a>
+      {/each}
+    </div>
+  </section>
+
+  <!-- Made with - last -->
+  <p class="text-xs text-md-on-surface/40 text-center px-3 pb-8 pt-2">{$t('about.madeBy')}</p>
 </div>
 
 <!-- Contextual FAB: back arrow → returns to the page the user was on before About -->
 <FloatingAction kind="ghost" icon="chevronLeft" labelKey="common.back" onclick={() => onBack()} />
 
 <style>
-  /*
+/*
    * Off-screen measurement probe - same padding/gap/font/icon as .faq-question.
    * Must NOT use width:0 + overflow:hidden (that would collapse measured width to 0).
    */
-  .faq-measure-host {
-    position: fixed;
-    left: -10000px;
-    top: 0;
-    pointer-events: none;
-    visibility: hidden;
-    z-index: -1;
-  }
-  .faq-measure-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem; /* gap-2 - matches button */
-    padding: 0.625rem 0.75rem; /* py-2.5 px-3 */
-    box-sizing: border-box;
-    white-space: nowrap;
-    font-size: 0.875rem; /* text-sm */
-    font-weight: 600;
-    line-height: 1.25rem;
-  }
-  .faq-measure-text {
-    white-space: nowrap;
-  }
-  .faq-measure-icon {
-    width: 0.875rem; /* w-3.5 - matches chevron */
-    height: 0.875rem;
-    flex-shrink: 0;
-  }
+.faq-measure-host {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  pointer-events: none;
+  visibility: hidden;
+  z-index: -1;
+}
+.faq-measure-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem; /* gap-2 - matches button */
+  padding: 0.625rem 0.75rem; /* py-2.5 px-3 */
+  box-sizing: border-box;
+  white-space: nowrap;
+  font-size: 0.875rem; /* text-sm */
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.faq-measure-text {
+  white-space: nowrap;
+}
+.faq-measure-icon {
+  width: 0.875rem; /* w-3.5 - matches chevron */
+  height: 0.875rem;
+  flex-shrink: 0;
+}
 
-  .faq-grid {
-    display: grid;
-    gap: 0.5rem; /* gap-2 - pickFaqColumns reads columnGap via getComputedStyle */
-    width: 100%;
-    align-items: start;
-  }
+.faq-grid {
+  display: grid;
+  gap: 0.5rem; /* gap-2 - pickFaqColumns reads columnGap via getComputedStyle */
+  width: 100%;
+  align-items: start;
+}
 
-  /* Single-line questions only; column count is chosen so every label fits */
-  .faq-question-label {
-    white-space: nowrap;
-    overflow: visible;
-    text-overflow: clip;
-    /* flex-1 without min-width:0 would allow shrink-wrap fights; keep natural width */
-    flex: 1 1 auto;
-    min-width: max-content;
-  }
+/* Single-line questions only; column count is chosen so every label fits */
+.faq-question-label {
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  /* flex-1 without min-width:0 would allow shrink-wrap fights; keep natural width */
+  flex: 1 1 auto;
+  min-width: max-content;
+}
 
-  .faq-item {
-    min-width: 0;
-  }
+.faq-item {
+  min-width: 0;
+}
 
-  .faq-answer-justify {
-    text-align: justify;
-    text-justify: inter-word;
-  }
+.faq-answer-justify {
+  text-align: justify;
+  text-justify: inter-word;
+}
 </style>

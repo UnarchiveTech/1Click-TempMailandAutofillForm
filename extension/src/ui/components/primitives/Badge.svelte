@@ -52,7 +52,9 @@ let inlineStyle = $derived(
 </script>
 
 <span
-  class="inline-flex items-center font-medium rounded-full border transition-colors select-none {sizeClasses[size]} {customColor ? '' : variantClasses[variant]} {className}"
+  class="inline-flex items-center font-medium rounded-full border transition-colors select-none {sizeClasses[
+    size
+  ]} {customColor ? '' : variantClasses[variant]} {className}"
   style={inlineStyle}
 >
   {#if icon && variant !== 'tag'}
@@ -60,7 +62,9 @@ let inlineStyle = $derived(
   {/if}
 
   {#if label}
-    <span class="inline-flex items-center min-w-0">{#if variant === 'tag'}<span aria-hidden="true">#</span>{/if}<span>{label}</span></span>
+    <span class="inline-flex items-center min-w-0"
+      >{#if variant === 'tag'}<span aria-hidden="true">#</span>{/if}<span>{label}</span></span
+    >
   {:else if children}
     {@render children()}
   {/if}

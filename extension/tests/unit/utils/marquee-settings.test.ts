@@ -44,9 +44,8 @@ describe('marquee-selection', () => {
 
 describe('provider list excludes demo', () => {
   test('getAllProviderConfigs never returns demo', async () => {
-    const { getAllProviderConfigs, loadAllProviderConfigs } = await import(
-      '@/utils/email/email-service.js'
-    );
+    const { getAllProviderConfigs, loadAllProviderConfigs } =
+      await import('@/utils/email/email-service.js');
     const all = Object.keys(loadAllProviderConfigs());
     expect(all.includes('demo')).toBe(true);
     const pickable = getAllProviderConfigs();

@@ -36,9 +36,8 @@ Object.defineProperty(globalThis, 'navigator', {
     },
   },
 });
-const { copyToClipboardAndSchedulePurge, scheduleBackgroundPurge } = await import(
-  '@/utils/clipboard/clipboard.js'
-);
+const { copyToClipboardAndSchedulePurge, scheduleBackgroundPurge } =
+  await import('@/utils/clipboard/clipboard.js');
 const { normalizeClipboardPrivacy } = await import('@/utils/clipboard/clipboard-settings.js');
 afterAll(async () => {
   await copyToClipboardAndSchedulePurge('', 0);

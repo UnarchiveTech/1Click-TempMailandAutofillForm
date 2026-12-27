@@ -289,9 +289,8 @@ describe('promotional-email-detector', () => {
 });
 
 test('gallery 56 learns and revokes protection for the exact retained sender', async () => {
-  const { setSenderNotSpam, NOT_SPAM_SENDERS_KEY } = await import(
-    '@/features/address/promotional-email-detector.js'
-  );
+  const { setSenderNotSpam, NOT_SPAM_SENDERS_KEY } =
+    await import('@/features/address/promotional-email-detector.js');
   const { storedEmailsByAddressKey } = await import('@/utils/storage/storage-keys.js');
   const now = Date.now();
   const bag = storedEmailsByAddressKey('protected');
