@@ -27,6 +27,7 @@ import {
   utilityTabKey,
 } from '@/features/address/workspace-tabs.js';
 import { AUTOMATION_SEARCH_PARAM } from '@/features/automation/saved-search.js';
+import { checkLinkDestination } from '@/features/intelligence/link-destination-check.js';
 import { PRODUCT_OVERVIEW_STEPS } from '@/features/product-tour/page-tours.js';
 import {
   allowsView,
@@ -2358,12 +2359,28 @@ const providerProps = $derived.by(() => ({
                           const addressId =
                             allAddresses.find((a) => a.address === inbox)?.id ||
                             accounts.find((a) => a.address === inbox)?.id;
-                          const response = await browser.runtime.sendMessage({
-                            type: 'openSignupVerificationLink',
-                            url,
-                            addressId,
-                          });
-                          if (!response?.success) throw new Error('operation-failed');
+                          const open = async () => {
+                            const response = await browser.runtime.sendMessage({
+                              type: 'openSignupVerificationLink',
+                              url,
+                              addressId,
+                            });
+                            if (!response?.success) throw new Error('operation-failed');
+                          };
+                          const host = await checkLinkDestination(url, addressId);
+                          if (!host) return await open();
+                          showConfirm(
+                            $t('inbox.linkCheckMessage', { values: { host } }),
+                            () =>
+                              void open().catch((error) => {
+                                logError('Could not open verification link', error);
+                                showToast($t('toasts.operationFailed'), 'error');
+                              }),
+                            {
+                              title: $t('inbox.linkCheckTitle'),
+                              confirmLabel: $t('inbox.linkCheckConfirm'),
+                            }
+                          );
                         } catch (error) {
                           logError('Could not open verification link', error);
                           showToast($t('toasts.operationFailed'), 'error');

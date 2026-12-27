@@ -714,7 +714,7 @@ export function asEmailBag(value: unknown): Email[] {
   ) as Email[];
 }
 
-async function getEmailStorageAddressIndex(): Promise<Record<string, string>> {
+export async function getEmailStorageAddressIndex(): Promise<Record<string, string>> {
   const result = (await browser.storage.local.get([EMAIL_STORAGE_ADDRESS_INDEX_KEY])) as {
     emailStorageAddressIndex?: Record<string, string>;
   };

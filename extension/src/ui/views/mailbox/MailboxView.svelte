@@ -88,7 +88,7 @@ import { loadProviderConfig } from '@/utils/email/email-service.js';
 import { isEmailStarred } from '@/utils/email/email-star-key.js';
 import type { EmailThread } from '@/utils/email/email-threads.js';
 import { groupEmailsByThread } from '@/utils/email/email-threads.js';
-import { firstContactKeys } from '@/utils/email/first-contact.js';
+import { createFirstContactIndex } from '@/utils/email/first-contact-index.js';
 import { magicLinkActionLabel } from '@/utils/email/magic-link-label.js';
 import { emailListSenderName, emailSubjectText } from '@/utils/email/mail-subject.js';
 import { extractHtmlPartFromRawSource } from '@/utils/email/mime-html.js';
@@ -291,13 +291,15 @@ $effect(() => {
   };
 });
 let firstContacts = $state<Set<string>>(new Set());
+const firstContactIndex = createFirstContactIndex();
 $effect(() => {
   void verificationHistoryRevision;
   let active = true;
   const timer = setTimeout(() => {
-    void getEmailMaps()
-      .then(({ storedEmails, archivedEmails }) => {
-        if (active) firstContacts = firstContactKeys(storedEmails, archivedEmails);
+    void firstContactIndex
+      .refresh()
+      .then((keys) => {
+        if (active) firstContacts = keys;
       })
       .catch((error) => logError('Failed to load first-contact history', error));
   }, 150);
@@ -316,6 +318,7 @@ onMount(() => {
       )
     )
       return;
+    firstContactIndex.markChanged(Object.keys(changes));
     // Invalidate immediately; debounce reads during mail ingestion.
     verificationRequestId++;
     clearTimeout(timer);
@@ -4605,7 +4608,7 @@ onDestroy(() => {
             'text-xs px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors'}
           {@const tabOn = 'bg-md-secondary-container text-md-on-secondary-container'}
           {@const tabOff =
-            'border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low hover:bg-md-secondary-container hover:text-md-on-secondary-container'}
+            'control-surface border border-md-outline-variant text-md-on-surface-variant bg-md-surface-container-low'}
           {@const maxInlineLabels = 6}
           {@const inlineLabels = availableLabels.slice(0, maxInlineLabels)}
           {@const overflowLabels = availableLabels.slice(maxInlineLabels)}

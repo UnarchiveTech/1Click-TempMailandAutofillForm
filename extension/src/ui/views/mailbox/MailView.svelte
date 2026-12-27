@@ -18,12 +18,14 @@ import {
   setSenderNotSpam,
 } from '@/features/address/promotional-email-detector.js';
 import { commitStarOperations } from '@/features/automation/read-journal.js';
+import { checkLinkDestination } from '@/features/intelligence/link-destination-check.js';
 import {
   DEFAULT_TOOLBAR_BUTTON_VISIBILITY,
   parseToolbarButtonVisibility,
 } from '@/features/settings/toolbar-visibility.js';
 import { isDarkThemeActive } from '@/features/theme/theme-actions.js';
 import MessageFacts from '@/ui/blocks/accounts/MessageFacts.svelte';
+import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
 import AttachmentReputation from '@/ui/blocks/mail/AttachmentReputation.svelte';
 import MailTimestamp from '@/ui/blocks/mail/MailTimestamp.svelte';
 import MessageCodeBadges from '@/ui/blocks/mail/MessageCodeBadges.svelte';
@@ -99,6 +101,7 @@ import { ELEVATION } from '@/utils/ui/elevation.js';
 import { PORTAL_Z_CLASS, portalFlyoutAction } from '@/utils/ui/portal-layers.js';
 import { observeResizeOnFrame } from '@/utils/ui/resize-observer.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
+import type { ConfirmDialogState } from '@/utils/ui/shared-ui.js';
 
 let {
   selectedThread = [],
@@ -454,7 +457,9 @@ function safeDownloadHref(raw: string | null | undefined): string | undefined {
   return undefined;
 }
 
-async function openMagicLink(url: string, sourceMessage = currentMessage) {
+let linkConfirm = $state<ConfirmDialogState | null>(null);
+
+async function openMagicLink(url: string, sourceMessage = currentMessage, confirmed = false) {
   if (!url) return;
   try {
     const parsed = new URL(url);
@@ -467,6 +472,18 @@ async function openMagicLink(url: string, sourceMessage = currentMessage) {
       (a) =>
         a.address.toLowerCase() === (sourceMessage?.original_inbox || mailboxAddress).toLowerCase()
     )?.id;
+    if (!confirmed) {
+      const host = await checkLinkDestination(url, addressId, sourceMessage);
+      if (host) {
+        linkConfirm = {
+          title: $t('inbox.linkCheckTitle'),
+          message: $t('inbox.linkCheckMessage', { values: { host } }),
+          confirmLabel: $t('inbox.linkCheckConfirm'),
+          onConfirm: () => void openMagicLink(url, sourceMessage, true),
+        };
+        return;
+      }
+    }
     const response = await browser.runtime.sendMessage({
       type: 'openSignupVerificationLink',
       url: parsed.toString(),
@@ -1262,6 +1279,8 @@ async function _downloadAsEML() {
 
 const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
 </script>
+
+<ConfirmDialog confirmDialog={linkConfirm} onClose={() => (linkConfirm = null)} />
 
 {#if mediaPrompt}
   {@const prompt = mediaPrompt}

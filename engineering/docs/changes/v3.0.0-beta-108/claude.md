@@ -162,3 +162,19 @@ Supersedes the workspace and `scripts/build/` entries above.
 
 - A saved language could be overwritten by the startup English load, leaving English text (right-to-left in Arabic). `i18n.ts` now waits for the startup locale first. Seen with an ExtKitJS build.
 - The `lazy-shell` and `locale-packs` browser tests no longer depend on WXT's chunk names.
+
+## Formatting with `bun fmt`
+
+- `bun fmt` replaces Biome's formatter; settings are in the root `bunfig.toml`. Biome still lints and sorts imports. `bun run check`, the pre-commit hook and the release workflow run both.
+- The same file types are formatted as before. The reformat is layout only, mostly line wrapping.
+- `audit-row-surfaces` now reads wrapped conditions; source-reading tests accept the new layout. It reports one older finding: `ScrollSpy` chips paint the selected fill on hover.
+- Added the browser and vendor neutrality rule to `AGENTs.md` and the coverage checklist `engineering/docs/BROWSER_PARITY.md`. No tests changed.
+
+## Hover and first-contact fixes
+
+- Unselected chips (section chips, filter tabs, mailbox label tabs) no longer take the selected fill on hover.
+- The mailbox first-contact check re-reads only inboxes that changed (`first-contact-index.ts`). In a headless Chrome benchmark with 120 inboxes of 41 messages at 20 KB, a mail change went from about 200 ms to 1.5 ms, with the same result.
+
+## Suspicious link warning
+
+- Opening a verification link now asks first when its host matches neither the sender nor a site signed up with that inbox (message view, code strip and verification history). It is a prompt, not a block, and is skipped when the lookup fails. Tracking-link domains will also prompt. Links opened by automation or notifications are not checked.
