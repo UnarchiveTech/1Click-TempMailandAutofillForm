@@ -1,9 +1,38 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import {
   balance,
+  SHARDS,
   type ShardFile,
   type TimingAttempt,
+  withBaseline,
 } from '../../../../scripts/e2e/e2e-shard-plan';
+
+test('the workflow runs as many shards as the planner fills', () => {
+  const { jobs } = Bun.YAML.parse(
+    readFileSync('../.github/workflows/pr-validation.yml', 'utf8')
+  ) as { jobs: Record<string, { strategy?: { matrix: { shard: number[] } } }> };
+  for (const [project, job] of [
+    ['extension-chrome', 'e2e-chrome'],
+    ['mirror-firefox', 'e2e-mirror-firefox'],
+    ['mirror-safari-webkit', 'e2e-mirror-safari'],
+  ] as const) {
+    expect(jobs[job].strategy?.matrix.shard).toEqual(
+      Array.from({ length: SHARDS[project] }, (_, i) => i + 1)
+    );
+  }
+});
+
+test('the baseline fills only files this run has not timed', () => {
+  const at = (file: string, durationMs: number): TimingAttempt => ({
+    file,
+    project: 'p',
+    durationMs,
+    status: 'passed',
+    retry: 0,
+  });
+  expect(withBaseline([at('a', 1)], [at('a', 9), at('b', 2)])).toEqual([at('a', 1), at('b', 2)]);
+});
 
 test('balances measured files deterministically and assigns every file once', () => {
   const files: ShardFile[] = Array.from({ length: 8 }, (_, i) => ({

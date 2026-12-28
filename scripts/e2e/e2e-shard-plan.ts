@@ -13,6 +13,22 @@ export interface TimingAttempt {
   retry: number;
 }
 
+/** Shards per project; the workflow matrix has to list the same numbers. */
+export const SHARDS = {
+  'extension-chrome': 4,
+  'mirror-firefox': 6,
+  'mirror-safari-webkit': 6,
+};
+
+/**
+ * A PR cannot see another PR's cache, so its first run has no history. The
+ * checked-in baseline (CI per-test averages) stands in for files not yet timed.
+ */
+export function withBaseline(history: TimingAttempt[], baseline: TimingAttempt[]) {
+  const timed = new Set(history.map(({ project, file }) => `${project} ${file}`));
+  return [...history, ...baseline.filter((a) => !timed.has(`${a.project} ${a.file}`))];
+}
+
 /** Assign whole files so Playwright retains each file's existing execution order. */
 export function balance(
   files: ShardFile[],
@@ -95,13 +111,19 @@ if (import.meta.main) {
     for (const child of suite.suites ?? []) visit(child as typeof suite);
   }
   for (const suite of report.suites) visit(suite);
-  if (counts.size < 4)
-    throw new Error('Playwright discovery returned too few files for four shards');
+  if (counts.size < Math.max(...Object.values(SHARDS)))
+    throw new Error('Playwright discovery returned too few files to fill every shard');
   const files = [...counts].map(([file, count]) => ({ file, count }));
   const history = readHistory('.wxt/e2e-history');
-  const projects = ['extension-chrome', 'mirror-chrome', 'mirror-firefox', 'mirror-safari-webkit'];
+  const baseline: TimingAttempt[] = JSON.parse(
+    readFileSync(join(import.meta.dirname, 'e2e-timing-baseline.json'), 'utf8')
+  ).attempts;
+  const attempts = withBaseline(history, baseline);
   const plan = Object.fromEntries(
-    projects.map((project) => [project, balance(files, history, project)])
+    Object.entries(SHARDS).map(([project, shards]) => [
+      project,
+      balance(files, attempts, project, shards),
+    ])
   );
   mkdirSync('.wxt/e2e-plan', { recursive: true });
   writeFileSync('.wxt/e2e-plan/plan.json', `${JSON.stringify(plan, null, 2)}\n`);

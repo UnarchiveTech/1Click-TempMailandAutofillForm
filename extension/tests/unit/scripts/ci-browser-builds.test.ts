@@ -14,7 +14,9 @@ test('browser suites wait only for their matching build and validation requires 
     ['safari', 'build-safari'],
   ]) {
     expect(jobs[build]).toBeDefined();
-    expect(jobs[`e2e-mirror-${target}`].needs).toEqual([build, 'browser-shard-plan']);
+    // Chrome has the installed extension below; a preview would repeat it.
+    if (target === 'chrome') expect(jobs['e2e-mirror-chrome']).toBeUndefined();
+    else expect(jobs[`e2e-mirror-${target}`].needs).toEqual([build, 'browser-shard-plan']);
     expect(jobs.validate.needs).toContain(build);
   }
   expect(jobs['e2e-chrome'].needs).toEqual(['build-chrome', 'browser-shard-plan']);
@@ -26,7 +28,6 @@ test('browser suites wait only for their matching build and validation requires 
   }
   expect(jobs['save-browser-timings'].needs).toEqual([
     'e2e-chrome',
-    'e2e-mirror-chrome',
     'e2e-mirror-firefox',
     'e2e-mirror-safari',
   ]);

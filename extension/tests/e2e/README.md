@@ -18,8 +18,9 @@ bun run test:e2e:mirror
 ```
 
 Individual projects: `bun run test:e2e:firefox:ui`, `bun run test:e2e:safari:ui`, or
-`bun run test:e2e:mirror --project=mirror-chrome`. The PR workflow runs all three
-projects separately and uploads their evidence. Native Chrome and the separate
+`bun run test:e2e:mirror --project=mirror-chrome`. The PR workflow runs the Firefox
+and WebKit projects and uploads their evidence; Chrome is covered there by the
+installed extension, so `mirror-chrome` is for local diagnosis. Native Chrome and the separate
 Firefox Selenium native checks remain independent checks. Firefox packages a temporary
 test XPI that grants localhost and seeds real browser storage before loading the
 unchanged production background. It enables browser UI automation only in that

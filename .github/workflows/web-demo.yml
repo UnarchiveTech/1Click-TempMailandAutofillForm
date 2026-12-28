@@ -66,6 +66,7 @@ jobs:
         run: bun run test:web-demo offline-mail.e2e.ts
         env:
           DEMO_OFFLINE: "1"
+          E2E_WORKERS: "4"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: web-demo

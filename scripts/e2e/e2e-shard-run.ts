@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { nativeWorkerArgs } from './e2e-native-workers';
+import { SHARDS } from './e2e-shard-plan';
 
 const [project, shardText] = process.argv.slice(2);
 const shard = Number(shardText);
@@ -10,7 +11,7 @@ const files = plan[project]?.[shard - 1]?.files;
 if (
   !Number.isInteger(shard) ||
   shard < 1 ||
-  shard > 4 ||
+  shard > (SHARDS[project as keyof typeof SHARDS] ?? 0) ||
   !Array.isArray(files) ||
   files.length === 0 ||
   files.some((file) => typeof file !== 'string' || !/^tests\/e2e\/[\w./-]+\.e2e\.ts$/.test(file))

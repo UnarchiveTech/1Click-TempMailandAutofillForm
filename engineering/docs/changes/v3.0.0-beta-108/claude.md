@@ -282,3 +282,5 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 
 - Fixed races in the `strip-dock`, `release-polish`, `analytics-performance` and `organize-address-ux` tests; the onboarding group uses a fresh browser; the per-test limit is 60 s.
 - CI runs unit tests in parallel and the web demo tests with 4 workers (measured locally in Chromium only). The Safari smoke workflow now finds the Xcode project one folder down. None of the workflow changes has run in CI.
+- PR validation no longer runs the Chrome engine preview: the installed Chrome extension runs the same scenarios. `mirror-chrome` stays for local use. Not yet run in CI.
+- PR validation splits the Firefox and WebKit previews into 6 shards, and the shard planner uses checked-in CI timings when a run has no history. The offline demo mail test uses 4 workers. Release runs lint, type check and unit tests once instead of once per browser. None of this has run in CI.
