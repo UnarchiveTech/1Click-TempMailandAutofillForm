@@ -21,6 +21,8 @@ async function worker(context: BrowserContext): Promise<Worker> {
  * answer for data a test has since replaced.
  */
 export async function restartBackground(page: Page): Promise<void> {
+  // Engine previews have no worker to restart, and Firefox and WebKit have no CDP.
+  if (!page.url().startsWith('chrome-extension:')) return;
   const session = await page.context().newCDPSession(page);
   await session.send('ServiceWorker.enable');
   await session.send('ServiceWorker.stopAllWorkers');
