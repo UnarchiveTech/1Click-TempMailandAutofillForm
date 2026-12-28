@@ -28,7 +28,7 @@ async function redirect(directory: string, target: string) {
   await mkdir(directory, { recursive: true });
   await writeFile(
     join(directory, 'index.html'),
-    `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${target}"><title>1Click documentation</title></head><body><a href="${target}">1Click documentation</a></body></html>`
+    `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${target}"><title>AltBox documentation</title></head><body><a href="${target}">AltBox documentation</a></body></html>`
   );
 }
 await redirect(output, `/${current}/`);

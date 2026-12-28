@@ -103,7 +103,7 @@ function renderTable(header: string[], rows: string[][]): string {
 function markdownToHtml(markdown: string): { title: string; body: string } {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   const output: string[] = [];
-  let title = '1Click documentation';
+  let title = 'AltBox documentation';
   let paragraph: string[] = [];
   let list: string[] = [];
   let code: string[] | null = null;
@@ -552,7 +552,7 @@ const INSTALL_MODAL = `<div class="modal-backdrop" data-install-backdrop hidden>
   <div class="install-modal" role="dialog" aria-modal="true" aria-labelledby="install-modal-title" aria-describedby="install-modal-desc">
     <div class="install-modal-head">
       <div>
-        <h2 id="install-modal-title">Get 1Click in your browser</h2>
+        <h2 id="install-modal-title">Get AltBox in your browser</h2>
         <p id="install-modal-desc">One codebase, four stores - pick your browser below.</p>
       </div>
       <button type="button" class="modal-close" data-install-close aria-label="Close dialog">
@@ -629,15 +629,15 @@ function renderPage(slug: string, title: string, body: string, searchDataJson: s
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="1Click temporary email and autofill documentation">
+  <meta name="description" content="AltBox temporary email and autofill documentation">
   <link rel="stylesheet" href="${BASE_PATH}styles.css">
   <link rel="canonical" href="${PRODUCTION_ORIGIN}${pageHref(slug)}">
-  <title>${escapeHtml(title)} · 1Click</title>
+  <title>${escapeHtml(title)} · AltBox</title>
   ${THEME_SCRIPT}
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="${BASE_PATH}"><span class="brand-mark">1</span><span>1Click docs</span></a>
+    <a class="brand" href="${BASE_PATH}"><span class="brand-mark">A</span><span>AltBox docs</span></a>
     <div class="header-actions">
       ${SEARCH_MARKUP}
       ${DEMO_BUTTON}
@@ -658,7 +658,7 @@ function renderPage(slug: string, title: string, body: string, searchDataJson: s
       <article class="content">${body}</article>
     </main>
   </div>
-  <footer class="site-footer">Generated from the 1Click project · <a href="https://unarchive.tech/">UnarchiveTech</a></footer>
+  <footer class="site-footer">Generated from the AltBox project · <a href="https://unarchive.tech/">UnarchiveTech</a></footer>
   <script id="search-data" type="application/json">${searchDataJson}</script>
   ${INSTALL_MODAL}
   ${SEARCH_SCRIPT}

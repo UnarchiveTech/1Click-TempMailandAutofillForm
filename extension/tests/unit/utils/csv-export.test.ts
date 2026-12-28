@@ -13,7 +13,7 @@ describe('exportAnalyticsToCSV', () => {
 
   test('includes header and summary statistics', () => {
     const csv = exportAnalyticsToCSV(baseAnalytics, []);
-    expect(csv).toContain('1Click Temp Mail - Analytics Export');
+    expect(csv).toContain('AltBox - Analytics Export');
     expect(csv).toContain('SUMMARY STATISTICS');
     expect(csv).toContain('Inboxes Created,5');
     expect(csv).toContain('Emails Received,42');

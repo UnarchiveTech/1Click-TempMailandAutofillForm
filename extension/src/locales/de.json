@@ -55,7 +55,7 @@
   },
   "backupArchive": {
     "format": "Exportformat",
-    "hint": "ZIP enthält Wiederherstellungs-JSON, Einstellungen und EML-Nachrichten. Nur gespeicherte Anhänge. Passwortgeschützte ZIPs verwenden Argon2id und AES-256 und lassen sich in 1Click wiederherstellen. Andere ZIP-Apps können sie mit Ihrem Passwort nicht öffnen."
+    "hint": "ZIP enthält Wiederherstellungs-JSON, Einstellungen und EML-Nachrichten. Nur gespeicherte Anhänge. Passwortgeschützte ZIPs verwenden Argon2id und AES-256 und lassen sich in AltBox wiederherstellen. Andere ZIP-Apps können sie mit Ihrem Passwort nicht öffnen."
   },
   "mailTimestamp": {
     "sender": "Absender",
@@ -169,7 +169,7 @@
     "messages": "Nachrichten",
     "notConfirmed": "Nicht bestätigt",
     "nothingLinked": "Mit diesem Postfach ist nichts verknüpft.",
-    "dependenciesHint": "Nur lokale Daten werden berücksichtigt. Die aufgeführten Regeln können für dieses Postfach gelten. Außerhalb von 1Click verwendete Konten werden nicht erkannt.",
+    "dependenciesHint": "Nur lokale Daten werden berücksichtigt. Die aufgeführten Regeln können für dieses Postfach gelten. Außerhalb von AltBox verwendete Konten werden nicht erkannt.",
     "rules": "Anwendbare Regeln",
     "notes": "Private Kontonotizen",
     "archive": "Verschlüsseltes Kontoarchiv exportieren",
@@ -317,18 +317,18 @@
     "subscribed": "Newsletter-Abonnement bestätigt.",
     "login": "Auf der Beispielseite anmelden",
     "signedIn": "Angemeldet.",
-    "title": "Einweg-Mail und Formular-Autofill von 1Click",
+    "title": "Wegwerfmail & Auto-Anmeldung/Login - AltBox",
     "fill": "Formular ausfüllen",
     "fillOtp": "Bestätigungscode eintragen",
     "signup": "Beispielkonto erstellen",
     "verify": "E-Mail bestätigen",
     "verified": "E-Mail bestätigt. Du findest dieses Konto unter gespeicherten Logins.",
-    "pending": "Öffne die Bestätigungs-E-Mail in 1Click und trage ihren Code ein.",
+    "pending": "Öffne die Bestätigungs-E-Mail in AltBox und trage ihren Code ein.",
     "failed": "Die Aktion konnte nicht abgeschlossen werden. Versuche es erneut.",
     "sample": "Beispiel-Registrierungsseite"
   },
   "about": {
-    "title": "1Click - Temp-Mail & Autofill-Formulare",
+    "title": "Wegwerfmail & Auto-Anmeldung/Login - AltBox",
     "description": "Eine datenschutzorientierte Browser-Erweiterung zum Generieren temporärer E-Mail-Adressen und automatischen Ausfüllen von Webformularen.",
     "sourceCode": "Quellcode",
     "demo": "Demo",
@@ -1237,7 +1237,7 @@
     "expandSidebar": "Seitenleiste ausklappen",
     "copyOf": "Kopie von {name}",
     "viewportTooSmallTitle": "Fenster vergrößern",
-    "viewportTooSmallDescription": "1Click benötigt mindestens {min} px Breite und Höhe, um korrekt zu funktionieren.",
+    "viewportTooSmallDescription": "AltBox benötigt mindestens {min} px Breite und Höhe, um korrekt zu funktionieren.",
     "viewportTooSmallCurrent": "Aktuelle Größe: {width} × {height} px",
     "backToResults": "Zurück zu den Ergebnissen",
     "noMatchesHint": "Versuche eine andere Suche oder entferne die Filter."
@@ -1339,14 +1339,14 @@
   },
   "actionTitle": {
     "logoTempMail": "Temporäre E-Mail",
-    "logoFormAutofill": "Formular-Autofill",
-    "signupFormDetected": "1Click · Anmeldeformular erkannt - Popup öffnen oder Seite automatisch ausfüllen",
-    "safariName": "Wegwerfmail & Formular-Autofill von 1Click",
-    "tempMailAndAutofill": "Wegwerfmail & Formular-Autofill von 1Click",
-    "contentReloadRequired": "Diese Seite neu laden, um 1Click erneut zu verbinden"
+    "logoFormAutofill": "Auto-Anmeldung",
+    "signupFormDetected": "AltBox · Anmeldeformular erkannt - Popup öffnen oder Seite automatisch ausfüllen",
+    "safariName": "AltBox: Wegwerfmail",
+    "tempMailAndAutofill": "Wegwerfmail & Auto-Anmeldung/Login - AltBox",
+    "contentReloadRequired": "Diese Seite neu laden, um AltBox erneut zu verbinden"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · Adressen, Profile, Anmeldungen suchen oder eingeben: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · Adressen, Profile, Anmeldungen suchen oder eingeben: fill | addresses | profiles | settings",
     "autofillForm": "Anmeldeformular auf der aktuellen Registerkarte ausfüllen",
     "openProfiles": "Auto-Ausfüllen-Manager öffnen → Profile",
     "openAddresses": "Adressen öffnen (Adressverwaltung)",
@@ -1485,7 +1485,7 @@
       "coalescerHint": "Cache/laufend = aus einem laufenden oder zwischengespeicherten Lesevorgang bediente Anfragen; neue Lesevorgänge = neue Hintergrundabfragen."
     },
     "sendTestNotification": "Testbenachrichtigung senden",
-    "testNotificationTitle": "1Click Mail-Test",
+    "testNotificationTitle": "AltBox Mail-Test",
     "testNotificationBody": "Benachrichtigungen funktionieren auf diesem Gerät.",
     "testNotificationOk": "Testbenachrichtigung gesendet. Prüfe dein Benachrichtigungscenter.",
     "testNotificationFail": "Benachrichtigung konnte nicht erstellt werden (Berechtigung oder API fehlt).",
@@ -1885,7 +1885,7 @@
     "closeMessageTab": "Tab schließen: {subject}",
     "title": "Postfach",
     "staleContentTitle": "Diese Seite muss neu geladen werden",
-    "staleContentMessage": "1Click wurde aktualisiert, während dieser Tab geöffnet war. Lade die Seite neu, um Autofill wieder zu verbinden.",
+    "staleContentMessage": "AltBox wurde aktualisiert, während dieser Tab geöffnet war. Lade die Seite neu, um Autofill wieder zu verbinden.",
     "staleContentReload": "Seite neu laden",
     "staleContentReloadFailed": "Diese Seite konnte nicht neu geladen werden. Verwende die Aktualisieren-Schaltfläche des Browsers.",
     "createNewAddress": "Neue Adresse erstellen",
@@ -2465,17 +2465,17 @@
     "timeout": "Zeitüberschreitung"
   },
   "manifest": {
-    "extDescription": "Temporäre E-Mail-Adressen erzeugen und OTPs sowie Anmeldeformulare mit einem Klick automatisch ausfüllen.",
+    "extDescription": "AltBox: Wegwerfmail und Autofill für Anmeldung und Login mit einem Klick. Teil der 1Click-Erweiterungen.",
     "cmdAutofillForm": "Das Anmeldeformular auf der aktuellen Seite automatisch ausfüllen",
     "cmdOpenAutofillManager": "Autofill-Verwaltung öffnen (Profile & Zugangsdaten)",
     "cmdQuickGenerateInbox": "Schnell eine neue temporäre E-Mail-Adresse erzeugen",
     "cmdCopyLatestOtp": "Den neuesten OTP-Code in die Zwischenablage kopieren"
   },
   "store": {
-    "safariName": "1Click",
-    "safariSubtitle": "Wegwerfmail & Formularhilfe",
+    "safariName": "AltBox: Wegwerfmail",
+    "safariSubtitle": "Formulare mit einem Klick",
     "safariKeywords": "Wegwerfadressen,Bestätigungscodes,Anmeldeformulare",
-    "detail": "E-Mails, OTP-Codes und Passwörter nicht mehr neu eintippen. Erstellen Sie Wegwerf-E-Mail-Adressen, empfangen Sie Bestätigungscodes in Echtzeit und lassen Sie 1Click sie direkt in Ihrem Browser in Registrierungs- und Anmeldeformulare eintragen. Ihr echtes Postfach bleibt privat; Adressen verfallen, wenn Sie sie nicht mehr brauchen. Funktioniert mit Shop-Kassen, Testversionen und überall dort, wo Sie Ihre echte Adresse nicht preisgeben wollen.",
+    "detail": "E-Mails, OTP-Codes und Passwörter nicht mehr neu eintippen. Erstellen Sie Wegwerf-E-Mail-Adressen, empfangen Sie Bestätigungscodes in Echtzeit und lassen Sie AltBox sie direkt in Ihrem Browser in Registrierungs- und Anmeldeformulare eintragen. Ihr echtes Postfach bleibt privat; Adressen verfallen, wenn Sie sie nicht mehr brauchen. Funktioniert mit Shop-Kassen, Testversionen und überall dort, wo Sie Ihre echte Adresse nicht preisgeben wollen.\n\nAltBox gehört zu 1Click, unserer Reihe von Browser-Erweiterungen, die jeweils eine Alltagsaufgabe mit einem Klick erledigen. Von UnarchiveTech.",
     "caption": {
       "mailboxOverview": "Sofortiger Temp-Posteingang - Bestätigungscodes kommen in Echtzeit an",
       "autofill": "Ein Klick füllt E-Mail-, OTP- und Passwortfelder auf jeder Website",
@@ -2584,7 +2584,7 @@
   },
   "onboarding": {
     "headline": "Registrieren ohne Ihre echte E-Mail",
-    "welcomeProduct": "Temporäre E-Mail & Formular-Autofill",
+    "welcomeProduct": "AltBox",
     "byline": "von 1Click",
     "hello": "Hallo!",
     "getStarted": "Los geht's",
@@ -2907,7 +2907,7 @@
     "completedToast": "Tour fertig - du bist startklar!",
     "steps": {
       "welcome": {
-        "title": "Willkommen bei 1Click",
+        "title": "Willkommen bei AltBox",
         "body": "Diese kurze Tour zeigt die wichtigsten Bereiche: Temp-Mail, Postfach, Autofill und Einstellungen."
       },
       "tempEmail": {

@@ -315,7 +315,7 @@ async function handleExport() {
     if (exportDest === 'webdav' && webdavSettings?.url) {
       const config = await buildWebDAVConfig(webdavSettings);
       const isFull = selectedCategories.length === ALL_BACKUP_CATEGORIES.length;
-      const filename = isFull ? WEBDAV_BACKUP_FILENAME : `1click-partial-${localDateStamp()}.json`;
+      const filename = isFull ? WEBDAV_BACKUP_FILENAME : `altbox-partial-${localDateStamp()}.json`;
       const res = await uploadExportToWebDAV(
         config,
         { categories: selectedCategories, excludeSecrets },

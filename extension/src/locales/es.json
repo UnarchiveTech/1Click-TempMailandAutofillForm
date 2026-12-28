@@ -55,7 +55,7 @@
   },
   "backupArchive": {
     "format": "Formato de exportación",
-    "hint": "ZIP contiene JSON de restauración, ajustes y mensajes EML. Solo adjuntos almacenados. Los ZIP protegidos usan Argon2id y AES-256 y se restauran en 1Click. Otras aplicaciones ZIP no pueden abrirlos con tu contraseña."
+    "hint": "ZIP contiene JSON de restauración, ajustes y mensajes EML. Solo adjuntos almacenados. Los ZIP protegidos usan Argon2id y AES-256 y se restauran en AltBox. Otras aplicaciones ZIP no pueden abrirlos con tu contraseña."
   },
   "mailTimestamp": {
     "sender": "Remitente",
@@ -169,7 +169,7 @@
     "messages": "Mensajes",
     "notConfirmed": "Sin confirmar",
     "nothingLinked": "No hay nada vinculado a este buzón.",
-    "dependenciesHint": "Solo se incluyen registros locales. Las reglas indicadas pueden aplicarse a esta bandeja. No se detectan cuentas usadas fuera de 1Click.",
+    "dependenciesHint": "Solo se incluyen registros locales. Las reglas indicadas pueden aplicarse a esta bandeja. No se detectan cuentas usadas fuera de AltBox.",
     "rules": "Reglas aplicables",
     "notes": "Notas privadas de la cuenta",
     "archive": "Exportar archivo cifrado de la cuenta",
@@ -317,18 +317,18 @@
     "subscribed": "Suscripción al boletín confirmada.",
     "login": "Iniciar sesión en el sitio de ejemplo",
     "signedIn": "Sesión iniciada.",
-    "title": "Correo temporal y autocompletado de formularios de 1Click",
+    "title": "Correo temporal y registro automático - AltBox",
     "fill": "Rellenar formulario",
     "fillOtp": "Introducir código de verificación",
     "signup": "Crear una cuenta de ejemplo",
     "verify": "Verificar correo",
     "verified": "Correo verificado. Encontrarás esta cuenta en los accesos guardados.",
-    "pending": "Abre el correo de verificación en 1Click e introduce su código.",
+    "pending": "Abre el correo de verificación en AltBox e introduce su código.",
     "failed": "No se pudo completar la acción. Inténtalo de nuevo.",
     "sample": "Sitio de registro de ejemplo"
   },
   "about": {
-    "title": "1Click - Correo temporal y relleno de formularios",
+    "title": "Correo temporal y registro automático - AltBox",
     "description": "Una extensión de navegador centrada en la privacidad para generar direcciones de correo temporales y rellenar formularios web automáticamente.",
     "sourceCode": "Código fuente",
     "demo": "Demostración",
@@ -1237,14 +1237,14 @@
     "expandSidebar": "Expandir barra lateral",
     "copyOf": "Copia de {name}",
     "viewportTooSmallTitle": "Amplía la ventana",
-    "viewportTooSmallDescription": "1Click necesita al menos {min} px de ancho y alto para funcionar correctamente.",
+    "viewportTooSmallDescription": "AltBox necesita al menos {min} px de ancho y alto para funcionar correctamente.",
     "viewportTooSmallCurrent": "Tamaño actual: {width} × {height} px",
     "backToResults": "Volver a los resultados",
     "noMatchesHint": "Prueba otra búsqueda o borra los filtros."
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} rechazó {domain}. Este dominio se omitirá en nuevos registros en este sitio. Elige otra dirección.",
-    "popupTitle": "Autocompletar 1Click",
+    "popupTitle": "Autocompletar AltBox",
     "thisSite": "Este sitio",
     "loginEmail": "Correo de inicio de sesión",
     "inboxAddress": "Dirección de la bandeja",
@@ -1339,14 +1339,14 @@
   },
   "actionTitle": {
     "logoTempMail": "Correo temporal",
-    "logoFormAutofill": "Autorrelleno de formularios",
-    "signupFormDetected": "1Click · Formulario de registro detectado - abre la ventana emergente o auto-rellena esta página",
-    "safariName": "Correo temporal y autorrelleno de 1Click",
-    "tempMailAndAutofill": "Correo temporal y autorrelleno de 1Click",
-    "contentReloadRequired": "Actualiza esta página para volver a conectar 1Click"
+    "logoFormAutofill": "Auto registro",
+    "signupFormDetected": "AltBox · Formulario de registro detectado - abre la ventana emergente o auto-rellena esta página",
+    "safariName": "AltBox: correo temporal",
+    "tempMailAndAutofill": "Correo temporal y registro automático - AltBox",
+    "contentReloadRequired": "Actualiza esta página para volver a conectar AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · Buscar direcciones, perfiles, accesos o escribir: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · Buscar direcciones, perfiles, accesos o escribir: fill | addresses | profiles | settings",
     "autofillForm": "Auto-rellenar el formulario de registro en la pestaña actual",
     "openProfiles": "Abrir el gestor de auto-relleno → Perfiles",
     "openAddresses": "Abrir direcciones (Gestión de direcciones)",
@@ -1485,7 +1485,7 @@
       "coalescerHint": "Caché/en curso = solicitudes atendidas por una lectura en curso o en caché; lecturas nuevas = nuevas lecturas en segundo plano."
     },
     "sendTestNotification": "Enviar notificación de prueba",
-    "testNotificationTitle": "Prueba de 1Click Mail",
+    "testNotificationTitle": "Prueba de AltBox Mail",
     "testNotificationBody": "Las notificaciones funcionan en este dispositivo.",
     "testNotificationOk": "Notificación de prueba enviada. Revisa el centro de notificaciones.",
     "testNotificationFail": "No se pudo crear la notificación (permiso o API no disponible).",
@@ -1885,7 +1885,7 @@
     "closeMessageTab": "Cerrar pestaña: {subject}",
     "title": "Buzón",
     "staleContentTitle": "Esta página necesita actualizarse",
-    "staleContentMessage": "1Click se actualizó mientras esta pestaña estaba abierta. Actualiza la página para volver a conectar el autocompletado.",
+    "staleContentMessage": "AltBox se actualizó mientras esta pestaña estaba abierta. Actualiza la página para volver a conectar el autocompletado.",
     "staleContentReload": "Actualizar página",
     "staleContentReloadFailed": "No se pudo actualizar esta página. Usa el botón de recarga del navegador.",
     "createNewAddress": "Crear nueva dirección",
@@ -2465,17 +2465,17 @@
     "timeout": "tiempo de espera agotado"
   },
   "manifest": {
-    "extDescription": "Genera direcciones de correo temporales y autorrellena códigos OTP y formularios de inicio de sesión con un solo clic.",
+    "extDescription": "AltBox: correo temporal y autorrelleno de registro e inicio de sesión en un clic. Parte de las extensiones 1Click.",
     "cmdAutofillForm": "Autorrellenar el formulario de registro de la página actual",
     "cmdOpenAutofillManager": "Abrir el gestor de autorrelleno (perfiles y credenciales)",
     "cmdQuickGenerateInbox": "Generar rápidamente una nueva dirección de correo temporal",
     "cmdCopyLatestOtp": "Copiar el último código OTP al portapapeles"
   },
   "store": {
-    "safariName": "1Click",
-    "safariSubtitle": "Correo temporal y autorrelleno",
+    "safariName": "AltBox: correo temporal",
+    "safariSubtitle": "Rellena formularios en 1 clic",
     "safariKeywords": "correo desechable,códigos de verificación,registro",
-    "detail": "Deja de teclear correos, códigos OTP y contraseñas. Genera direcciones de correo temporales desechables, recibe los códigos de verificación al instante y deja que 1Click los rellene automáticamente en formularios de registro e inicio de sesión, directamente en tu navegador. Tu bandeja real permanece privada; las direcciones caducan cuando terminas con ellas. Funciona con tiendas en línea, pruebas gratuitas y cualquier sitio donde no quieras dar tu correo principal.",
+    "detail": "Deja de teclear correos, códigos OTP y contraseñas. Genera direcciones de correo temporales desechables, recibe los códigos de verificación al instante y deja que AltBox los rellene automáticamente en formularios de registro e inicio de sesión, directamente en tu navegador. Tu bandeja real permanece privada; las direcciones caducan cuando terminas con ellas. Funciona con tiendas en línea, pruebas gratuitas y cualquier sitio donde no quieras dar tu correo principal.\n\nAltBox forma parte de 1Click, nuestra línea de extensiones de navegador que resuelven cada tarea diaria en un clic. Creada por UnarchiveTech.",
     "caption": {
       "mailboxOverview": "Bandeja temporal al instante: los códigos de verificación llegan en tiempo real",
       "autofill": "Un clic rellena los campos de correo, OTP y contraseña en cualquier sitio",
@@ -2584,7 +2584,7 @@
   },
   "onboarding": {
     "headline": "Regístrese sin su correo real",
-    "welcomeProduct": "Correo temporal y autorrelleno",
+    "welcomeProduct": "AltBox",
     "byline": "de 1Click",
     "hello": "¡Hola!",
     "getStarted": "Empecemos",
@@ -2907,7 +2907,7 @@
     "completedToast": "Tour completado - ¡ya estás listo!",
     "steps": {
       "welcome": {
-        "title": "Bienvenido a 1Click",
+        "title": "Bienvenido a AltBox",
         "body": "Este breve tour muestra las partes principales: correo temporal, buzón, autofill y ajustes."
       },
       "tempEmail": {

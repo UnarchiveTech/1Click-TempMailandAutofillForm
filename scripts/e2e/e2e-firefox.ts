@@ -1,7 +1,7 @@
 /**
  * scripts/e2e/e2e-firefox.ts
  *
- * Firefox E2E smoke suite for the 1Click Temp Mail extension, driven with
+ * Firefox E2E smoke suite for the AltBox extension, driven with
  * Selenium WebDriver (Marionette/geckodriver).
  *
  * Why Selenium instead of Playwright?

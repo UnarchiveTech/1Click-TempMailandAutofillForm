@@ -31,7 +31,7 @@
   },
   "contentAutofill": {
     "emailDomainRejected": "رفض {site} النطاق {domain}. سيتم تخطيه عند التسجيل الجديد في هذا الموقع. اختر عنوانًا آخر.",
-    "popupTitle": "تعبئة 1Click",
+    "popupTitle": "تعبئة AltBox",
     "thisSite": "هذا الموقع",
     "loginEmail": "بريد تسجيل الدخول",
     "inboxAddress": "عنوان صندوق الوارد",
@@ -123,12 +123,12 @@
     "openPopup": "فتح النافذة المنبثقة"
   },
   "actionTitle": {
-    "signupFormDetected": "1Click · تم اكتشاف نموذج تسجيل - افتح النافذة المنبثقة أو املأ هذه الصفحة",
-    "tempMailAndAutofill": "بريد مؤقت وتعبئة النماذج من 1Click",
-    "contentReloadRequired": "أعد تحميل هذه الصفحة لإعادة الاتصال بـ 1Click"
+    "signupFormDetected": "AltBox · تم اكتشاف نموذج تسجيل - افتح النافذة المنبثقة أو املأ هذه الصفحة",
+    "tempMailAndAutofill": "بريد مؤقت وتسجيل تلقائي - AltBox",
+    "contentReloadRequired": "أعد تحميل هذه الصفحة لإعادة الاتصال بـ AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · ابحث في العناوين أو الملفات أو اكتب: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · ابحث في العناوين أو الملفات أو اكتب: fill | addresses | profiles | settings",
     "autofillForm": "املأ نموذج التسجيل في التبويب الحالي",
     "openProfiles": "افتح مدير التعبئة التلقائية → الملفات الشخصية",
     "openAddresses": "فتح العناوين (إدارة العناوين)",

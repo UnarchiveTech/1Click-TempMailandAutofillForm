@@ -1,5 +1,5 @@
 /**
- * Saved Logins Health & Expiry Auditor for 1Click Temp Mail.
+ * Saved Logins Health & Expiry Auditor for AltBox.
  * Evaluates saved credentials for account health indicators:
  * - Expired/deleted temp mailbox usage
  * - Password reuse across domains

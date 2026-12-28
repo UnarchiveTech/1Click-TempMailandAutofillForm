@@ -50,7 +50,7 @@ let {
     }}
   >
     <img src="./icons/icon48.png" width="32" height="32" alt="" class="rounded-lg" />
-    <span class="text-lg font-bold">1Click</span>
+    <span class="text-lg font-bold">AltBox</span>
   </button>
   <div data-workspace-search data-tour="search-filter" class="min-w-0 self-start" role="search">
     {@render search()}

@@ -123,12 +123,12 @@
     "openPopup": "Popup öffnen"
   },
   "actionTitle": {
-    "signupFormDetected": "1Click · Anmeldeformular erkannt - Popup öffnen oder Seite automatisch ausfüllen",
-    "tempMailAndAutofill": "Wegwerfmail & Formular-Autofill von 1Click",
-    "contentReloadRequired": "Diese Seite neu laden, um 1Click erneut zu verbinden"
+    "signupFormDetected": "AltBox · Anmeldeformular erkannt - Popup öffnen oder Seite automatisch ausfüllen",
+    "tempMailAndAutofill": "Wegwerfmail & Auto-Anmeldung/Login - AltBox",
+    "contentReloadRequired": "Diese Seite neu laden, um AltBox erneut zu verbinden"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · Adressen, Profile, Anmeldungen suchen oder eingeben: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · Adressen, Profile, Anmeldungen suchen oder eingeben: fill | addresses | profiles | settings",
     "autofillForm": "Anmeldeformular auf der aktuellen Registerkarte ausfüllen",
     "openProfiles": "Auto-Ausfüllen-Manager öffnen → Profile",
     "openAddresses": "Adressen öffnen (Adressverwaltung)",

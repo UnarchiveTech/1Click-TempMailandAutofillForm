@@ -1,7 +1,7 @@
 /**
  * e2e/extension.e2e.ts
  *
- * Deep End-to-end tests for the 1Click Temp Mail extension.
+ * Deep End-to-end tests for the AltBox extension.
  * These tests load the actual built Chrome extension using a persistent
  * browser context, running in a seeded demo mode to ensure 100% offline reliability.
  *

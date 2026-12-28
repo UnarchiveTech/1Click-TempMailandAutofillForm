@@ -1,7 +1,9 @@
 {
-  "extName": { "message": "1Click 临时邮箱与表单自动填写" },
-  "extNameSafari": { "message": "1Click 临时邮箱与表单自动填写" },
-  "extDescription": { "message": "一键生成临时邮箱地址，并自动填充验证码和登录表单。" },
+  "extName": { "message": "临时邮箱与自动注册登录 - AltBox" },
+  "extNameSafari": { "message": "AltBox: 临时邮箱与自动注册" },
+  "extDescription": {
+    "message": "AltBox：临时邮箱，一键自动填写注册和登录表单。1Click 扩展系列之一。"
+  },
   "cmdAutofillForm": { "message": "自动填写当前页面上的注册表单" },
   "cmdOpenAutofillManager": { "message": "打开自动填充管理器（个人资料与凭据）" },
   "cmdQuickGenerateInbox": { "message": "快速生成新的临时邮箱地址" },

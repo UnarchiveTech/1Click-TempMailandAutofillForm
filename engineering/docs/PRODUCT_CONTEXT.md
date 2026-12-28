@@ -4,7 +4,7 @@ Read this before changing or adding product behavior. It gives human contributor
 
 ## Purpose
 
-1Click Temp Mail and Autofill helps people use disposable email addresses to sign up for websites, complete supported forms, receive verification messages, and find saved website logins later. It connects website autofill with provider-hosted inboxes; it is not itself a mail provider.
+AltBox (part of the 1Click extension lineup) helps people use disposable email addresses to sign up for websites, complete supported forms, receive verification messages, and find saved website logins later. It connects website autofill with provider-hosted inboxes; it is not itself a mail provider.
 
 ## Implemented capabilities
 

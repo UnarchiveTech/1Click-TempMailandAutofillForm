@@ -1,8 +1,8 @@
 {
-  "extName": { "message": "Wegwerfmail & Formular-Autofill von 1Click" },
-  "extNameSafari": { "message": "Wegwerfmail & Formular-Autofill von 1Click" },
+  "extName": { "message": "Wegwerfmail & Auto-Anmeldung/Login - AltBox" },
+  "extNameSafari": { "message": "AltBox: Wegwerfmail" },
   "extDescription": {
-    "message": "Temporäre E-Mail-Adressen erzeugen und OTPs sowie Anmeldeformulare mit einem Klick automatisch ausfüllen."
+    "message": "AltBox: Wegwerfmail und Autofill für Anmeldung und Login mit einem Klick. Teil der 1Click-Erweiterungen."
   },
   "cmdAutofillForm": {
     "message": "Das Anmeldeformular auf der aktuellen Seite automatisch ausfüllen"

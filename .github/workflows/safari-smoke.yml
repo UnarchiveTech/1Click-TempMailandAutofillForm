@@ -1,6 +1,6 @@
 # safari-smoke.yml
 #
-# Real-Safari smoke suite for the 1Click Temp Mail extension (Safari Web
+# Real-Safari smoke suite for the AltBox extension (Safari Web
 # Extension / MV3). Kept SEPARATE from pr-validation.yml on purpose:
 #   - GitHub Actions cannot dispatch a single job, so putting this here makes
 #     the macOS cost opt-in (workflow_dispatch + weekly schedule) instead of
@@ -97,7 +97,7 @@ jobs:
         # README Option B - local Xcode wrapper. Flags match the documented
         # command exactly (they were validated for store packaging).
         env:
-          APP_NAME: "1Click Temp Mail"
+          APP_NAME: "AltBox"
           BUNDLE_ID: "com.unarchivetech.1click-temp-mail"
         run: |
           set -euo pipefail
@@ -139,7 +139,7 @@ jobs:
         # actually starts. Opening the wrapper app is what registers the
         # embedded .appex with Safari for development.
         env:
-          APP_NAME: "1Click Temp Mail"
+          APP_NAME: "AltBox"
           APP_PATH: ${{ env.APP_PATH }}
         run: |
           set -euo pipefail

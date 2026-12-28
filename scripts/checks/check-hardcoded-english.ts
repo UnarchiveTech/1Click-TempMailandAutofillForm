@@ -185,6 +185,7 @@ const ALLOWLIST = new Set([
   'FAQs',
   'ID',
   '1C',
+  'AltBox',
   // Fixed shortcut labels rendered as keys ("J"/"K" are single chars - never matched)
   'Ctrl + K / Cmd + K',
   'Ctrl + Shift + P',

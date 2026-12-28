@@ -1,4 +1,6 @@
-# 1Click Temp Mail Autofill Form
+# Temp Mail & Auto Signup/Login - AltBox
+
+AltBox is part of the 1Click extension lineup.
 
 Generate temporary email addresses and auto-fill OTPs and login forms with one click.
 
@@ -156,7 +158,7 @@ GitHub Releases (from `release.yml`) attach this `safari-extension-<version>.zip
 cd extension
 bun run build:safari
 xcrun safari-web-extension-packager .output/safari-mv3 \
-  --app-name "1Click Temp Mail" \
+  --app-name "AltBox" \
   --bundle-identifier "com.unarchivetech.1click-temp-mail" \
   --macos-only --no-open --force
 ```

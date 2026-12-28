@@ -55,7 +55,7 @@
   },
   "backupArchive": {
     "format": "Format d’exportation",
-    "hint": "ZIP contient le JSON de restauration, les paramètres et les messages EML. Pièces jointes stockées uniquement. Les ZIP protégés utilisent Argon2id et AES-256 et se restaurent dans 1Click. Les autres applications ZIP ne peuvent pas les ouvrir avec votre mot de passe."
+    "hint": "ZIP contient le JSON de restauration, les paramètres et les messages EML. Pièces jointes stockées uniquement. Les ZIP protégés utilisent Argon2id et AES-256 et se restaurent dans AltBox. Les autres applications ZIP ne peuvent pas les ouvrir avec votre mot de passe."
   },
   "mailTimestamp": {
     "sender": "Expéditeur",
@@ -169,7 +169,7 @@
     "messages": "Messages",
     "notConfirmed": "Non confirmé",
     "nothingLinked": "Rien n’est lié à cette boîte.",
-    "dependenciesHint": "Seules les données locales sont incluses. Les règles affichées peuvent concerner cette boîte. Les comptes utilisés hors de 1Click ne sont pas détectés.",
+    "dependenciesHint": "Seules les données locales sont incluses. Les règles affichées peuvent concerner cette boîte. Les comptes utilisés hors de AltBox ne sont pas détectés.",
     "rules": "Règles applicables",
     "notes": "Notes privées du compte",
     "archive": "Exporter une archive chiffrée du compte",
@@ -317,18 +317,18 @@
     "subscribed": "Abonnement à la newsletter confirmé.",
     "login": "Se connecter au site de démonstration",
     "signedIn": "Connexion réussie.",
-    "title": "E-mail temporaire et saisie automatique de formulaires par 1Click",
+    "title": "Mail jetable et connexion auto - AltBox",
     "fill": "Remplir le formulaire",
     "fillOtp": "Saisir le code de vérification",
     "signup": "Créer un compte d’exemple",
     "verify": "Vérifier l’adresse e-mail",
     "verified": "Adresse vérifiée. Retrouvez ce compte dans les identifiants enregistrés.",
-    "pending": "Ouvrez l’e-mail de vérification dans 1Click, puis saisissez son code.",
+    "pending": "Ouvrez l’e-mail de vérification dans AltBox, puis saisissez son code.",
     "failed": "L’action a échoué. Réessayez.",
     "sample": "Site d’inscription d’exemple"
   },
   "about": {
-    "title": "1Click - E-mail temporaire et remplissage de formulaires",
+    "title": "Mail jetable et connexion auto - AltBox",
     "description": "Une extension de navigateur axée sur la confidentialité pour générer des adresses e-mail temporaires et remplir automatiquement les formulaires web.",
     "sourceCode": "Code source",
     "demo": "Démo",
@@ -1237,14 +1237,14 @@
     "expandSidebar": "Développer la barre latérale",
     "copyOf": "Copie de {name}",
     "viewportTooSmallTitle": "Agrandissez la fenêtre",
-    "viewportTooSmallDescription": "1Click nécessite au moins {min} px de largeur et de hauteur pour fonctionner correctement.",
+    "viewportTooSmallDescription": "AltBox nécessite au moins {min} px de largeur et de hauteur pour fonctionner correctement.",
     "viewportTooSmallCurrent": "Taille actuelle : {width} × {height} px",
     "backToResults": "Retour aux résultats",
     "noMatchesHint": "Essayez une autre recherche ou effacez les filtres."
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} a refusé {domain}. Ce domaine sera ignoré lors des nouvelles inscriptions sur ce site. Choisissez une autre adresse.",
-    "popupTitle": "Remplissage 1Click",
+    "popupTitle": "Remplissage AltBox",
     "thisSite": "Ce site",
     "loginEmail": "E-mail de connexion",
     "inboxAddress": "Adresse de la boîte de réception",
@@ -1339,14 +1339,14 @@
   },
   "actionTitle": {
     "logoTempMail": "E-mail temporaire",
-    "logoFormAutofill": "Remplissage automatique",
-    "signupFormDetected": "1Click · Formulaire d'inscription détecté - ouvrez la popup ou remplissez cette page",
-    "safariName": "E-mail jetable et saisie auto par 1Click",
-    "tempMailAndAutofill": "E-mail jetable et saisie auto par 1Click",
-    "contentReloadRequired": "Rechargez cette page pour reconnecter 1Click"
+    "logoFormAutofill": "Inscription auto",
+    "signupFormDetected": "AltBox · Formulaire d'inscription détecté - ouvrez la popup ou remplissez cette page",
+    "safariName": "AltBox: mail jetable",
+    "tempMailAndAutofill": "Mail jetable et connexion auto - AltBox",
+    "contentReloadRequired": "Rechargez cette page pour reconnecter AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · Rechercher adresses, profils, identifiants ou saisir: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · Rechercher adresses, profils, identifiants ou saisir: fill | addresses | profiles | settings",
     "autofillForm": "Remplir automatiquement le formulaire d'inscription de l'onglet actuel",
     "openProfiles": "Ouvrir le gestionnaire d'auto-remplissage → Profils",
     "openAddresses": "Ouvrir les adresses (Gestion des adresses)",
@@ -1485,7 +1485,7 @@
       "coalescerHint": "Cache/en cours = requêtes servies par une lecture en cours ou en cache ; lectures récentes = nouvelles lectures en arrière-plan."
     },
     "sendTestNotification": "Envoyer une notification test",
-    "testNotificationTitle": "Test 1Click Mail",
+    "testNotificationTitle": "Test AltBox Mail",
     "testNotificationBody": "Les notifications fonctionnent sur cet appareil.",
     "testNotificationOk": "Notification test envoyée. Vérifiez le centre de notifications.",
     "testNotificationFail": "Impossible de créer une notification (permission ou API indisponible).",
@@ -1885,7 +1885,7 @@
     "closeMessageTab": "Fermer l’onglet : {subject}",
     "title": "Boîte mail",
     "staleContentTitle": "Cette page doit être rechargée",
-    "staleContentMessage": "1Click a été mis à jour pendant que cet onglet était ouvert. Rechargez la page pour reconnecter le remplissage automatique.",
+    "staleContentMessage": "AltBox a été mis à jour pendant que cet onglet était ouvert. Rechargez la page pour reconnecter le remplissage automatique.",
     "staleContentReload": "Recharger la page",
     "staleContentReloadFailed": "Impossible de recharger cette page. Utilisez le bouton d’actualisation du navigateur.",
     "createNewAddress": "Créer une nouvelle adresse",
@@ -2465,17 +2465,17 @@
     "timeout": "délai expiré"
   },
   "manifest": {
-    "extDescription": "Générez des adresses e-mail temporaires et remplissez automatiquement les codes OTP et les formulaires de connexion en un clic.",
+    "extDescription": "AltBox : e-mail jetable et saisie auto pour inscription et connexion en un clic. Fait partie des extensions 1Click.",
     "cmdAutofillForm": "Remplir automatiquement le formulaire d'inscription de la page actuelle",
     "cmdOpenAutofillManager": "Ouvrir le gestionnaire de remplissage automatique (profils et identifiants)",
     "cmdQuickGenerateInbox": "Générer rapidement une nouvelle adresse e-mail temporaire",
     "cmdCopyLatestOtp": "Copier le dernier code OTP dans le presse-papiers"
   },
   "store": {
-    "safariName": "1Click",
-    "safariSubtitle": "E-mail jetable et formulaires",
+    "safariName": "AltBox: mail jetable",
+    "safariSubtitle": "Formulaires remplis en un clic",
     "safariKeywords": "adresse jetable,codes de vérification,inscription",
-    "detail": "Ne ressaisissez plus vos e-mails, codes OTP ni mots de passe. Générez des adresses e-mail jetables, recevez les codes de vérification instantanément et laissez 1Click les remplir dans les formulaires d'inscription et de connexion - directement dans votre navigateur. Votre vraie boîte reste privée ; les adresses expirent quand vous n'en avez plus besoin. Compatible avec les paiements en ligne, les essais gratuits et partout où vous ne voulez pas donner votre adresse principale.",
+    "detail": "Ne ressaisissez plus vos e-mails, codes OTP ni mots de passe. Générez des adresses e-mail jetables, recevez les codes de vérification instantanément et laissez AltBox les remplir dans les formulaires d'inscription et de connexion - directement dans votre navigateur. Votre vraie boîte reste privée ; les adresses expirent quand vous n'en avez plus besoin. Compatible avec les paiements en ligne, les essais gratuits et partout où vous ne voulez pas donner votre adresse principale.\n\nAltBox fait partie de 1Click, notre gamme d'extensions de navigateur qui règlent chacune une tâche du quotidien en un clic. Conçue par UnarchiveTech.",
     "caption": {
       "mailboxOverview": "Boîte temporaire instantanée - les codes de vérification arrivent en temps réel",
       "autofill": "Un clic remplit e-mail, OTP et mot de passe sur n'importe quel site",
@@ -2584,7 +2584,7 @@
   },
   "onboarding": {
     "headline": "Inscrivez-vous sans votre vraie adresse",
-    "welcomeProduct": "E-mail temporaire et remplissage auto",
+    "welcomeProduct": "AltBox",
     "byline": "par 1Click",
     "hello": "Bonjour !",
     "getStarted": "C'est parti",
@@ -2907,7 +2907,7 @@
     "completedToast": "Visite terminée - vous êtes prêt !",
     "steps": {
       "welcome": {
-        "title": "Bienvenue sur 1Click",
+        "title": "Bienvenue sur AltBox",
         "body": "Cette courte visite présente les parties principales : e-mail temporaire, boîte mail, autofill et paramètres."
       },
       "tempEmail": {

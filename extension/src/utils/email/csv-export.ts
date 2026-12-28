@@ -22,7 +22,7 @@ export function exportAnalyticsToCSV(
   const lines: string[] = [];
 
   // Add summary section
-  lines.push('1Click Temp Mail - Analytics Export');
+  lines.push('AltBox - Analytics Export');
   lines.push(`Export Date,${new Date().toISOString()}`);
   lines.push('');
   lines.push('SUMMARY STATISTICS');

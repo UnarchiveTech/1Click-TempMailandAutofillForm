@@ -1,8 +1,8 @@
 {
-  "extName": { "message": "1Click 一時メールとフォーム自動入力" },
-  "extNameSafari": { "message": "1Click 一時メールとフォーム自動入力" },
+  "extName": { "message": "一時メール・自動登録/ログイン - AltBox" },
+  "extNameSafari": { "message": "AltBox: 一時メール・自動登録" },
   "extDescription": {
-    "message": "一時的なメールアドレスを生成し、ワンクリックでOTPとログインフォームを自動入力します。"
+    "message": "AltBox：一時メールと、登録・ログインのワンクリック自動入力。1Click 拡張機能シリーズの一つです。"
   },
   "cmdAutofillForm": { "message": "現在のページの登録フォームを自動入力" },
   "cmdOpenAutofillManager": { "message": "自動入力マネージャーを開く（プロフィールと認証情報）" },

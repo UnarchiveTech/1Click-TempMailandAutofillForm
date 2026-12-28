@@ -103,7 +103,7 @@ async function start() {
 
 void start().catch((error) => {
   console.error('Web demo startup failed', error);
-  status.textContent = status.dataset.failure ?? '1Click';
+  status.textContent = status.dataset.failure ?? 'AltBox';
   status.hidden = false;
   const retry = element<HTMLButtonElement>('retry');
   retry.hidden = false;

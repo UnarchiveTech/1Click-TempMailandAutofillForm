@@ -83,11 +83,11 @@ test('the popup logo follows the chosen interface language and keeps the brand',
   );
   await page.reload();
   const logo = page.getByRole('button', { name: ar.nav.about, exact: true }).filter({
-    hasText: '1Click',
+    hasText: 'AltBox',
   });
   await expect(logo.getByText(ar.actionTitle.logoTempMail, { exact: true })).toBeVisible();
   await expect(logo.getByText(ar.actionTitle.logoFormAutofill, { exact: true })).toBeVisible();
-  await expect(logo.getByText('1Click', { exact: true })).toBeVisible();
+  await expect(logo.getByText('AltBox', { exact: true })).toBeVisible();
 });
 
 test('two Settings windows save independent feature choices', async ({

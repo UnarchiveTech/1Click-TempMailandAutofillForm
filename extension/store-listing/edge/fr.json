@@ -1,9 +1,9 @@
 {
   "store": "edge",
   "locale": "fr",
-  "name": "E-mail jetable et saisie auto par 1Click",
-  "shortDescription": "Générez des adresses e-mail temporaires et remplissez automatiquement les codes OTP et les formulaires de connexion en un clic.",
-  "description": "Ne ressaisissez plus vos e-mails, codes OTP ni mots de passe. Générez des adresses e-mail jetables, recevez les codes de vérification instantanément et laissez 1Click les remplir dans les formulaires d'inscription et de connexion - directement dans votre navigateur. Votre vraie boîte reste privée ; les adresses expirent quand vous n'en avez plus besoin. Compatible avec les paiements en ligne, les essais gratuits et partout où vous ne voulez pas donner votre adresse principale.",
+  "name": "Mail jetable et connexion auto - AltBox",
+  "shortDescription": "AltBox : e-mail jetable et saisie auto pour inscription et connexion en un clic. Fait partie des extensions 1Click.",
+  "description": "Ne ressaisissez plus vos e-mails, codes OTP ni mots de passe. Générez des adresses e-mail jetables, recevez les codes de vérification instantanément et laissez AltBox les remplir dans les formulaires d'inscription et de connexion - directement dans votre navigateur. Votre vraie boîte reste privée ; les adresses expirent quand vous n'en avez plus besoin. Compatible avec les paiements en ligne, les essais gratuits et partout où vous ne voulez pas donner votre adresse principale.\n\nAltBox fait partie de 1Click, notre gamme d'extensions de navigateur qui règlent chacune une tâche du quotidien en un clic. Conçue par UnarchiveTech.",
   "screenshots": [
     {
       "name": "mailbox-overview",

@@ -14,7 +14,7 @@ export default defineConfig({
   markdown: { processor: unified({ remarkPlugins: [rewriteDocsLinks(base)] }) },
   integrations: [
     starlight({
-      title: '1Click docs',
+      title: 'AltBox docs',
       favicon: '/favicon.png',
       components: { Footer: './src/components/Footer.astro' },
       sidebar: [

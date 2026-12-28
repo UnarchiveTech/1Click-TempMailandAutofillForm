@@ -1,8 +1,8 @@
-# 1Click documentation
+# AltBox documentation
 
 Generate temporary email addresses, receive verification codes, and fill signup forms with one click - without leaving the page.
 
-1Click runs as a browser extension (Chrome / Firefox / Safari MV3) with three surfaces sharing one shell: **popup** (360×600), **side panel**, and afull **app** view. Screenshots below are captured from the real unpacked Chrome build via `bun run docs:screenshots` - not mockups.
+AltBox runs as a browser extension (Chrome / Firefox / Safari MV3) with three surfaces sharing one shell: **popup** (360×600), **side panel**, and afull **app** view. Screenshots below are captured from the real unpacked Chrome build via `bun run docs:screenshots` - not mockups.
 
 ![Mailbox overview](/1click/screenshots/mailbox-overview-light.png)
 
@@ -18,7 +18,7 @@ Generate temporary email addresses, receive verification codes, and fill signup 
 
 ## Start here
 
-- [Install 1Click](/1click/installation/) - stores + sideload + permissions explained
+- [Install AltBox](/1click/installation/) - stores + sideload + permissions explained
 - [Explore the mailbox](/1click/mailbox/) - lifecycle, refresh, search, sanitization
 - [Set up autofill](/1click/autofill/) - controls, identities, vault, blocklist
 - [Automate with rules](/1click/automation/) - mailbox rules, site rules, shortcuts
@@ -42,4 +42,4 @@ All three mount `AppLayout.svelte` - one codebase, three entrypoints (`src/entry
 
 ![About](/1click/screenshots/about-light.png)
 
-1Click is local-first and open source - addresses, identities, and vault stay in `browser.storage.local` (plus your WebDAV if configured). See [Privacy](/1click/privacy/) for the full data breakdown.
+AltBox is local-first and open source - addresses, identities, and vault stay in `browser.storage.local` (plus your WebDAV if configured). See [Privacy](/1click/privacy/) for the full data breakdown.

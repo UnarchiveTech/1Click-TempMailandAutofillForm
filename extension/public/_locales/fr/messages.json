@@ -1,8 +1,8 @@
 {
-  "extName": { "message": "E-mail jetable et saisie auto par 1Click" },
-  "extNameSafari": { "message": "E-mail jetable et saisie auto par 1Click" },
+  "extName": { "message": "Mail jetable et connexion auto - AltBox" },
+  "extNameSafari": { "message": "AltBox: mail jetable" },
   "extDescription": {
-    "message": "Générez des adresses e-mail temporaires et remplissez automatiquement les codes OTP et les formulaires de connexion en un clic."
+    "message": "AltBox : e-mail jetable et saisie auto pour inscription et connexion en un clic. Fait partie des extensions 1Click."
   },
   "cmdAutofillForm": {
     "message": "Remplir automatiquement le formulaire d'inscription de la page actuelle"

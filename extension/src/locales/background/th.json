@@ -31,7 +31,7 @@
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} ปฏิเสธ {domain} ระบบจะข้ามโดเมนนี้เมื่อสมัครใหม่บนเว็บไซต์นี้ โปรดเลือกที่อยู่อื่น",
-    "popupTitle": "1Click กรอกอัตโนมัติ",
+    "popupTitle": "AltBox กรอกอัตโนมัติ",
     "thisSite": "เว็บไซต์นี้",
     "loginEmail": "อีเมลสำหรับเข้าสู่ระบบ",
     "inboxAddress": "ที่อยู่อีเมลขาเข้า",
@@ -123,12 +123,12 @@
     "openPopup": "เปิดป๊อปอัพ"
   },
   "actionTitle": {
-    "signupFormDetected": "1Click · พบฟอร์มสมัคร - เปิดป๊อปอัพหรือเติมหน้านี้อัตโนมัติ",
-    "tempMailAndAutofill": "1Click อีเมลชั่วคราวและกรอกฟอร์มอัตโนมัติ",
-    "contentReloadRequired": "โหลดหน้านี้ใหม่เพื่อเชื่อมต่อ 1Click อีกครั้ง"
+    "signupFormDetected": "AltBox · พบฟอร์มสมัคร - เปิดป๊อปอัพหรือเติมหน้านี้อัตโนมัติ",
+    "tempMailAndAutofill": "เมลชั่วคราว สมัคร/ล็อกอินอัตโนมัติ - AltBox",
+    "contentReloadRequired": "โหลดหน้านี้ใหม่เพื่อเชื่อมต่อ AltBox อีกครั้ง"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · ค้นหาที่อยู่ โปรไฟล์ ข้อมูลเข้าสู่ระบบ หรือพิมพ์: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · ค้นหาที่อยู่ โปรไฟล์ ข้อมูลเข้าสู่ระบบ หรือพิมพ์: fill | addresses | profiles | settings",
     "autofillForm": "เติมฟอร์มสมัครบนแท็บปัจจุบันอัตโนมัติ",
     "openProfiles": "เปิดตัวจัดการการเติมอัตโนมัติ → โปรไฟล์",
     "openAddresses": "เปิดที่อยู่อีเมล (การจัดการที่อยู่)",

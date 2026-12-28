@@ -867,8 +867,12 @@ describe('a table keyed by a vocabulary must declare its key type', () => {
 });
 
 describe('against the live tree', () => {
+  // The tree does not change during a run, so one scan serves every test.
+  let scanned: ReturnType<typeof scanRepositoryCarriers> | undefined;
+  const liveCarriers = () => (scanned ??= scanRepositoryCarriers());
+
   test('the scanner reads the tree it claims to (it is not vacuously green)', () => {
-    const found = scanRepositoryCarriers();
+    const found = liveCarriers();
     expect(found.length).toBeGreaterThan(200);
     expect(found.every((carrier) => carrier.file.startsWith('src/'))).toBe(true);
     expect(found.every((carrier) => carrier.line > 0)).toBe(true);
@@ -891,19 +895,19 @@ describe('against the live tree', () => {
     // `openView:` with its value on the following lines, and the line-bounded
     // reader measured an EMPTY type there - a carrier the rule could neither
     // check nor flag. A reader that stops at the first newline again fails here.
-    const carriers = scanRepositoryCarriers();
+    const carriers = liveCarriers();
     expect(carriers.filter((carrier) => carrier.type === '')).toEqual([]);
     expect(carriers.every((carrier) => carrier.resolvedType.length > 0)).toBe(true);
   });
 
   test('no carrier is unchecked beyond the boundary exceptions named in the registry', () => {
-    const found = scanRepositoryCarriers();
+    const found = liveCarriers();
     expect(untypedCarrierFindings(found)).toEqual([]);
     expect(staleVocabularyExceptions(found)).toEqual([]);
   });
 
   test('every exception names a real file and a live carrier, with a reason', () => {
-    const found = scanRepositoryCarriers();
+    const found = liveCarriers();
     for (const exception of VOCABULARY_FIELD_EXCEPTIONS) {
       expect(existsSync(join(REPO_ROOT, exception.file))).toBe(true);
       expect(exception.reason.length).toBeGreaterThan(40);

@@ -55,7 +55,7 @@
   },
   "backupArchive": {
     "format": "导出格式",
-    "hint": "ZIP包含恢复JSON、设置和EML邮件，仅包含已存储附件。受密码保护的ZIP使用Argon2id和AES-256，可在1Click中恢复。其他ZIP应用无法使用您的密码打开这些文件。"
+    "hint": "ZIP包含恢复JSON、设置和EML邮件，仅包含已存储附件。受密码保护的ZIP使用Argon2id和AES-256，可在AltBox中恢复。其他ZIP应用无法使用您的密码打开这些文件。"
   },
   "mailTimestamp": {
     "sender": "发件人",
@@ -169,7 +169,7 @@
     "messages": "邮件",
     "notConfirmed": "未确认",
     "nothingLinked": "此收件箱没有任何关联内容。",
-    "dependenciesHint": "仅包含本地记录。列出的规则可能适用于此邮箱。无法发现在1Click之外使用的账户。",
+    "dependenciesHint": "仅包含本地记录。列出的规则可能适用于此邮箱。无法发现在AltBox之外使用的账户。",
     "rules": "适用规则",
     "notes": "私人账户备注",
     "archive": "导出加密账户档案",
@@ -317,18 +317,18 @@
     "subscribed": "新闻通讯订阅已确认。",
     "login": "登录示例网站",
     "signedIn": "已登录。",
-    "title": "1Click 临时邮箱与表单自动填充",
+    "title": "临时邮箱与自动注册登录 - AltBox",
     "fill": "填写表单",
     "fillOtp": "填写验证码",
     "signup": "创建示例账户",
     "verify": "验证邮箱",
     "verified": "邮箱已验证。可在已保存的登录信息中找到此账户。",
-    "pending": "在 1Click 中打开验证邮件，然后填写验证码。",
+    "pending": "在 AltBox 中打开验证邮件，然后填写验证码。",
     "failed": "无法完成此操作，请重试。",
     "sample": "示例注册网站"
   },
   "about": {
-    "title": "1Click - 临时邮箱与表单自动填充",
+    "title": "临时邮箱与自动注册登录 - AltBox",
     "description": "一款注重隐私的 浏览器扩展，用于生成临时电子邮件地址并自动填充网页表单。",
     "sourceCode": "源代码",
     "demo": "演示",
@@ -1237,14 +1237,14 @@
     "expandSidebar": "展开侧边栏",
     "copyOf": "{name} 的副本",
     "viewportTooSmallTitle": "请放大窗口",
-    "viewportTooSmallDescription": "1Click 需要宽度和高度至少为 {min} 像素才能正常工作。",
+    "viewportTooSmallDescription": "AltBox 需要宽度和高度至少为 {min} 像素才能正常工作。",
     "viewportTooSmallCurrent": "当前大小：{width} × {height} 像素",
     "backToResults": "返回结果",
     "noMatchesHint": "请尝试其他搜索或清除筛选条件。"
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} 拒绝了 {domain}。在此网站新注册时将跳过此域名。请选择其他地址。",
-    "popupTitle": "1Click 自动填充",
+    "popupTitle": "AltBox 自动填充",
     "thisSite": "此网站",
     "loginEmail": "登录邮箱",
     "inboxAddress": "收件箱地址",
@@ -1339,14 +1339,14 @@
   },
   "actionTitle": {
     "logoTempMail": "临时邮箱",
-    "logoFormAutofill": "表单自动填写",
-    "signupFormDetected": "1Click · 检测到注册表单 - 打开弹出窗口或自动填充此页面",
-    "safariName": "1Click 临时邮箱与表单自动填写",
-    "tempMailAndAutofill": "1Click 临时邮箱与表单自动填写",
-    "contentReloadRequired": "重新加载此页面以重新连接 1Click"
+    "logoFormAutofill": "自动注册",
+    "signupFormDetected": "AltBox · 检测到注册表单 - 打开弹出窗口或自动填充此页面",
+    "safariName": "AltBox: 临时邮箱与自动注册",
+    "tempMailAndAutofill": "临时邮箱与自动注册登录 - AltBox",
+    "contentReloadRequired": "重新加载此页面以重新连接 AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · 搜索地址、个人资料、登录信息或输入: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · 搜索地址、个人资料、登录信息或输入: fill | addresses | profiles | settings",
     "autofillForm": "自动填充当前标签页上的注册表单",
     "openProfiles": "打开自动填充管理器 → 个人资料",
     "openAddresses": "打开邮箱地址（地址管理）",
@@ -1485,7 +1485,7 @@
       "coalescerHint": "缓存/进行中 = 由正在进行或已缓存的读取请求提供服务；新读取 = 后台发起的新读取。"
     },
     "sendTestNotification": "发送测试通知",
-    "testNotificationTitle": "1Click Mail 测试",
+    "testNotificationTitle": "AltBox Mail 测试",
     "testNotificationBody": "此设备上的通知功能正常。",
     "testNotificationOk": "测试通知已发送。请查看系统通知中心。",
     "testNotificationFail": "无法创建通知（权限或 API 不可用）。",
@@ -1885,7 +1885,7 @@
     "closeMessageTab": "关闭标签页：{subject}",
     "title": "邮箱",
     "staleContentTitle": "此页面需要重新加载",
-    "staleContentMessage": "此标签页打开期间 1Click 已更新。重新加载页面以重新连接自动填充。",
+    "staleContentMessage": "此标签页打开期间 AltBox 已更新。重新加载页面以重新连接自动填充。",
     "staleContentReload": "重新加载页面",
     "staleContentReloadFailed": "无法重新加载此页面。请使用浏览器的重新加载按钮。",
     "createNewAddress": "创建新地址",
@@ -2465,17 +2465,17 @@
     "timeout": "超时"
   },
   "manifest": {
-    "extDescription": "一键生成临时邮箱地址，并自动填充验证码和登录表单。",
+    "extDescription": "AltBox：临时邮箱，一键自动填写注册和登录表单。1Click 扩展系列之一。",
     "cmdAutofillForm": "自动填写当前页面上的注册表单",
     "cmdOpenAutofillManager": "打开自动填充管理器（个人资料与凭据）",
     "cmdQuickGenerateInbox": "快速生成新的临时邮箱地址",
     "cmdCopyLatestOtp": "将最新的验证码复制到剪贴板"
   },
   "store": {
-    "safariName": "1Click",
-    "safariSubtitle": "临时邮箱与表单自动填写",
+    "safariName": "AltBox: 临时邮箱与自动注册",
+    "safariSubtitle": "表单一键自动填写",
     "safariKeywords": "一次性邮箱,验证码,注册表单",
-    "detail": "不必再手动输入邮箱、验证码和密码。生成一次性临时邮箱地址，即时接收验证码，让 1Click 在浏览器中自动填写注册和登录表单。真实邮箱始终保持私密；地址在用完即弃。适用于购物结账、试用注册，以及任何你不想透露主邮箱的场合。适用于免费试用、订阅邮件、下载资料和一次性注册。一键创建临时地址，自动识别收到的验证码，可把地址、验证码或登录链接填入表单。保存的登录信息可在“已保存的登录”中再次找到，标签和筛选可以整理收件箱。支持 8 种语言，数据保存在本地，不包含分析统计，并且开源（MIT）。地址在用完后即可弃用，网站只能看到这个临时地址。",
+    "detail": "不必再手动输入邮箱、验证码和密码。生成一次性临时邮箱地址，即时接收验证码，让 AltBox 在浏览器中自动填写注册和登录表单。真实邮箱始终保持私密；地址在用完即弃。适用于购物结账、试用注册，以及任何你不想透露主邮箱的场合。适用于免费试用、订阅邮件、下载资料和一次性注册。一键创建临时地址，自动识别收到的验证码，可把地址、验证码或登录链接填入表单。保存的登录信息可在“已保存的登录”中再次找到，标签和筛选可以整理收件箱。支持 8 种语言，数据保存在本地，不包含分析统计，并且开源（MIT）。地址在用完后即可弃用，网站只能看到这个临时地址。\n\nAltBox 是 1Click 浏览器扩展系列之一，让每项日常任务一键完成。由 UnarchiveTech 出品。",
     "caption": {
       "mailboxOverview": "临时收件箱即时开启 - 验证码实时送达",
       "autofill": "一键自动填写任意网站上的邮箱、验证码和密码栏",
@@ -2584,7 +2584,7 @@
   },
   "onboarding": {
     "headline": "无需真实邮箱即可注册",
-    "welcomeProduct": "临时邮箱与表单自动填写",
+    "welcomeProduct": "AltBox",
     "byline": "by 1Click",
     "hello": "你好！",
     "getStarted": "开始吧",
@@ -2907,7 +2907,7 @@
     "completedToast": "导览完成 - 可以开始使用了！",
     "steps": {
       "welcome": {
-        "title": "欢迎使用 1Click",
+        "title": "欢迎使用 AltBox",
         "body": "此简短导览介绍扩展的主要部分：临时邮箱、邮箱、自动填充辅助和设置。"
       },
       "tempEmail": {

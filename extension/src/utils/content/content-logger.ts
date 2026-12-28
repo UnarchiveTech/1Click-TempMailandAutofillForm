@@ -7,7 +7,7 @@
  * including unlisted page scripts injected into the MAIN world.
  *
  * All output is namespaced with a caller-supplied prefix so entries are
- * easy to filter in the console (e.g. `[1Click WebMCP]`).
+ * easy to filter in the console (e.g. `[AltBox WebMCP]`).
  *
  * Errors always log regardless of the `enabled` flag - the gate only
  * suppresses debug/info/warn output.

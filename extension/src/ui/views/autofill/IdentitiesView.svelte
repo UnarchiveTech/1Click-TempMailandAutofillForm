@@ -327,7 +327,7 @@ function handleExportCSV() {
     return;
   }
   const csv = exportIdentitiesToCSV(identities);
-  downloadCSV(csv, `1click-identities-${localDateStamp()}.csv`);
+  downloadCSV(csv, `altbox-identities-${localDateStamp()}.csv`);
   toastStore.success(get(t)('toasts.dataExportedSuccessfully'));
 }
 

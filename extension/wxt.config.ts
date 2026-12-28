@@ -165,7 +165,12 @@ export default defineConfig({
     description: '__MSG_extDescription__',
     action: {
       default_popup: 'popup.html',
-      default_icon: 'icons/icon128.png',
+      default_icon: {
+        '16': 'icons/toolbar-16.png',
+        '32': 'icons/toolbar-32.png',
+        '48': 'icons/toolbar-48.png',
+        '128': 'icons/toolbar-128.png',
+      },
       default_title: env.browser === 'safari' ? '__MSG_extNameSafari__' : '__MSG_extName__',
     },
     // Address-bar keyword (type "1c" then space) - credential / site suggestions

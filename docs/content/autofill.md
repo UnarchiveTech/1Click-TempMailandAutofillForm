@@ -1,6 +1,6 @@
 # Autofill
 
-1Click injects on every page (`<all_urls>`) to scan for signup/login forms, offer a per-field button, a fill-all pill above the form, and disposable-domain hints. OTP fields are watched for one-click fill.
+AltBox injects on every page (`<all_urls>`) to scan for signup/login forms, offer a per-field button, a fill-all pill above the form, and disposable-domain hints. OTP fields are watched for one-click fill.
 
 ![Autofill profiles](/1click/screenshots/autofill-light.png)
 

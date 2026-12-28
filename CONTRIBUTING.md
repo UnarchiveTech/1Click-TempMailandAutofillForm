@@ -1,4 +1,4 @@
-# Contributing to 1Click Temp Mail Autofill Form
+# Contributing to AltBox
 
 This guide is the entry point for human contributors and coding agents. It explains the development workflow and points to the product and architecture references needed to make changes safely.
 

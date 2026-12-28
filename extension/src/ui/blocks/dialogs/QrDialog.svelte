@@ -1,7 +1,6 @@
 <script lang="ts">
 import { t } from 'svelte-i18n';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
-import AppLogo from '@/ui/components/icons/AppLogo.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import { logError } from '@/utils/logger.js';
 import { rgbToHex } from '@/utils/theme/color-utils.js';
@@ -27,7 +26,6 @@ let {
 let generationError = $state(false);
 let generatedEmail = $state('');
 let generatedCanvas = $state<HTMLCanvasElement | null>(null);
-let logoHost = $state<HTMLElement | null>(null);
 let shareFile = $state<File | null>(null);
 let generation = 0;
 const canExport = $derived(
@@ -82,21 +80,11 @@ async function generateQR(canvas: HTMLCanvasElement, email: string, request: num
       },
     });
     if (canBrand) {
-      const svg = logoHost?.querySelector('svg')?.cloneNode(true) as SVGElement | undefined;
-      if (!svg) throw new Error('QR logo unavailable');
-      svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      svg.setAttribute('style', `--md-on-surface: ${darkColor}`);
-      for (const path of svg.querySelectorAll('path')) {
-        path.setAttribute(
-          'style',
-          `stroke: ${darkColor}; stroke-width: 12; stroke-linejoin: round; paint-order: stroke fill`
-        );
-      }
       const image = new Image();
       await new Promise<void>((resolve, reject) => {
         image.onload = () => resolve();
         image.onerror = () => reject(new Error('QR logo failed to load'));
-        image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.outerHTML)}`;
+        image.src = './icons/icon128.png';
       });
       if (request !== generation) return;
       const stagingContext = staging.getContext('2d');
@@ -172,7 +160,6 @@ $effect(() => {
 >
   <div class="qr-layout">
     <div class="min-w-0 flex flex-col items-center gap-1">
-      <div bind:this={logoHost} hidden aria-hidden="true"><AppLogo compact /></div>
       <canvas
         bind:this={qrCanvas}
         width="160"

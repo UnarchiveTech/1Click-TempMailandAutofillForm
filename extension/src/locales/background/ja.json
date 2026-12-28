@@ -31,7 +31,7 @@
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} は {domain} を拒否しました。このサイトの新規登録ではこのドメインを使用しません。別のアドレスを選んでください。",
-    "popupTitle": "1Click 自動入力",
+    "popupTitle": "AltBox 自動入力",
     "thisSite": "このサイト",
     "loginEmail": "ログイン用メールアドレス",
     "inboxAddress": "受信箱のアドレス",
@@ -123,12 +123,12 @@
     "openPopup": "ポップアップを開く"
   },
   "actionTitle": {
-    "signupFormDetected": "1Click · 登録フォームを検出 - ポップアップを開くかこのページを自動入力",
-    "tempMailAndAutofill": "1Click 一時メールとフォーム自動入力",
-    "contentReloadRequired": "このページを再読み込みして1Clickを再接続"
+    "signupFormDetected": "AltBox · 登録フォームを検出 - ポップアップを開くかこのページを自動入力",
+    "tempMailAndAutofill": "一時メール・自動登録/ログイン - AltBox",
+    "contentReloadRequired": "このページを再読み込みしてAltBoxを再接続"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · アドレス、プロファイル、ログインを検索または入力: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · アドレス、プロファイル、ログインを検索または入力: fill | addresses | profiles | settings",
     "autofillForm": "現在のタブの登録フォームを自動入力",
     "openProfiles": "自動入力マネージャーを開く → プロフィール",
     "openAddresses": "アドレスを開く（アドレス管理）",

@@ -31,7 +31,7 @@
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} a refusé {domain}. Ce domaine sera ignoré lors des nouvelles inscriptions sur ce site. Choisissez une autre adresse.",
-    "popupTitle": "Remplissage 1Click",
+    "popupTitle": "Remplissage AltBox",
     "thisSite": "Ce site",
     "loginEmail": "E-mail de connexion",
     "inboxAddress": "Adresse de la boîte de réception",
@@ -123,12 +123,12 @@
     "openPopup": "Ouvrir la fenêtre popup"
   },
   "actionTitle": {
-    "signupFormDetected": "1Click · Formulaire d'inscription détecté - ouvrez la popup ou remplissez cette page",
-    "tempMailAndAutofill": "E-mail jetable et saisie auto par 1Click",
-    "contentReloadRequired": "Rechargez cette page pour reconnecter 1Click"
+    "signupFormDetected": "AltBox · Formulaire d'inscription détecté - ouvrez la popup ou remplissez cette page",
+    "tempMailAndAutofill": "Mail jetable et connexion auto - AltBox",
+    "contentReloadRequired": "Rechargez cette page pour reconnecter AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · Rechercher adresses, profils, identifiants ou saisir: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · Rechercher adresses, profils, identifiants ou saisir: fill | addresses | profiles | settings",
     "autofillForm": "Remplir automatiquement le formulaire d'inscription de l'onglet actuel",
     "openProfiles": "Ouvrir le gestionnaire d'auto-remplissage → Profils",
     "openAddresses": "Ouvrir les adresses (Gestion des adresses)",

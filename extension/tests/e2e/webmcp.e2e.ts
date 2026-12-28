@@ -116,7 +116,7 @@ export const test = base.extend<{
 
     const page = await webmcpContext.newPage();
     page.on('console', (msg) => {
-      if (msg.text().includes('[1Click WebMCP]')) console.log(`[webmcp page] ${msg.text()}`);
+      if (msg.text().includes('[AltBox WebMCP]')) console.log(`[webmcp page] ${msg.text()}`);
     });
     await openWebmcpFixture(page, extensionId);
     await use(page);

@@ -22,8 +22,8 @@ export default defineContentScript({
       try {
         if (!(await websiteAutofillEnabled())) return;
         // Errors are never suppressed by the logger; this only namespaces them
-        // (`[1Click UA] …`) instead of logging a bare line into the host page.
-        setContentLogging('[1Click UA]', false);
+        // (`[AltBox UA] …`) instead of logging a bare line into the host page.
+        setContentLogging('[AltBox UA]', false);
 
         const { identities = [], selectedIdentityId } = await browser.storage.local.get([
           'identities',

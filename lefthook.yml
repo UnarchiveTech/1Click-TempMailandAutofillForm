@@ -1,6 +1,6 @@
 # lefthook.yml
 #
-# Lefthook configuration for 1Click Temp Mail & Autofill Extension.
+# Lefthook configuration for the AltBox extension.
 # Refer to https://github.com/evilmartians/lefthook/blob/master/docs/configuration.md
 pre-commit:
   # Jobs run in order: the Biome write step finishes (and re-stages only what it

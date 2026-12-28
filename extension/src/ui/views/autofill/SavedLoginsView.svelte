@@ -392,7 +392,7 @@ function handleExportCSV() {
 function confirmExportCSV() {
   csvExportConfirmOpen = false;
   const csv = exportLoginsToBitwardenCSV(savedLogins);
-  downloadCSV(csv, `1click-logins-${localDateStamp()}.csv`);
+  downloadCSV(csv, `altbox-logins-${localDateStamp()}.csv`);
   showToast($t('toasts.dataExportedSuccessfully'));
 }
 

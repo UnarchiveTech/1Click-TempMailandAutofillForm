@@ -315,11 +315,11 @@ export async function setupBiometricVault(
     const credential = (await navigator.credentials.create({
       publicKey: {
         challenge,
-        rp: { name: '1Click Temp Mail Vault' },
+        rp: { name: 'AltBox' },
         user: {
           id: userId,
           name: 'user@1click.local',
-          displayName: '1Click Vault User',
+          displayName: 'AltBox Vault User',
         },
         pubKeyCredParams: [
           { type: 'public-key', alg: -7 }, // ES256

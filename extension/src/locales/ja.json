@@ -55,7 +55,7 @@
   },
   "backupArchive": {
     "format": "エクスポート形式",
-    "hint": "ZIPには復元用JSON、設定、EMLメールと保存済み添付データのみが含まれます。パスワード保護されたZIPはArgon2idとAES-256を使用し、1Clickで復元できます。他のZIPアプリではパスワードを使って開けません。"
+    "hint": "ZIPには復元用JSON、設定、EMLメールと保存済み添付データのみが含まれます。パスワード保護されたZIPはArgon2idとAES-256を使用し、AltBoxで復元できます。他のZIPアプリではパスワードを使って開けません。"
   },
   "mailTimestamp": {
     "sender": "送信者",
@@ -169,7 +169,7 @@
     "messages": "メッセージ",
     "notConfirmed": "未確認",
     "nothingLinked": "この受信箱に関連付けられたものはありません。",
-    "dependenciesHint": "ローカル記録のみを表示します。表示されたルールはこの受信箱に適用される可能性があります。1Click外で使用したアカウントは検出できません。",
+    "dependenciesHint": "ローカル記録のみを表示します。表示されたルールはこの受信箱に適用される可能性があります。AltBox外で使用したアカウントは検出できません。",
     "rules": "該当するルール",
     "notes": "非公開のアカウントメモ",
     "archive": "暗号化アカウントアーカイブを出力",
@@ -317,18 +317,18 @@
     "subscribed": "ニュースレターの購読を確認しました。",
     "login": "サンプルサイトにログイン",
     "signedIn": "ログインしました。",
-    "title": "1Click の一時メールとフォーム自動入力",
+    "title": "一時メール・自動登録/ログイン - AltBox",
     "fill": "フォームに入力",
     "fillOtp": "確認コードを入力",
     "signup": "サンプルアカウントを作成",
     "verify": "メールを確認",
     "verified": "メールを確認しました。このアカウントは保存済みログインで確認できます。",
-    "pending": "1Clickで確認メールを開き、コードを入力してください。",
+    "pending": "AltBoxで確認メールを開き、コードを入力してください。",
     "failed": "操作を完了できませんでした。もう一度お試しください。",
     "sample": "サンプル登録サイト"
   },
   "about": {
-    "title": "1Click - 一時メール & フォーム自動入力",
+    "title": "一時メール・自動登録/ログイン - AltBox",
     "description": "一時メールアドレスの生成とWebフォームの自動入力を行う、プライバシー重視のブラウザ拡張機能。",
     "sourceCode": "ソースコード",
     "demo": "デモ",
@@ -1237,14 +1237,14 @@
     "expandSidebar": "サイドバーを展開",
     "copyOf": "{name} のコピー",
     "viewportTooSmallTitle": "ウィンドウを広げてください",
-    "viewportTooSmallDescription": "1Clickを正しく使用するには、幅と高さがそれぞれ{min} px以上必要です。",
+    "viewportTooSmallDescription": "AltBoxを正しく使用するには、幅と高さがそれぞれ{min} px以上必要です。",
     "viewportTooSmallCurrent": "現在のサイズ: {width} × {height} px",
     "backToResults": "結果に戻る",
     "noMatchesHint": "別の検索を試すか、フィルターを解除してください。"
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} は {domain} を拒否しました。このサイトの新規登録ではこのドメインを使用しません。別のアドレスを選んでください。",
-    "popupTitle": "1Click 自動入力",
+    "popupTitle": "AltBox 自動入力",
     "thisSite": "このサイト",
     "loginEmail": "ログイン用メールアドレス",
     "inboxAddress": "受信箱のアドレス",
@@ -1339,14 +1339,14 @@
   },
   "actionTitle": {
     "logoTempMail": "一時メール",
-    "logoFormAutofill": "フォーム自動入力",
-    "signupFormDetected": "1Click · 登録フォームを検出 - ポップアップを開くかこのページを自動入力",
-    "safariName": "1Click 一時メールとフォーム自動入力",
-    "tempMailAndAutofill": "1Click 一時メールとフォーム自動入力",
-    "contentReloadRequired": "このページを再読み込みして1Clickを再接続"
+    "logoFormAutofill": "自動登録",
+    "signupFormDetected": "AltBox · 登録フォームを検出 - ポップアップを開くかこのページを自動入力",
+    "safariName": "AltBox: 一時メール・自動登録",
+    "tempMailAndAutofill": "一時メール・自動登録/ログイン - AltBox",
+    "contentReloadRequired": "このページを再読み込みしてAltBoxを再接続"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · アドレス、プロファイル、ログインを検索または入力: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · アドレス、プロファイル、ログインを検索または入力: fill | addresses | profiles | settings",
     "autofillForm": "現在のタブの登録フォームを自動入力",
     "openProfiles": "自動入力マネージャーを開く → プロフィール",
     "openAddresses": "アドレスを開く（アドレス管理）",
@@ -1485,7 +1485,7 @@
       "coalescerHint": "キャッシュ・実行中 = 実行中またはキャッシュ済みの読み取りで処理した要求、新規読み取り = バックグラウンドで新たに読み取った回数。"
     },
     "sendTestNotification": "テスト通知を送信",
-    "testNotificationTitle": "1Click Mail テスト",
+    "testNotificationTitle": "AltBox Mail テスト",
     "testNotificationBody": "このデバイスで通知が動作しています。",
     "testNotificationOk": "テスト通知を送信しました。通知センターを確認してください。",
     "testNotificationFail": "通知を作成できませんでした（権限または API が利用不可）。",
@@ -1885,7 +1885,7 @@
     "closeMessageTab": "タブを閉じる: {subject}",
     "title": "メールボックス",
     "staleContentTitle": "このページを再読み込みしてください",
-    "staleContentMessage": "このタブを開いたまま1Clickが更新されました。自動入力を再接続するにはページを再読み込みしてください。",
+    "staleContentMessage": "このタブを開いたままAltBoxが更新されました。自動入力を再接続するにはページを再読み込みしてください。",
     "staleContentReload": "ページを再読み込み",
     "staleContentReloadFailed": "ページを再読み込みできませんでした。ブラウザーの再読み込みボタンを使用してください。",
     "createNewAddress": "新しいアドレスを作成",
@@ -2465,17 +2465,17 @@
     "timeout": "タイムアウト"
   },
   "manifest": {
-    "extDescription": "一時的なメールアドレスを生成し、ワンクリックでOTPとログインフォームを自動入力します。",
+    "extDescription": "AltBox：一時メールと、登録・ログインのワンクリック自動入力。1Click 拡張機能シリーズの一つです。",
     "cmdAutofillForm": "現在のページの登録フォームを自動入力",
     "cmdOpenAutofillManager": "自動入力マネージャーを開く（プロフィールと認証情報）",
     "cmdQuickGenerateInbox": "新しい一時メールアドレスをすばやく生成",
     "cmdCopyLatestOtp": "最新のOTPコードをクリップボードにコピー"
   },
   "store": {
-    "safariName": "1Click",
-    "safariSubtitle": "一時メールとフォーム自動入力",
+    "safariName": "AltBox: 一時メール・自動登録",
+    "safariSubtitle": "フォームをワンクリックで入力",
     "safariKeywords": "使い捨てメール,認証コード,登録フォーム",
-    "detail": "メールアドレス・OTPコード・パスワードの入力はもう不要。使い捨てできる一時的なメールアドレスを生成し、認証コードを即座に受信、1Clickがブラウザ上でサインアップやログインのフォームに自動入力します。本物の受信箱は非公開のまま。アドレスは不要になったら自動失効。ネットショップ、トライアル登録など、本アドレスを渡したくないあらゆる場面で動作します。無料トライアル、ニュースレター、資料ダウンロード、一度だけの登録などに最適です。ワンクリックで一時アドレスを作成し、届いた認証コードを自動で検出して、アドレス・OTP・マジックリンクをフォームへ入力できます。保存したログインは Saved Logins から再確認でき、タグやフィルターで受信箱を整理できます。8 言語に対応し、データは端末内に保存、解析なし、オープンソース（MIT）です。",
+    "detail": "メールアドレス・OTPコード・パスワードの入力はもう不要。使い捨てできる一時的なメールアドレスを生成し、認証コードを即座に受信、AltBoxがブラウザ上でサインアップやログインのフォームに自動入力します。本物の受信箱は非公開のまま。アドレスは不要になったら自動失効。ネットショップ、トライアル登録など、本アドレスを渡したくないあらゆる場面で動作します。無料トライアル、ニュースレター、資料ダウンロード、一度だけの登録などに最適です。ワンクリックで一時アドレスを作成し、届いた認証コードを自動で検出して、アドレス・OTP・マジックリンクをフォームへ入力できます。保存したログインは Saved Logins から再確認でき、タグやフィルターで受信箱を整理できます。8 言語に対応し、データは端末内に保存、解析なし、オープンソース（MIT）です。\n\nAltBox は、日常の作業をワンクリックにするブラウザ拡張機能シリーズ 1Click の一つです。UnarchiveTech 製。",
     "caption": {
       "mailboxOverview": "一時受信箱を即座に開設 - 認証コードがリアルタイムで届く",
       "autofill": "ワンクリックでメール・OTP・パスワード欄を任意のサイトに入力",
@@ -2584,7 +2584,7 @@
   },
   "onboarding": {
     "headline": "本物のメールなしで登録",
-    "welcomeProduct": "一時メールとフォーム自動入力",
+    "welcomeProduct": "AltBox",
     "byline": "by 1Click",
     "hello": "こんにちは！",
     "getStarted": "さあ、始めましょう",
@@ -2907,7 +2907,7 @@
     "completedToast": "ツアー完了 - 準備が整いました！",
     "steps": {
       "welcome": {
-        "title": "1Click へようこそ",
+        "title": "AltBox へようこそ",
         "body": "この短いツアーでは、一時メール、メールボックス、自動入力、設定など拡張機能の主な部分をご紹介します。"
       },
       "tempEmail": {

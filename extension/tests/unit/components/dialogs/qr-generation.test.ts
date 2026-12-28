@@ -127,8 +127,7 @@ describe('QR export readiness and generation ownership', () => {
       margin: 4,
       color: { dark: '#123456', light: '#00000000' },
     });
-    expect(decodeURIComponent(logoSources[0] ?? '')).toContain('viewBox="0 0 900 900"');
-    expect(decodeURIComponent(logoSources[0] ?? '')).toContain('stroke-width: 12');
+    expect(logoSources).toEqual(['./icons/icon128.png']);
     expect(placements).toHaveLength(2);
     expect(placements[0]?.logo).toBe(true);
     expect(placements[1]?.logo).toBe(false);

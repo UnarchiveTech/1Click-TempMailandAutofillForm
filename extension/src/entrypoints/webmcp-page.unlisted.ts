@@ -1,7 +1,7 @@
 /**
  * webmcp-page.unlisted.ts - Runs in the real webpage context (MAIN world).
  *
- * This is the 1Click analog of `calculator-webmcp/page.js`: it contains ALL
+ * This is the AltBox analog of `calculator-webmcp/page.js`: it contains ALL
  * WebMCP registration logic. AI agents discover tools via
  * `document.modelContext` (preferred) or `navigator.modelContext` (legacy).
  *
@@ -24,7 +24,7 @@ export default defineUnlistedScript(() => {
   // The bridge sets data-oneclick-webmcp-logging="1" on <html> when the
   // user has enabled logging in Settings → Developer.
   const loggingEnabled = document.documentElement?.dataset.oneclickWebmcpLogging === '1';
-  setContentLogging('[1Click WebMCP]', loggingEnabled);
+  setContentLogging('[AltBox WebMCP]', loggingEnabled);
 
   /** Must match the CHANNEL in webmcp-bridge.content.ts. */
   const CHANNEL = 'ONECLICK_WEBMCP';
@@ -56,7 +56,7 @@ export default defineUnlistedScript(() => {
     if (data.ok) {
       entry.resolve(data.result);
     } else {
-      entry.reject(new Error(data.error || '1Click tool request failed.'));
+      entry.reject(new Error(data.error || 'AltBox tool request failed.'));
     }
   });
 
@@ -88,7 +88,7 @@ export default defineUnlistedScript(() => {
           pending.delete(requestId);
           signal?.removeEventListener('abort', abort);
           reject(
-            new Error('Timed out waiting for the 1Click extension. Is it installed and enabled?')
+            new Error('Timed out waiting for the AltBox extension. Is it installed and enabled?')
           );
         }
       }, timeoutMs);
@@ -321,7 +321,7 @@ export default defineUnlistedScript(() => {
     return null;
   }
 
-  /** Register all 1Click tools with WebMCP. */
+  /** Register all AltBox tools with WebMCP. */
   async function registerTools(signal: AbortSignal): Promise<void> {
     const modelContext = getModelContext();
     if (!modelContext || typeof modelContext.registerTool !== 'function') {

@@ -1,8 +1,8 @@
 {
   "store": "safari",
   "locale": "es-ES",
-  "name": "1Click",
-  "subtitle": "Correo temporal y autorrelleno",
-  "description": "Deja de teclear correos, códigos OTP y contraseñas. Genera direcciones de correo temporales desechables, recibe los códigos de verificación al instante y deja que 1Click los rellene automáticamente en formularios de registro e inicio de sesión, directamente en tu navegador. Tu bandeja real permanece privada; las direcciones caducan cuando terminas con ellas. Funciona con tiendas en línea, pruebas gratuitas y cualquier sitio donde no quieras dar tu correo principal.",
+  "name": "AltBox: correo temporal",
+  "subtitle": "Rellena formularios en 1 clic",
+  "description": "Deja de teclear correos, códigos OTP y contraseñas. Genera direcciones de correo temporales desechables, recibe los códigos de verificación al instante y deja que AltBox los rellene automáticamente en formularios de registro e inicio de sesión, directamente en tu navegador. Tu bandeja real permanece privada; las direcciones caducan cuando terminas con ellas. Funciona con tiendas en línea, pruebas gratuitas y cualquier sitio donde no quieras dar tu correo principal.\n\nAltBox forma parte de 1Click, nuestra línea de extensiones de navegador que resuelven cada tarea diaria en un clic. Creada por UnarchiveTech.",
   "keywords": "correo desechable,códigos de verificación,registro"
 }

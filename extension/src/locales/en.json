@@ -55,7 +55,7 @@
   },
   "backupArchive": {
     "format": "Export format",
-    "hint": "ZIP contains restore JSON, settings and EML messages. Stored attachments only. Password-protected ZIPs use Argon2id and AES-256 and can be restored in 1Click. Other ZIP apps cannot open them with your password."
+    "hint": "ZIP contains restore JSON, settings and EML messages. Stored attachments only. Password-protected ZIPs use Argon2id and AES-256 and can be restored in AltBox. Other ZIP apps cannot open them with your password."
   },
   "mailTimestamp": {
     "sender": "Sender",
@@ -169,7 +169,7 @@
     "messages": "Messages",
     "notConfirmed": "Not confirmed",
     "nothingLinked": "Nothing is linked to this inbox.",
-    "dependenciesHint": "Only local records are included. Listed rules may apply to this inbox. Accounts used outside 1Click cannot be discovered.",
+    "dependenciesHint": "Only local records are included. Listed rules may apply to this inbox. Accounts used outside AltBox cannot be discovered.",
     "rules": "Applicable rules",
     "notes": "Private account notes",
     "archive": "Export encrypted account archive",
@@ -317,18 +317,18 @@
     "subscribed": "Newsletter subscription confirmed.",
     "login": "Sign in to the sample site",
     "signedIn": "Signed in.",
-    "title": "Temp Mail, Auto Signup/Login by 1Click",
+    "title": "Temp Mail & Auto Signup/Login - AltBox",
     "fill": "Fill form",
     "fillOtp": "Fill verification code",
     "signup": "Create a sample account",
     "verify": "Verify email",
     "verified": "Email verified. Find this account in Saved logins.",
-    "pending": "Open the verification email in 1Click, then fill its code.",
+    "pending": "Open the verification email in AltBox, then fill its code.",
     "failed": "The demo could not complete this action. Try again.",
     "sample": "Sample signup website"
   },
   "about": {
-    "title": "Temp Mail, Auto Signup/Login by 1Click",
+    "title": "Temp Mail & Auto Signup/Login - AltBox",
     "description": "A privacy-focused browser extension for generating temporary email addresses and auto-filling web forms.",
     "sourceCode": "Source Code",
     "demo": "Demo",
@@ -1237,14 +1237,14 @@
     "expandSidebar": "Expand sidebar",
     "copyOf": "Copy of {name}",
     "viewportTooSmallTitle": "Make the window larger",
-    "viewportTooSmallDescription": "1Click needs at least {min} px in both width and height to work correctly.",
+    "viewportTooSmallDescription": "AltBox needs at least {min} px in both width and height to work correctly.",
     "viewportTooSmallCurrent": "Current size: {width} × {height} px",
     "backToResults": "Back to results",
     "noMatchesHint": "Try a different search or clear the filters."
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} rejected {domain}. This domain will be skipped for new signups on this site. Choose another address.",
-    "popupTitle": "1Click Autofill",
+    "popupTitle": "AltBox Autofill",
     "thisSite": "This site",
     "loginEmail": "Login email",
     "inboxAddress": "Inbox address",
@@ -1339,14 +1339,14 @@
   },
   "actionTitle": {
     "logoTempMail": "Temp Mail",
-    "logoFormAutofill": "Form Autofill",
-    "signupFormDetected": "1Click · Signup form detected - open popup or Autofill this page",
-    "tempMailAndAutofill": "Temp Mail, Auto Signup/Login by 1Click",
-    "safariName": "Temp Mail, Auto Signup/Login",
-    "contentReloadRequired": "Reload this page to reconnect 1Click"
+    "logoFormAutofill": "Auto Signup",
+    "signupFormDetected": "AltBox · Signup form detected - open popup or Autofill this page",
+    "tempMailAndAutofill": "Temp Mail & Auto Signup/Login - AltBox",
+    "safariName": "AltBox: Temp Mail & Signup",
+    "contentReloadRequired": "Reload this page to reconnect AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · Search addresses, profiles, logins or type: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · Search addresses, profiles, logins or type: fill | addresses | profiles | settings",
     "autofillForm": "Autofill signup form on the current tab",
     "openProfiles": "Open Autofill manager → Profiles",
     "openAddresses": "Open Addresses (Address Management)",
@@ -1485,7 +1485,7 @@
       "coalescerHint": "Cached/in-flight = requests served from an active or cached read; fresh reads = new background reads."
     },
     "sendTestNotification": "Send Test Notification",
-    "testNotificationTitle": "1Click Mail test",
+    "testNotificationTitle": "AltBox Mail test",
     "testNotificationBody": "Notifications are working on this device.",
     "testNotificationOk": "Test notification sent. Check your system tray / notification center.",
     "testNotificationFail": "Could not create a notification (permission or API unavailable).",
@@ -1885,7 +1885,7 @@
     "closeMessageTab": "Close tab: {subject}",
     "title": "Mailbox",
     "staleContentTitle": "This page needs a refresh",
-    "staleContentMessage": "1Click was updated while this tab was open. Reload the page to reconnect autofill.",
+    "staleContentMessage": "AltBox was updated while this tab was open. Reload the page to reconnect autofill.",
     "staleContentReload": "Reload page",
     "staleContentReloadFailed": "Could not reload this page. Use the browser's reload button.",
     "createNewAddress": "Create New Address",
@@ -2465,17 +2465,17 @@
     "timeout": "timeout"
   },
   "manifest": {
-    "extDescription": "Generate temporary email addresses and auto-fill OTPs and login forms with one click.",
+    "extDescription": "AltBox: temporary email and one-click signup/login autofill. Part of the 1Click extension lineup.",
     "cmdAutofillForm": "Autofill the signup form on the current page",
     "cmdOpenAutofillManager": "Open Autofill manager (Profiles & Credentials)",
     "cmdQuickGenerateInbox": "Quick generate new temporary email address",
     "cmdCopyLatestOtp": "Copy the latest OTP code to clipboard"
   },
   "store": {
-    "safariName": "Temp Mail, Auto Signup/Login",
-    "safariSubtitle": "Temp Mail & Form Autofill",
+    "safariName": "AltBox: Temp Mail & Signup",
+    "safariSubtitle": "Fill signup forms in one click",
     "safariKeywords": "disposable email,verification codes,signup forms",
-    "detail": "Temp Mail, Auto Signup/Login by 1Click combines disposable email and form autofill in one browser extension. Create a disposable email address, receive the verification code, and fill both the address and the code into a signup or login form with one click - so your real inbox stays out of trials, one-off downloads and throwaway accounts.\n\n- Create a temporary address in one click and copy it anywhere.\n- Receive mail in the extension; verification codes and magic links are detected automatically.\n- Fill the address, OTP or magic link into the page with one click, or use the in-page Autofill button.\n- Forms are filled for you; submitting them automatically is optional and off by default.\n- Save the login with a generated password and find it again under Saved Logins.\n- Organize inboxes with tags, filters, rules, archive and search.\n- Use the built-in providers or add your own compatible provider instance.\n- 8 languages, local data, no analytics, open source (MIT).\n\nUseful for store trials, newsletters, downloads that demand an email, and any signup you don't want tied to your primary address. The site only sees the disposable address; addresses expire when you're done with them.",
+    "detail": "AltBox combines disposable email and form autofill in one browser extension. Create a disposable email address, receive the verification code, and fill both the address and the code into a signup or login form with one click - so your real inbox stays out of trials, one-off downloads and throwaway accounts.\n\n- Create a temporary address in one click and copy it anywhere.\n- Receive mail in the extension; verification codes and magic links are detected automatically.\n- Fill the address, OTP or magic link into the page with one click, or use the in-page Autofill button.\n- Forms are filled for you; submitting them automatically is optional and off by default.\n- Save the login with a generated password and find it again under Saved Logins.\n- Organize inboxes with tags, filters, rules, archive and search.\n- Use the built-in providers or add your own compatible provider instance.\n- 8 languages, local data, no analytics, open source (MIT).\n\nUseful for store trials, newsletters, downloads that demand an email, and any signup you don't want tied to your primary address. The site only sees the disposable address; addresses expire when you're done with them.\n\nAltBox is part of 1Click, our lineup of browser extensions that each make an everyday task take one click. Made by UnarchiveTech.",
     "caption": {
       "mailboxOverview": "Create a temp address, receive the code, one click fills it",
       "autofill": "One click fills email, OTP and password fields across any site",
@@ -2584,7 +2584,7 @@
   },
   "onboarding": {
     "headline": "Sign up without your real email",
-    "welcomeProduct": "Temp Mail, Auto Signup/Login",
+    "welcomeProduct": "AltBox",
     "byline": "by 1Click",
     "hello": "Hello!",
     "getStarted": "Let's get started",
@@ -2907,7 +2907,7 @@
     "completedToast": "Tour complete - you're ready to go!",
     "steps": {
       "welcome": {
-        "title": "Welcome to 1Click",
+        "title": "Welcome to AltBox",
         "body": "This short tour shows the main parts of the extension: temp email, mailbox, autofill helpers, and settings."
       },
       "tempEmail": {

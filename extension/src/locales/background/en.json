@@ -31,7 +31,7 @@
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} rejected {domain}. This domain will be skipped for new signups on this site. Choose another address.",
-    "popupTitle": "1Click Autofill",
+    "popupTitle": "AltBox Autofill",
     "thisSite": "This site",
     "loginEmail": "Login email",
     "inboxAddress": "Inbox address",
@@ -123,12 +123,12 @@
     "openPopup": "Open Popup"
   },
   "actionTitle": {
-    "signupFormDetected": "1Click · Signup form detected - open popup or Autofill this page",
-    "tempMailAndAutofill": "Temp Mail, Auto Signup/Login by 1Click",
-    "contentReloadRequired": "Reload this page to reconnect 1Click"
+    "signupFormDetected": "AltBox · Signup form detected - open popup or Autofill this page",
+    "tempMailAndAutofill": "Temp Mail & Auto Signup/Login - AltBox",
+    "contentReloadRequired": "Reload this page to reconnect AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · Search addresses, profiles, logins or type: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · Search addresses, profiles, logins or type: fill | addresses | profiles | settings",
     "autofillForm": "Autofill signup form on the current tab",
     "openProfiles": "Open Autofill manager → Profiles",
     "openAddresses": "Open Addresses (Address Management)",

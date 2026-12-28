@@ -1,5 +1,5 @@
 /**
- * Shared type definitions for the 1Click: Temp Mail with Autofill extension.
+ * Shared type definitions for the AltBox extension.
  * Single source of truth - import from here in all entrypoints.
  */
 

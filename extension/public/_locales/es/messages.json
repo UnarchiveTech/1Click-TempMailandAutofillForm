@@ -1,8 +1,8 @@
 {
-  "extName": { "message": "Correo temporal y autorrelleno de 1Click" },
-  "extNameSafari": { "message": "Correo temporal y autorrelleno de 1Click" },
+  "extName": { "message": "Correo temporal y registro automático - AltBox" },
+  "extNameSafari": { "message": "AltBox: correo temporal" },
   "extDescription": {
-    "message": "Genera direcciones de correo temporales y autorrellena códigos OTP y formularios de inicio de sesión con un solo clic."
+    "message": "AltBox: correo temporal y autorrelleno de registro e inicio de sesión en un clic. Parte de las extensiones 1Click."
   },
   "cmdAutofillForm": { "message": "Autorrellenar el formulario de registro de la página actual" },
   "cmdOpenAutofillManager": {

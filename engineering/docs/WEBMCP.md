@@ -1,11 +1,11 @@
-# WebMCP in 1Click
+# WebMCP in AltBox
 
-1Click exposes part of its functionality to in-browser AI agents through
+AltBox exposes part of its functionality to in-browser AI agents through
 **WebMCP** (Web Model Context Protocol), using the exact architecture proven
 out in the `calculator-webmcp/` playground extension.
 
 This document walks through how the calculator registers its tools and how
-that same pattern maps onto 1Click, plus how to enable and test it.
+that same pattern maps onto AltBox, plus how to enable and test it.
 
 ---
 

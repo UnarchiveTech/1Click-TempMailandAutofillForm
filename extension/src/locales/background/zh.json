@@ -31,7 +31,7 @@
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} 拒绝了 {domain}。在此网站新注册时将跳过此域名。请选择其他地址。",
-    "popupTitle": "1Click 自动填充",
+    "popupTitle": "AltBox 自动填充",
     "thisSite": "此网站",
     "loginEmail": "登录邮箱",
     "inboxAddress": "收件箱地址",
@@ -123,12 +123,12 @@
     "openPopup": "打开弹出窗口"
   },
   "actionTitle": {
-    "signupFormDetected": "1Click · 检测到注册表单 - 打开弹出窗口或自动填充此页面",
-    "tempMailAndAutofill": "1Click 临时邮箱与表单自动填写",
-    "contentReloadRequired": "重新加载此页面以重新连接 1Click"
+    "signupFormDetected": "AltBox · 检测到注册表单 - 打开弹出窗口或自动填充此页面",
+    "tempMailAndAutofill": "临时邮箱与自动注册登录 - AltBox",
+    "contentReloadRequired": "重新加载此页面以重新连接 AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · 搜索地址、个人资料、登录信息或输入: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · 搜索地址、个人资料、登录信息或输入: fill | addresses | profiles | settings",
     "autofillForm": "自动填充当前标签页上的注册表单",
     "openProfiles": "打开自动填充管理器 → 个人资料",
     "openAddresses": "打开邮箱地址（地址管理）",

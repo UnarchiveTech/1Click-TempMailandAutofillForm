@@ -1,5 +1,5 @@
 /**
- * WebDAV Cloud Sync module for 1Click Temp Mail.
+ * WebDAV Cloud Sync module for AltBox.
  * Allows users to test, upload, and download encrypted extension backups to WebDAV servers (Nextcloud, ownCloud, Fastmail, etc.).
  */
 import { browser } from 'wxt/browser';

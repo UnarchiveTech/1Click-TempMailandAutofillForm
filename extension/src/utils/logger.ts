@@ -137,18 +137,18 @@ function internalLog(level: LogLevel, message: string, context?: LogContext, err
 
   switch (level) {
     case LogLevel.DEBUG:
-      console.debug('[1Click]', formatted);
+      console.debug('[AltBox]', formatted);
       break;
     case LogLevel.INFO:
-      console.info('[1Click]', formatted);
+      console.info('[AltBox]', formatted);
       break;
     case LogLevel.WARN:
-      console.warn('[1Click]', formatted);
+      console.warn('[AltBox]', formatted);
       break;
     case LogLevel.ERROR:
-      console.error('[1Click]', formatted);
+      console.error('[AltBox]', formatted);
       if (error?.stack) {
-        console.error('[1Click] Stack:', error.stack);
+        console.error('[AltBox] Stack:', error.stack);
       }
       break;
   }

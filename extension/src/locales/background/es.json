@@ -31,7 +31,7 @@
   },
   "contentAutofill": {
     "emailDomainRejected": "{site} rechazó {domain}. Este dominio se omitirá en nuevos registros en este sitio. Elige otra dirección.",
-    "popupTitle": "Autocompletar 1Click",
+    "popupTitle": "Autocompletar AltBox",
     "thisSite": "Este sitio",
     "loginEmail": "Correo de inicio de sesión",
     "inboxAddress": "Dirección de la bandeja",
@@ -123,12 +123,12 @@
     "openPopup": "Abrir ventana emergente"
   },
   "actionTitle": {
-    "signupFormDetected": "1Click · Formulario de registro detectado - abre la ventana emergente o auto-rellena esta página",
-    "tempMailAndAutofill": "Correo temporal y autorrelleno de 1Click",
-    "contentReloadRequired": "Actualiza esta página para volver a conectar 1Click"
+    "signupFormDetected": "AltBox · Formulario de registro detectado - abre la ventana emergente o auto-rellena esta página",
+    "tempMailAndAutofill": "Correo temporal y registro automático - AltBox",
+    "contentReloadRequired": "Actualiza esta página para volver a conectar AltBox"
   },
   "omnibox": {
-    "defaultSuggestion": "1Click · Buscar direcciones, perfiles, accesos o escribir: fill | addresses | profiles | settings",
+    "defaultSuggestion": "AltBox · Buscar direcciones, perfiles, accesos o escribir: fill | addresses | profiles | settings",
     "autofillForm": "Auto-rellenar el formulario de registro en la pestaña actual",
     "openProfiles": "Abrir el gestor de auto-relleno → Perfiles",
     "openAddresses": "Abrir direcciones (Gestión de direcciones)",

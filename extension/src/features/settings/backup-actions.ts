@@ -2004,7 +2004,7 @@ export function downloadBlob(blob: Blob, filename: string): Promise<boolean> {
 
 export function downloadBackup(
   payload: BackupFileV3 | EncryptedBackupFile,
-  filenamePrefix = '1click-backup'
+  filenamePrefix = 'altbox-backup'
 ): void {
   // Local calendar date, not UTC - a late-night export was stamped yesterday.
   const date = localDateStamp();
@@ -2013,7 +2013,7 @@ export function downloadBackup(
     !encrypted &&
     (payload as BackupFileV3).categories !== 'all' &&
     Array.isArray((payload as BackupFileV3).categories);
-  let prefix = isPartial ? '1click-partial' : filenamePrefix;
+  let prefix = isPartial ? 'altbox-partial' : filenamePrefix;
   if (encrypted) prefix = `${prefix}-encrypted`;
   downloadJson(payload, `${prefix}-${date}.json`);
 }
@@ -2056,17 +2056,17 @@ export async function prepareBackupDownload(
       : explorableArchive(payload, BACKUP_CATEGORY_KEYS.settings);
     return {
       blob: new Blob([new Uint8Array(bytes)], { type: 'application/zip' }),
-      filename: `1click-backup${selection.password ? '-encrypted' : ''}-${localDateStamp()}.zip`,
+      filename: `altbox-backup${selection.password ? '-encrypted' : ''}-${localDateStamp()}.zip`,
     };
   }
   const output = selection.password
     ? await encryptBackupPayload(payload, selection.password)
     : payload;
   const prefix = selection.password
-    ? '1click-backup-encrypted'
+    ? 'altbox-backup-encrypted'
     : payload.categories === 'all'
-      ? '1click-backup'
-      : '1click-partial';
+      ? 'altbox-backup'
+      : 'altbox-partial';
   return {
     blob: new Blob([JSON.stringify(output, null, 2)], { type: 'application/json;charset=utf-8' }),
     filename: `${prefix}-${localDateStamp()}.json`,

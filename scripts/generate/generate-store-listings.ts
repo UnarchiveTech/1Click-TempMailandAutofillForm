@@ -19,7 +19,7 @@
  *     (`__MSG_extName__` / `__MSG_extDescription__`) and are read-only in
  *     Partner Center; the per-language description must be 250-10 000 chars;
  *     at most SIX screenshots, each exactly 640x480 or 1280x800.
- *   - Safari App Store: the 1Click brand, localized subtitle, plain-text
+ *   - Safari App Store: the AltBox name, localized subtitle, plain-text
  *     description, and localized search keywords. Store images are separate.
  *
  * The screenshots are shared: `store-listing/<code>.json` already records the

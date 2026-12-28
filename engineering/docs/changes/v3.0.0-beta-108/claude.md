@@ -208,6 +208,12 @@ Supersedes the workspace and `scripts/build/` entries above.
 - The English name is "Temp Mail, Auto Signup/Login by 1Click" ("&" instead of "/" if a store or Safari packaging rejects it; neither is tested). Safari and the App Store listing use "Temp Mail, Auto Signup/Login", within Apple's 30 characters (`extNameSafari`, `store.safariName`). The other seven languages keep their names. The store description now says submitting automatically is optional and off by default.
 - The welcome intro shows the mascot with a "Hello!" bubble and "Let's get started", with the product name and "by 1Click" small at the bottom. It moves on after 2.5 s (was 1.5 s) or on click, Enter, Space or Escape; with reduced motion it is still skipped. Checked in Chrome only; non-English wording needs review.
 
+- Supersedes "the other seven languages keep their names": all eight now use the temp mail and auto signup/login name, a shorter header lockup ("Temp Mail / Auto Signup") and new Safari subtitles. README, CONTRIBUTING, the analytics export title and the passkey prompt use the new name. The translations need native-speaker review.
+
+## Renamed to AltBox
+
+- Supersedes the names above. The extension is "Temp Mail & Auto Signup/Login - AltBox" (translated in the other seven languages), "AltBox: ..." on Safari, and UI text says AltBox. The header reads "1Click | AltBox / Temp Mail"; "1Click" remains the lineup name in the byline and descriptions. The `1Click/` download folder is unchanged. Translations need native-speaker review; store and trademark availability of "AltBox" is not checked.
+
 ## New icon
 
 - `public/icons/*.png` show a ghost holding an envelope on a red rounded square, transparent outside it, made from artwork the owner supplied. Checked as rendered images and by building; not viewed in a browser toolbar.
@@ -285,3 +291,9 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 - PR validation no longer runs the Chrome engine preview: the installed Chrome extension runs the same scenarios. `mirror-chrome` stays for local use. Not yet run in CI.
 - PR validation splits the Firefox and WebKit previews into 6 shards, and the shard planner uses checked-in CI timings when a run has no history. The offline demo mail test uses 4 workers. Release runs lint, type check and unit tests once instead of once per browser. None of this has run in CI.
 - The onboarding footer no longer takes the scrollbar margin, so the main button stays put when a step scrolls (classic scrollbars: Linux, Windows). Checked in Chrome with the margin forced on macOS; not rerun on Linux, Firefox or Safari. The test background restart is skipped in engine previews, which have no CDP.
+- Faster unit tests: the mirror-repository cases are split over two files with a shared harness, and the vocabulary gate tests scan the source tree once. Same 4877 passing tests; the parallel suite went from 20–25 s to about 14 s on macOS.
+
+## New logo
+
+- The owner's ghost-envelope art (`scripts/generate/logo-source.png`) replaces the old icons. `icons/toolbar-*.png` are transparent, `icons/icon*.png` (store, extensions page, notifications, header, QR centre) and the docs favicon are the same transparent art, with no background square. Lines are thickened at 16, 32 and 48px.
+- The welcome mascot and store listing images are unchanged. Viewed in rendered previews and Chrome tests; not checked in a real toolbar, Firefox or Safari.

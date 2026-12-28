@@ -1,8 +1,8 @@
 /**
  * webmcp/tools.ts - Background implementations for the WebMCP tools exposed
- * by the 1Click page script (webmcp-page.unlisted.ts).
+ * by the AltBox page script (webmcp-page.unlisted.ts).
  *
- * 1Click analog of `calculator-webmcp/background.js`: all privileged logic
+ * AltBox analog of `calculator-webmcp/background.js`: all privileged logic
  * lives here (storage, provider API calls, inbox creation). The page script
  * never performs these actions itself - it only forwards requests through the
  * content-script bridge, which arrives here as a `webmcpTool` message.

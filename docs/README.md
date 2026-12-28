@@ -1,4 +1,4 @@
-# 1Click documentation POC
+# AltBox documentation POC
 
 This is an Astro Starlight documentation site with Svelte component support, generated at `/temp-mail/` by default. Source Markdown and MDX files live in `content/`. Set `SITE_SLUG` to change the path for both the docs and demo; use lowercase letters, digits and single hyphens.
 

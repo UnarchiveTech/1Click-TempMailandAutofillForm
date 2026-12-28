@@ -255,7 +255,7 @@ async function handleReset() {
 async function handleExportAnalytics() {
   try {
     const csvContent = exportAnalyticsToCSV(analytics, activityEvents, storageSnapshot);
-    const filename = `1click-analytics-${localDateStamp()}.csv`;
+    const filename = `altbox-analytics-${localDateStamp()}.csv`;
     downloadCSV(csvContent, filename);
   } catch (error) {
     logError('Failed to export analytics:', error);

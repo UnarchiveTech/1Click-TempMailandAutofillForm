@@ -1,7 +1,7 @@
 /**
  * webmcp-bridge.content.ts - Isolated world content script for WebMCP.
  *
- * 1Click analog of `calculator-webmcp/content.js`:
+ * AltBox analog of `calculator-webmcp/content.js`:
  *
  * 1. Inject webmcp-page.unlisted.ts into the real page context (MAIN world)
  *    so WebMCP can run where `document.modelContext` / `navigator.modelContext`
@@ -98,7 +98,7 @@ export default defineContentScript({
     } catch {
       /* storage unavailable - leave logging off */
     }
-    setContentLogging('[1Click WebMCP]', loggingEnabled);
+    setContentLogging('[AltBox WebMCP]', loggingEnabled);
 
     // Pass the flag into the page script's MAIN-world context via a data
     // attribute on <html> so the page script (which has no extension APIs)

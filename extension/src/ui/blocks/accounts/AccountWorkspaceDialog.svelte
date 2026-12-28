@@ -221,7 +221,7 @@ async function exportArchive() {
   const encrypted = await sealAccountArchive(payload, password);
   if (await isVaultLocked()) throw new Error('account-vault-locked');
   const { downloadJson } = await import('@/features/settings/backup-actions.js');
-  downloadJson(encrypted, `1click-account-${host}-${new Date().toISOString().slice(0, 10)}.json`);
+  downloadJson(encrypted, `altbox-account-${host}-${new Date().toISOString().slice(0, 10)}.json`);
   password = '';
   passwordConfirm = '';
   toastStore.success($t('accountWorkspace.exportReady'));
