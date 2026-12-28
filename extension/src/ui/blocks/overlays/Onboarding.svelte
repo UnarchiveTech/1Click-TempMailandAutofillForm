@@ -345,9 +345,10 @@ async function createFirstAddress(provider: string) {
   </span>
 {/snippet}
 
-<!-- Both steps end in this footer, so the filled button never moves between them. -->
+<!-- Both steps end in this footer, so the filled button never moves between them.
+     No scroll-edge: its scrollbar margin would move the button on a step that scrolls. -->
 {#snippet footer(primary: Snippet, secondary: Snippet, extraClass: string)}
-  <div class="scroll-edge shrink-0 flex flex-col gap-2 w-full max-w-md mx-auto {extraClass}">
+  <div class="shrink-0 flex flex-col gap-2 w-full max-w-md mx-auto {extraClass}">
     {@render primary()}
     {@render secondary()}
   </div>
@@ -490,11 +491,9 @@ async function createFirstAddress(provider: string) {
       </button>
     </div>
 
-    <!-- Both steps reserve the scrollbar's space, or the footer shifts when only
-         one of them scrolls (classic scrollbars: Linux, Windows). -->
     <div
       bind:this={welcomeBodyEl}
-      class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]"
+      class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto"
     >
       <div class="welcome-details w-full flex flex-col gap-6 pt-2">
         <h2 id="onboarding-title" class="text-title-lg text-start {LABEL_CLASS}">
@@ -538,9 +537,7 @@ async function createFirstAddress(provider: string) {
       <p class="text-sm text-md-on-surface-variant">{$t('onboarding.providerChangeNote')}</p>
     </div>
 
-    <div
-      class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]"
-    >
+    <div class="scroll-body scroll-body-framed flex-1 min-h-0 overflow-y-auto">
       <div class="overflow-x-auto">
         <!-- One feature column, then one selectable column per configured provider. -->
         <table
