@@ -39,10 +39,17 @@ test('the browser jobs use the Playwright image of the installed version', () =>
   );
   const workflow = Bun.YAML.parse(
     readFileSync('../.github/workflows/pr-validation.yml', 'utf8')
-  ) as { jobs: Record<string, { container?: { image: string } }> };
+  ) as {
+    jobs: Record<string, { container?: { image: string }; steps: { run?: string }[] }>;
+  };
   for (const name of ['e2e-chrome', 'e2e-mirror-firefox', 'e2e-mirror-safari', 'e2e-webkit']) {
     expect(workflow.jobs[name].container?.image).toBe(
       `mcr.microsoft.com/playwright:v${version}-noble`
     );
+    // Without this git rejects the checkout and `bun install` fails.
+    const runs = workflow.jobs[name].steps.map((step) => step.run ?? '');
+    const trust = runs.findIndex((run) => run.includes('safe.directory "$GITHUB_WORKSPACE"'));
+    expect(trust).toBeGreaterThanOrEqual(0);
+    expect(trust).toBeLessThan(runs.findIndex((run) => run.startsWith('bun install')));
   }
 });

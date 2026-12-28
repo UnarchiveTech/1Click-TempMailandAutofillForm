@@ -371,6 +371,10 @@ jobs:
       # npm, because setup-bun needs `unzip`, which the image may not have.
       - name: Setup Bun
         run: npm install --global "$(node -p "require('./package.json').packageManager")"
+      # The checkout belongs to another user than the container's, so git refuses
+      # it, and the package's prepare script runs `lefthook`.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Cache Bun dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -449,6 +453,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup Bun
         run: npm install --global "$(node -p "require('./package.json').packageManager")"
+      # The checkout belongs to another user than the container's, so git refuses
+      # it, and the package's prepare script runs `lefthook`.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Download target extension
@@ -503,6 +511,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup Bun
         run: npm install --global "$(node -p "require('./package.json').packageManager")"
+      # The checkout belongs to another user than the container's, so git refuses
+      # it, and the package's prepare script runs `lefthook`.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Download target extension
@@ -569,6 +581,10 @@ jobs:
 
       - name: Setup Bun
         run: npm install --global "$(node -p "require('./package.json').packageManager")"
+      # The checkout belongs to another user than the container's, so git refuses
+      # it, and the package's prepare script runs `lefthook`.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Cache Bun dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6

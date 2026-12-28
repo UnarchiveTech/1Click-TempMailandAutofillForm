@@ -292,7 +292,7 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 - PR validation splits the Firefox and WebKit previews into 6 shards, and the shard planner uses checked-in CI timings when a run has no history. The offline demo mail test uses 4 workers. Release runs lint, type check and unit tests once instead of once per browser. None of this has run in CI.
 - The onboarding footer no longer takes the scrollbar margin, so the main button stays put when a step scrolls (classic scrollbars: Linux, Windows). Checked in Chrome with the margin forced on macOS; not rerun on Linux, Firefox or Safari. The test background restart is skipped in engine previews, which have no CDP.
 - Faster unit tests: the mirror-repository cases are split over two files with a shared harness, and the vocabulary gate tests scan the source tree once. Same 4877 passing tests; the parallel suite went from 20–25 s to about 14 s on macOS.
-- The PR validation jobs that need a Playwright browser run in Playwright's container image instead of installing system packages with apt, which took up to 20 minutes on a slow mirror. A test keeps the image tag equal to the `@playwright/test` version. Not yet run in CI; the web demo and docs workflows still install with apt.
+- The PR validation jobs that need a Playwright browser run in Playwright's container image instead of installing system packages with apt, which took up to 20 minutes on a slow mirror. A test keeps the image tag equal to the `@playwright/test` version. The jobs mark the checkout as a git safe directory: the first CI run failed there. The web demo and docs workflows still install with apt.
 
 ## New logo
 
