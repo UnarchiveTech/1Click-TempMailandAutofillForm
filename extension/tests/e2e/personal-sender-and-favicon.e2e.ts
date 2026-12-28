@@ -1,5 +1,8 @@
 import { expect, test } from './fixtures';
 
+// Listens for requests on the context, which would outlive the test.
+test.use({ freshBrowser: true });
+
 test('consumer mailboxes use sender names and branded senders retain website names', async ({
   extensionPage: page,
 }, info) => {

@@ -266,3 +266,8 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 ## Address page "View all"
 
 - It switches to the mailbox at once instead of waiting for the mail server to answer. Checked in Chrome only.
+
+## One test browser per file
+
+- The Chrome extension suite keeps one browser per spec file and resets the profile between tests (`tests/e2e/shared-browser.ts`). `E2E_FRESH_BROWSER=1` restores a browser per test; `test.use({ freshBrowser: true })` does it for one file. The background worker is not restarted, so its memory can carry over.
+- Over three alternating full runs on a busy machine, the average fell from 350 s to 223 s; failures were 2, 1 and 2, against 4, 0 and 0 with fresh browsers. Firefox, Safari and preview runs are unchanged. Not checked in CI.

@@ -2,6 +2,9 @@ import en from '../../src/locales/en.json' with { type: 'json' };
 import { expect, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
 
+// Adds clipboard bindings and an init script, which a context cannot remove.
+test.use({ freshBrowser: true });
+
 for (const shell of ['popup', 'sidepanel', 'app']) {
   test(`${shell}: related-message timeline and hold-to-discover shortcuts`, async ({
     extensionPage: page,

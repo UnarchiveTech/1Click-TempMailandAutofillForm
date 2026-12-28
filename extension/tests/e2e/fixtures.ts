@@ -39,6 +39,7 @@ import { closePreviewContext } from './preview-cleanup';
 import { type BuildTarget, buildPath, extensionUrl, installBuildPreview } from './preview-harness';
 import { suppressScreenshotEvidence } from './screenshot-policy';
 import { demoSeedStorage } from './seed';
+import { captureProfile, type ProfileState, restoreProfile } from './shared-browser';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -112,6 +113,16 @@ function configureContext(context: BrowserContext, testInfo: TestInfo) {
   suppressScreenshotEvidence(context, testInfo);
 }
 
+/** The one browser a worker keeps for the spec file it is running. */
+interface BrowserSlot {
+  current?: {
+    key: string;
+    context: BrowserContext;
+    state: ProfileState;
+    dispose: () => Promise<void>;
+  };
+}
+
 function extensionWorker(context: BrowserContext, extensionId: string) {
   return context
     .serviceWorkers()
@@ -131,11 +142,27 @@ export const test = base.extend<
     sidepanelPage: Page;
     demoSignupPage: DemoSignupPage;
     legacyDemo: boolean;
+    /** Start a new browser for every test instead of one per spec file. */
+    freshBrowser: boolean;
     seedWorkspace: () => Promise<void>;
   },
-  { previewBrowser: (() => Promise<Browser>) | undefined; isolatedDisplay: string | undefined }
+  {
+    previewBrowser: (() => Promise<Browser>) | undefined;
+    isolatedDisplay: string | undefined;
+    browserSlot: BrowserSlot;
+  }
 >({
   legacyDemo: [false, { option: true }],
+  freshBrowser: [false, { option: true }],
+  browserSlot: [
+    // Playwright requires a destructured argument; this one costs nothing.
+    async ({ browserName: _ }, use) => {
+      const slot: BrowserSlot = {};
+      await use(slot);
+      await slot.current?.dispose();
+    },
+    { scope: 'worker', timeout: 30_000 },
+  ],
   extensionTarget: ['chrome', { option: true }],
   isolatedDisplay: [
     async ({ browserName }, use, workerInfo) => {
@@ -201,7 +228,15 @@ export const test = base.extend<
   // Native extension loading uses Chromium; previews use the project's engine.
   context: [
     async (
-      { browserName, previewBrowser, extensionBuildPath, chromiumArgs, isolatedDisplay },
+      {
+        browserName,
+        previewBrowser,
+        extensionBuildPath,
+        chromiumArgs,
+        isolatedDisplay,
+        freshBrowser,
+        browserSlot,
+      },
       use,
       testInfo
     ) => {
@@ -282,28 +317,71 @@ export const test = base.extend<
           await rm(resolvedProfile, { recursive: true, force: true });
         }
       };
-      const launched = await startReadyContext(
-        open,
-        async ({ context }) => {
-          if (
-            !context
-              .serviceWorkers()
-              .some((worker) => worker.url().startsWith('chrome-extension://'))
-          ) {
-            await context.waitForEvent('serviceworker', {
-              predicate: (worker) => worker.url().startsWith('chrome-extension://'),
-              timeout: 15_000,
-            });
-          }
-        },
-        dispose
-      );
-      try {
-        configureContext(launched.context, testInfo);
-        await use(launched.context);
-      } finally {
-        await dispose(launched);
+      const launch = () =>
+        startReadyContext(
+          open,
+          async ({ context }) => {
+            if (
+              !context
+                .serviceWorkers()
+                .some((worker) => worker.url().startsWith('chrome-extension://'))
+            ) {
+              await context.waitForEvent('serviceworker', {
+                predicate: (worker) => worker.url().startsWith('chrome-extension://'),
+                timeout: 15_000,
+              });
+            }
+          },
+          dispose
+        );
+      if (freshBrowser || process.env.E2E_FRESH_BROWSER === '1') {
+        const launched = await launch();
+        try {
+          configureContext(launched.context, testInfo);
+          await use(launched.context);
+        } finally {
+          await dispose(launched);
+        }
+        return;
       }
+      const key = JSON.stringify([testInfo.file, extensionBuildPath, chromiumArgs]);
+      let shared = browserSlot.current;
+      if (shared && shared.key !== key) {
+        browserSlot.current = undefined;
+        await shared.dispose();
+        shared = undefined;
+      }
+      if (shared) {
+        const id = shared.context.serviceWorkers()[0]?.url().split('/')[2];
+        await restoreProfile(
+          shared.context,
+          `chrome-extension://${id}/manifest.json`,
+          shared.state
+        );
+      } else {
+        const launched = await launch();
+        const worker =
+          launched.context.serviceWorkers()[0] ??
+          (await launched.context.waitForEvent('serviceworker'));
+        // The profile to return to is the one with fresh-install defaults written.
+        await expect
+          .poll(() =>
+            worker.evaluate(async () => {
+              const stored = await chrome.storage.local.get('smartAutofillSettings');
+              return !!stored.smartAutofillSettings;
+            })
+          )
+          .toBe(true);
+        shared = {
+          key,
+          context: launched.context,
+          state: await captureProfile(launched.context),
+          dispose: () => dispose(launched),
+        };
+        browserSlot.current = shared;
+      }
+      configureContext(shared.context, testInfo);
+      await use(shared.context);
     },
     { scope: 'test', timeout: 150_000 },
   ],
