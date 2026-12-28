@@ -381,6 +381,9 @@ test.describe('Address management and incoming simulation', () => {
 // ── 7. ONBOARDING FLOW MOCKED ────────────────────────────────────────────────
 
 test.describe('Onboarding flow', () => {
+  // Route mocks miss requests made by a reused background worker.
+  test.use({ freshBrowser: true });
+
   test('closing onboarding opens the empty mailbox and its navigation', async ({
     context,
     extensionId,

@@ -269,7 +269,7 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 
 ## One test browser per file
 
-- The Chrome extension suite keeps one browser per spec file and resets the profile between tests (`tests/e2e/shared-browser.ts`). `E2E_FRESH_BROWSER=1` restores a browser per test; `test.use({ freshBrowser: true })` does it for one file. The background worker is not restarted, so its memory can carry over.
+- The Chrome extension suite keeps one browser per spec file and resets the profile between tests (`tests/e2e/shared-browser.ts`). `E2E_FRESH_BROWSER=1` restores a browser per test; `test.use({ freshBrowser: true })` does it for one file. The background worker is restarted between tests; without that, a mail check's result reused for 3 s reached the next test.
 - Over three alternating full runs on a busy machine, the average fell from 350 s to 223 s; failures were 2, 1 and 2, against 4, 0 and 0 with fresh browsers. Firefox, Safari and preview runs are unchanged. Not checked in CI.
 
 ## Chrome tests no longer use the internet
@@ -277,3 +277,7 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 - Chrome resolves every outside host to a local HTTPS server with fixed replies (`tests/e2e/offline-server.ts`), which includes the background worker. A full run had made about 850 real requests from 90 of 94 files. It needs `openssl` on the machine.
 - `E2E_LIVE_NETWORK=1` restores the real network; the docs screenshot spec always uses it. The refresh-failure test makes the provider unreachable.
 - Speed and failure counts were about the same as with the real network (three runs against two, on a busy machine). Not checked in CI or on Windows/Linux.
+
+## Flaky tests and CI
+
+- Fixed races in the `strip-dock`, `release-polish`, `analytics-performance` and `organize-address-ux` tests; the onboarding group uses a fresh browser; the per-test limit is 60 s.

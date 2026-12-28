@@ -99,8 +99,11 @@ test('unsubscribe return and persisted mailbox review preserve unchecked and unr
   await page.goto(extensionUrl(extensionId, 'popup.html?view=mailbox'));
   const dock = page.locator('[data-strip-dock]');
   const reviewTab = dock.getByRole('tab', { name: new RegExp(en.postUnsubscribe.strip) });
+  const sender = dock.getByRole('button', { name: 'example.com', exact: true });
+  // isVisible() does not wait, so wait for the dock to show either one first.
+  await expect(reviewTab.or(sender).first()).toBeVisible();
   if (await reviewTab.isVisible()) await reviewTab.click();
-  await dock.getByRole('button', { name: 'example.com', exact: true }).click();
+  await sender.click();
   const dialog = page.getByRole('dialog', { name: en.postUnsubscribe.title });
   await expect(dialog.getByRole('checkbox')).toHaveCount(3);
   await expect(

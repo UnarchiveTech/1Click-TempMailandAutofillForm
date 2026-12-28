@@ -58,15 +58,17 @@ test.describe('Activity view - performance summary', () => {
   test('shows the background-computed averages for seeded samples', async ({
     sidepanelPage: page,
   }) => {
-    await seedPerformance(page);
-
-    await openExtensionView(page, 'analytics');
     const section = page.locator('#activity-section-performance');
-    await expect(section).toBeVisible({ timeout: 10_000 });
+    // A mail check still running from page load appends its own sample and
+    // moves the averages, so seed again until none lands in between.
+    await expect(async () => {
+      await seedPerformance(page);
+      await openExtensionView(page, 'analytics');
+      // avg(100, 200, 300) = 200ms email fetch (localized as "200 ms")
+      await expect(section).toContainText('200 ms', { timeout: 2000 });
+    }).toPass();
 
     const body = await section.textContent();
-    // avg(100, 200, 300) = 200ms email fetch (localized as "200 ms")
-    expect(body).toContain('200 ms');
     // avg(50, 150) = 100ms UI render, and outlook avg([100]) = 100ms
     expect(body).toContain('100 ms');
     // avg(400, 600) = 500ms gmail latency

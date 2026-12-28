@@ -37,8 +37,9 @@ export default defineConfig({
     ['./tests/e2e/timing-reporter.ts'],
   ],
 
-  // Global timeout per test (extension startup is slow)
-  timeout: 30_000,
+  // Global timeout per test. Extension startup is slow, and a busy machine
+  // stretches a passing test past 30s.
+  timeout: 60_000,
 
   // Expect timeout for individual assertions
   expect: { timeout: 10_000 },

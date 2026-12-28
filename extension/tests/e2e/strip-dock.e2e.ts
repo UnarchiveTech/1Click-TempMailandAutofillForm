@@ -1,6 +1,7 @@
 import ar from '../../src/locales/ar.json' with { type: 'json' };
 import { expect, readStoredTestMail, test } from './fixtures';
 import { extensionUrl } from './preview-harness';
+import { restartBackground } from './shared-browser';
 
 test('the floating bell opens the notification dock on first use and closes it again', async ({
   extensionPage: page,
@@ -74,6 +75,8 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
         })),
       });
     });
+    // The check made as the page opened still holds the demo mail.
+    await restartBackground(page);
     await page.goto(extensionUrl(extensionId, `${shell}.html?view=mailbox`));
     const dock = page.locator('[data-strip-dock]');
     const controls = page.locator('[data-mailbox-controls]');
@@ -247,6 +250,8 @@ test('dark RTL verification browsing includes marked expired items and magic lin
       ],
     });
   });
+  // The check made as the page opened still holds the demo mail.
+  await restartBackground(page);
   await page.reload();
   const strip = page.locator('#verification-strip');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');

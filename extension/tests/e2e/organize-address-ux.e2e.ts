@@ -79,27 +79,30 @@ test('address provider tabs and no-match recovery reflect the available addresse
   extensionPage: page,
   extensionId,
 }) => {
-  await page.evaluate(async () => {
-    const { addresses } = await chrome.storage.local.get('addresses');
-    const live = addresses[0];
-    await chrome.storage.local.set({
-      addresses: [
-        live,
-        {
-          ...live,
-          id: 'other-provider',
-          address: 'other@example.test',
-          provider: 'burner',
-          status: 'expired',
-          expiresAt: Date.now() - 60_000,
-        },
-      ],
-    });
-  });
-  await page.goto(extensionUrl(extensionId, 'popup.html?view=addresses'));
   const providers = page.getByRole('tablist', { name: 'Provider', exact: true });
-  await expect(providers).toBeVisible();
-  await expect(providers.getByRole('tab')).toHaveCount(2);
+  // Work still running from page load can rewrite the addresses, so set them
+  // again until both providers show.
+  await expect(async () => {
+    await page.evaluate(async () => {
+      const { addresses } = await chrome.storage.local.get('addresses');
+      const live = addresses[0];
+      await chrome.storage.local.set({
+        addresses: [
+          live,
+          {
+            ...live,
+            id: 'other-provider',
+            address: 'other@example.test',
+            provider: 'burner',
+            status: 'expired',
+            expiresAt: Date.now() - 60_000,
+          },
+        ],
+      });
+    });
+    await page.goto(extensionUrl(extensionId, 'popup.html?view=addresses'));
+    await expect(providers.getByRole('tab')).toHaveCount(2, { timeout: 2000 });
+  }).toPass();
   await page.getByRole('textbox', { name: 'Search addresses' }).fill('no-such-address');
   await expect(page.getByText('No matching email addresses')).toBeVisible();
   await page
