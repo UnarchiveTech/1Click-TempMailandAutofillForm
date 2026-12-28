@@ -109,7 +109,8 @@ jobs:
             --bundle-identifier "$BUNDLE_ID" \
             --macos-only --no-open --force
           cd ../..
-          PROJ=$(ls -d .scratch/safari-wrapper/*.xcodeproj | head -1)
+          # The packager puts the project in a folder named after the app.
+          PROJ=$(find .scratch/safari-wrapper -maxdepth 2 -name '*.xcodeproj' | head -1)
           test -n "$PROJ" || { echo "::error::Packager produced no Xcode project"; exit 1; }
           echo "wrapper project: $PROJ"
           echo "PROJ=$PROJ" >> "$GITHUB_ENV"

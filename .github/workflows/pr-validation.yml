@@ -158,7 +158,8 @@ jobs:
         # `--isolate` is REQUIRED: Bun does not honour the `[test] isolate`
         # bunfig key, so without it every file shares one global object and
         # module registry (order-dependent failures; see bunfig.toml).
-        run: bun test --isolate
+        # Same tests, spread over the runner's cores (`--parallel` keeps isolation).
+        run: bun run test:parallel
 
   build-chrome:
     name: Build extension (chrome)

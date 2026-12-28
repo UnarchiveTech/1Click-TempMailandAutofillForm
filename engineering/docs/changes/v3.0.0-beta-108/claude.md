@@ -281,3 +281,4 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 ## Flaky tests and CI
 
 - Fixed races in the `strip-dock`, `release-polish`, `analytics-performance` and `organize-address-ux` tests; the onboarding group uses a fresh browser; the per-test limit is 60 s.
+- CI runs unit tests in parallel and the web demo tests with 4 workers (measured locally in Chromium only). The Safari smoke workflow now finds the Xcode project one folder down. None of the workflow changes has run in CI.

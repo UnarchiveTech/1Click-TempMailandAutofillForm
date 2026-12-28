@@ -100,7 +100,8 @@ jobs:
       - name: Run automated tests
         # `--isolate` is REQUIRED (Bun does not honour the `[test] isolate`
         # bunfig key); without it files share a module registry and global.
-        run: bun test --isolate
+        # Same tests, spread over the runner's cores (`--parallel` keeps isolation).
+        run: bun run test:parallel
       # NOTE: the extension build (build:all) is intentionally NOT run here -
       # it's covered by pr-validation.yml on PRs and release.yml on tags, and
       # this workflow exists to catch gate regressions from hook-bypassing

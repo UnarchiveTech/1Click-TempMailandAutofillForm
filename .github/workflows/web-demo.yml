@@ -59,6 +59,9 @@ jobs:
       - run: bun run build:web-demo
       - run: bun x playwright install --with-deps chromium firefox webkit
       - run: bun run test:web-demo
+        env:
+          # The runner has 4 cores; the default on CI is one worker.
+          E2E_WORKERS: "4"
       - name: Test offline demo mail
         run: bun run test:web-demo offline-mail.e2e.ts
         env:
