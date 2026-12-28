@@ -356,14 +356,21 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
+    # Browsers and their system libraries come preinstalled in this image: getting
+    # them with apt took up to 20 minutes when the package mirror was slow. The tag
+    # must match @playwright/test. Firefox needs HOME to belong to the root user.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # npm, because setup-bun needs `unzip`, which the image may not have.
       - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version-file: package.json
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
       - name: Cache Bun dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -383,9 +390,6 @@ jobs:
         with:
           name: extension-chrome
           path: extension/.output/chrome-mv3
-
-      - name: Install Playwright Chromium
-        run: bun x playwright install --with-deps chromium
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -436,11 +440,15 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version-file: package.json
+      - name: Setup Bun
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Download target extension
@@ -448,8 +456,6 @@ jobs:
         with:
           name: extension-firefox
           path: extension/.output/firefox-mv3
-      - name: Install browser engine
-        run: bun x playwright install --with-deps firefox
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: e2e-shard-plan
@@ -488,11 +494,15 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version-file: package.json
+      - name: Setup Bun
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Download target extension
@@ -500,8 +510,6 @@ jobs:
         with:
           name: extension-safari
           path: extension/.output/safari-mv3
-      - name: Install browser engine
-        run: bun x playwright install --with-deps webkit
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: e2e-shard-plan
@@ -550,14 +558,17 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-safari
     timeout-minutes: 25
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version-file: package.json
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
       - name: Cache Bun dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -577,9 +588,6 @@ jobs:
         with:
           name: extension-safari
           path: extension/.output/safari-mv3
-
-      - name: Install Playwright WebKit
-        run: bun x playwright install --with-deps webkit
 
       - name: Run WebKit engine smoke (built Safari content scripts)
         run: bun run test:e2e:webkit

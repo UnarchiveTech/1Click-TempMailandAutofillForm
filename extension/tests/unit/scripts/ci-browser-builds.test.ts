@@ -32,3 +32,17 @@ test('browser suites wait only for their matching build and validation requires 
     'e2e-mirror-safari',
   ]);
 });
+
+test('the browser jobs use the Playwright image of the installed version', () => {
+  const { version } = JSON.parse(
+    readFileSync('node_modules/@playwright/test/package.json', 'utf8')
+  );
+  const workflow = Bun.YAML.parse(
+    readFileSync('../.github/workflows/pr-validation.yml', 'utf8')
+  ) as { jobs: Record<string, { container?: { image: string } }> };
+  for (const name of ['e2e-chrome', 'e2e-mirror-firefox', 'e2e-mirror-safari', 'e2e-webkit']) {
+    expect(workflow.jobs[name].container?.image).toBe(
+      `mcr.microsoft.com/playwright:v${version}-noble`
+    );
+  }
+});
