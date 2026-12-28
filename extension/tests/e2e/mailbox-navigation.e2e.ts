@@ -26,47 +26,52 @@ test('mailbox folders stay in the sidebar during search and follow sidebar colla
   await expect(page.locator('[data-tour="email-list-tabs"]')).toBeVisible();
 });
 
-test('refresh failure is the first dock category and disappears after recovery', async ({
-  extensionPage: page,
-}, info) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await expect(page.locator('#email-button-demo-seed-1')).toBeVisible();
-  await page.evaluate(async () => {
-    const { addresses } = await chrome.storage.local.get('addresses');
-    const now = Date.now();
-    await chrome.storage.local.set({
-      stripsEdgeCollapsed: false,
-      addresses: addresses.map((address: Record<string, unknown>) => ({
-        ...address,
-        providerPollBackoffUntil: now + 60_000,
-        mailboxRefreshFailure: {
-          kind: 'provider',
-          failedAt: now,
-          errorKey: 'errors.networkErrorGeneric',
-        },
-      })),
+test.describe('with the provider unreachable', () => {
+  // A check that succeeds clears the failure this test plants.
+  test.use({ chromiumArgs: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
+
+  test('refresh failure is the first dock category and disappears after recovery', async ({
+    extensionPage: page,
+  }, info) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await expect(page.locator('#email-button-demo-seed-1')).toBeVisible();
+    await page.evaluate(async () => {
+      const { addresses } = await chrome.storage.local.get('addresses');
+      const now = Date.now();
+      await chrome.storage.local.set({
+        stripsEdgeCollapsed: false,
+        addresses: addresses.map((address: Record<string, unknown>) => ({
+          ...address,
+          providerPollBackoffUntil: now + 60_000,
+          mailboxRefreshFailure: {
+            kind: 'provider',
+            failedAt: now,
+            errorKey: 'errors.networkErrorGeneric',
+          },
+        })),
+      });
     });
+    const dock = page.locator('[data-strip-dock]');
+    await expect(dock.getByRole('tab').first()).toHaveAttribute('id', 'strip-tab-health');
+    await dock.locator('#strip-tab-health').press('Enter');
+    await expect(dock.getByRole('status')).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath('mailbox-health-strip.png'),
+      animations: 'disabled',
+    });
+    await expect(
+      page.locator('[role="status"]').filter({ hasText: 'Mailbox refresh failed' })
+    ).toHaveCount(0);
+    await page.evaluate(async () => {
+      const { addresses } = await chrome.storage.local.get('addresses');
+      for (const address of addresses) {
+        delete address.mailboxRefreshFailure;
+        delete address.providerPollBackoffUntil;
+      }
+      await chrome.storage.local.set({ addresses });
+    });
+    await expect(dock.locator('#strip-tab-health')).toHaveCount(0);
   });
-  const dock = page.locator('[data-strip-dock]');
-  await expect(dock.getByRole('tab').first()).toHaveAttribute('id', 'strip-tab-health');
-  await dock.locator('#strip-tab-health').press('Enter');
-  await expect(dock.getByRole('status')).toBeVisible();
-  await page.screenshot({
-    path: info.outputPath('mailbox-health-strip.png'),
-    animations: 'disabled',
-  });
-  await expect(
-    page.locator('[role="status"]').filter({ hasText: 'Mailbox refresh failed' })
-  ).toHaveCount(0);
-  await page.evaluate(async () => {
-    const { addresses } = await chrome.storage.local.get('addresses');
-    for (const address of addresses) {
-      delete address.mailboxRefreshFailure;
-      delete address.providerPollBackoffUntil;
-    }
-    await chrome.storage.local.set({ addresses });
-  });
-  await expect(dock.locator('#strip-tab-health')).toHaveCount(0);
 });
 
 test('Saved login details use a dismissible dialog and full-page expansion preserves the selected tab', async ({

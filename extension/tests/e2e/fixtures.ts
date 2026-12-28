@@ -35,6 +35,7 @@ import { retainClosedRoots } from './closed-shadow-probe';
 import { DEMO_FIXTURE_ORIGIN } from './demo-origin';
 import { startReadyContext } from './extension-startup';
 import { startIsolatedDisplay } from './isolated-display';
+import { startOfflineServer } from './offline-server';
 import { closePreviewContext } from './preview-cleanup';
 import { type BuildTarget, buildPath, extensionUrl, installBuildPreview } from './preview-harness';
 import { suppressScreenshotEvidence } from './screenshot-policy';
@@ -144,16 +145,36 @@ export const test = base.extend<
     legacyDemo: boolean;
     /** Start a new browser for every test instead of one per spec file. */
     freshBrowser: boolean;
+    /** Reach real servers instead of the offline stand-in. */
+    liveNetwork: boolean;
     seedWorkspace: () => Promise<void>;
   },
   {
     previewBrowser: (() => Promise<Browser>) | undefined;
     isolatedDisplay: string | undefined;
     browserSlot: BrowserSlot;
+    offlineArgs: string[];
   }
 >({
   legacyDemo: [false, { option: true }],
   freshBrowser: [false, { option: true }],
+  liveNetwork: [false, { option: true }],
+  offlineArgs: [
+    async ({ browserName }, use, workerInfo) => {
+      // Previews answer requests through their own transport.
+      if (browserName !== 'chromium' || workerInfo.project.metadata.preview) {
+        await use([]);
+        return;
+      }
+      const server = await startOfflineServer();
+      try {
+        await use(server.chromiumArgs);
+      } finally {
+        await server.close();
+      }
+    },
+    { scope: 'worker', timeout: 30_000 },
+  ],
   browserSlot: [
     // Playwright requires a destructured argument; this one costs nothing.
     async ({ browserName: _ }, use) => {
@@ -236,6 +257,8 @@ export const test = base.extend<
         isolatedDisplay,
         freshBrowser,
         browserSlot,
+        liveNetwork,
+        offlineArgs,
       },
       use,
       testInfo
@@ -301,6 +324,8 @@ export const test = base.extend<
               ...(isolatedDisplay ? ['--ozone-platform=x11'] : []),
               `--disable-extensions-except=${extensionBuildPath}`,
               `--load-extension=${extensionBuildPath}`,
+              ...(liveNetwork || process.env.E2E_LIVE_NETWORK === '1' ? [] : offlineArgs),
+              // Last, so a test's own resolver rules replace the ones above.
               ...chromiumArgs,
             ],
           });

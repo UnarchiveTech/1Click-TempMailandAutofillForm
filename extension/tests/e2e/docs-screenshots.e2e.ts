@@ -2,6 +2,9 @@ import { mkdir } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
+// Published images show real site icons, so this spec keeps the real network.
+test.use({ liveNetwork: true });
+
 const outputDir = process.env.DOCS_SCREENSHOT_DIR || '../docs/public/screenshots';
 /** Keep documentation captures representative of the real extension popup. */
 const POPUP_VIEWPORT = { width: 360, height: 600 } as const;
