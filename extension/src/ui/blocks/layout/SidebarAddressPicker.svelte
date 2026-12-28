@@ -4,7 +4,7 @@ import Badge from '@/ui/components/primitives/Badge.svelte';
 import InputField from '@/ui/components/primitives/InputField.svelte';
 import ProviderPill from '@/ui/components/primitives/ProviderPill.svelte';
 import { getLifecycleStatus, normalizeAddressEmail } from '@/utils/address/address-status.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { instanceLabelFor } from '@/utils/provider/provider-instance.js';
 import { useCurrentTime } from '@/utils/time/time-store.js';
 import type { Address } from '@/utils/types.js';

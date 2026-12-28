@@ -20,9 +20,9 @@ import { labelExpiryPatch } from '@/features/automation/label-expiry.js';
 import {
   type UserLabelTarget,
   withManualLabelJournal,
-} from '@/features/automation/read-journal.js';
-import { DEFAULT_PROVIDER } from '@/utils/email/email-service.js';
+} from '@/features/automation/mail-state-journal.js';
 import { exclusiveLabelGroups, resolveExclusiveLabels } from '@/utils/email/label-groups.js';
+import { DEFAULT_PROVIDER } from '@/utils/email/provider-client.js';
 import { logWarn } from '@/utils/logger.js';
 import { isLockHeld, LOCKS, withLock } from '@/utils/mutex.js';
 import { decrypt, encrypt } from '@/utils/security/crypto.js';

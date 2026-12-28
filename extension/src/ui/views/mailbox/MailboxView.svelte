@@ -17,7 +17,10 @@ import {
   collectVerificationItems,
   type VerificationItem,
 } from '@/features/address/verification-items.js';
-import { commitStarOperations, type UserLabelTarget } from '@/features/automation/read-journal.js';
+import {
+  commitStarOperations,
+  type UserLabelTarget,
+} from '@/features/automation/mail-state-journal.js';
 import {
   isLifecycleHintDismissed,
   LIFECYCLE_DISMISSAL_MS,
@@ -85,7 +88,6 @@ import {
   updateEmailLabelCatalog,
 } from '@/utils/email/email-label-catalog.js';
 import { emailLabelKeyForEmail } from '@/utils/email/email-label-key.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
 import { isEmailStarred } from '@/utils/email/email-star-key.js';
 import type { EmailThread } from '@/utils/email/email-threads.js';
 import { groupEmailsByThread } from '@/utils/email/email-threads.js';
@@ -93,6 +95,7 @@ import { createFirstContactIndex } from '@/utils/email/first-contact-index.js';
 import { magicLinkActionLabel } from '@/utils/email/magic-link-label.js';
 import { emailListSenderName, emailSubjectText } from '@/utils/email/mail-subject.js';
 import { extractHtmlPartFromRawSource } from '@/utils/email/mime-html.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import {
   emailHasFact,
   MESSAGE_FACT_LABEL_KEYS,
@@ -706,7 +709,7 @@ let {
   showConfirm = (
     _message: string,
     _onConfirm: () => void,
-    _options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    _options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => {},
   emailPreviewMode = 'tooltip' as EmailPreviewMode,
   highlightedEmailId = '',
@@ -781,7 +784,7 @@ let {
   showConfirm?: (
     message: string,
     onConfirm: () => void,
-    options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => void;
   onNavigateToManage?: () => void | Promise<void>;
   onManageTags?: () => void;

@@ -13,9 +13,8 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-
-import { checkForErrors } from '@/utils/dsl/email-fetcher';
-import { EmailService, type ProviderConfig } from '@/utils/email/email-service';
+import { EmailService, type ProviderConfig } from '@/utils/email/provider-client';
+import { checkForErrors } from '@/utils/email/provider-fetch';
 import {
   ErrorCode,
   getTranslationKeyForError,

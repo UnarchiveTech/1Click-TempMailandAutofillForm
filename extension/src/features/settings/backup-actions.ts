@@ -65,7 +65,7 @@ import {
   normalizeOrganizationCatalog,
   withAddressTagDefinitions,
 } from '@/utils/email/email-label-catalog.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { BaseExtensionError, ErrorCode, ErrorSeverity } from '@/utils/errors.js';
 import { logError } from '@/utils/logger.js';
 import { withAddressLock, withLock } from '@/utils/mutex.js';

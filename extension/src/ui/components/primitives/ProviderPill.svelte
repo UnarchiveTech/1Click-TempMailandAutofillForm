@@ -1,5 +1,5 @@
 <script lang="ts">
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { resolveProviderInstanceUrl } from '@/utils/provider/instance-validation.js';
 import { instanceLabelFor } from '@/utils/provider/provider-instance.js';
 import { AVATAR_BOX } from '@/utils/ui/avatar-size.js';

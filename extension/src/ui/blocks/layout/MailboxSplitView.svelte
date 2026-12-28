@@ -89,7 +89,7 @@ type MailboxForwardedProps = {
   showConfirm: (
     message: string,
     onConfirm: () => void,
-    options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => void;
   onRefreshMailbox: (id?: string) => Promise<void>;
   onArchiveAddress: (account: Address) => void | Promise<void>;

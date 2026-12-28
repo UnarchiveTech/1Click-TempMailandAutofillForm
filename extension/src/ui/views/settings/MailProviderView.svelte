@@ -20,7 +20,7 @@ import {
   loadProviderConfig,
   type ProviderConfig,
   saveProviderOverridesToStorage,
-} from '@/utils/email/email-service.js';
+} from '@/utils/email/provider-client.js';
 import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
 import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
 import { logError } from '@/utils/logger.js';

@@ -5,7 +5,7 @@ import { type AddressEventFacts, recentProviderFailures } from '@/features/autom
 
 import { browser } from 'wxt/browser';
 import { labelExpiryPatch } from '@/features/automation/label-expiry.js';
-import { withMailPurgeReviews } from '@/features/automation/read-journal.js';
+import { withMailPurgeReviews } from '@/features/automation/mail-state-journal.js';
 
 export { checkAddressExpiry, setupAddressExpiryCheck } from './expiry-manager.js';
 export { setupPeriodicEmailCheck } from './periodic-checks.js';
@@ -18,11 +18,11 @@ import { addActivityEvent } from '@/utils/activity/activity-tracker.js';
 import { isLive } from '@/utils/address/address-status.js';
 import { runWithConcurrency } from '@/utils/concurrency.js';
 import { CONSTANTS } from '@/utils/constants.js';
-import { fetchEmails } from '@/utils/dsl/email-fetcher.js';
 import { emailLabelKey } from '@/utils/email/email-label-key.js';
-import { EmailService, loadProviderConfig } from '@/utils/email/email-service.js';
 import { starKeyForEmail } from '@/utils/email/email-star-key.js';
 import { mergeProviderMessage } from '@/utils/email/mail-cleanup.js';
+import { EmailService, loadProviderConfig } from '@/utils/email/provider-client.js';
+import { fetchEmails } from '@/utils/email/provider-fetch.js';
 import {
   AddressCreationError,
   AddressNotFoundError,

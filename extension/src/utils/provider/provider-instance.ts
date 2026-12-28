@@ -1,4 +1,4 @@
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { resolveProviderInstanceUrl } from './instance-validation.js';
 
 /** Host part of an instance URL, or the raw string when it isn't a valid URL. */

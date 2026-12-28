@@ -11,7 +11,7 @@
  */
 
 import { ValidationError } from '@/utils/errors.js';
-import type { ProviderConfig } from '../email/email-service.js';
+import type { ProviderConfig } from '../email/provider-client.js';
 
 const AUTH_TYPES: readonly string[] = ['query_parameter', 'header', 'cookie', 'bearer', 'none'];
 const HTTP_METHODS: readonly string[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];

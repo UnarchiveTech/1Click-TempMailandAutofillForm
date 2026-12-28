@@ -54,7 +54,7 @@ afterAll(() => {
 beforeAll(() => {
   clearCachedMasterKey();
 });
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   DEFAULT_PROVIDER: 'guerrilla',
   loadProviderConfig: (id: string) => {
     if (id === 'guerrilla') {

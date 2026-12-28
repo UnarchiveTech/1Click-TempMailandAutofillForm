@@ -15,9 +15,9 @@ src/
 │   ├── providers.schema.jsonc  # JSON Schema rules for validation and autocomplete
 │   └── providers-standard-example.json # Template reference for new providers
 └── utils/
-    ├── email-service.ts        # Operations coordinator and API client
+    ├── provider-client.ts        # Operations coordinator and API client
     └── dsl/
-        └── email-fetcher.ts    # Core execution engine (Request construction & response parsing)
+        └── provider-fetch.ts    # Core execution engine (Request construction & response parsing)
 ```
 
 ---
@@ -34,7 +34,7 @@ The lifecycle of provider configurations:
 
 ## 3. Template Resolution Engine
 
-The DSL engine (`src/utils/dsl/email-fetcher.ts`) supports variable interpolation within parameter values or paths:
+The DSL engine (`src/utils/email/provider-fetch.ts`) supports variable interpolation within parameter values or paths:
 
 - `{auth.token}` - Replaced with the authentication/session token (e.g. `sid_token` / JWT key).
 - `{inboxId}` - Replaced with the target mailbox unique identifier.

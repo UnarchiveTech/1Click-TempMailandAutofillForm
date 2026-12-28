@@ -8,7 +8,7 @@ import { labelExpiryPatch, validLabelExpiryDays } from '@/features/automation/la
 import {
   type UserLabelTarget,
   withManualLabelJournal,
-} from '@/features/automation/read-journal.js';
+} from '@/features/automation/mail-state-journal.js';
 import { KNOWN_ICON_NAMES, type KnownIconName } from '@/ui/components/icons/icon-names.js';
 import { buildTagColors, existingTagNames } from '@/utils/address/address-tags.js';
 import { withLock } from '@/utils/mutex.js';

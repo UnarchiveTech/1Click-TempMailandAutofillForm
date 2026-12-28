@@ -100,7 +100,7 @@ import {
   EmailService,
   getAllProviderConfigs,
   loadProviderConfig,
-} from '@/utils/email/email-service.js';
+} from '@/utils/email/provider-client.js';
 import { getErrorMessage, toResultErrorKey, ValidationError } from '@/utils/errors.js';
 import { allowsSiteEmail } from '@/utils/provider/site-email-domains.js';
 import { decrypt, encrypt, looksLikeCiphertext } from '@/utils/security/crypto.js';

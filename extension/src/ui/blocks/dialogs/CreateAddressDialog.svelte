@@ -4,7 +4,7 @@ import { browser } from 'wxt/browser';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import { Radio } from '@/ui/components/primitives';
 import Dropdown from '@/ui/components/primitives/Dropdown.svelte';
-import type { ProviderConfig } from '@/utils/email/email-service.js';
+import type { ProviderConfig } from '@/utils/email/provider-client.js';
 import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
 import { defaultDomainKey } from '@/utils/storage/storage-keys.js';
 import { PORTAL_Z } from '@/utils/ui/portal-layers.js';

@@ -67,7 +67,7 @@ async function runAction(run: AutomationRun) {
   busy = true;
   try {
     const { drainReadJournal, undoAutomationRun } =
-      await import('@/features/automation/read-journal.js');
+      await import('@/features/automation/mail-state-journal.js');
     if (run.outcome === 'failed') await drainReadJournal(run.id);
     else if (!(await undoAutomationRun(run.id))) toastStore.info($t('toasts.undoSuperseded'));
   } catch (error) {

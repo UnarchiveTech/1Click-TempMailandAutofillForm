@@ -20,7 +20,7 @@ import {
   queueOtpUse,
   runDurableIncomingMailboxRules,
   withIncomingMailJournal,
-} from '@/features/automation/read-journal.js';
+} from '@/features/automation/mail-state-journal.js';
 import {
   notificationBatches,
   type RuleNotificationPreference,

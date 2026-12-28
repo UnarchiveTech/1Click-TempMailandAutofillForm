@@ -7,7 +7,7 @@ import { ELEVATION } from '@/utils/ui/elevation.js';
 import { NAV_FAB_SIZE_PX, NAV_FLOAT_BOTTOM_PX } from '@/utils/ui/nav-layout.js';
 import { PORTAL_Z_CLASS } from '@/utils/ui/portal-layers.js';
 import type { OrganizeTabKind } from '@/utils/ui/sidebar-fab.js';
-import Footer, { type FooterFabKind } from './Footer.svelte';
+import Footer, { type FooterFabKind } from './BottomNavBar.svelte';
 
 type FloatingFooterProps = {
   currentView: View;

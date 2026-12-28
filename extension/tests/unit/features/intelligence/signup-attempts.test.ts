@@ -57,7 +57,7 @@ mock.module('@/utils/storage/storage-write.js', () => ({
     await (opts?.area ?? localArea).set(items);
   },
 }));
-mock.module('@/utils/email/email-service.js', () => ({ loadProviderConfig: () => null }));
+mock.module('@/utils/email/provider-client.js', () => ({ loadProviderConfig: () => null }));
 mock.module('@/utils/storage/storage-keys.js', () => ({
   parseNotificationSettings: (value: { enabled?: boolean } | undefined) => ({
     enabled: value?.enabled ?? true,

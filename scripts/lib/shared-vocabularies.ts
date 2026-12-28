@@ -189,7 +189,7 @@ export interface VocabularyFieldException {
 
 export const VOCABULARY_FIELD_EXCEPTIONS: readonly VocabularyFieldException[] = [
   {
-    file: 'src/utils/email/email-service.ts',
+    file: 'src/utils/email/provider-client.ts',
     field: 'icon',
     vocabulary: 'icon',
     reason:

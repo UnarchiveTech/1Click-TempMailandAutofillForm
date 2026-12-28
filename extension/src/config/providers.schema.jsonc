@@ -5,7 +5,7 @@
 // documentation and editor intellisense. Provider configs are validated by
 // src/utils/provider-validation.ts which performs a hand-rolled structural
 // check. Keep this file in sync with the ProviderConfig / OperationConfig
-// TypeScript interfaces in src/utils/email-service.ts.
+// TypeScript interfaces in src/utils/provider-client.ts.
 //
 // Keep this schema in sync with ProviderConfig / OperationConfig.
 // =============================================================================

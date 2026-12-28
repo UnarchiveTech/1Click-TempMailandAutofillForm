@@ -239,7 +239,7 @@ let {
   showConfirm = (
     _message: string,
     _onConfirm: () => void,
-    _options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    _options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => {},
   /** Pre-applied preferred-email filter (e.g. from message detail) */
   initialEmailFilter = '',
@@ -267,7 +267,7 @@ let {
   showConfirm?: (
     message: string,
     onConfirm: () => void,
-    options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => void;
   initialEmailFilter?: string;
   createSignal?: number;

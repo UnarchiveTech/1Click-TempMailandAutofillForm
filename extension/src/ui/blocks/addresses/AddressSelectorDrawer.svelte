@@ -28,7 +28,7 @@ import {
   buildTagColors,
   existingTagNames,
 } from '@/utils/address/address-tags.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { logError } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
 import { restoreScopedRefinements } from '@/utils/search/scoped-search-filters.js';

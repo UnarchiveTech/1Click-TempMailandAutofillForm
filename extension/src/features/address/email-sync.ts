@@ -1,6 +1,6 @@
 import { displayLabels } from '@/features/address/display-labels.js';
 import { extractLatestOtp, mapEmailsForDisplayAsync } from '@/utils/email/email-mapper.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { logError } from '@/utils/logger.js';
 import { hasUnavailableOtpSource, isOtpCacheFresh } from '@/utils/otp/otp-cache.js';
 import { getStoredEmailsForAddress } from '@/utils/storage/storage-keys.js';

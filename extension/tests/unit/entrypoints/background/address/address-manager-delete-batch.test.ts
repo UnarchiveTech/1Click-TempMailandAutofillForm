@@ -67,7 +67,7 @@ const { __clearMutexRegistryForTests, withAddressLock } = await import('@/utils/
 const { runWithConcurrency } = await import('@/utils/concurrency.js');
 const { markAddressMutation } = await import('@/utils/storage/undo-generation.js');
 const { restoreImportUndo } = await import('@/utils/storage/storage-snapshot.js');
-const { EmailService } = await import('@/utils/email/email-service.js');
+const { EmailService } = await import('@/utils/email/provider-client.js');
 
 function liveAddress(id: string, address: string): Address {
   return {

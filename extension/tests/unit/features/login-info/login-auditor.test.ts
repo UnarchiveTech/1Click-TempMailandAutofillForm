@@ -6,9 +6,9 @@ import type { Address } from '@/utils/types.js';
 afterAll(() => {
   mock.restore();
 });
-// login-auditor.ts imports address-status.ts → email-service.ts (providers.jsonc).
-// Stub email-service so the module graph loads without the JSONC bundler loader.
-mock.module('@/utils/email/email-service.js', () => ({
+// login-auditor.ts imports address-status.ts → provider-client.ts (providers.jsonc).
+// Stub provider-client so the module graph loads without the JSONC bundler loader.
+mock.module('@/utils/email/provider-client.js', () => ({
   loadProviderConfig: () => ({}),
 }));
 

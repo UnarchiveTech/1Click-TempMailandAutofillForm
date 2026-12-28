@@ -36,7 +36,7 @@ mock.module('wxt/browser', () => ({
     alarms: { create: async () => {}, clear: async () => {}, onAlarm: { addListener: () => {} } },
   },
 }));
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   EmailService: mock(),
   getAllProviderConfigs: () => [
     { id: 'single' },

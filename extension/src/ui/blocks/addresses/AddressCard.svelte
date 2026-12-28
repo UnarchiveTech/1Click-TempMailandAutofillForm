@@ -13,7 +13,7 @@ import {
   isTimeExpired,
 } from '@/utils/address/address-status.js';
 import { addressTagsList, tagColorFor, tagUsageInfo } from '@/utils/address/address-tags.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { getMailboxReadState } from '@/utils/storage/mailbox-read-state.js';
 import {
   getArchivedEmailsForAddress,

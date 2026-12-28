@@ -4,7 +4,7 @@ import { logError } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
 import { getAddresses, setAddresses } from '@/utils/storage/storage-keys.js';
 import type { Address } from '@/utils/types.js';
-import type { ConfirmDialogOptions } from '@/utils/ui/shared-ui.js';
+import type { ConfirmDialogOptions } from '@/utils/ui/toast-and-confirm-types.js';
 import type { BulkActionsSetters, BulkActionsState } from './address-bulk-actions.js';
 import type { ManagementSetters } from './address-management.js';
 

@@ -17,7 +17,7 @@ import {
   readNotSpamSenders,
   setSenderNotSpam,
 } from '@/features/address/promotional-email-detector.js';
-import { commitStarOperations } from '@/features/automation/read-journal.js';
+import { commitStarOperations } from '@/features/automation/mail-state-journal.js';
 import { checkLinkDestination } from '@/features/intelligence/link-destination-check.js';
 import {
   DEFAULT_TOOLBAR_BUTTON_VISIBILITY,
@@ -101,7 +101,7 @@ import { ELEVATION } from '@/utils/ui/elevation.js';
 import { PORTAL_Z_CLASS, portalFlyoutAction } from '@/utils/ui/portal-layers.js';
 import { observeResizeOnFrame } from '@/utils/ui/resize-observer.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
-import type { ConfirmDialogState } from '@/utils/ui/shared-ui.js';
+import type { ConfirmDialogState } from '@/utils/ui/toast-and-confirm-types.js';
 
 let {
   selectedThread = [],

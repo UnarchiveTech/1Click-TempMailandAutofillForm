@@ -4,7 +4,7 @@
  *
  */
 import { browser } from 'wxt/browser';
-import type { UserLabelTarget } from '@/features/automation/read-journal.js';
+import type { UserLabelTarget } from '@/features/automation/mail-state-journal.js';
 import { getEmailLabelsMap, updateEmailLabelsMap } from '@/utils/storage/storage-keys.js';
 
 export function sanitizeEmailLabelsMap(

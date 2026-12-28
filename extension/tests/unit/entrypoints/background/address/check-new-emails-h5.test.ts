@@ -69,10 +69,10 @@ const fetchEmailsMock = mock(async () => {
   return [{ id: 'api-2', subject: 'new mail', received_at: Date.now() }] satisfies Email[];
 });
 
-// email-service.ts imports these helpers from the same module; they're never
+// provider-client.ts imports these helpers from the same module; they're never
 // invoked here (executeOperation is never reached - fetchEmails is stubbed),
-// but they must exist so email-service's static import resolves.
-mock.module('@/utils/dsl/email-fetcher.js', () => ({
+// but they must exist so provider-client's static import resolves.
+mock.module('@/utils/email/provider-fetch.js', () => ({
   fetchEmails: fetchEmailsMock,
   buildRequest: () => ({ url: '', options: {} }),
   checkForErrors: () => undefined,

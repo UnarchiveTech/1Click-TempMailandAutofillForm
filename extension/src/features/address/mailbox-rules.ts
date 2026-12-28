@@ -2584,7 +2584,7 @@ export async function completeMailboxVerification(
   if (!(await isFeatureEnabled('automation'))) return 'inherit';
   if (source) {
     try {
-      const { queueOtpUse } = await import('@/features/automation/read-journal.js');
+      const { queueOtpUse } = await import('@/features/automation/mail-state-journal.js');
       await queueOtpUse(email, address, source, host, formType);
     } catch (error) {
       logError('Failed to enqueue an OTP use event', error);

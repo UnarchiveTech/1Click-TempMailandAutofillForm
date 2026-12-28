@@ -27,7 +27,7 @@ import Btn from '@/ui/components/primitives/Btn.svelte';
 import Checkbox from '@/ui/components/primitives/Checkbox.svelte';
 import Dropdown from '@/ui/components/primitives/Dropdown.svelte';
 import InputField from '@/ui/components/primitives/InputField.svelte';
-import { loadAllProviderConfigs } from '@/utils/email/email-service.js';
+import { loadAllProviderConfigs } from '@/utils/email/provider-client.js';
 import { logError } from '@/utils/logger.js';
 import { arrayOrEmpty } from '@/utils/storage/storage-shape-guards.js';
 import type { Identity } from '@/utils/types.js';

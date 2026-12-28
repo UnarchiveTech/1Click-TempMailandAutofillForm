@@ -21,7 +21,7 @@ describe('build-time navigation indicator discovery', () => {
     ).toThrow();
   });
   test('the generated contract matches the rendered Footer producers', () => {
-    const source = readFileSync('src/ui/blocks/layout/Footer.svelte', 'utf8');
+    const source = readFileSync('src/ui/blocks/layout/BottomNavBar.svelte', 'utf8');
     const script = source.match(/<script\b[^>]*>([\s\S]*?)<\/script>/)?.[1] || '';
     expect(JSON.stringify(discoverIndicatorCapabilities(script))).toBe(
       JSON.stringify(capabilities)

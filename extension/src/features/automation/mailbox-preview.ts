@@ -685,7 +685,7 @@ export async function previewMailboxDraft(
               verificationAge > 0 &&
               verificationExpiresAt(email.received_at, email.otpExpiresAt, verificationAge, now) >
                 now &&
-              !(await (await import('./read-journal.js')).hasUsedOtp(inbox.id, email)))
+              !(await (await import('./mail-state-journal.js')).hasUsedOtp(inbox.id, email)))
           )
             receipt.push('notification');
         }

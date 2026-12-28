@@ -5,7 +5,7 @@ import { withAddressLock } from '@/utils/mutex.js';
 import { getAddresses, setAddresses } from '@/utils/storage/storage-keys.js';
 import { restoreStorageSnapshot } from '@/utils/storage/storage-snapshot.js';
 import type { Address } from '@/utils/types.js';
-import type { ConfirmDialogOptions } from '@/utils/ui/shared-ui.js';
+import type { ConfirmDialogOptions } from '@/utils/ui/toast-and-confirm-types.js';
 import { canUnarchive } from './address-management.js';
 import { isUndoCurrent, markAddressMutation } from './undo-generation.js';
 

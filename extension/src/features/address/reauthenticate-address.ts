@@ -12,7 +12,7 @@
  * calls) fail with a clear error instead of guessing.
  */
 
-import type { ProviderConfig } from '@/utils/email/email-service.js';
+import type { ProviderConfig } from '@/utils/email/provider-client.js';
 import { logError } from '@/utils/logger.js';
 import { deriveAddressTiming } from '@/utils/provider/provider-expiry.js';
 import type { Address } from '@/utils/types.js';

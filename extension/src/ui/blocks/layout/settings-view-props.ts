@@ -13,7 +13,7 @@ import type {
 
 /**
  * Single source of truth for the props shared between the settings shell
- * (`blocks/layout/SettingsView.svelte`) and its split variant
+ * (`blocks/layout/SettingsViewShell.svelte`) and its split variant
  * (`blocks/layout/SettingsSplitView.svelte`). Both components destructure from
  * this type, so renaming or retyping a prop breaks BOTH files at compile time
  * instead of silently drifting (the two files previously maintained two

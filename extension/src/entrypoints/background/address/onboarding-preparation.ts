@@ -4,7 +4,7 @@ import {
   getAllProviderConfigs,
   loadProviderConfig,
   loadProviderOverridesFromStorage,
-} from '@/utils/email/email-service.js';
+} from '@/utils/email/provider-client.js';
 import { logError, logWarn } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';
 import { getEnabledInstances } from '@/utils/provider/instance-manager.js';

@@ -456,7 +456,7 @@ export async function runDeliveryEffect(effect: RuleEffect, rule: MailboxRule): 
         !browser.notifications?.clear
       )
         return false;
-      const { hasUsedOtp } = await import('./read-journal.js');
+      const { hasUsedOtp } = await import('./mail-state-journal.js');
       if (!(await hasUsedOtp(inbox.id, email, 'otp.copied'))) return false;
       return browser.notifications.clear(await otpNotificationId(email, inbox.id));
     }
@@ -528,7 +528,7 @@ export async function runDeliveryEffect(effect: RuleEffect, rule: MailboxRule): 
         const settings = parseNotificationSettings(notificationSettings);
         if (preference.mode !== 'notify' || !settings.enabled || !browser.notifications?.create)
           return false;
-        const { hasUsedOtp } = await import('./read-journal.js');
+        const { hasUsedOtp } = await import('./mail-state-journal.js');
         if (await hasUsedOtp(inbox.id, email)) return false;
         const { providerQuotaSilencesMail } = await import('./quota-protection.js');
         if (await providerQuotaSilencesMail(inbox.id)) return false;
@@ -562,7 +562,7 @@ export async function runDeliveryEffect(effect: RuleEffect, rule: MailboxRule): 
       const { copyToClipboardFromBackground } = await import('@/utils/clipboard/clipboard.js');
       if (!(await copyToClipboardFromBackground(email.otp)))
         throw new Error('automation-clipboard-failed');
-      await import('./read-journal.js')
+      await import('./mail-state-journal.js')
         .then(({ queueOtpUse }) => queueOtpUse(email, inbox.address, 'otp.copied'))
         .catch((error) => logError('Could not record successful rule OTP copy', error));
       return true;

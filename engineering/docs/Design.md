@@ -633,7 +633,7 @@ them, not as one truncated label:
    fit and the membership probe both run before a label exists, and a first
    measurement at zero tracking is a measurement that cuts every last letter.
 2. The global strip rule in `src/styles.css` pins `.nav-label` to
-   `--md-type-label-medium-size` (12px). `Footer.svelte`'s `.nav-label` therefore
+   `--md-type-label-medium-size` (12px). `BottomNavBar.svelte`'s `.nav-label` therefore
    sets `font-size: var(--nav-font-size)` explicitly: a row the fitter sized at
    11px was painting 12px, ~8% wider than reserved. **A fitted size that the
    stylesheet overrides is not fitted at all.**
@@ -773,7 +773,7 @@ These files own the current behavior summarized above:
 - Entry surfaces: `src/entrypoints/popup/Popup.svelte`, `src/entrypoints/sidepanel/Sidepanel.svelte`, `src/entrypoints/app/App.svelte`
 - Shared shell and surface switching: `src/ui/blocks/layout/AppLayout.svelte`, `src/ui/blocks/layout/AppShell.svelte`
 - Width thresholds: `src/utils/ui/breakpoints.ts`, `src/ui/blocks/layout/use-layout-measurement.svelte.ts`
-- Sidebar and compact navigation: `src/ui/blocks/layout/SidebarNav.svelte`, `src/ui/blocks/layout/Footer.svelte`, `src/ui/blocks/layout/FloatingFooter.svelte`, `src/utils/ui/nav-layout.ts`
+- Sidebar and compact navigation: `src/ui/blocks/layout/SidebarNav.svelte`, `src/ui/blocks/layout/BottomNavBar.svelte`, `src/ui/blocks/layout/FloatingFooter.svelte`, `src/utils/ui/nav-layout.ts`
 - Split layouts: `src/ui/blocks/layout/SplitViewShell.svelte`, `MailboxSplitView.svelte`, `AddressesSplitView.svelte`, `AutofillSplitView.svelte`, `SettingsSplitView.svelte`
 - Overlay primitives: `src/ui/components/composites/ModalDialog.svelte`, `src/ui/components/composites/BottomSheet.svelte`
 - Menu surface and menu button: `src/ui/components/primitives/Dropdown.svelte`, `src/ui/components/composites/MenuList.svelte`, `src/styles.css` (`.menu-list-item`)

@@ -4,7 +4,7 @@ import {
   EmailService,
   type ProviderConfig,
   readProviderQuotaRemaining,
-} from '@/utils/email/email-service';
+} from '@/utils/email/provider-client';
 
 test('provider quota uses explicit response headers and treats malformed values as unknown', () => {
   expect(readProviderQuotaRemaining(new Headers({ 'RateLimit-Remaining': '0' }))).toBe(0);
@@ -19,7 +19,7 @@ test('provider quota uses explicit response headers and treats malformed values 
 afterAll(() => {
   mock.restore();
 });
-// ── Mock the SSRF validator BEFORE email-service loads ──────────────────────
+// ── Mock the SSRF validator BEFORE provider-client loads ──────────────────────
 // We only need to observe the skipDns decision; the real DNS re-resolution is
 // intentionally bypassed (and would hit the network).
 const capturedSkipDns: boolean[] = [];

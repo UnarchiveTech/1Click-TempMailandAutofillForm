@@ -6,7 +6,7 @@ import {
   type ProviderConfig,
   resetProviderConfigsToBundled,
   saveProviderOverridesToStorage,
-} from '@/utils/email/email-service';
+} from '@/utils/email/provider-client';
 import {
   localizedErrorMessageOrFallback,
   translateResultMessage,

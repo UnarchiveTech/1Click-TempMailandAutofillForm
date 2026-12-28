@@ -1,4 +1,4 @@
-import type { ProviderConfig } from '@/utils/email/email-service.js';
+import type { ProviderConfig } from '@/utils/email/provider-client.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
 import type { Address } from '@/utils/types.js';
 

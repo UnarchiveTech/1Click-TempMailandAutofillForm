@@ -10,7 +10,7 @@ import type { ToastType } from '@/ui/blocks/feedback/toast-types.js';
 import type { Address, Email, Keybindings } from '@/utils/types.js';
 import { chooseKeyboardTarget } from '@/utils/ui/selection-keyboard.js';
 import { publishedSelections, selectionKeyboardTarget } from '@/utils/ui/selection-registry.js';
-import type { ConfirmDialogState } from '@/utils/ui/shared-ui.js';
+import type { ConfirmDialogState } from '@/utils/ui/toast-and-confirm-types.js';
 
 export interface TooltipPosition {
   text: string;

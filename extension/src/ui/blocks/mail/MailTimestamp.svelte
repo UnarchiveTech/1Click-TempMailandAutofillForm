@@ -2,7 +2,7 @@
 import { untrack } from 'svelte';
 import { locale, t } from 'svelte-i18n';
 import Icon from '@/ui/components/icons/Icon.svelte';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { mailTimeFormat } from '@/utils/time/mail-time-preference.js';
 import {
   absoluteMailTime,

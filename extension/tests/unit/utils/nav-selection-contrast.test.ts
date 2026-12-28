@@ -42,7 +42,7 @@ const islandOf = (theme: string): Rgb =>
   );
 
 /** Reads the pill's own declarations so the guard tracks the real CSS. */
-const footerSrc = readSource('src/ui/blocks/layout/Footer.svelte');
+const footerSrc = readSource('src/ui/blocks/layout/BottomNavBar.svelte');
 const pillBlock = (() => {
   const start = footerSrc.indexOf('\n.pill-indicator {');
   return footerSrc.slice(start, footerSrc.indexOf('\n}', start));

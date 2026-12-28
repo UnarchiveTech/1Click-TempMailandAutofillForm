@@ -1,7 +1,7 @@
 import type { View } from '@/features/types/view-types.js';
 import type { TranslateFn } from '@/utils/i18n/i18n-utils.js';
 import type { Address, Email } from '@/utils/types.js';
-import type { ConfirmDialogOptions } from '@/utils/ui/shared-ui.js';
+import type { ConfirmDialogOptions } from '@/utils/ui/toast-and-confirm-types.js';
 // Static import (not `await import()`): this module is already statically
 // imported by AppLayout / AddressesView / AddressCard / MailboxView, so a
 // dynamic import here cannot defer loading - it only emits an

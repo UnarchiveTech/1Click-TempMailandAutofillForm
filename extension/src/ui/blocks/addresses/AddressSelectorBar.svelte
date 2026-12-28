@@ -7,7 +7,7 @@ import Icon from '@/ui/components/icons/Icon.svelte';
 import Badge from '@/ui/components/primitives/Badge.svelte';
 import { getLifecycleStatus, isLive } from '@/utils/address/address-status.js';
 import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { pluralKey } from '@/utils/i18n/i18n-plural.js';
 import { logError } from '@/utils/logger.js';
 import { domainIndexKey } from '@/utils/storage/storage-keys.js';

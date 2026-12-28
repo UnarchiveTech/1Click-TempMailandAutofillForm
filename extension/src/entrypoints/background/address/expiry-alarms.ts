@@ -22,7 +22,7 @@ import { AUTOMATION_RULES_KEY, readAutomationStorage } from '@/features/automati
  */
 
 import { browser } from 'wxt/browser';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { logError } from '@/utils/logger.js';
 import {
   DEFAULT_PRE_EXPIRY_WINDOW_MINUTES,

@@ -1,4 +1,4 @@
-import type { ProviderConfig } from '../email/email-service.js';
+import type { ProviderConfig } from '../email/provider-client.js';
 import { isMs, toMs } from '../time/time.js';
 import type { Address } from '../types.js';
 

@@ -1,4 +1,10 @@
 import { describe, expect, mock, test } from 'bun:test';
+import type {
+  EmailServiceContext,
+  OperationConfig,
+  ProviderConfig,
+} from '@/utils/email/provider-client';
+import { loadProviderConfig } from '@/utils/email/provider-client';
 import {
   buildRequest,
   checkForErrors,
@@ -11,13 +17,7 @@ import {
   parseTimestampValue,
   resolveTemplateParams,
   resolveTemplateValue,
-} from '@/utils/dsl/email-fetcher';
-import type {
-  EmailServiceContext,
-  OperationConfig,
-  ProviderConfig,
-} from '@/utils/email/email-service';
-import { loadProviderConfig } from '@/utils/email/email-service';
+} from '@/utils/email/provider-fetch';
 import type { Address } from '@/utils/types.js';
 
 // Mock global browser API

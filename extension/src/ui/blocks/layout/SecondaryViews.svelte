@@ -73,7 +73,7 @@ type SecondaryViewsProps = {
   showConfirm: (
     message: string,
     onConfirm: () => void,
-    options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => void;
   onTabChange: (tab: OrganizeTab) => void;
   onProviderChange: (provider: string) => void | Promise<void>;

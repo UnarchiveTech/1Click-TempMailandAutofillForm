@@ -674,7 +674,7 @@ describe('floating pill geometry - one source per number', () => {
   });
 
   test('icon indicators share rendering across the pill, More menu and sidebar', () => {
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
     const sidebar = read('src/ui/blocks/layout/SidebarNav.svelte');
     expect(src).toContain('anchor="label"');
     expect(src).toContain('isActive && (countText || labelDot');
@@ -701,7 +701,7 @@ describe('floating pill geometry - one source per number', () => {
   });
 
   test('every nav geometry number has one home: the token block or a per-fit var', () => {
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
     // The bridge: `navTokenStyle()` emits the fixed geometry once, and the
     // island root injects it, so the app and the visual harness read the same
     // numbers (a CSS literal in a <style> block is a second copy no test can
@@ -790,8 +790,8 @@ describe('floating pill geometry - one source per number', () => {
     expect(NAV_LABEL_MIN_FONT_PX).toBeLessThan(ACTION_BTN_TIERS.S.minFont);
   });
 
-  test('Footer.svelte takes every shared number from the constants', () => {
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+  test('BottomNavBar.svelte takes every shared number from the constants', () => {
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
 
     // The vars are injected once, from the constants, and inherited.
     expect(src).toContain('--footer-float-inset: {NAV_FLOAT_INSET_PX}px');
@@ -879,7 +879,7 @@ describe('floating pill geometry - one source per number', () => {
   });
 
   test('the More submenu renders arranged rows, frozen while open', () => {
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
     // The row math lives in `more-menu-layout.ts` (fewest rows that fit, no
     // orphan row, fix-only auto-arrange); the component only measures and
     // renders the answer.
@@ -909,7 +909,7 @@ describe('floating pill geometry - one source per number', () => {
   });
 
   test('the More button opens through ONE path - freeze included', () => {
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
     // Hover was the only freezer, so a keyboard (Enter) or touch open - neither
     // of which fires a mouseenter - flipped `moreOpen` alone and rendered
     // `moreRows ?? []`: an empty island. The click path now runs the same
@@ -925,7 +925,7 @@ describe('floating pill geometry - one source per number', () => {
   });
 
   test('the More menu highlights through the SAME predicate as the pill', () => {
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
     // The inline copy only matched the hub itself, so a hub in More left every
     // item unhighlighted for its deep views (mailView, addressView, loginInfo,
     // identities) while the pill lit up correctly.
@@ -934,7 +934,7 @@ describe('floating pill geometry - one source per number', () => {
   });
 
   test('the shrink belt can actually paint its ellipsis, and Escape dismisses the menu', () => {
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
     // Without a width limit and a clip on the ITEM, nothing ever narrowed the
     // label, so `text-overflow: ellipsis` never painted: the item widened the
     // panel to its cap and spilled into a horizontal scrollbar (the panel's
@@ -956,7 +956,7 @@ describe('floating pill geometry - one source per number', () => {
   });
 
   test('the frozen More snapshot does not outlive the membership it was taken from', () => {
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
     // The verdict itself is the pure bookkeeping in `more-menu-layout.ts`
     // (tests/unit/utils/more-menu-layout.test.ts); this pins the wiring.
     expect(src).toContain('moreSnapshotVerdict(');
@@ -986,7 +986,7 @@ describe('floating pill geometry - one source per number', () => {
     // it says "fits", the paint overflows the box, and the label lands outside
     // the very pill that is sized to that box. The stack is resolved from the
     // live element the labels live in.
-    const src = read('src/ui/blocks/layout/Footer.svelte');
+    const src = read('src/ui/blocks/layout/BottomNavBar.svelte');
     expect(src).toContain('const family = resolveLabelFontFamily(footerRootEl)');
     // ...and the measurement itself is rebuilt for that family AND for the
     // label's letter-spacing (the strip rule adds 0.5px per character, which
@@ -1038,7 +1038,7 @@ describe('floating pill geometry - one source per number', () => {
     // outside the island. The two literals are the fix; the assignments pin what
     // replaced them. Scanned on the syntax-only view so the doc comment above
     // `applyPillBox`, which quotes both numbers, cannot satisfy or trip it.
-    const src = stripComments(read('src/ui/blocks/layout/Footer.svelte'));
+    const src = stripComments(read('src/ui/blocks/layout/BottomNavBar.svelte'));
     expect(src).not.toMatch(/width\s*\+\s*6/);
     expect(src).not.toMatch(/left\s*-\s*3/);
     expect(src).toContain('pillWidth = box.w;');

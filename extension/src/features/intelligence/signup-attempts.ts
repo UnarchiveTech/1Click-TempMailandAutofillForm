@@ -351,7 +351,7 @@ export async function reportSignupProgress(
                 value: undefined,
                 write: async (patch) => {
                   const journal = proof
-                    ? await import('@/features/automation/read-journal.js')
+                    ? await import('@/features/automation/mail-state-journal.js')
                         .then(({ stageVerificationCompleted }) =>
                           stageVerificationCompleted(
                             attempt.id,
@@ -491,7 +491,7 @@ async function publishVerificationLinkOpened(
     import('./site-rules.js').then(({ queueSiteWorkflow }) =>
       queueSiteWorkflow(signupDomain, 'verification.linkOpened')
     ),
-    import('@/features/automation/read-journal.js').then(({ queueVerificationLinkOpened }) =>
+    import('@/features/automation/mail-state-journal.js').then(({ queueVerificationLinkOpened }) =>
       queueVerificationLinkOpened(address, message, target.href, target.hostname)
     ),
     import('@/features/address/address-automation.js').then(({ applyAddressAutomationEvent }) =>

@@ -34,7 +34,7 @@ import {
 } from '@/utils/storage/storage-write.js';
 import type { ProviderInstance } from '@/utils/types.js';
 import allProviders from '../../config/providers.jsonc';
-import { buildRequest, checkForErrors, extractPath, parseResponse } from '../dsl/email-fetcher.js';
+import { buildRequest, checkForErrors, extractPath, parseResponse } from './provider-fetch.js';
 
 /** Normalize Vite/jsonc import shapes to a ProviderConfig[]. */
 function asProviderArray(mod: unknown): ProviderConfig[] {

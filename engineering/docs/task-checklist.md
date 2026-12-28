@@ -150,7 +150,7 @@ Everything below is derived from source, not from a running extension. Items mar
 
 - [x] **U18 — ARIA roles promise keyboard patterns neither surface implements**
 
-  **Where:** `src/ui/blocks/overlays/CommandPalette.svelte:236-247` — `ul[role=listbox] > li[role=option] > button`, no `aria-activedescendant` on the input; `src/ui/blocks/layout/Footer.svelte:1290-1300` — `role="menu"` panel with `role="menuitem"` buttons, navigated by Tab only (intent documented at `:1279-1283`).
+  **Where:** `src/ui/blocks/overlays/CommandPalette.svelte:236-247` — `ul[role=listbox] > li[role=option] > button`, no `aria-activedescendant` on the input; `src/ui/blocks/layout/BottomNavBar.svelte:1290-1300` — `role="menu"` panel with `role="menuitem"` buttons, navigated by Tab only (intent documented at `:1279-1283`).
   **Symptom:** the palette announces each row twice and puts `aria-selected` on the `li` while activation belongs to the button; the More panel announces a menu, then Arrow/Home/End do nothing and focus is never moved in. In both cases the announced contract and the behaviour disagree.
   **Expected:** palette → one listbox with `aria-activedescendant` on the input (or plain buttons in a group); More → either a real menu pattern or `role="group"`.
   **Verify:** palette and More menu with a screen reader and arrow keys.

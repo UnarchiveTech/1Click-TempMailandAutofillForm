@@ -60,7 +60,7 @@ import { normalizeRuleDomain } from '@/features/intelligence/rule-validation.js'
 import RuleRunStats from '@/ui/blocks/activity/RuleRunStats.svelte';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import { Btn, Checkbox, Dropdown, InputField } from '@/ui/components/primitives';
-import { getAllProviderConfigs } from '@/utils/email/email-service.js';
+import { getAllProviderConfigs } from '@/utils/email/provider-client.js';
 import { logError } from '@/utils/logger.js';
 import { decryptSecret } from '@/utils/security/crypto.js';
 import { filterPersistedIdentities } from '@/utils/storage/storage-keys.js';

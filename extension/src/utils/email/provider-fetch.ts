@@ -44,12 +44,8 @@ import {
 } from '@/utils/storage/storage-keys.js';
 import { toSeconds } from '@/utils/time/time.js';
 import type { Address, Email, EmailFilters } from '@/utils/types.js';
-import type {
-  EmailServiceContext,
-  OperationConfig,
-  ProviderConfig,
-} from '../email/email-service.js';
 import { randomToken } from '../security/secure-random.js';
+import type { EmailServiceContext, OperationConfig, ProviderConfig } from './provider-client.js';
 
 // ============================================================================
 // PATH EXTRACTOR UTILITIES
@@ -630,7 +626,7 @@ function isAttachmentFlagTruthy(flag: unknown): boolean {
 // ============================================================================
 
 // ============================================================================
-// EXPORTED UTILITIES (used by email-service.ts)
+// EXPORTED UTILITIES (used by provider-client.ts)
 // ============================================================================
 
 export {

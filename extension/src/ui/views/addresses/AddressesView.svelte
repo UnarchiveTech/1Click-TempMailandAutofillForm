@@ -37,7 +37,7 @@ import {
   getAllProviderConfigs,
   loadProviderConfig,
   tryLoadProviderConfig,
-} from '@/utils/email/email-service.js';
+} from '@/utils/email/provider-client.js';
 import { getDomainAvatarStack } from '@/utils/email/sender-avatars.js';
 import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
 import { getProviderInstancesWithCustom } from '@/utils/provider/instance-manager.js';

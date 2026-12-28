@@ -5,7 +5,7 @@ import {
   restoreAddressBatch,
   runAddressBatch,
 } from '@/features/address/address-automation.js';
-import { setupReadAutomation } from '@/features/automation/read-journal.js';
+import { setupReadAutomation } from '@/features/automation/mail-state-journal.js';
 import { migrateAutomationStorage } from '@/features/automation/rule-storage.js';
 import {
   isWebDAVEnabled,
@@ -1573,7 +1573,7 @@ export default defineBackground(() => {
   // Load user provider JSON overrides before any create/check calls
   void (async () => {
     try {
-      const { loadProviderOverridesFromStorage } = await import('@/utils/email/email-service.js');
+      const { loadProviderOverridesFromStorage } = await import('@/utils/email/provider-client.js');
       await loadProviderOverridesFromStorage(browser);
     } catch (e) {
       logDebug('loadProviderOverridesFromStorage failed - bundled providers remain', e);
@@ -1696,7 +1696,7 @@ export default defineBackground(() => {
       const record = (await getAddresses()).find((item) => item.id === notice.addressId);
       if (!record || record.accountStatus === 'deleted') return true;
       if (button === 0 && notice.renewal) {
-        const { loadProviderConfig } = await import('@/utils/email/email-service.js');
+        const { loadProviderConfig } = await import('@/utils/email/provider-client.js');
         if (canRenewFromNotification(record, loadProviderConfig(record.provider))) {
           const { renewAddresses } = await import('./address/address-manager.js');
           const result = await renewAddresses([record.id], {

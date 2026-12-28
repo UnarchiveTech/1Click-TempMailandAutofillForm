@@ -10,7 +10,7 @@ import {
   loadAddressTagRules,
 } from '@/features/address/address-automation.js';
 import { addAutoExtendEvent } from '@/utils/activity/activity-tracker.js';
-import { EmailService, loadProviderConfig } from '@/utils/email/email-service.js';
+import { EmailService, loadProviderConfig } from '@/utils/email/provider-client.js';
 import { AddressCreationError } from '@/utils/errors.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
 import { logError } from '@/utils/logger.js';

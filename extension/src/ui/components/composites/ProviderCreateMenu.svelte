@@ -14,7 +14,7 @@ import { t } from 'svelte-i18n';
 import { registerEscapeTier, topEscapeTierId } from '@/features/keyboard-shortcuts/escape-stack.js';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import FaviconImage from '@/ui/components/primitives/FaviconImage.svelte';
-import { getAllProviderConfigs, type ProviderConfig } from '@/utils/email/email-service.js';
+import { getAllProviderConfigs, type ProviderConfig } from '@/utils/email/provider-client.js';
 import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
 import { logError } from '@/utils/logger.js';
 import {

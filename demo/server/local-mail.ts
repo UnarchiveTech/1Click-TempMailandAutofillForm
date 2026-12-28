@@ -1,4 +1,4 @@
-import { getAllProviderConfigs } from '@/utils/email/email-service.js';
+import { getAllProviderConfigs } from '@/utils/email/provider-client.js';
 import { type BrevoEmailConfig, DEMO_SENDER, VERIFICATION_SUBJECT_PREFIX } from './brevo.js';
 
 /** Process-local delivery for the loopback demo server. */

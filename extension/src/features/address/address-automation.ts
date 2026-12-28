@@ -84,7 +84,7 @@ import { isFeatureEnabled } from '@/features/settings/feature-mode.js';
 import { sameAddressLabel, validAddressLabel } from '@/utils/address/address-label.js';
 import { isLive } from '@/utils/address/address-status.js';
 import { addressTagsList } from '@/utils/address/address-tags.js';
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import { tSync } from '@/utils/i18n/i18n-background.js';
 import { logError } from '@/utils/logger.js';
 import { withAddressLock, withLock } from '@/utils/mutex.js';

@@ -113,14 +113,14 @@ import { PORTAL_Z_CLASS, portalDialogAction } from '@/utils/ui/portal-layers.js'
 import { useReducedMotion } from '@/utils/ui/reduced-motion.svelte.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import { activeSelectionStore, selectionFor } from '@/utils/ui/selection-registry.js';
-import type { ConfirmDialogState } from '@/utils/ui/shared-ui.js';
+import type { ConfirmDialogState } from '@/utils/ui/toast-and-confirm-types.js';
 import { hostMatchesDomainScope, normalizeDomain } from '@/utils/validation.js';
 
 // --- Child prop types (single source of truth per component) ---
 const workspaceFilters = loadLazyComponent(() => import('@/ui/blocks/mail/FilterList.svelte'));
 const addressesRoute = loadLazyComponent(() => import('./AddressesSplitView.svelte'));
 const autofillRoute = loadLazyComponent(() => import('./AutofillSplitView.svelte'));
-const settingsRoute = loadLazyComponent(() => import('./SettingsView.svelte'));
+const settingsRoute = loadLazyComponent(() => import('./SettingsViewShell.svelte'));
 const secondaryRoute = loadLazyComponent(() => import('./SecondaryViews.svelte'));
 const motionPreference = useReducedMotion();
 const onboarding = loadLazyComponent(() => import('@/ui/blocks/overlays/Onboarding.svelte'));

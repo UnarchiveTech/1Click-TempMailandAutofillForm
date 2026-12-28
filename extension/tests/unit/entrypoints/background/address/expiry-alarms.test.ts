@@ -9,7 +9,7 @@ afterAll(() => {
 
 // ── Mocks registered BEFORE the dynamic import of expiry-alarms.js ──────────
 // wxt/browser: in-memory storage + alarm registry. The scheduler module also
-// pulls logger (no-op-able) and provider-expiry/email-service (config only).
+// pulls logger (no-op-able) and provider-expiry/provider-client (config only).
 
 const store: Record<string, unknown> = {};
 interface FakeAlarm {
@@ -51,7 +51,7 @@ const fakeBrowser = {
 
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   loadProviderConfig: (id: string) => ({
     id,
     expiry: { renewable: true, renewalMethod: 'setEmailUser', duration: 3600000 },

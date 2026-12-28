@@ -1,5 +1,5 @@
 import type { ToastType } from '@/ui/blocks/feedback/toast-types.js';
-import { loadProviderConfig, type ProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig, type ProviderConfig } from '@/utils/email/provider-client.js';
 import type { TranslateFn } from '@/utils/i18n/i18n-utils.js';
 import { logDebug } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';

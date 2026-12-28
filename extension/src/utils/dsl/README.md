@@ -1,11 +1,11 @@
 # DSL (JSON-driven email fetching)
 
 The JSON-driven EmailService engine lives in this directory as a single
-module, **email-fetcher.ts**. Older revisions of this document described a
+module, **provider-fetch.ts**. Older revisions of this document described a
 planned multi-file split (`template-resolver.ts`, `path-extractor.ts`,
 `request-builder.ts`, `response-parser.ts`) that was never shipped - those
 files do not exist, and all import paths in this document point at
-`@/utils/dsl/email-fetcher.js`.
+`@/utils/email/provider-fetch.js`.
 
 ## Responsibilities
 
@@ -217,7 +217,7 @@ Configuration for error detection:
 Everything is exported from the single module:
 
 ```typescript
-import { buildRequest, fetchEmails, resolveTemplateValue } from '@/utils/dsl/email-fetcher.js';
+import { buildRequest, fetchEmails, resolveTemplateValue } from '@/utils/email/provider-fetch.js';
 ```
 
 All configuration comes from `providers.jsonc`; nothing here is

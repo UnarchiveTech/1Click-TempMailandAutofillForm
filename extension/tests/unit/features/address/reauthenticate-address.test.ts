@@ -6,7 +6,7 @@ import {
   resolveReauthOperation,
   runReauthBatch,
 } from '@/features/address/reauthenticate-address.js';
-import type { ProviderConfig } from '@/utils/email/email-service.js';
+import type { ProviderConfig } from '@/utils/email/provider-client.js';
 import type { Address } from '@/utils/types.js';
 
 const NOW = 1_700_000_000_000;

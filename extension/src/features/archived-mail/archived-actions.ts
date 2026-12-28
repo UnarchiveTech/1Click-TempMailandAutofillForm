@@ -1,4 +1,7 @@
-import { withMailPurgeReviews, withMailStateJournal } from '@/features/automation/read-journal.js';
+import {
+  withMailPurgeReviews,
+  withMailStateJournal,
+} from '@/features/automation/mail-state-journal.js';
 import { getCachedLocale, t } from '@/utils/i18n/i18n-utils.js';
 import { logError } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';

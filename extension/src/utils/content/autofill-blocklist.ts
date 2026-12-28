@@ -2,7 +2,7 @@
  * Lightweight autofill blocklist module (reads, checks, writes, notifications).
  *
  * This module exists separately from `storage-keys.ts` to avoid pulling in
- * the entire `email-service.ts` → `providers.jsonc` chain (~60 KB) into the
+ * the entire `provider-client.ts` → `providers.jsonc` chain (~60 KB) into the
  * content-script bundle. It only depends on `wxt/browser`, so the content
  * script and background share one implementation. `storage-keys.ts` re-exports
  * these helpers for callers that already import from it.

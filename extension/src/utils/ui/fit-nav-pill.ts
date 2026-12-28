@@ -20,7 +20,7 @@
  *     exactly what the fitter returned - `overBudgetPx > 0` is the only state
  *     that may hide label ink, and the caller declares it (`data-nav-overflow`)
  *     rather than letting a shrinkable flex box shave a few pixels off every
- *     last letter (see `.nav-label` in Footer.svelte).
+ *     last letter (see `.nav-label` in BottomNavBar.svelte).
  *
  * Three arithmetic bugs lived here before, all of which pushed the row over and
  * let the nav shrink below its content instead:

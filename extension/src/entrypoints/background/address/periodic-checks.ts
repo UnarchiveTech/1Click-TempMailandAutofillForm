@@ -14,7 +14,7 @@ import {
 import { FEATURE_MODE_KEY, isFeatureEnabled } from '@/features/settings/feature-mode.js';
 import { isLive } from '@/utils/address/address-status.js';
 import { CONSTANTS } from '@/utils/constants.js';
-import { providerConfigsReady } from '@/utils/email/email-service.js';
+import { providerConfigsReady } from '@/utils/email/provider-client.js';
 import { log, logDebug, logError } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
 import {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { extractHtmlPartFromRawSource, mapMessageItem } from '@/utils/dsl/email-fetcher.js';
+import { extractHtmlPartFromRawSource, mapMessageItem } from '@/utils/email/provider-fetch.js';
 
 const attachmentMapping = {
   enabled: true,

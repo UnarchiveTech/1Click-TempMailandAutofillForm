@@ -109,7 +109,8 @@ export async function addActivityEvents(entries: readonly ActivityEventInput[]):
         type === 'auto_extend'
     )
   ) {
-    const { withActivityThresholdReviews } = await import('@/features/automation/read-journal.js');
+    const { withActivityThresholdReviews } =
+      await import('@/features/automation/mail-state-journal.js');
     await withActivityThresholdReviews(types, run);
   } else await run();
 }

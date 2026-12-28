@@ -123,7 +123,7 @@ The application shell (`AppLayout.svelte`) dynamically adapts to container width
 ### 1. Compact Layout (`context === 'popup'` or container width < 800px)
 
 - **Single Container Stack**: Displays one primary view (`currentView`) at a time.
-- **Footer Navigation**: Primary view switching driven by bottom nav bar (`Footer.svelte`).
+- **Footer Navigation**: Primary view switching driven by bottom nav bar (`BottomNavBar.svelte`).
 - **Header Navigation**: Header displays logo, theme toggle, and expand-to-app button.
 
 ### 2. Wide Dual-Pane Layout (`context !== 'popup'` & 800px $\le$ container width < 1280px)

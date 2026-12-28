@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { ProviderConfig } from '@/utils/email/email-service';
+import type { ProviderConfig } from '@/utils/email/provider-client';
 import {
   computePreExpiryWindow,
   deriveAddressTiming,

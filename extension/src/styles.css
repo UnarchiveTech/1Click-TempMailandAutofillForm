@@ -769,7 +769,7 @@ th {
 @media (prefers-reduced-motion: reduce) {
   /* !important is deliberate here: these animation/transition definitions
      live in SCOPED Svelte component styles (.fab-pop/.pill-indicator/.nav-icon
-     in Footer.svelte compile to specificity (0,2,0)+), which no unlayered
+     in BottomNavBar.svelte compile to specificity (0,2,0)+), which no unlayered
      (0,1,0) selector beats by order or specificity. This is the standard
      WCAG 2.3.3 reduced-motion pattern - do not remove. */
   .view-crossfade,

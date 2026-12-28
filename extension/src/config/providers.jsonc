@@ -8,7 +8,7 @@
 // Loading contract:
 //   - Bundled at build time via Vite (wxt.config.ts installs a tiny transform
 //     plugin that strips // and /* */ comments + trailing commas).
-//   - Validated at module load in src/utils/email-service.ts.
+//   - Validated at module load in src/utils/provider-client.ts.
 //   - First entry is the default provider (DEFAULT_PROVIDER constant).
 //
 // Per-provider template variables used in params / URLs:

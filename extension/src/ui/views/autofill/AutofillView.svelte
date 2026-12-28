@@ -53,7 +53,7 @@ let {
   showConfirm = (
     _message: string,
     _onConfirm: () => void,
-    _options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    _options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => {},
 }: {
   context?: 'popup' | 'sidepanel' | 'app';
@@ -86,7 +86,7 @@ let {
   showConfirm?: (
     message: string,
     onConfirm: () => void,
-    options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => void;
 } = $props();
 

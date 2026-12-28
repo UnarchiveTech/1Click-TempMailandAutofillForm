@@ -1,4 +1,4 @@
-import { withMailStateJournal } from '@/features/automation/read-journal.js';
+import { withMailStateJournal } from '@/features/automation/mail-state-journal.js';
 import type { MailStateTrigger } from '@/features/intelligence/rule-validation.js';
 import { withLock } from '@/utils/mutex.js';
 import {

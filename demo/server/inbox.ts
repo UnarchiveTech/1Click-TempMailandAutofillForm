@@ -1,16 +1,16 @@
 import {
+  extractHtmlPartFromRawSource,
+  extractPlainTextPartFromRawSource,
+} from '@/utils/email/mime-html.js';
+import { getAllProviderConfigs, type ProviderConfig } from '@/utils/email/provider-client.js';
+import {
   buildRequest,
   checkForErrors,
   extractPath,
   mapMessageItem,
   parseResponse,
   parseTimestamp,
-} from '@/utils/dsl/email-fetcher.js';
-import { getAllProviderConfigs, type ProviderConfig } from '@/utils/email/email-service.js';
-import {
-  extractHtmlPartFromRawSource,
-  extractPlainTextPartFromRawSource,
-} from '@/utils/email/mime-html.js';
+} from '@/utils/email/provider-fetch.js';
 
 type Row = Record<string, unknown>;
 interface ProviderTarget {

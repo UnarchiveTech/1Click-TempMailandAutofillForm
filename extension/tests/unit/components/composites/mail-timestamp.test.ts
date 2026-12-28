@@ -9,7 +9,7 @@ const clock = writable(now);
 const format = writable('24');
 mock.module('@/utils/time/time-store.js', () => ({ useCurrentTime: () => clock }));
 mock.module('@/utils/time/mail-time-preference.js', () => ({ mailTimeFormat: format }));
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   loadProviderConfig: (provider: string) => ({
     expiry: provider === 'known' ? { messageRetentionDuration: 3600000 } : {},
   }),

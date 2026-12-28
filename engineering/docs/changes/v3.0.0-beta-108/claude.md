@@ -298,3 +298,7 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 
 - The owner's ghost-envelope art (`scripts/generate/logo-source.png`) replaces the old icons. `icons/toolbar-*.png` are transparent, `icons/icon*.png` (store, extensions page, notifications, header, QR centre) and the docs favicon are the same transparent art, with no background square. Lines are thickened at 16, 32 and 48px.
 - The welcome mascot and store listing images are unchanged. Viewed in rendered previews and Chrome tests; not checked in a real toolbar, Firefox or Safari.
+
+## Clearer file names
+
+- `read-journal.ts` is now `mail-state-journal.ts`, `SettingsView.svelte` in `blocks/layout` is `SettingsViewShell.svelte`, `Footer.svelte` is `BottomNavBar.svelte`, `shared-ui.ts` is `toast-and-confirm-types.ts`, `utils/dsl/email-fetcher.ts` is `utils/email/provider-fetch.ts` and `email-service.ts` is `provider-client.ts`. Names only; exported names and behaviour are unchanged. Earlier entries use the old names.

@@ -4,7 +4,7 @@ import type { Address } from '@/utils/types.js';
 afterAll(() => mock.restore());
 let finishRanking: (() => void) | undefined;
 let startRanking: (() => void) | undefined;
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   loadAllProviderConfigs: () => ({ first: { name: 'First' }, second: { name: 'Second' } }),
 }));
 mock.module('@/features/intelligence/provider-health.js', () => ({

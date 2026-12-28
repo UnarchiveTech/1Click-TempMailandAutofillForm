@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { displayLabels } from '@/features/address/display-labels.js';
-import { commitReadOperations } from '@/features/automation/read-journal.js';
+import { commitReadOperations } from '@/features/automation/mail-state-journal.js';
 import { saveLastGoodSnapshot } from '@/utils/activity/action-history.js';
 import { getLifecycleStatus, isLive, pickInitialAddress } from '@/utils/address/address-status.js';
 import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';

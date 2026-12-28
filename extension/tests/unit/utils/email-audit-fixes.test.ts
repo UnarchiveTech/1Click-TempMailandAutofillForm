@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
-import type { ProviderConfig } from '@/utils/email/email-service.js';
+import type { ProviderConfig } from '@/utils/email/provider-client.js';
 import type { Address, Email } from '@/utils/types.js';
 
 afterAll(() => {
@@ -35,7 +35,7 @@ mock.module('@/utils/mutex.js', () => ({
 }));
 
 const { fetchEmails, parseDateString, parseTimestamp } =
-  await import('@/utils/dsl/email-fetcher.js');
+  await import('@/utils/email/provider-fetch.js');
 const { withSessionGate } = await import('@/utils/email/session-gate.js');
 const { extractEmailLinks } = await import('@/utils/email/email-links.js');
 const { extractDealSummary } = await import('@/utils/email/deal-summary.js');

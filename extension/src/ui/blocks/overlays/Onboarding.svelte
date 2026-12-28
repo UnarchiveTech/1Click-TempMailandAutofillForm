@@ -10,7 +10,7 @@ import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import Mascot from '@/ui/components/icons/Mascot.svelte';
 import Btn from '@/ui/components/primitives/Btn.svelte';
 import Radio from '@/ui/components/primitives/Radio.svelte';
-import { getAllProviderConfigs, type ProviderConfig } from '@/utils/email/email-service.js';
+import { getAllProviderConfigs, type ProviderConfig } from '@/utils/email/provider-client.js';
 import { localizedErrorMessageOrFallback } from '@/utils/errors.js';
 import { setLanguage } from '@/utils/i18n/i18n';
 import { mapToSupportedLocale } from '@/utils/i18n/i18n-utils.js';

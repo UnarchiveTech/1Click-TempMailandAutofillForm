@@ -95,7 +95,7 @@ let {
   showConfirm = (
     _message: string,
     _onConfirm: () => void,
-    _options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    _options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => {},
   tagCreateSignal = 0,
   labelCreateSignal = 0,
@@ -116,7 +116,7 @@ let {
   showConfirm?: (
     message: string,
     onConfirm: () => void,
-    options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => void;
   tagCreateSignal?: number;
   labelCreateSignal?: number;

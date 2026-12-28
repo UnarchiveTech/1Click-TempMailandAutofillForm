@@ -207,9 +207,9 @@ import {
   resetEmailBodyZoom,
   stepEmailBodyZoom,
 } from '@/utils/email/email-body-zoom.js';
-import { loadProviderOverridesFromStorage } from '@/utils/email/email-service.js';
 import { groupEmailsByThread } from '@/utils/email/email-threads.js';
 import { selectedMailboxBagChanged } from '@/utils/email/mailbox-change.js';
+import { loadProviderOverridesFromStorage } from '@/utils/email/provider-client.js';
 import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
 import { createTranslator, preloadTranslations, setCachedLocale } from '@/utils/i18n/i18n-utils.js';
 import { logDebug, logError } from '@/utils/logger.js';

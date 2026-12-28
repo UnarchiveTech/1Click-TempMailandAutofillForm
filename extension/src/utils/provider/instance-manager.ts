@@ -4,7 +4,7 @@
  */
 
 import { browser } from 'wxt/browser';
-import { DEFAULT_PROVIDER, loadProviderConfig } from '@/utils/email/email-service.js';
+import { DEFAULT_PROVIDER, loadProviderConfig } from '@/utils/email/provider-client.js';
 import { ProviderInstanceNotFoundError } from '@/utils/errors.js';
 import { logError } from '@/utils/logger.js';
 import { withLock } from '@/utils/mutex.js';

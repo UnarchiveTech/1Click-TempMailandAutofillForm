@@ -1,4 +1,4 @@
-import type { ProviderConfig } from '@/utils/email/email-service.js';
+import type { ProviderConfig } from '@/utils/email/provider-client.js';
 
 export type QrDialogComponentType =
   (typeof import('@/ui/blocks/dialogs/QrDialog.svelte'))['default'] | null;

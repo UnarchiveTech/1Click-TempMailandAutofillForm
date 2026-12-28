@@ -1,7 +1,7 @@
 import type { browser } from 'wxt/browser';
 import disallowedDomains from '@/config/domain-policy.jsonc';
 import { normalizeKeybindings } from '@/features/keyboard-shortcuts/shortcuts.js';
-import { DEFAULT_PROVIDER, loadProviderConfig } from '@/utils/email/email-service.js';
+import { DEFAULT_PROVIDER, loadProviderConfig } from '@/utils/email/provider-client.js';
 import { ApiError, getErrorMessage, ValidationError } from '@/utils/errors.js';
 import { t, tSync } from '@/utils/i18n/i18n-utils.js';
 import { logError } from '@/utils/logger.js';

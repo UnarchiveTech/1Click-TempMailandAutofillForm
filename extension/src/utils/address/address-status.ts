@@ -3,7 +3,7 @@
  * Use these helpers everywhere toolbars, drag dialogs, and strips decide labels.
  */
 
-import { loadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig } from '@/utils/email/provider-client.js';
 import type { AddressStatus } from '@/utils/types.js';
 
 export type LifecycleStatus = 'active' | 'expired' | 'archived' | 'deleted';

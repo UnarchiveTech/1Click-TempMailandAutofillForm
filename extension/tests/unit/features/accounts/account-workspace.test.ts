@@ -482,7 +482,7 @@ test.each(['site.visited', 'autofill.completed'] as const)(
       getAutomationWorkflowReviews,
       openAutomationWorkflowReview,
       dismissAutomationWorkflowReview,
-    } = await import('@/features/automation/read-journal.js');
+    } = await import('@/features/automation/mail-state-journal.js');
     const flow = await savedWorkflow(['open_site']);
     const rule = await upsertSiteRule({
       domainPattern: flow.domain,

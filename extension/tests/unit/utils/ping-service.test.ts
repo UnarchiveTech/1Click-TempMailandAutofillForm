@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import type { ProviderConfig } from '@/utils/email/email-service';
+import type { ProviderConfig } from '@/utils/email/provider-client';
 import type { ProviderInstance } from '@/utils/types';
 
 // Ping behavior has its own fetch fixture; DNS validation is covered by

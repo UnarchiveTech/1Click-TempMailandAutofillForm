@@ -7,7 +7,7 @@ afterAll(() => {
   mock.restore();
 });
 // ── Mocks registered BEFORE the dynamic import of expiry-manager.js ─────────
-// wxt/browser: in-memory storage + a notification counter. email-service: a
+// wxt/browser: in-memory storage + a notification counter. provider-client: a
 // provider config map (same pattern as backup-actions.test.ts) plus an
 // EmailService stub whose renewal can be made to throw, so the auto-renew
 // failure paths are testable without real network calls.
@@ -68,7 +68,7 @@ const fakeBrowser = {
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
 
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   DEFAULT_PROVIDER: 'guerrilla',
   loadProviderConfig: (id: string) => {
     if (id === 'guerrilla') {

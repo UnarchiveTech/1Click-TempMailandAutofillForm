@@ -337,7 +337,7 @@ These files own the current behavior summarized above:
 - Entry surfaces: `src/entrypoints/popup/Popup.svelte`, `src/entrypoints/sidepanel/Sidepanel.svelte`, `src/entrypoints/app/App.svelte`
 - Shared shell and surface switching: `src/ui/blocks/layout/AppLayout.svelte`, `src/ui/blocks/layout/AppShell.svelte`
 - Width thresholds: `src/utils/ui/breakpoints.ts`, `src/ui/blocks/layout/use-layout-measurement.svelte.ts`
-- Sidebar and compact navigation: `src/ui/blocks/layout/SidebarNav.svelte`, `src/ui/blocks/layout/Footer.svelte`, `src/ui/blocks/layout/FloatingFooter.svelte`, `src/utils/ui/nav-layout.ts`
+- Sidebar and compact navigation: `src/ui/blocks/layout/SidebarNav.svelte`, `src/ui/blocks/layout/BottomNavBar.svelte`, `src/ui/blocks/layout/FloatingFooter.svelte`, `src/utils/ui/nav-layout.ts`
 - Split layouts: `src/ui/blocks/layout/SplitViewShell.svelte`, `MailboxSplitView.svelte`, `AddressesSplitView.svelte`, `AutofillSplitView.svelte`, `SettingsSplitView.svelte`
 - Overlay primitives: `src/ui/components/composites/ModalDialog.svelte`, `src/ui/components/composites/BottomSheet.svelte`
 - Account selector presentation: `src/ui/blocks/addresses/AddressSelectorDrawer.svelte`

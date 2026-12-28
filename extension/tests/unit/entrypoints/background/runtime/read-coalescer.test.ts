@@ -76,10 +76,10 @@ mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 (globalThis as { browser?: unknown }).browser = fakeBrowser;
 
 // getProviderDisplayName resolves through the real provider registry; pin a
-// self-contained email-service mock so the suite doesn't depend on whether a
+// self-contained provider-client mock so the suite doesn't depend on whether a
 // sibling file's mock (which need not export DEFAULT_PROVIDER) is still
 // registered - every test file must pass on its own mocks (AGENTS.md §5.14).
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   // Named for every importer in the graph (message-handler pulls EmailService
   // / getAllProviderConfigs / DEFAULT_PROVIDER; storage-keys pulls
   // DEFAULT_PROVIDER; instance-manager pulls loadAllProviderConfigs /

@@ -47,7 +47,7 @@ export type NavStage = 'compact' | 'plus_organize' | 'six' | 'seven';
 // active indicator, a collapsing active icon and a More overflow menu), not an
 // action-button row, so it keeps its own fitter rather than `responsiveButtonLayout`
 // (AGENTS.md §8 governs action rows). These constants are what stop the two
-// geometry owners - `Footer.svelte`'s CSS and its budget math - from drifting:
+// geometry owners - `BottomNavBar.svelte`'s CSS and its budget math - from drifting:
 // the same 15 used to be written in four places, and the label font default had
 // three different values (13 / 12 / 13).
 

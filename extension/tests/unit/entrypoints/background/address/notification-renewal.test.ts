@@ -25,7 +25,7 @@ const fakeBrowser = {
 };
 mock.module('wxt/browser', () => ({ browser: fakeBrowser }));
 Object.assign(globalThis, { browser: fakeBrowser });
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   DEFAULT_PROVIDER: 'guerrilla',
   providerConfigsReady: Promise.resolve(),
   loadProviderConfig: () => ({

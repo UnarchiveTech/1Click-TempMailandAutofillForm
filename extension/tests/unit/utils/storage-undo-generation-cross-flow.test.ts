@@ -15,7 +15,7 @@
 
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
-import * as realEmailService from '@/utils/email/email-service.js';
+import * as realEmailService from '@/utils/email/provider-client.js';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -60,10 +60,10 @@ const mockBrowser = {
 mock.module('wxt/browser', () => ({ browser: mockBrowser }));
 // importBackup consults provider config for expiry policy - pin it so the test
 // does not depend on the bundled catalog, while keeping every OTHER export of
-// email-service real: the import graph reaches modules that import more of it
+// provider-client real: the import graph reaches modules that import more of it
 // (e.g. DEFAULT_PROVIDER), and a partial mock starves those bindings
 // ("Export named 'DEFAULT_PROVIDER' not found").
-mock.module('@/utils/email/email-service.js', () => ({
+mock.module('@/utils/email/provider-client.js', () => ({
   ...realEmailService,
   loadProviderConfig: (id: string) => {
     if (id === 'guerrilla') {

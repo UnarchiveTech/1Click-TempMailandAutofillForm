@@ -1,4 +1,7 @@
-import type { ConfirmDialogOptions, ConfirmDialogState } from '@/utils/ui/shared-ui.js';
+import type {
+  ConfirmDialogOptions,
+  ConfirmDialogState,
+} from '@/utils/ui/toast-and-confirm-types.js';
 
 export function useConfirmDialog() {
   let confirmDialog = $state<ConfirmDialogState | null>(null);

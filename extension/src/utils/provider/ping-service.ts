@@ -1,6 +1,6 @@
 import { formatMilliseconds } from '@/utils/time/time-format.js';
 import type { ProviderInstance } from '@/utils/types.js';
-import type { ProviderConfig } from '../email/email-service.js';
+import type { ProviderConfig } from '../email/provider-client.js';
 import { validateFetchUrl } from './instance-validation.js';
 
 export interface PingResult {

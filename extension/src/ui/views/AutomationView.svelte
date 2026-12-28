@@ -34,6 +34,12 @@ import {
   AUTOMATION_TRIGGER_KEYS,
 } from '@/features/automation/field-labels.js';
 import { INBOX_METRICS, MESSAGE_METRICS } from '@/features/automation/fields.js';
+import {
+  dismissAutomationWorkflowReview,
+  getAutomationWorkflowReviews,
+  openAutomationWorkflowReview,
+  WORKFLOW_REVIEW_KEY,
+} from '@/features/automation/mail-state-journal.js';
 import type {
   PreviewAction,
   PreviewLimit,
@@ -44,12 +50,6 @@ import type {
 import type { MatchCheck, MatchConditionGroup } from '@/features/automation/match-conditions.js';
 import type { PreviewChange } from '@/features/automation/preview-changes.js';
 import { loadQuotaThreshold, saveQuotaThreshold } from '@/features/automation/quota-protection.js';
-import {
-  dismissAutomationWorkflowReview,
-  getAutomationWorkflowReviews,
-  openAutomationWorkflowReview,
-  WORKFLOW_REVIEW_KEY,
-} from '@/features/automation/read-journal.js';
 import {
   RULE_CONTROLS_KEY,
   RULE_REPORTS_KEY,
@@ -132,7 +132,7 @@ import {
   mergeLabelsIntoCatalog,
   updateEmailLabelCatalog,
 } from '@/utils/email/email-label-catalog.js';
-import { getAllProviderConfigs } from '@/utils/email/email-service.js';
+import { getAllProviderConfigs } from '@/utils/email/provider-client.js';
 import { MESSAGE_FACT_LABEL_KEYS, MESSAGE_FACTS } from '@/utils/email/virtual-email-labels.js';
 import { pluralMessage } from '@/utils/i18n/i18n-plural.js';
 import { logError } from '@/utils/logger.js';

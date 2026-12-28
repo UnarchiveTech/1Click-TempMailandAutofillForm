@@ -75,7 +75,7 @@ let {
   onShowConfirm: (
     message: string,
     onConfirm: () => void,
-    options?: import('@/utils/ui/shared-ui.js').ConfirmDialogOptions
+    options?: import('@/utils/ui/toast-and-confirm-types.js').ConfirmDialogOptions
   ) => void;
   onToggleSplitPane: () => void;
   onWidthChange: (width: number) => void;

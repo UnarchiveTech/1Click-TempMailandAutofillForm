@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ProviderConfig } from '@/utils/email/email-service.js';
+import type { ProviderConfig } from '@/utils/email/provider-client.js';
 import {
   addressNotificationActions,
   canRenewFromNotification,

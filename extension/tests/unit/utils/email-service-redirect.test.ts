@@ -1,12 +1,12 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 
-import { EmailService, type ProviderConfig } from '@/utils/email/email-service';
+import { EmailService, type ProviderConfig } from '@/utils/email/provider-client';
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
   mock.restore();
 });
-// ── Mock the SSRF validator BEFORE email-service loads ──────────────────────
+// ── Mock the SSRF validator BEFORE provider-client loads ──────────────────────
 // Route validation outcomes per URL so the redirect tests can force an unsafe
 // final target or a safe one and observe every validation call.
 const validationOk: Record<string, boolean> = {};

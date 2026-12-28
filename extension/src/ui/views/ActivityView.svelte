@@ -237,7 +237,7 @@ let resetDialogOpen = $state(false);
 
 async function handleReset() {
   try {
-    const { clearAutomationRuns } = await import('@/features/automation/read-journal.js');
+    const { clearAutomationRuns } = await import('@/features/automation/mail-state-journal.js');
     await Promise.all([clearActivityEvents(), clearAutomationRuns(), onResetAnalytics()]);
     const snapshot = await getActivitySnapshot();
     activityEvents = snapshot.events;

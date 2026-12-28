@@ -4,7 +4,7 @@ import { isRealOtp } from '@/utils/otp/otp-code.js';
 import { verificationExpiresAt } from '@/utils/otp/verification-policy.js';
 import type { Email } from '@/utils/types.js';
 import type { MailContentChange } from './fields.js';
-import type { IncomingMailEvent } from './read-journal.js';
+import type { IncomingMailEvent } from './mail-state-journal.js';
 
 export const verificationLinks = (mail?: Email) =>
   (mail?.displayEvidence?.magicLinks?.length

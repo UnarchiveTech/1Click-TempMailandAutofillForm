@@ -1,5 +1,5 @@
 import type { ToastType } from '@/ui/blocks/feedback/toast-types.js';
-import { loadProviderConfig, tryLoadProviderConfig } from '@/utils/email/email-service.js';
+import { loadProviderConfig, tryLoadProviderConfig } from '@/utils/email/provider-client.js';
 // loadProviderConfig kept for canRenew and other call sites below
 import { renderResultError } from '@/utils/errors.js';
 import { t, tSync } from '@/utils/i18n/i18n-utils.js';

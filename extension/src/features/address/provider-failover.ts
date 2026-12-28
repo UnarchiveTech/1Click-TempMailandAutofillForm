@@ -1,4 +1,4 @@
-import { loadAllProviderConfigs } from '@/utils/email/email-service.js';
+import { loadAllProviderConfigs } from '@/utils/email/provider-client.js';
 import type { TranslateFn } from '@/utils/i18n/i18n-utils.js';
 import { logDebug } from '@/utils/logger.js';
 import type { Address } from '@/utils/types.js';
