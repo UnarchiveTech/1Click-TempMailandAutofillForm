@@ -86,6 +86,7 @@
     "verify:changed": "bun ../scripts/checks/verify-changed.ts",
     "test:all": "bun ../scripts/e2e/test-all.ts",
     "test:e2e": "bun x --no-install playwright test",
+    "test:e2e:cached": "bun ../scripts/e2e/e2e-cached.ts",
     "test:e2e:ui": "bun x --no-install playwright test --ui",
     "test:e2e:headed": "bun x --no-install playwright test --headed",
     "test:live:runsignup": "bun x --no-install playwright test --config=playwright.live.config.ts",

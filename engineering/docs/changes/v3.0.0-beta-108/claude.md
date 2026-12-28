@@ -238,3 +238,12 @@ Supersedes the workspace and `scripts/build/` entries above.
 - Strings changed in all eight locales; non-English wording needs review.
 
 Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
+
+## Cached Chrome tests
+
+- `bun run test:e2e:cached` skips Chrome test files that passed first time with identical build, sources, helpers, config and settings. Source changes rerun everything; CI ignores the cache. `test:e2e` is unchanged.
+
+## Faster commit hook
+
+- The pre-commit hook runs the unit tests in parallel (`bun run test:parallel`). Same tests and checks; CI is unchanged.
+

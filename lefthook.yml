@@ -33,8 +33,7 @@ pre-commit:
           - name: typecheck
             run: cd extension && bun run typecheck
           - name: test
-            # `--isolate` is REQUIRED, not decorative: Bun does not honour the
-            # `[test] isolate` bunfig key, so without the flag every file shares
-            # one global object and module registry and a dozen order-dependent
-            # tests in the expiry/email-storage suites fail.
-            run: cd extension && bun test --isolate tests
+            # The same tests as `bun run test`, spread over the machine's cores.
+            # `--parallel` implies `--isolate`, which the suite REQUIRES: Bun
+            # does not honour the `[test] isolate` bunfig key.
+            run: cd extension && bun run test:parallel
