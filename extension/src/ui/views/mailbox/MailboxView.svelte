@@ -600,6 +600,8 @@ let {
   sortBy = 'newest',
   otpOnly = false,
   unreadOnly = false,
+  starredOnly = false,
+  onStarredOnlyChange = (_value: boolean) => {},
   hasAttachment = false,
   senderDomain = '',
   senderEmail = '',
@@ -713,6 +715,8 @@ let {
   onScrollDirection = (_dir: 'up' | 'down', _atTop = false) => {},
   onCreateRuleFromEmail,
 }: FilterQueryProps & {
+  starredOnly?: boolean;
+  onStarredOnlyChange?: (value: boolean) => void;
   context?: 'popup' | 'sidepanel' | 'app';
   featurePrompt?: Snippet;
   otpArchivePrompt?: Snippet;
@@ -842,7 +846,10 @@ let hasActiveListFilters = $derived(
     (selectedSenders && selectedSenders.length > 0) ||
     !!senderDomain ||
     !!senderEmail ||
-    !!searchQuery?.trim()
+    !!searchQuery?.trim() ||
+    unreadOnly ||
+    hasAttachment ||
+    starredOnly
 );
 
 $effect(() => {
@@ -1068,7 +1075,8 @@ let searchAddressQuery = $state('');
 let searchClearGeneration = $state(0);
 let searchScrollBefore = 0;
 let searchHasCriteria = $derived(
-  !!searchQuery.trim() ||
+  starredOnly ||
+    !!searchQuery.trim() ||
     sortBy !== 'newest' ||
     otpOnly ||
     unreadOnly ||
@@ -1203,10 +1211,8 @@ let showFavicons = $state(true);
 let viewDropdownOpen = $state(false);
 function closeViewLayoutMenu() {
   viewDropdownOpen = false;
-  viewSortSubOpen = false;
   viewShowSubOpen = false;
 }
-let viewSortSubOpen = $state(false);
 let viewShowSubOpen = $state(false);
 let viewMenuBtnEl = $state<HTMLButtonElement | null>(null);
 let showFaviconsInitialized = $state(false);
@@ -1217,7 +1223,6 @@ function resetLayoutSettings() {
   hideOtpLabels = false;
   hideAttachmentBadges = false;
   threadGrouping = false;
-  showStarredOnly = false;
   preferHideVerificationStrip = false;
   preferHideAutofillStrip = false;
   expandedThreadIds = new Set();
@@ -1227,16 +1232,13 @@ function resetLayoutSettings() {
     hideOtpLabels: false,
     hideAttachmentBadges: false,
     threadGrouping: false,
-    showStarredOnly: false,
     preferHideVerificationStrip: false,
     preferHideAutofillStrip: false,
     preferHideOtpStrip: false,
     preferHideMagicStrip: false,
   });
-  void handleSortChange('newest');
   void setPageSize(20);
   viewDropdownOpen = false;
-  viewSortSubOpen = false;
   viewShowSubOpen = false;
 }
 
@@ -1504,7 +1506,6 @@ let displayedEmailCount = $state(20);
 let threadGrouping = $state(false);
 let expandedThreadIds = $state<Set<string>>(new Set());
 let starredEmailIds = $state<Set<string>>(new Set());
-let showStarredOnly = $state(false);
 /** True while a renew-once / always-renew action is in progress (renewal strip). */
 let isRenewing = $state(false);
 
@@ -1632,7 +1633,7 @@ $effect(() => {
   if (lastFilterMailbox && lastFilterMailbox !== addr) {
     activeLabelFilter = null;
     labelOverflowOpen = false;
-    showStarredOnly = false;
+    untrack(() => onStarredOnlyChange(false));
     emailListTab = 'inbox';
     displayedEmailCount = pageSize;
     expandedThreadIds = new Set();
@@ -1659,7 +1660,7 @@ $effect(() => {
   const filterKey = [
     emailListTab,
     activeLabelFilter || '',
-    showStarredOnly ? 'starred' : '',
+    starredOnly ? 'starred' : '',
     searchQuery || '',
     otpOnly ? 'otp' : '',
     unreadOnly ? 'unread' : '',
@@ -1790,6 +1791,10 @@ let crossMailboxGroups = $derived.by((): CrossMailboxGroup[] => {
     const labelFilter = activeLabelFilter;
     if (labelFilter)
       list = list.filter((message) => matchesLabelFilter(message, labelFilter, address));
+    if (starredOnly)
+      list = list.filter(
+        (e) => starredEmailIds.has(`${address.toLowerCase()}_${e.id}`) || starredEmailIds.has(e.id)
+      );
     switch (searchMode ? 'search' : emailListTab) {
       case 'search':
         list = list.filter((e) => !e.local_deleted);
@@ -1875,7 +1880,7 @@ let tabFilteredEmails = $derived.by((): Email[] => {
   if (labelFilter) {
     list = list.filter((email) => matchesLabelFilter(email, labelFilter));
   }
-  if (showStarredOnly) {
+  if (starredOnly) {
     return list.filter((e: Email) => {
       const addr = (e.original_inbox || selectedEmail || '').toLowerCase();
       const key = addr ? `${addr}_${e.id}` : e.id;
@@ -2770,7 +2775,7 @@ $effect(() => {
 // the user at a stale virtual offset after a filter, tab, or mailbox switch.
 let lastVirtualListKey = '';
 $effect(() => {
-  const key = `${selectedEmail}|${emailListTab}|${activeLabelFilter || ''}|${searchQuery || ''}|${sortBy || ''}|${showStarredOnly ? 'starred' : ''}|${threadGrouping ? 'threads' : ''}`;
+  const key = `${selectedEmail}|${emailListTab}|${activeLabelFilter || ''}|${searchQuery || ''}|${sortBy || ''}|${starredOnly ? 'starred' : ''}|${threadGrouping ? 'threads' : ''}`;
   if (lastVirtualListKey && lastVirtualListKey !== key) {
     virtualScrollTop = 0;
     virtualRowHeights = new Map();
@@ -4169,9 +4174,8 @@ onDestroy(() => {
         setSearchFocus(true);
       }}
       onSearchBlur={() => setSearchFocus(false)}
-      onFilterClick={() => {
-        /* filter menu only - do not focus search */
-      }}
+      {starredOnly}
+      {onStarredOnlyChange}
       currentAddress={currentAddress?.address || selectedEmail || ''}
     />
   {/snippet}
@@ -4193,7 +4197,7 @@ onDestroy(() => {
         aria-label={$t('inbox.layoutMenu')}
         title={$t('inbox.layoutMenu')}
         class="size-10 flex items-center justify-center rounded-full text-md-on-surface-variant active:brightness-95 transition-colors {controlSurface(
-          viewDropdownOpen || threadGrouping || showStarredOnly
+          viewDropdownOpen || threadGrouping
         )}"
         onclick={(e) => {
           e.stopPropagation();
@@ -4287,20 +4291,6 @@ onDestroy(() => {
               }}
             />
           </div>
-          <div
-            class="w-full flex items-center gap-3 px-3 min-h-12 text-sm text-md-on-surface"
-            data-menu-item
-          >
-            <Icon name="star" class="w-3.5 h-3.5 shrink-0 text-md-tertiary" />
-            <span class="flex-1">{$t('inbox.viewOptions.starredOnly')}</span>
-            <Toggle
-              size="sm"
-              checked={showStarredOnly}
-              ariaLabel={$t('inbox.viewOptions.starredOnly')}
-              onChange={(v) => (showStarredOnly = v)}
-            />
-          </div>
-
           <div class="border-t border-md-outline-variant/40 my-1"></div>
           <div class="px-3 py-1 text-xs font-bold text-md-on-surface/40">
             {$t('inbox.viewOptions.stripsSection')}
@@ -4343,19 +4333,13 @@ onDestroy(() => {
             class="relative"
             role="none"
             onmouseenter={(e) => {
-              if (hasInlineFlyoutSpace(e.currentTarget, 140)) {
-                viewShowSubOpen = true;
-                viewSortSubOpen = false;
-              }
+              if (hasInlineFlyoutSpace(e.currentTarget, 140)) viewShowSubOpen = true;
             }}
           >
             <button
               type="button"
               class="w-full flex items-center gap-2 px-3 min-h-12 text-sm text-start hover:bg-md-surface-variant active:brightness-95 transition-colors text-md-on-surface"
-              onclick={() => {
-                viewShowSubOpen = !viewShowSubOpen;
-                viewSortSubOpen = false;
-              }}
+              onclick={() => (viewShowSubOpen = !viewShowSubOpen)}
             >
               <Icon name="chevronLeft" class="w-3.5 h-3.5 shrink-0 opacity-50 rtl-flip" />
               <Icon name="inbox" class="w-3.5 h-3.5 shrink-0" />
@@ -4398,187 +4382,6 @@ onDestroy(() => {
                     {#if pageSize === n}<Icon name="check" class="w-3.5 h-3.5 shrink-0" />{/if}
                   </button>
                 {/each}
-              </div>
-            {/if}
-          </div>
-
-          <div
-            class="relative"
-            role="none"
-            onmouseenter={(e) => {
-              if (hasInlineFlyoutSpace(e.currentTarget, 240)) {
-                viewSortSubOpen = true;
-                viewShowSubOpen = false;
-              }
-            }}
-          >
-            <button
-              type="button"
-              class="w-full flex items-center gap-2 px-3 min-h-12 text-sm text-start hover:bg-md-surface-variant active:brightness-95 transition-colors text-md-on-surface"
-              onclick={() => {
-                viewSortSubOpen = !viewSortSubOpen;
-                viewShowSubOpen = false;
-              }}
-            >
-              <Icon name="chevronLeft" class="w-3.5 h-3.5 shrink-0 opacity-50 rtl-flip" />
-              <Icon name="schedule" class="w-3.5 h-3.5 shrink-0" />
-              <span class="flex-1">{$t('inbox.viewOptions.sortSection')}</span>
-            </button>
-            {#if viewSortSubOpen}
-              <div
-                use:anchoredFlyout={{
-                  placement: 'inline-start',
-                  onClose: () => {
-                    viewSortSubOpen = false;
-                  },
-                }}
-                class="absolute top-0 end-full me-1 bg-md-surface-container border border-md-outline-variant rounded-xl {ELEVATION.level2} {PORTAL_Z_CLASS.accountMenu} min-w-[240px] overflow-hidden p-1.5 space-y-1"
-                role="menu"
-              >
-                <button
-                  type="button"
-                  class="md-action w-full text-start p-2 text-sm text-md-primary"
-                  onclick={() => {
-                    viewSortSubOpen = false;
-                  }}
-                  ><Icon name="back" class="inline w-4 h-4 rtl-flip" /> {$t('common.back')}</button
-                >
-                <div class="flex items-center gap-2 px-1.5 py-1 rounded-lg">
-                  <Icon name="schedule" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate"
-                    >{$t('inbox.viewOptions.sortByDate')}</span
-                  >
-                  <div
-                    class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0"
-                  >
-                    <button
-                      type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'newest'
-                        ? 'bg-md-primary text-md-on-primary'
-                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => {
-                        handleSortChange('newest');
-                        viewDropdownOpen = false;
-                        viewSortSubOpen = false;
-                      }}>{$t('inbox.viewOptions.sortNewestShort')}</button
-                    >
-                    <span class="w-px bg-md-outline-variant/60 shrink-0" aria-hidden="true"></span>
-                    <button
-                      type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'oldest'
-                        ? 'bg-md-primary text-md-on-primary'
-                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => {
-                        handleSortChange('oldest');
-                        viewDropdownOpen = false;
-                        viewSortSubOpen = false;
-                      }}>{$t('inbox.viewOptions.sortOldestShort')}</button
-                    >
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 px-1.5 py-1 rounded-lg">
-                  <Icon name="person" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate"
-                    >{$t('inbox.viewOptions.sortBySenderName')}</span
-                  >
-                  <div
-                    class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0"
-                  >
-                    <button
-                      type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy ===
-                      'senderNameAsc'
-                        ? 'bg-md-primary text-md-on-primary'
-                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => {
-                        handleSortChange('senderNameAsc');
-                        viewDropdownOpen = false;
-                        viewSortSubOpen = false;
-                      }}>{$t('inbox.viewOptions.sortAscShort')}</button
-                    >
-                    <span class="w-px bg-md-outline-variant/60 shrink-0" aria-hidden="true"></span>
-                    <button
-                      type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy ===
-                      'senderNameDesc'
-                        ? 'bg-md-primary text-md-on-primary'
-                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => {
-                        handleSortChange('senderNameDesc');
-                        viewDropdownOpen = false;
-                        viewSortSubOpen = false;
-                      }}>{$t('inbox.viewOptions.sortDescShort')}</button
-                    >
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 px-1.5 py-1 rounded-lg">
-                  <Icon name="mail" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate"
-                    >{$t('inbox.viewOptions.sortBySenderEmail')}</span
-                  >
-                  <div
-                    class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0"
-                  >
-                    <button
-                      type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy ===
-                      'senderEmailAsc'
-                        ? 'bg-md-primary text-md-on-primary'
-                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => {
-                        handleSortChange('senderEmailAsc');
-                        viewDropdownOpen = false;
-                        viewSortSubOpen = false;
-                      }}>{$t('inbox.viewOptions.sortAscShort')}</button
-                    >
-                    <span class="w-px bg-md-outline-variant/60 shrink-0" aria-hidden="true"></span>
-                    <button
-                      type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy ===
-                      'senderEmailDesc'
-                        ? 'bg-md-primary text-md-on-primary'
-                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => {
-                        handleSortChange('senderEmailDesc');
-                        viewDropdownOpen = false;
-                        viewSortSubOpen = false;
-                      }}>{$t('inbox.viewOptions.sortDescShort')}</button
-                    >
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 px-1.5 py-1 rounded-lg">
-                  <Icon name="mail" class="w-3.5 h-3.5 shrink-0 text-md-on-surface/50" />
-                  <span class="flex-1 min-w-0 text-xs font-semibold text-md-on-surface truncate"
-                    >{$t('inbox.viewOptions.sortBySubject')}</span
-                  >
-                  <div
-                    class="flex items-stretch rounded-md border border-md-outline-variant/50 overflow-hidden shrink-0"
-                  >
-                    <button
-                      type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'subjectAsc'
-                        ? 'bg-md-primary text-md-on-primary'
-                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => {
-                        handleSortChange('subjectAsc');
-                        viewDropdownOpen = false;
-                        viewSortSubOpen = false;
-                      }}>{$t('inbox.viewOptions.sortAscShort')}</button
-                    >
-                    <span class="w-px bg-md-outline-variant/60 shrink-0" aria-hidden="true"></span>
-                    <button
-                      type="button"
-                      class="px-2 py-1 text-xs font-bold transition-colors {sortBy === 'subjectDesc'
-                        ? 'bg-md-primary text-md-on-primary'
-                        : 'bg-md-surface text-md-on-surface hover:bg-md-surface-variant active:brightness-95'}"
-                      onclick={() => {
-                        handleSortChange('subjectDesc');
-                        viewDropdownOpen = false;
-                        viewSortSubOpen = false;
-                      }}>{$t('inbox.viewOptions.sortDescShort')}</button
-                    >
-                  </div>
-                </div>
               </div>
             {/if}
           </div>
@@ -6084,6 +5887,8 @@ onDestroy(() => {
                     class="h-8 rounded-lg font-bold bg-md-surface-variant text-md-on-surface"
                     onclick={(e) => {
                       e.stopPropagation();
+                      onUnreadOnlyChange(false);
+                      onHasAttachmentChange(false);
                       void onClearFilters();
                     }}>{$t('inbox.removeFilters')}</button
                   >

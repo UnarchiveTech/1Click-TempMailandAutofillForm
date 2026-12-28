@@ -190,7 +190,7 @@ Supersedes the workspace and `scripts/build/` entries above.
 
 ## Header and Organize tidy-up
 
-- The light/system/dark switcher left the popup and side panel header; it is now Settings → Appearance → Theme mode. The wide full-page header keeps it.
+- The light/system/dark switcher stays in the popup, side panel and full-page headers, and is also under Settings → Appearance → Theme mode.
 - In Organize, a tag's address count no longer wraps mid-phrase.
 
 ## Linked accounts and dependencies
@@ -239,6 +239,22 @@ Supersedes the workspace and `scripts/build/` entries above.
 
 Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 
+## Minimalism theme (experimental)
+
+- Settings > theme list offers "Minimalism (experimental)": small corners, no card shadows or fills, thin dividers. Colours, contrast and accent still apply. Stored as `designTheme`. Checked in Chrome only.
+
+## Settings in six tabs
+
+- The 14 category chips are now General, Appearance, Mail, Autofill, Privacy & data and Advanced. Existing sections and setting ids are unchanged; notifications, privacy and data moved in the page to sit with their tab.
+- Appearance is grouped into Theme and Layout boxes, with the animation switch now a searchable row. Checked in Chrome only.
+- The other five tabs use the same boxes, one per section. On the wide app page these sections are now a single column (up to 48rem) instead of several. Settings search looks through the boxes.
+
+## Mailbox search chips and layout menu
+
+- Search chips are now Unread, Starred, has OTP, Has attachment, From, Date, Saved Filters (with Manage inside) and Sort, then Clear and Save. "Quick filters" is gone; "Last 24 hours" is a Date option.
+- Starred only and Sort left the layout menu; page size stays there. The funnel button and menu stay, with Starred added.
+- Starred filtering now also applies to search results. New strings need a native-speaker review. Not checked in Firefox or Safari.
+
 ## Cached Chrome tests
 
 - `bun run test:e2e:cached` skips Chrome test files that passed first time with identical build, sources, helpers, config and settings. Source changes rerun everything; CI ignores the cache. `test:e2e` is unchanged.
@@ -247,3 +263,6 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 
 - The pre-commit hook runs the unit tests in parallel (`bun run test:parallel`). Same tests and checks; CI is unchanged.
 
+## Address page "View all"
+
+- It switches to the mailbox at once instead of waiting for the mail server to answer. Checked in Chrome only.

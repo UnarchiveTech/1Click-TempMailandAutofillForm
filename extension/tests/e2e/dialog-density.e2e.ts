@@ -221,6 +221,7 @@ for (const shell of [
     );
     await page.locator('[data-mailbox-open-search]').click();
     await expect(page.locator('#inbox-search-input')).toBeFocused();
+    await page.locator('#button-saved-filters').click();
     await page.locator('#button-manage-filters').click();
     await capture(page, info, 'manage-filters');
     await page.locator('#inbox-search-input').fill('receipt');

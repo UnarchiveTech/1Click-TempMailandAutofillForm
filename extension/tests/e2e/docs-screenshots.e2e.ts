@@ -521,7 +521,11 @@ test.describe('Documentation screenshots', () => {
       await shot(`settings-appearance (${theme})`, `settings-appearance-${theme}`);
       await spyTo(extensionPage, 'autofill');
       await shot(`settings-autofill (${theme})`, `settings-autofill-${theme}`);
-      await spyTo(extensionPage, 'data');
+      // Data shares the "Privacy & data" tab, below the privacy cards.
+      await spyTo(extensionPage, 'privacy');
+      await extensionPage
+        .locator('#settings-section-data')
+        .evaluate((node) => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
       await shot(`settings-data (${theme})`, `settings-data-${theme}`);
 
       // 10. About

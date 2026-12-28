@@ -91,9 +91,11 @@ export function createAddressDetailOperations(
 
     navigateFromAddressToMailbox: async () => {
       const detail = deps.getCurrentEmailDetail();
-      if (detail?.address) await deps.selectAddress(detail.address);
+      // Selecting ends in a mail-server check, so start it and switch at once.
+      const selection = detail?.address ? deps.selectAddress(detail.address) : undefined;
       deps.setCurrentEmailDetail(null);
       deps.setCurrentView('mailbox');
+      await selection;
     },
 
     handleAddressUnarchive: async (account) => {

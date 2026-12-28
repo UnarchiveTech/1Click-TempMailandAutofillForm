@@ -7,6 +7,7 @@ import {
   setThemeMode as setThemeModeAction,
   toggleTheme as toggleThemeAction,
 } from '@/features/theme/theme-actions.js';
+import { applyDesignTheme } from '@/utils/theme/design-theme.js';
 
 export type { ContrastLevel, ThemeMode, ThemeSetters };
 
@@ -85,10 +86,16 @@ export function createThemeController(
 
   /** Read themeMode/contrastLevel from storage and push them into the caller state. */
   async function syncThemeSettings() {
-    const themeData = (await ext.storage.local.get(['themeMode', 'contrastLevel'])) as {
+    const themeData = (await ext.storage.local.get([
+      'themeMode',
+      'contrastLevel',
+      'designTheme',
+    ])) as {
       themeMode?: string;
       contrastLevel?: string;
+      designTheme?: string;
     };
+    applyDesignTheme(themeData.designTheme);
     if (
       themeData.themeMode === 'light' ||
       themeData.themeMode === 'system' ||
@@ -153,10 +160,16 @@ export async function restoreThemeFromStorage(
   applyTheme: (mode: ThemeMode, level: ContrastLevel) => void,
   getCustomColor: () => string
 ) {
-  const themeData = (await ext.storage.local.get(['themeMode', 'contrastLevel'])) as {
+  const themeData = (await ext.storage.local.get([
+    'themeMode',
+    'contrastLevel',
+    'designTheme',
+  ])) as {
     themeMode?: string;
     contrastLevel?: string;
+    designTheme?: string;
   };
+  applyDesignTheme(themeData.designTheme);
   let mode: ThemeMode = 'system';
   let level: ContrastLevel = 'standard';
   if (

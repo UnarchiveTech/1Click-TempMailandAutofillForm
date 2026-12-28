@@ -125,7 +125,7 @@ test('mailbox layout menu closes and reopens from the floating row', async ({
   await dismissFirstRunTour(page);
   const layout = page
     .locator('[data-mailbox-controls]')
-    .getByRole('button', { name: 'List layout, sort, and density' });
+    .getByRole('button', { name: 'List layout', exact: true });
   const menu = page.getByRole('menu').filter({ hasText: 'Show favicons' });
   await expect(layout).toBeVisible();
   await expect(page.getByText('Verify', { exact: true })).toBeVisible();
@@ -164,6 +164,8 @@ test('View all in the recent-email header opens the address mailbox', async ({ o
       recentBox.x < viewAllBox.x
   ).toBe(true);
   await viewAll.click();
-  await expect(page.getByText('Your verification code', { exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: /^Inbox/ })).toBeVisible();
+  // The address page, with the same subject, has left once this passes.
+  await expect(recent).toHaveCount(0);
+  await expect(page.getByText('Your verification code', { exact: true })).toBeVisible();
 });

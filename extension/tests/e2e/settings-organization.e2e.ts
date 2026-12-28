@@ -69,12 +69,21 @@ for (const width of [360, 1440]) {
     await page.goto(
       extensionUrl(extensionId, `${width === 360 ? 'popup' : 'app'}.html?view=settings`)
     );
-    for (const id of ['privacy', 'appearance', 'mail', 'verification', 'reading', 'autofill']) {
+    await expect(page.locator('[data-spy-id]')).toHaveCount(6);
+    // Six tabs cover every section: [section, the tab that stays active for it].
+    for (const [id, tab] of [
+      ['appearance', 'appearance'],
+      ['mail', 'mail'],
+      ['verification', 'mail'],
+      ['reading', 'mail'],
+      ['autofill', 'autofill'],
+      ['privacy', 'privacy'],
+    ]) {
       const section = page.locator(`section[data-settings-section="${id}"]`);
       await section.evaluate((element) =>
         element.scrollIntoView({ block: 'start', behavior: 'instant' })
       );
-      await expect(page.locator(`[data-spy-id="${id}"]`)).toHaveAttribute('aria-current', 'true');
+      await expect(page.locator(`[data-spy-id="${tab}"]`)).toHaveAttribute('aria-current', 'true');
     }
     const autofill = page.getByRole('switch', { name: 'Autofill feature', exact: true });
     const card = autofill.locator('xpath=ancestor::*[@data-settings-card][1]');
@@ -86,10 +95,10 @@ for (const width of [360, 1440]) {
       path: info.outputPath(`settings-${width}.png`),
       animations: 'disabled',
     });
-    await page.locator('[data-spy-id="verification"]').click();
+    await page.locator('[data-spy-id="mail"]').click();
     await expect
       .poll(() =>
-        page.locator('[data-settings-section="verification"]').evaluate((element) => {
+        page.locator('[data-settings-section="mail"]').evaluate((element) => {
           const root = element.closest('.settings-scroll');
           if (!root) return Infinity;
           return Math.abs(element.getBoundingClientRect().top - root.getBoundingClientRect().top);
@@ -129,7 +138,7 @@ for (const language of ['de', 'ar']) {
     await reading.evaluate((element) =>
       element.scrollIntoView({ block: 'start', behavior: 'instant' })
     );
-    await expect(page.locator('[data-spy-id="reading"]')).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('[data-spy-id="mail"]')).toHaveAttribute('aria-current', 'true');
     expect(await reading.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true
     );

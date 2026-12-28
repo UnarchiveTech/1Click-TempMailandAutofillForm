@@ -14,6 +14,7 @@
 @import "./styles/row-surfaces.css";
 @import "./styles/action-controls.css";
 @import "./styles/scroll-gutters.css";
+@import "./styles/minimal-theme.css";
 
 /* Only src/ supplies extension UI classes. An explicit source root keeps
    documentation, demo pages, audit reports and build tools from adding unused

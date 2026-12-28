@@ -107,10 +107,12 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await expect(page.locator('body > [data-anchored-flyout]')).toHaveCount(0);
     await page.locator('[data-mailbox-open-search]').click();
     await expect(page.locator('#inbox-search-input')).toBeFocused();
-    await page.locator('#button-filter-presets').click();
-    await usable(page, page.locator('body > [data-anchored-flyout]').last());
-    await page.keyboard.press('Escape');
-    await expect(page.locator('body > [data-anchored-flyout]')).toHaveCount(0);
+    for (const chip of ['from-filter', 'date-filter', 'saved-filters', 'sort']) {
+      await page.locator(`#button-${chip}`).click();
+      await usable(page, page.locator('body > [data-anchored-flyout]').last());
+      await page.keyboard.press('Escape');
+      await expect(page.locator('body > [data-anchored-flyout]')).toHaveCount(0);
+    }
   });
 
   test(`${shell}: address actions, saved-login, activity and contrast menus are reachable`, async ({
@@ -167,13 +169,7 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await page.screenshot({ path: info.outputPath('activity-menu.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(activityMenu).toBeHidden();
-    // Only the wide header carries the theme switcher; narrow shells use Settings.
-    const theme = page.getByRole('group', { name: 'Theme mode', exact: true });
-    if (shell !== 'app') {
-      await expect(theme).toHaveCount(0);
-      return;
-    }
-    await theme.click({ button: 'right' });
+    await page.getByRole('group', { name: 'Theme mode', exact: true }).click({ button: 'right' });
     await usable(page, page.getByRole('menu', { name: 'Contrast', exact: true }));
     await page.getByRole('menuitemradio', { name: 'Medium', exact: true }).click();
     await expect(page.getByRole('menu', { name: 'Contrast', exact: true })).toHaveCount(0);

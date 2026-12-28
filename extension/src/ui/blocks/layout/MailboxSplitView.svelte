@@ -47,6 +47,8 @@ type MailboxForwardedProps = {
   sortBy: string;
   otpOnly: boolean;
   unreadOnly: boolean;
+  starredOnly: boolean;
+  onStarredOnlyChange: (value: boolean) => void;
   hasAttachment: boolean;
   senderDomain: string;
   senderEmail: string;

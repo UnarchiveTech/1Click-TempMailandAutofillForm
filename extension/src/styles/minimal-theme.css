@@ -1,0 +1,27 @@
+/*
+ * Minimalism (experimental): flat surfaces, small corners and thin dividers.
+ * Only shape, elevation and card chrome change; colours still come from the
+ * theme generator. `full` stays round so toggles and avatars keep their form.
+ */
+:root[data-design-theme="minimal"] {
+  --md-shape-extra-small: 0.125rem;
+  --md-shape-small: 0.25rem;
+  --md-shape-medium: 0.25rem;
+  --md-shape-large: 0.375rem;
+  --md-shape-extra-large: 0.5rem;
+  --md-elevation-1: none;
+  /* Floating surfaces keep an outline, so menus and dialogs stay separate. */
+  --md-elevation-2: 0 0 0 1px var(--md-outline-variant);
+  --md-elevation-3: 0 0 0 1px var(--md-outline-variant);
+  --md-elevation-4: 0 0 0 1px var(--md-outline-variant);
+  --md-elevation-5: 0 0 0 1px var(--md-outline-variant);
+}
+
+:root[data-design-theme="minimal"] [data-settings-card] {
+  background: transparent;
+  border-width: 0 0 1px;
+  border-color: var(--md-outline-variant);
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0.25rem;
+}

@@ -799,6 +799,8 @@ const selectionReplacesFooter = $derived(
 );
 let mailboxSearchOpen = $state(false);
 let workspaceSearchFocused = $state(false);
+/** Held here so the header search chips and the mailbox list share it. */
+let starredOnly = $state(false);
 const previewLabels = {
   autofill: 'nav.autofill',
   organize: 'nav.organize',
@@ -948,6 +950,7 @@ let mailboxSearchPrevious: {
   sort: string;
   otp: boolean;
   unread: boolean;
+  starred: boolean;
   attachment: boolean;
   domain: string;
   senderEmail: string;
@@ -968,6 +971,7 @@ function setMailboxSearchOpen(open: boolean) {
       sort: sortBy,
       otp: otpOnly,
       unread: unreadOnly,
+      starred: starredOnly,
       attachment: hasAttachment,
       domain: senderDomain,
       senderEmail,
@@ -988,6 +992,7 @@ function setMailboxSearchOpen(open: boolean) {
     sortBy = previous.sort;
     otpOnly = previous.otp;
     unreadOnly = previous.unread;
+    starredOnly = previous.starred;
     hasAttachment = previous.attachment;
     senderDomain = previous.domain;
     senderEmail = previous.senderEmail;
@@ -1067,7 +1072,12 @@ const mailboxFilters = $derived({
   onSelectedSendersChange: (value: string[]) => (selectedSenders = value),
   onDateFromChange: (value: string) => (dateFrom = value),
   onDateToChange: (value: string) => (dateTo = value),
-  onClearFilters: clearFilters,
+  onClearFilters: () => {
+    starredOnly = false;
+    clearFilters();
+  },
+  starredOnly,
+  onStarredOnlyChange: (value: boolean) => (starredOnly = value),
   onSaveFilter: saveMailboxFilter,
   onLoadFilter: loadFilter,
   onRenameFilter: renameFilter,
@@ -1479,6 +1489,10 @@ const providerProps = $derived.by(() => ({
           <!-- Header title + More chrome are driven by the shared nav layout
            (computeNavLayout), so they always mirror the real More menu. -->
           <Header
+            {contrastLevel}
+            onContrastChange={(level) => void setContrastLevel(level)}
+            themeMode={themeMode === 'system' ? 'auto' : themeMode}
+            onThemeChange={(mode) => setThemeMode(mode === 'auto' ? 'system' : mode)}
             onExpand={expandCurrentView}
             showBack={showHeaderBack}
             morePageChrome={isMoreOnlyPage && !showHeaderBack}
