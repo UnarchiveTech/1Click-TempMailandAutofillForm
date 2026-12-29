@@ -24,7 +24,9 @@ async function seedNavOrder(page: import('playwright').Page, order: string[]) {
 async function seedMinPrimary(page: import('playwright').Page, pref: 'auto' | 1 | 2 | 3) {
   await page.evaluate((p) => {
     return new Promise<void>((resolve) => {
-      chrome.storage.local.set({ minPrimaryItems: p }, () => resolve());
+      // The More menu may rearrange items by width, which depends on the
+      // machine's fonts; these tests check the saved order.
+      chrome.storage.local.set({ minPrimaryItems: p, autoArrangeMore: false }, () => resolve());
     });
   }, pref);
 }

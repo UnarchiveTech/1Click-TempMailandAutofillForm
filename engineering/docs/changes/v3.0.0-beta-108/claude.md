@@ -461,3 +461,7 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 ## More CI browser shards
 
 - PR validation uses 6 Chrome shards (was 4) and 8 each for the Firefox and Safari previews (was 6). Replaying recent CI timings, the slowest shard's test time should drop by about 35–80 s, for 6 more jobs. Not yet run in CI.
+
+## Navbar order test no longer depends on fonts
+
+- `nav-order.e2e.ts` turns off the More menu's auto-arrange, which reorders items by width and did so with Linux fonts in CI. Passes locally on Chrome; not yet rerun in CI.
