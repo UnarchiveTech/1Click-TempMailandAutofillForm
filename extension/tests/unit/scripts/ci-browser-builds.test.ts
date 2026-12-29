@@ -33,6 +33,29 @@ test('browser suites wait only for their matching build and validation requires 
   ]);
 });
 
+test('browser jobs on the runner keep their system packages between runs', () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync('../.github/workflows/pr-validation.yml', 'utf8')
+  ) as {
+    jobs: Record<string, { steps: { uses?: string; with?: { browser?: string } }[] }>;
+  };
+  for (const [name, browser] of [
+    ['e2e-chrome', 'chromium'],
+    ['e2e-mirror-firefox', 'firefox'],
+    ['e2e-mirror-safari', 'webkit'],
+  ]) {
+    const step = workflow.jobs[name].steps.find(
+      (candidate) => candidate.uses === './.github/actions/playwright-deps'
+    );
+    expect(step?.with?.browser).toBe(browser);
+  }
+  // The workflow pin check does not read local actions.
+  const action = readFileSync('../.github/actions/playwright-deps/action.yml', 'utf8');
+  const references = [...action.matchAll(/^\s*(?:-\s*)?uses:\s*([^\s#]+)/gm)];
+  expect(references.length).toBeGreaterThan(0);
+  for (const [, reference] of references) expect(reference).toMatch(/@[0-9a-f]{40}$/);
+});
+
 test('the WebKit job uses the Playwright image of the installed version', () => {
   const { version } = JSON.parse(
     readFileSync('node_modules/@playwright/test/package.json', 'utf8')

@@ -385,7 +385,9 @@ jobs:
           path: extension/.output/chrome-mv3
 
       - name: Install Playwright Chromium
-        run: bun x playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-deps
+        with:
+          browser: chromium
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -449,7 +451,9 @@ jobs:
           name: extension-firefox
           path: extension/.output/firefox-mv3
       - name: Install browser engine
-        run: bun x playwright install --with-deps firefox
+        uses: ./.github/actions/playwright-deps
+        with:
+          browser: firefox
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: e2e-shard-plan
@@ -501,7 +505,9 @@ jobs:
           name: extension-safari
           path: extension/.output/safari-mv3
       - name: Install browser engine
-        run: bun x playwright install --with-deps webkit
+        uses: ./.github/actions/playwright-deps
+        with:
+          browser: webkit
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: e2e-shard-plan

@@ -1,0 +1,53 @@
+name: Install a Playwright browser
+description: >-
+  `playwright install --with-deps`, keeping the downloaded system packages between
+  runs. A slow Ubuntu mirror took up to 13 minutes to send them.
+
+inputs:
+  browser:
+    description: chromium, firefox or webkit
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The key never matches, so the newest entry with the prefix is restored.
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/apt-debs
+        key: apt-debs-${{ inputs.browser }}-none
+        restore-keys: apt-debs-${{ inputs.browser }}-
+
+    # apt still updates its index and checks each package against it, so an
+    # outdated or damaged file is downloaded again.
+    - name: Offer the cached packages to apt
+      shell: bash
+      run: |
+        mkdir -p ~/apt-debs
+        echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99-keep-debs
+        sudo cp ~/apt-debs/*.deb /var/cache/apt/archives/ 2>/dev/null || true
+
+    - name: Install browser and system packages
+      shell: bash
+      working-directory: extension
+      env:
+        BROWSER: ${{ inputs.browser }}
+      run: bun x playwright install --with-deps "$BROWSER"
+
+    # autoclean drops versions the index no longer offers.
+    - name: Collect the packages
+      id: collect
+      shell: bash
+      run: |
+        sudo apt-get autoclean -y
+        rm -rf ~/apt-debs && mkdir ~/apt-debs
+        cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2>/dev/null || true
+        ls -l ~/apt-debs
+        echo "hash=$(ls ~/apt-debs | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - if: steps.restore.outputs.cache-matched-key != format('apt-debs-{0}-{1}', inputs.browser, steps.collect.outputs.hash)
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/apt-debs
+        key: apt-debs-${{ inputs.browser }}-${{ steps.collect.outputs.hash }}
