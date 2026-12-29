@@ -309,6 +309,10 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 
 - `read-journal.ts` is now `mail-state-journal.ts`, `SettingsView.svelte` in `blocks/layout` is `SettingsViewShell.svelte`, `Footer.svelte` is `BottomNavBar.svelte`, `shared-ui.ts` is `toast-and-confirm-types.ts`, `utils/dsl/email-fetcher.ts` is `utils/email/provider-fetch.ts` and `email-service.ts` is `provider-client.ts`. Names only; exported names and behaviour are unchanged. Earlier entries use the old names.
 
+## Fixed-width button rows
+
+- `Btn` takes an optional `width` (px). A `ButtonGroup` row with one, and room for it, keeps coded widths at the start of the row instead of stretching (Design.md 8.1). No existing row uses it. Checked with unit tests and the fitter in Chromium.
+
 ## Autofill and backup security fixes
 
 - Backups include inboxes moved past the archived cap, and a replace import keeps the mail of the ones it does not contain.

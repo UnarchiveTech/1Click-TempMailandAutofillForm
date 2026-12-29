@@ -341,7 +341,11 @@ export function responsiveButtonLayout(
       String(container?.clientWidth ?? node.clientWidth),
     ];
     for (const candidate of candidates) {
-      parts.push(candidate.className, candidate.textContent ?? '');
+      parts.push(
+        candidate.className,
+        candidate.textContent ?? '',
+        candidate.dataset.fixedWidth ?? ''
+      );
     }
     return parts.join('\u0000');
   }
@@ -548,6 +552,17 @@ export function responsiveButtonLayout(
     }
   }
 
+  /** Coded widths as given: nothing stretches and spare space stays at the end. */
+  function applyFixedWidths(buttons: HTMLElement[], widths: number[], state: FitState): void {
+    for (const [index, button] of buttons.entries()) {
+      const width = widths[index] ?? 0;
+      button.style.flex = width ? `0 0 ${width}px` : '0 0 auto';
+      button.style.width = width ? `${width}px` : '';
+      button.style.minWidth = '0';
+      forceInterior(button, state);
+    }
+  }
+
   function applyTruncation(buttons: HTMLElement[], state: FitState): void {
     for (const button of buttons) {
       button.style.flex = '1 1 0%';
@@ -642,6 +657,20 @@ export function responsiveButtonLayout(
     const available = Math.max(0, groupWidth - baselineGap * (buttons.length - 1));
     const equalShare = available / buttons.length;
     const naturalTotal = widthsAtBase.reduce((sum, width) => sum + width, 0);
+
+    // Fixed widths: a coded width is preferred, never a reason to cut a label.
+    // Buttons without one keep their natural width. When these no longer fit
+    // the row, the ordinary rules below take over.
+    const coded = buttons.map((button) => Number(button.dataset.fixedWidth) || 0);
+    if (coded.some((width) => width > 0)) {
+      const widths = widthsAtBase.map((natural, index) => Math.max(natural, coded[index] ?? 0));
+      if (widths.reduce((sum, width) => sum + width, 0) <= available + EPS) {
+        applyFixedWidths(buttons, widths, base);
+        node.dataset.responsiveButtonLayoutState = 'fixed';
+        lastFitSignature = signature;
+        return;
+      }
+    }
 
     // Step 5: determine the state.
     if (naturalTotal <= available + EPS) {
@@ -801,6 +830,7 @@ export function responsiveButtonLayout(
       'data-action-tier',
       'data-responsive-button-layout-interior',
       'data-responsive-button-unit',
+      'data-fixed-width',
     ],
     subtree: true,
   });

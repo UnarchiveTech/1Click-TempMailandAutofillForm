@@ -51,6 +51,11 @@ interface Props {
   as?: 'button' | 'div';
   label?: string;
   icon?: KnownIconName;
+  /**
+   * Preferred width in px inside a ButtonGroup. A row holding any fixed width
+   * sits at the start instead of stretching; a longer label still grows it.
+   */
+  width?: number;
   dropActive?: boolean;
   dropTone?: 'warning' | 'danger' | 'primary' | 'tertiary';
   ondragover?: (e: DragEvent) => void;
@@ -84,6 +89,7 @@ let {
   as,
   label,
   icon,
+  width,
   dropActive,
   dropTone,
   size,
@@ -182,6 +188,7 @@ function buttonClass(
   class="{buttonClass(variant ?? 'primary', size ?? 'md', extraClass ?? '')} {dropClass()}"
   disabled={as === 'div' ? undefined : isDisabled()}
   aria-disabled={isDisabled() || undefined}
+  data-fixed-width={width}
   onclick={activate}
   onkeydown={(e: KeyboardEvent) => {
     if (as === 'div' && (e.key === 'Enter' || e.key === ' ')) {

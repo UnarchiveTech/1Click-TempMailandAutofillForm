@@ -395,6 +395,14 @@ Every action row selects exactly one button-size tier (`XS` / `S` / `M` / `L` / 
 - The drawer's stacked XS actions author a common **56px height** to hold their icon above the label. Their typography, horizontal padding and gaps still use the shared fitter; dialog and bottom-sheet presentations use the same row contract. Drawer Create/Manage use **S: 40px height, 12px baseline inter-button gap**. Dialog and bottom-sheet footers use the M3 **8px** inter-button padding at the same **S: 40px height** (the gap the responsive fitter reads as its compression baseline), matching the shared `ModalDialog` footer.
 - All dimensions below are **px** (the project's only CSS unit for button sizing; treat the design's "pt" values as px).
 
+**Fixed-width rows (opt-in).** A developer may give a `Btn` a preferred width
+in px (`width={96}`). When any button in a row has one and the row has room, the
+fitter keeps those widths, leaves other buttons at their natural width, adds no
+padding or gap, and leaves the spare space at the end (buttons sit at the
+inline start). A label longer than its coded width grows that button. When the
+widths no longer fit, the ordinary rules below apply. This is the one exception
+to filling the row and equal outer edges.
+
 #### 8.2 Tier table (px)
 
 | Tier | Label font | Height | Side padding | Inter-button gap | Icon | Icon→label gap | Min font | Min icon | Min side pad | Min gap |

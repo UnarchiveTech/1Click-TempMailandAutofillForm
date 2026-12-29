@@ -580,7 +580,7 @@ function responsiveButtonLayout(node, options = {}) {
       String(container?.clientWidth ?? node.clientWidth)
     ];
     for (const candidate of candidates) {
-      parts.push(candidate.className, candidate.textContent ?? "");
+      parts.push(candidate.className, candidate.textContent ?? "", candidate.dataset.fixedWidth ?? "");
     }
     return parts.join("\x00");
   }
@@ -705,6 +705,15 @@ function responsiveButtonLayout(node, options = {}) {
       forceInterior(button, state);
     }
   }
+  function applyFixedWidths(buttons, widths, state) {
+    for (const [index, button] of buttons.entries()) {
+      const width = widths[index] ?? 0;
+      button.style.flex = width ? `0 0 ${width}px` : "0 0 auto";
+      button.style.width = width ? `${width}px` : "";
+      button.style.minWidth = "0";
+      forceInterior(button, state);
+    }
+  }
   function applyTruncation(buttons, state) {
     for (const button of buttons) {
       button.style.flex = "1 1 0%";
@@ -771,6 +780,16 @@ function responsiveButtonLayout(node, options = {}) {
     const available = Math.max(0, groupWidth - baselineGap * (buttons.length - 1));
     const equalShare = available / buttons.length;
     const naturalTotal = widthsAtBase.reduce((sum, width) => sum + width, 0);
+    const coded = buttons.map((button) => Number(button.dataset.fixedWidth) || 0);
+    if (coded.some((width) => width > 0)) {
+      const widths = widthsAtBase.map((natural, index) => Math.max(natural, coded[index] ?? 0));
+      if (widths.reduce((sum, width) => sum + width, 0) <= available + EPS) {
+        applyFixedWidths(buttons, widths, base);
+        node.dataset.responsiveButtonLayoutState = "fixed";
+        lastFitSignature = signature;
+        return;
+      }
+    }
     if (naturalTotal <= available + EPS) {
       if (widthsAtBase.every((width) => width <= equalShare + EPS)) {
         applyEqualStretch(buttons, base);
@@ -876,7 +895,8 @@ function responsiveButtonLayout(node, options = {}) {
       "hidden",
       "data-action-tier",
       "data-responsive-button-layout-interior",
-      "data-responsive-button-unit"
+      "data-responsive-button-unit",
+      "data-fixed-width"
     ],
     subtree: true
   });
