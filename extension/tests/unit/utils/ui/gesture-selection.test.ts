@@ -1,7 +1,17 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { createHoldController, GESTURE } from '@/utils/ui/gesture-selection.js';
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+// Moves the fake clock; no real waiting.
+const sleep = async (ms: number) => {
+  jest.advanceTimersByTime(ms);
+};
 
 /**
  * createHoldController is the shared long-press → multi-select engine used by

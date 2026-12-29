@@ -1,4 +1,13 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, jest, mock, test } from 'bun:test';
+
+// Expires a retained read by firing its timer instead of waiting for it.
+const passTime = (ms: number) => jest.advanceTimersByTime(ms);
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 // Restore module mocks so nothing leaks into later test files (one Bun process).
 afterAll(() => {
@@ -217,8 +226,6 @@ function seedSession(tabId: number, email: string): void {
   sessionStore[WIZARD_KEY] = all;
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
   for (const k of Object.keys(sessionStore)) delete sessionStore[k];
@@ -251,7 +258,7 @@ describe('loadSmartAutofillSettings coalescing', () => {
 
   test('a read within the TTL window reuses the retained result', async () => {
     await readSettings();
-    await sleep(50); // << the 1s TTL
+    passTime(50); // << the 1s TTL
 
     await readSettings();
 
@@ -260,7 +267,7 @@ describe('loadSmartAutofillSettings coalescing', () => {
 
   test('a read after the TTL window starts fresh', async () => {
     await readSettings();
-    await sleep(1_050); // > the 1s TTL
+    passTime(1_050); // > the 1s TTL
 
     await readSettings();
 
@@ -324,7 +331,7 @@ describe('getWizardSession coalescing', () => {
   test('a read within the TTL window reuses the retained session', async () => {
     seedSession(1, 'a@x.com');
     await readSession(1);
-    await sleep(50); // << the 500ms TTL
+    passTime(50); // << the 500ms TTL
 
     await readSession(1);
 
@@ -618,7 +625,7 @@ describe('getStorageViaBg coalescing', () => {
     store.themeColors = { primary: '#123456' };
 
     await readStorage(['themeColors']);
-    await sleep(300);
+    passTime(300);
 
     await readStorage(['themeColors']);
 
@@ -697,7 +704,7 @@ describe('getFieldMap coalescing', () => {
     seedMap('example.com');
 
     await readFieldMap('example.com');
-    await sleep(1_050);
+    passTime(1_050);
 
     await readFieldMap('example.com');
 
@@ -732,7 +739,7 @@ describe('getProvider coalescing', () => {
   test('a read after the 250ms TTL starts fresh', async () => {
     store.selectedProvider = 'demo';
     await readProvider();
-    await sleep(300);
+    passTime(300);
     await readProvider();
     expect(localGetCount).toBe(2);
   });

@@ -436,6 +436,10 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 - Other overlap candidates were kept: breaking their behaviour by hand went unnoticed elsewhere.
 - Reference documents in `engineering/docs-2/` still name the file.
 
+## Unit tests no longer wait on real timers
+
+- The read-coalescer, long-press and clock tests use Bun's fake timers instead of sleeping. Same tests and assertions; the three files went from about 5.6 s to under 0.1 s. Breaking the expiry, suppression and tick timing still fails them.
+
 ## Unit tests mirror the source folders
 
 - 124 test files moved so their folder matches the source file of the same name, for example `tests/unit/utils/i18n-plural.test.ts` to `tests/unit/utils/i18n/`, and component tests to `tests/unit/ui/`. Tests with no same-named source did not move. The same 4920 tests pass. Older notes and `engineering/docs-2/` still use the old paths.
