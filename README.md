@@ -53,7 +53,7 @@ Users can restrict or revoke site access in browser settings. Browser-protected 
 
 ### What network requests it makes
 
-8. **Mail provider APIs** - `src/utils/email/provider-client.ts:190` and `src/utils/email/provider-fetch.ts:194-197` call provider endpoints with `credentials: 'include'`. Credentialed cross-origin fetches from a service worker require the target host in `host_permissions`. Bundled providers: Guerrilla Mail (`api.guerrillamail.com`) and Burner.kiwi instances (`alphac.qzz.io`, `raceco.dpdns.org`, `burner.kiwi`).
+8. **Mail provider APIs** - `src/utils/email/provider-client.ts:190` and `src/utils/email/provider-fetch.ts:194-197` call provider endpoints with `credentials: 'include'`. Credentialed cross-origin fetches from a service worker require the target host in `host_permissions`. Bundled providers: Guerrilla Mail (`api.guerrillamail.com`) and Burner.kiwi instances (`alphac.qd.je`, `raceco.dpdns.org`, `burner.kiwi`).
 9. **User-added provider instances** - `src/features/settings/settings-actions.ts:379-431` and `src/utils/provider/instance-manager.ts:94-108` let the user add custom instance URLs. After SSRF-safe validation (`src/utils/validation.ts:67-100` blocks private IPs), any public https URL may be added and then fetched with credentials. The set of target domains is therefore unbounded by design.
 10. **Favicon fetcher** - `src/entrypoints/background/runtime/message-handler.ts` and `src/utils/ui/favicon.ts` fetch favicons for email-sender and website domains through guarded background requests. The Google fallback uses the direct `t0.gstatic.com/faviconV2` image endpoint with a declared host permission. DNS validation uses Google, then Cloudflare on transport failure; a private answer remains blocked and redirects are rejected. If validation cannot establish a public destination, the UI keeps its letter avatar.
 11. **Verification website names** - when a matching HTTPS host permission already exists, the selected verification item can look up that site's root-page title/metadata. The guarded request omits cookies and referrer, bounds time and retained HTML, and never executes the page or loads its resources. The site still receives ordinary request metadata, including the connection's IP address. No new permission is requested while reading mail; unavailable or untrusted metadata falls back to domain-checked email evidence or a formatted domain name.
@@ -254,13 +254,20 @@ bun run typecheck
 ## Project Structure
 
 ```
-src/
-├── components/          # Reusable UI components
-├── entrypoints/         # Extension entry points (app, popup, sidepanel, background)
-├── features/            # Feature-specific logic (inbox, identities, etc.)
-├── utils/               # Utility functions and types
-└── views/               # Page views (Inbox, Identities, Settings, etc.)
+extension/
+├── src/
+│   ├── config/          # Provider configuration (providers.jsonc)
+│   ├── entrypoints/     # Extension entry points (app, popup, sidepanel, background, content)
+│   ├── features/        # Feature logic, one folder per domain
+│   ├── locales/         # Translation files
+│   ├── styles/          # Theme and shared CSS
+│   ├── ui/              # Blocks, components and views
+│   └── utils/           # Shared utilities and services
+├── tests/
+└── wxt.config.ts        # Manifest and build settings
 ```
+
+See [the architecture notes](engineering/docs/ARCHITECTURE.md) for the full layout.
 
 ## Contributing
 
