@@ -405,3 +405,7 @@ Checked: typecheck, audit, unit tests, Chrome/Firefox/Safari builds, the install
 - Chrome is unchanged: content scripts are already blocked from `storage.local`.
 - Safari is unchanged and still exposed. A [third-party port](https://github.com/prooflinedev/session-recorder-chrome-extension/pull/127) reports that Safari gives an extension a new origin on reinstall, which would lose the database. Neither Apple nor we have confirmed it.
 
+## Emails can no longer show frames, plugins or forms
+
+- Removed the three switches under HTML Element Rendering. They were off by default; anyone who had one on no longer sees that content.
+

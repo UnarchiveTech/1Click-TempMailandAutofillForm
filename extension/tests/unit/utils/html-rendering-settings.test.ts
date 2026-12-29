@@ -45,7 +45,7 @@ describe('HTML rendering preferences', () => {
     await saveHtmlRenderingSettings({
       ...DEFAULT_HTML_RENDERING_SETTINGS,
       img: true,
-      iframe: true,
+      video: true,
     });
     stored = undefined;
     expect(await loadHtmlRenderingSettings()).toEqual(DEFAULT_HTML_RENDERING_SETTINGS);
@@ -59,7 +59,7 @@ describe('HTML rendering preferences', () => {
         finish = resolve;
       });
     const loading = loadHtmlRenderingSettings();
-    change({ style: false, img: 'true', iframe: null });
+    change({ style: false, img: 'true', video: null });
     finish?.({ htmlRenderingSettings: { style: true, img: true } });
     expect(await loading).toEqual({ ...DEFAULT_HTML_RENDERING_SETTINGS, style: false });
   });
@@ -79,7 +79,7 @@ describe('HTML rendering preferences', () => {
   test('failed saves reject so the caller can roll back, preserving effective settings', async () => {
     rejectWrite = true;
     await expect(
-      saveHtmlRenderingSettings({ ...DEFAULT_HTML_RENDERING_SETTINGS, iframe: true })
+      saveHtmlRenderingSettings({ ...DEFAULT_HTML_RENDERING_SETTINGS, video: true })
     ).rejects.toThrow('write failed');
     read = async () => {
       throw new Error('read unavailable');

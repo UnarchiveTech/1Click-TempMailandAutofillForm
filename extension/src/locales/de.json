@@ -317,18 +317,18 @@
     "subscribed": "Newsletter-Abonnement bestätigt.",
     "login": "Auf der Beispielseite anmelden",
     "signedIn": "Angemeldet.",
-    "title": "Wegwerfmail & Auto-Anmeldung/Login - AltBox",
+    "title": "Wegwerfmail & Auto-Registrierung/Login - AltBox",
     "fill": "Formular ausfüllen",
     "fillOtp": "Bestätigungscode eintragen",
     "signup": "Beispielkonto erstellen",
     "verify": "E-Mail bestätigen",
     "verified": "E-Mail bestätigt. Du findest dieses Konto unter gespeicherten Logins.",
     "pending": "Öffne die Bestätigungs-E-Mail in AltBox und trage ihren Code ein.",
-    "failed": "Die Aktion konnte nicht abgeschlossen werden. Versuche es erneut.",
+    "failed": "Die Demo konnte diese Aktion nicht abschließen. Versuche es erneut.",
     "sample": "Beispiel-Registrierungsseite"
   },
   "about": {
-    "title": "Wegwerfmail & Auto-Anmeldung/Login - AltBox",
+    "title": "Wegwerfmail & Auto-Registrierung/Login - AltBox",
     "description": "Eine datenschutzorientierte Browser-Erweiterung zum Generieren temporärer E-Mail-Adressen und automatischen Ausfüllen von Webformularen.",
     "sourceCode": "Quellcode",
     "demo": "Demo",
@@ -343,27 +343,27 @@
     "faq": {
       "otp": {
         "q": "Wie funktionieren OTPs?",
-        "a": "Codes in E-Mails werden erkannt. Über den OTP-Streifen oder die Nachricht kopieren."
+        "a": "Wenn eine Nachricht einen Bestätigungscode enthält, wird er automatisch erkannt. Öffne den OTP-Streifen oder die Nachricht, um den Code zu kopieren. Über den OTP-Streifen kannst du das Ausfüllen mit einem Klick auf der aktuellen Website erlauben."
       },
       "autofill": {
         "q": "Wie funktioniert Autofill?",
-        "a": "Auf Anmeldeseiten werden E-Mail, Passwort und Name mit aktivem Postfach und Identität ausgefüllt."
+        "a": "Auf Registrierungsseiten kann die Erweiterung E-Mail, Passwort, Name und mehr mit dem aktiven Postfach und der gewählten Identität ausfüllen. Bestätigungsfelder für die E-Mail erhalten dieselbe Adresse. Nutze die Sperrliste in den Einstellungen, um Websites zu überspringen, die nicht ausgefüllt werden sollen."
       },
       "export": {
         "q": "Kann ich Daten sichern?",
-        "a": "Ja. Unter Einstellungen Export/Import wählst du Kategorien. Optional schützt ein Passwort die Backup-Datei."
+        "a": "Ja. Unter Einstellungen → Export/Import kannst du Kategorien wählen (Einstellungen, Identitäten, Logins, Adressen). Optionaler Passwortschutz verschlüsselt die Backup-Datei."
       },
       "privacy": {
         "q": "Wo liegen meine Daten?",
-        "a": "Adressdaten, OTPs und Logins bleiben im Browser-Speicher der Erweiterung. Passwörter sind verschlüsselt."
+        "a": "Adressdaten, OTPs und gespeicherte Logins bleiben im Browser-Speicher der Erweiterung. Passwörter sind im Ruhezustand verschlüsselt. Wir betreiben kein zentrales Konto für deine Mail-Inhalte."
       },
       "renew": {
         "q": "Was ist Auto-Verlängerung?",
-        "a": "Einige Anbieter verlängern Adressen vor Ablauf. Aktiviere Auto-Renew an der Adresse oder nutze den Verlängerungsstreifen."
+        "a": "Einige Anbieter erlauben das Verlängern einer temporären Adresse vor Ablauf. Aktiviere Auto-Verlängerung an der Adresse oder nutze den Verlängerungsstreifen, wenn eine Adresse abläuft."
       },
       "tour": {
         "q": "UI erneut lernen?",
-        "a": "Unter Einstellungen oder Info Produkttour starten. Doppeltipp kopiert die Adresse; langes Drücken öffnet die Mehrfachauswahl."
+        "a": "Öffne Einstellungen oder Info und wähle „Produkttour starten“. Doppeltipp auf die Adresse kopiert sie; langes Drücken auf eine E-Mail öffnet die Mehrfachauswahl (Stern, Label, Löschen, Archiv)."
       },
       "autofillHelp": {
         "q": "Warum erscheint Autofill nicht auf einer Seite?",
@@ -525,7 +525,7 @@
   },
   "autofillPage": {
     "disabledTitle": "Autofill ist deaktiviert",
-    "disabledDescription": "Aktivieren Sie Autofill in den Einstellungen.",
+    "disabledDescription": "Aktiviere Autofill in den Einstellungen, um Identitäten und erzeugte Konten zu verwalten und Registrierungsformulare auf Websites auszufüllen.",
     "enableAction": "Autofill aktivieren"
   },
   "automation": {
@@ -1065,7 +1065,7 @@
     "importComplete": "Import abgeschlossen",
     "importCompleteHint": "Ausgewählte Daten wurden in die Erweiterung zusammengeführt.",
     "chooseFile": "Backup-Datei wählen (.json)",
-    "chooseWhatToImport": "Kategorien zum Importieren auswählen.",
+    "chooseWhatToImport": "Kategorien zum Importieren auswählen (alle vorhandenen Einträge sind standardmäßig ausgewählt).",
     "importAction": "Importieren",
     "importing": "Importiere…",
     "emptyBackup": "Diese Datei enthält keine importierbaren Daten.",
@@ -1073,7 +1073,7 @@
     "includeEmails": "Gespeicherte und archivierte E-Mails einbeziehen",
     "includeEmailsHint": "Nur E-Mails für importierte Adressen werden wiederhergestellt.",
     "includeExpired": "Abgelaufene Adressen einbeziehen",
-    "includeExpiredHint": "Abgelaufene Sitzungen empfangen möglicherweise keine E-Mails mehr.",
+    "includeExpiredHint": "Abgelaufene Sitzungen empfangen möglicherweise keine E-Mails mehr. Verlängerbare Anbieter können manchmal später verlängert werden; nicht verlängerbare werden nur für den Verlauf importiert.",
     "nonRenewableWarning": "{n} nicht erneuerbare abgelaufene Adressen werden archiviert.",
     "addressSummary": "{total} Adressen · {expired} abgelaufen ({renewable} erneuerbar, {nonRenewable} nicht erneuerbar)",
     "summaryAddresses": "{n} Adresse(n)",
@@ -1100,7 +1100,7 @@
     "exportPreviewBody": "{identities} Identitäten · {logins} Anmeldungen · {inboxes} Adressen ({expired} abgelaufen) · {filters} Filter",
     "excludeSecrets": "Geheimnisse ausschließen (teilbare Konfiguration)",
     "excludeSecretsHint": "Passwörter, Token und Identitäts-Passwörter entfernen.",
-    "secretsDeviceKeyHint": "Passwörter sind mit dem Vault-Schlüssel dieses Geräts verschlüsselt.",
+    "secretsDeviceKeyHint": "Passwörter sind mit dem Tresor-Schlüssel dieses Geräts verschlüsselt. Beim Wiederherstellen auf einem anderen Gerät lassen sie sich möglicherweise nicht entschlüsseln, außer du verwendest dieselbe Tresor-Einrichtung.",
     "vaultLockedWarning": "Der Tresor ist gesperrt. Entsperre ihn oder aktiviere „Geheimnisse ausschließen“, bevor du geschützte Daten exportierst.",
     "dropOrChoose": "JSON-Backup hier ablegen oder klicken",
     "pasteClipboard": "JSON aus Zwischenablage einfügen",
@@ -1118,7 +1118,7 @@
     "expiredSkip": "Abgelaufene überspringen (empfohlen)",
     "expiredSkipHint": "Bereits abgelaufene Sitzungen nicht importieren.",
     "expiredRenewableOnly": "Nur erneuerbare Abgelaufene importieren",
-    "expiredRenewableOnlyHint": "Nur bei Anbietern mit Verlängerung behalten.",
+    "expiredRenewableOnlyHint": "Abgelaufene Sitzungen nur bei Anbietern behalten, die eine Verlängerung unterstützen (z. B. Guerrilla).",
     "expiredAll": "Alle abgelaufenen als Verlauf importieren",
     "expiredAllHint": "Nicht erneuerbare werden nur als Archiv importiert.",
     "expiredWillSkip": "{n} abgelaufene Sitzung(en) werden übersprungen.",
@@ -1271,7 +1271,7 @@
     "generateFailed": "Generieren/Ausfüllen fehlgeschlagen. Bitte in der Erweiterung erneut versuchen.",
     "returnToForm": "Einrichtung fertig - kehren Sie zum Formular zurück.",
     "emailAlreadyUsedChip": "Bereits auf dieser Seite verwendet - neue Adresse wird erstellt…",
-    "vaultLocked": "Tresor gesperrt - bitte Entschlüsselung entsperren",
+    "vaultLocked": "Tresor gesperrt - bitte Erweiterung entsperren",
     "vaultLockedReplayHint": "Gespeicherter Login gefunden, aber Tresor gesperrt - Tresor entsperren, um ihn wiederzuverwenden",
     "fillSuccess": "Formular erfolgreich ausgefüllt",
     "autofilling": "Wird automatisch ausgefüllt…",
@@ -1286,10 +1286,10 @@
     "fillMicroStatus": "Identität {identity} · E-Mail {email} · Anbieter {provider}",
     "chooseIdentity": "Identität wählen",
     "createIdentity": "Neue Identität erstellen",
-    "resetFillTitle": "Autofill All rückgängig machen",
+    "resetFillTitle": "Alles ausfüllen rückgängig machen und vorherige Formularwerte wiederherstellen",
     "resetFillDone": "Formular auf Werte vor Autofill zurückgesetzt",
-    "existingCredsSignupTitle": "Bereits registriert - andere Identität verwenden",
-    "existingCredsSignupHint": "Zugangsdaten existieren.",
+    "existingCredsSignupTitle": "Sie haben sich hier bereits registriert - mit einer anderen Identität ausfüllen",
+    "existingCredsSignupHint": "Für diese Website sind bereits Zugangsdaten vorhanden.",
     "existingCredsSignupMenuHint": "Gespeicherter Login vorhanden. Eine andere Identität wählst du im AltBox-Popup.",
     "newIdentityFill": "Neue Identität füllen",
     "dryRunTitle": "Autofill-Vorschau",
@@ -1305,8 +1305,8 @@
     "dryRunEmpty": "-",
     "editIdentity": "Identität bearbeiten",
     "conflictNewEmail": "E-Mail abgelehnt - gewechselt zu {email}",
-    "suggestBlockSite": "Autofill schlägt auf {domain} oft fehl. Domain blockieren?",
-    "otpFailedManual": "OTP-Autofill fehlgeschlagen - Code manuell eingeben.",
+    "suggestBlockSite": "Autofill schlägt auf {domain} wiederholt fehl. Erwägen Sie, diese Website in den Einstellungen zu blockieren.",
+    "otpFailedManual": "OTP-Autofill fehlgeschlagen oder abgelehnt - Code manuell eingeben (oder erneut auf Ausfüllen tippen).",
     "usernameTaken": "Dieser Benutzername ist bereits vergeben.",
     "usernameInvalid": "Dieser Benutzername erfüllt die Anforderungen der Website nicht. Bearbeite ihn, um fortzufahren.",
     "editUsername": "Benutzername bearbeiten",
@@ -1317,7 +1317,7 @@
     "waitForOtpShort": "OTP",
     "waitForOtpWaiting": "Warte auf Bestätigungscode…",
     "waitForOtpReceived": "OTP empfangen",
-    "waitForOtpTimeout": "Zeitüberschreitung - Postfach öffnen",
+    "waitForOtpTimeout": "Zeitüberschreitung - Postfach öffnen oder erneut versuchen",
     "waitForOtpCopied": "Kopiert!",
     "waitForOtpFill": "Einfügen",
     "otpCopyFailed": "OTP konnte nicht kopiert werden",
@@ -1339,15 +1339,15 @@
   },
   "actionTitle": {
     "logoTempMail": "Temporäre E-Mail",
-    "logoFormAutofill": "Auto-Anmeldung",
-    "signupFormDetected": "AltBox · Anmeldeformular erkannt - Popup öffnen oder Seite automatisch ausfüllen",
+    "logoFormAutofill": "Auto-Registrierung",
+    "signupFormDetected": "AltBox · Registrierungsformular erkannt - Popup öffnen oder diese Seite automatisch ausfüllen",
     "safariName": "AltBox: Wegwerfmail",
-    "tempMailAndAutofill": "Wegwerfmail & Auto-Anmeldung/Login - AltBox",
+    "tempMailAndAutofill": "Wegwerfmail & Auto-Registrierung/Login - AltBox",
     "contentReloadRequired": "Diese Seite neu laden, um AltBox erneut zu verbinden"
   },
   "omnibox": {
     "defaultSuggestion": "AltBox · Adressen, Profile, Anmeldungen suchen oder eingeben: fill | addresses | profiles | settings",
-    "autofillForm": "Anmeldeformular auf der aktuellen Registerkarte ausfüllen",
+    "autofillForm": "Registrierungsformular auf der aktuellen Registerkarte ausfüllen",
     "openProfiles": "Auto-Ausfüllen-Manager öffnen → Profile",
     "openAddresses": "Adressen öffnen (Adressverwaltung)",
     "openCredentials": "Auto-Ausfüllen-Manager öffnen → Anmeldedaten (Registrierung)",
@@ -1458,8 +1458,8 @@
       "errorsNoneLoggingOn": "Keine kürzlich gespeicherten Fehler (Protokollierung aktiv)",
       "errorsRecorded": "Ein aktueller Erweiterungsfehler wurde aufgezeichnet",
       "hoverFine": "Feiner Zeiger + Hover unterstützt.",
-      "hoverLimited": "Hover eingeschränkt.",
-      "hoverNoneTouch": "Kein Hover - Touch-Gerät.",
+      "hoverLimited": "Hover wurde gemeldet, der Zeiger kann aber eingeschränkt sein.",
+      "hoverNoneTouch": "Kein Hover - Touch-/grober Zeiger (Tippen/Halten verwenden, keine reine Hover-Oberfläche).",
       "hoverNone": "Hover nicht unterstützt.",
       "checkFailed": "Prüfung fehlgeschlagen"
     },
@@ -1613,7 +1613,7 @@
     "revertFailed": "Keine vorherige Ansicht vorhanden",
     "hardResetting": "Hard-Reset…",
     "hardResetConfirmTitle": "Zuerst Backup exportieren?",
-    "hardResetNoExportWarn": "Kein Backup-Export gefunden. Hard-Reset löscht lokale Daten dauerhaft. Exportieren Sie zuerst ein JSON-Backup.",
+    "hardResetNoExportWarn": "Auf diesem Gerät wurde kein Backup-Export gefunden. Hard-Reset löscht lokale Daten dauerhaft. Exportieren Sie zuerst ein JSON-Backup, wenn Sie später wiederherstellen möchten.",
     "hardResetExportedHint": "Letzter Backup-Export: {date}. Sie können jetzt zurücksetzen oder abbrechen und neu exportieren."
   },
   "errors": {
@@ -1642,7 +1642,7 @@
     "decryptionFailed": "Fehler beim Entschlüsseln der Daten",
     "keyRotationFailed": "Fehler beim Rotieren des Verschlüsselungsschlüssels",
     "keyInitializationFailed": "Fehler beim Initialisieren der Verschlüsselung",
-    "formNotFound": "Kein Anmeldeformular auf dieser Seite gefunden",
+    "formNotFound": "Kein Registrierungsformular auf dieser Seite gefunden",
     "formFillFailed": "Fehler beim Ausfüllen des Formulars",
     "noActiveAddress": "Keine aktive Adresse",
     "importFailed": "Import fehlgeschlagen",
@@ -1778,7 +1778,7 @@
     "firstNames": "Vornamen",
     "lastNames": "Nachnamen",
     "username": "Benutzername",
-    "usernameHint": "Für Anmeldeformulare. Bei Konflikt wird neu generiert.",
+    "usernameHint": "Wird in Registrierungsformularen verwendet. Wenn die Website sagt, der Name sei vergeben, erzeugt Autofill einen neuen.",
     "usernamePlaceholder": "z. B. jordan4821",
     "password": "Passwort",
     "randomPassword": "Zufälliges Passwort",
@@ -1795,18 +1795,18 @@
     "domainPlaceholder": "Domäne (z. B. linkedin.com)",
     "addDomainOverride": "Domänenbereich hinzufügen",
     "preferredEmail": "E-Mail-Adresse für Autofill",
-    "preferredEmailHint": "Standard: zufälliges aktives Postfach. Oder aktuelles Postfach / feste Adresse.",
+    "preferredEmailHint": "Standardmäßig wird beim Ausfüllen ein zufälliges aktives Postfach gewählt. Oder das aktuell ausgewählte Postfach verwenden bzw. eine bestimmte Adresse festlegen.",
     "useActiveMailbox": "Aktuell ausgewähltes Postfach",
     "useRandomActiveMailbox": "Zufälliges aktives Postfach",
     "usesActiveMailbox": "Nutzt aktives Postfach",
-    "preferredEmailExpired": "Bevorzugte E-Mail ist abgelaufen - Identität erneuern oder Adresse ändern.",
-    "preferredEmailArchived": "Bevorzugte E-Mail ist archiviert - erneuern, neue Identität oder andere Adresse.",
-    "preferredEmailDeleted": "Bevorzugte E-Mail wurde gelöscht - Identität bearbeiten oder neu anlegen.",
-    "preferredEmailMissing": "Bevorzugte E-Mail ist nicht mehr in den Postfächern.",
-    "preferredEmailFixHint": "Adresse erneuern (falls möglich), Identität bearbeiten oder neue Identität anlegen.",
+    "preferredEmailExpired": "Die bevorzugte E-Mail ist abgelaufen - diese Identität nicht verwenden, bis Sie die Adresse verlängern oder ändern.",
+    "preferredEmailArchived": "Die bevorzugte E-Mail ist archiviert - wenn möglich verlängern, eine neue Identität anlegen oder bearbeiten, um eine andere Adresse zu wählen.",
+    "preferredEmailDeleted": "Die bevorzugte E-Mail wurde gelöscht - diese Identität bearbeiten oder eine neue mit einer aktiven Adresse anlegen.",
+    "preferredEmailMissing": "Die bevorzugte E-Mail ist nicht mehr in Ihren Postfächern - Identität bearbeiten oder eine neue anlegen.",
+    "preferredEmailFixHint": "Adresse verlängern, falls der Anbieter das erlaubt, diese Identität bearbeiten, um eine andere E-Mail zuzuordnen, oder eine neue Identität anlegen.",
     "editPreferredEmail": "E-Mail bearbeiten",
     "createNewInstead": "Neue Identität",
-    "preferredEmailBadSelected": "Adresse abgelaufen/archiviert/fehlend. Wähle zufällig, aktuell oder eine andere.",
+    "preferredEmailBadSelected": "Diese Adresse ist abgelaufen, archiviert oder fehlt. Wählen Sie ein zufälliges aktives Postfach, das aktuelle Postfach oder eine andere aktive Adresse.",
     "noMailboxesYet": "Erstelle zuerst eine Adresse, um eine bestimmte E-Mail-Adresse zu wählen.",
     "defaultBadge": "Standard",
     "deleteConfirm": "Diese Identität löschen?",
@@ -1818,7 +1818,7 @@
     "noUpdateHistory": "Keine früheren Änderungen",
     "historyEntry": "Aktualisiert {time}",
     "namePlaceholder": "Arbeit, Privat, …",
-    "suggestedNamesHint": "Sprachvorschläge anwenden",
+    "suggestedNamesHint": "Für Ihre Sprache vorgeschlagen - jederzeit bearbeiten oder löschen",
     "gender": "Geschlecht",
     "genderMale": "Männlich",
     "genderFemale": "Weiblich",
@@ -1838,7 +1838,7 @@
     "profilePictureInvalid": "Bitte wählen Sie eine gültige Bilddatei.",
     "profilePictureTooLarge": "Bild darf höchstens 500 KB groß sein.",
     "clearProfilePicture": "Bild entfernen",
-    "dobAdultHint": "Mindestalter 18 Jahre.",
+    "dobAdultHint": "Muss 18 Jahre oder älter sein. Leer lassen, wenn Sie kein Geburtsdatum festlegen möchten.",
     "dobPickDate": "Datum wählen",
     "dobFromRange": "Jahresbereich",
     "dobRandomAdult": "Zufälliges Geburtsdatum (18+)",
@@ -1853,7 +1853,7 @@
     "dragHandle": "Zum Neuordnen ziehen",
     "noFilterMatches": "Keine Identitäten entsprechen den Filtern",
     "noIdentities": "Noch keine Identitäten",
-    "noIdentitiesHint": "Erstellen Sie eine Identität, um Anmeldeformulare sofort auszufüllen.",
+    "noIdentitiesHint": "Erstellen Sie eine Identität, um Registrierungsformulare sofort auszufüllen.",
     "deleteUsedConfirm": "Diese Identität löschen? Sie wird von {n} gespeicherten Anmeldungen verwendet - diese bleiben ohne Zuordnung.",
     "deleteSelectedUsedConfirm": "Diese Identitäten löschen? {n} davon werden von gespeicherten Anmeldungen verwendet - diese bleiben ohne Zuordnung.",
     "usedLoginCount": "Wird von {n} gespeicherten Login verwendet",
@@ -2143,7 +2143,7 @@
     "filterNoSuggestions": "Keine Vorschläge",
     "customUsernamePlaceholder": "benutzername",
     "customUsernameRules": "1-64 Zeichen: Buchstaben, Zahlen, Unterstriche",
-    "chooseDomainHint": "Domain für diese Adresse wählen (z. B. grr.la).",
+    "chooseDomainHint": "Domain für diese Adresse wählen (z. B. grr.la, guerrillamail.com).",
     "emailDomain": "E-Mail-Domain",
     "otpLabel": "OTP",
     "uncertainOtp": "Möglicher Einmalcode: {otp}. Vor der Verwendung in der Nachricht prüfen.",
@@ -2238,7 +2238,7 @@
     "suggestFreshAddress": "{address} auf vielen Sites - neue Adresse erwägen",
     "renewAction": "Verlängern",
     "rulesTitle": "Site-Regeln",
-    "rulesHint": "Bei Domain-Treffer: Identität, Anbieter und optionale Auto-Archivierung.",
+    "rulesHint": "Wenn eine Website einem Domainmuster entspricht, eine bestimmte Identität und einen Anbieter verwenden und die Adresse optional nach N Tagen automatisch archivieren.",
     "ruleDomainPlaceholder": "example.com oder *.example.com",
     "ruleDomainLabel": "Domainmuster",
     "ruleAnyIdentity": "Automatische Identität",
@@ -2436,7 +2436,7 @@
     "apply": "Anwenden",
     "rep": "Anbieter erneut pingen",
     "editJsonTitle": "Providers-JSON bearbeiten",
-    "editJsonHint": "Erweitert: gebündeltes providers.jsonc zur Laufzeit überschreiben. Ungültiges JSON wird abgelehnt.",
+    "editJsonHint": "Erweitert: gebündeltes providers.jsonc zur Laufzeit überschreiben. Ungültiges JSON wird abgelehnt. Zurücksetzen stellt die integrierte Liste wieder her.",
     "editJsonOpen": "JSON bearbeiten…",
     "editJsonReload": "Aktuell laden",
     "editJsonReset": "Auf Standard",
@@ -2447,8 +2447,8 @@
     "editJsonSaveFailed": "Provider-Konfiguration konnte nicht gespeichert werden.",
     "addressMovedHint": "Adresseinstellungen stehen unter Einstellungen → E-Mail; Benachrichtigungen haben einen eigenen Bereich.",
     "blockedSitesTitle": "Seiten, die Temp-Mail oft blockieren",
-    "blockedSitesDescription": "Diese Dienste lehnen oft Wegwerf-Adressen ab. Besser langlebige oder eigene Domain nutzen.",
-    "blockedSitesNote": "Kuratierte Liste zur Orientierung. Weitere Seiten in den Erweiterungs-Einstellungen ausschließen.",
+    "blockedSitesDescription": "Diese bekannten Dienste lehnen Wegwerf-/temporäre Adressen bei der Registrierung ab. Nutze hier besser eine langlebige oder eigene Domain - oder eine andere Identität.",
+    "blockedSitesNote": "Dies ist eine kuratierte Erkennungsliste zur Orientierung. Weitere Seiten können Sie weiterhin in den Erweiterungseinstellungen vom Autofill ausschließen.",
     "healthTitle": "Anbieter-Status",
     "healthSubtitle": "Zuverlässigkeit aus letzten Erstellungs- und Abrufversuchen",
     "healthLatency": "Ø Erstellungs-Latenz",
@@ -2465,17 +2465,17 @@
     "timeout": "Zeitüberschreitung"
   },
   "manifest": {
-    "extDescription": "AltBox: Wegwerfmail und Autofill für Anmeldung und Login mit einem Klick. Teil der 1Click-Erweiterungen.",
-    "cmdAutofillForm": "Das Anmeldeformular auf der aktuellen Seite automatisch ausfüllen",
+    "extDescription": "AltBox: Wegwerfmail und Autofill für Registrierung und Login mit einem Klick. Teil der 1Click-Erweiterungen.",
+    "cmdAutofillForm": "Das Registrierungsformular auf der aktuellen Seite automatisch ausfüllen",
     "cmdOpenAutofillManager": "Autofill-Verwaltung öffnen (Profile & Zugangsdaten)",
     "cmdQuickGenerateInbox": "Schnell eine neue temporäre E-Mail-Adresse erzeugen",
     "cmdCopyLatestOtp": "Den neuesten OTP-Code in die Zwischenablage kopieren"
   },
   "store": {
     "safariName": "AltBox: Wegwerfmail",
-    "safariSubtitle": "Formulare mit einem Klick",
-    "safariKeywords": "Wegwerfadressen,Bestätigungscodes,Anmeldeformulare",
-    "detail": "E-Mails, OTP-Codes und Passwörter nicht mehr neu eintippen. Erstellen Sie Wegwerf-E-Mail-Adressen, empfangen Sie Bestätigungscodes in Echtzeit und lassen Sie AltBox sie direkt in Ihrem Browser in Registrierungs- und Anmeldeformulare eintragen. Ihr echtes Postfach bleibt privat; Adressen verfallen, wenn Sie sie nicht mehr brauchen. Funktioniert mit Shop-Kassen, Testversionen und überall dort, wo Sie Ihre echte Adresse nicht preisgeben wollen.\n\nAltBox gehört zu 1Click, unserer Reihe von Browser-Erweiterungen, die jeweils eine Alltagsaufgabe mit einem Klick erledigen. Von UnarchiveTech.",
+    "safariSubtitle": "Registrierung mit 1 Klick",
+    "safariKeywords": "Wegwerfadressen,Bestätigungscodes,Registrierungsformulare",
+    "detail": "AltBox vereint Wegwerf-E-Mail und Formular-Autofill in einer Browser-Erweiterung. Erstellen Sie eine Wegwerf-E-Mail-Adresse, empfangen Sie den Bestätigungscode und tragen Sie Adresse und Code mit einem Klick in ein Registrierungs- oder Anmeldeformular ein - so bleibt Ihr echtes Postfach bei Tests, einmaligen Downloads und Wegwerfkonten außen vor.\n\n- Erstellen Sie mit einem Klick eine temporäre Adresse und kopieren Sie sie überallhin.\n- Empfangen Sie E-Mails in der Erweiterung; Bestätigungscodes und Magic Links werden automatisch erkannt.\n- Tragen Sie Adresse, OTP oder Magic Link mit einem Klick in die Seite ein oder nutzen Sie die Autofill-Schaltfläche auf der Seite.\n- Formulare werden für Sie ausgefüllt; das automatische Absenden ist optional und standardmäßig aus.\n- Speichern Sie den Login mit einem generierten Passwort und finden Sie ihn unter Gespeicherte Logins wieder.\n- Organisieren Sie Posteingänge mit Tags, Filtern, Regeln, Archiv und Suche.\n- Nutzen Sie die integrierten Anbieter oder fügen Sie eine eigene kompatible Anbieter-Instanz hinzu.\n- 8 Sprachen, lokale Daten, keine Analyse, Open Source (MIT).\n\nNützlich für Shop-Tests, Newsletter, Downloads, die eine E-Mail verlangen, und jede Registrierung, die Sie nicht mit Ihrer Hauptadresse verknüpfen möchten. Die Website sieht nur die Wegwerf-Adresse; Adressen verfallen, wenn Sie sie nicht mehr brauchen.\n\nAltBox gehört zu 1Click, unserer Reihe von Browser-Erweiterungen, die jeweils eine Alltagsaufgabe mit einem Klick erledigen. Von UnarchiveTech.",
     "caption": {
       "mailboxOverview": "Sofortiger Temp-Posteingang - Bestätigungscodes kommen in Echtzeit an",
       "autofill": "Ein Klick füllt E-Mail-, OTP- und Passwortfelder auf jeder Website",
@@ -2553,12 +2553,12 @@
     "refreshForAutofillTitle": "Seite für Auto-Ausfüllen aktualisieren",
     "refreshForAutofillMessage": "Diese Seite war geöffnet, bevor die Erweiterung bereit war. Aktualisiere den Tab und nutze dann Auto-Ausfüllen.",
     "autofillTitle": "Auto-Ausfüllen",
-    "autofillNoForm": "Kein Anmeldeformular gefunden. Aktualisiere die Seite, falls du die Erweiterung gerade installiert hast.",
+    "autofillNoForm": "Kein Registrierungsformular gefunden. Aktualisiere die Seite, falls du die Erweiterung gerade installiert hast.",
     "autofillNeedRefresh": "Aktualisiere diese Seite, damit Auto-Ausfüllen ausgeführt werden kann, und versuche es dann erneut.",
     "autofillBlocked": "Auto-Ausfüllen ist für diese Website deaktiviert (sie steht auf deiner Sperrliste).",
     "autofillFailedGeneric": "Diese Seite konnte nicht ausgefüllt werden.",
     "tempEmailReady": "Temp-E-Mail bereit",
-    "tempEmailReadyMessage": "{address}\nAnmeldeformular erkannt - verwende „Auto-Ausfüllen“ oder den Button auf der Seite.",
+    "tempEmailReadyMessage": "{address}\nRegistrierungsformular erkannt - verwende „Auto-Ausfüllen“ oder den Button auf der Seite.",
     "tempEmailCreated": "Temp-E-Mail erstellt",
     "tempEmailCreatedMessage": "{address}\nIn die Zwischenablage kopiert!",
     "autofillReenabledTitle": "Auto-Ausfüllen wieder aktiviert",
@@ -2721,22 +2721,22 @@
     "vaultStandard": "Standard (ungeschützt)",
     "vaultMasterPassword": "Master-Passwort",
     "vaultBiometrics": "Biometrie / PIN",
-    "vaultSetStandard": "Vault auf Standardzugriff gesetzt",
-    "biometricVaultEnabled": "Biometrische Vault-Sperre aktiviert",
+    "vaultSetStandard": "Tresor auf Standardzugriff gesetzt",
+    "biometricVaultEnabled": "Biometrische Tresor-Sperre aktiviert",
     "biometricSetupFailed": "Biometrie-Einrichtung fehlgeschlagen oder abgebrochen",
-    "masterPasswordVaultEnabled": "Master-Passwort-Vault-Sperre aktiviert",
+    "masterPasswordVaultEnabled": "Master-Passwort-Tresor-Sperre aktiviert",
     "masterPasswordWrongCurrent": "Aktuelles Master-Passwort ist falsch",
     "masterPasswordMigrationFailed": "Gespeicherte Daten konnten nicht neu verschlüsselt werden - nichts wurde geändert",
-    "masterPasswordSwitched": "Master-Passwort festgelegt - Vault von Biometrie auf Passwort umgestellt und neu verschlüsselt",
+    "masterPasswordSwitched": "Master-Passwort festgelegt - Tresor von Biometrie auf Passwort umgestellt und neu verschlüsselt",
     "masterPasswordVerified": "Auf frischem Lock verifiziert - dein neues Passwort übersteht einen Browser-Neustart",
-    "masterPasswordChangeCanceled": "Änderung abgebrochen - Vault mit deinem vorherigen Passwort wiederhergestellt",
+    "masterPasswordChangeCanceled": "Änderung abgebrochen - Tresor mit deinem vorherigen Passwort wiederhergestellt",
     "masterPasswordLockedOut": "Zu viele Versuche - warte einen Moment und versuch es erneut, oder brich ab, um die Änderung rückgängig zu machen",
-    "vaultRotateKey": "Vault-Schlüssel rotieren",
+    "vaultRotateKey": "Tresor-Schlüssel rotieren",
     "vaultRotateKeyHint": "Alle gespeicherten Zugangsdaten mit einem frischen Schlüssel neu verschlüsseln",
     "masterPasswordRotatePreflight": "{count} Zugangsdaten werden neu verschlüsselt",
     "masterPasswordRotatePreflightLocked": "{count} Zugangsdaten gefunden - gib dein Passwort ein, um zu bestätigen, dass sie lesbar sind",
     "masterPasswordRotateUndecryptable": "{count} Zugangsdaten konnten nicht entschlüsselt werden und blockieren die Rotation",
-    "masterPasswordRotated": "Vault-Schlüssel rotiert - {count} Zugangsdaten neu verschlüsselt",
+    "masterPasswordRotated": "Tresor-Schlüssel rotiert - {count} Zugangsdaten neu verschlüsselt",
     "masterPasswordBiometricUnlockFailed": "Biometrische Entsperrung fehlgeschlagen - erneut versuchen oder Schutz zuerst deaktivieren",
     "masterPasswordFailed": "Master-Passwort konnte nicht festgelegt werden",
     "contrastLevel": "Kontraststufe",
@@ -2812,13 +2812,13 @@
     "autofillLoginRecent": "Neueste",
     "autofillLoginListOrder": "Listenpriorität",
     "otpDetectionMode": "OTP-Erkennung",
-    "otpDetectionModeHint": "Wie streng OTP-Codes erkannt werden.",
+    "otpDetectionModeHint": "Wie streng OTP-Codes in Betreffzeilen und Nachrichtentexten erkannt werden.",
     "otpModeNumeric": "Nur Zahlen",
-    "otpModeNumericHint": "Nur rein numerische Codes.",
+    "otpModeNumericHint": "Nur rein numerische Codes (z. B. 482901). Für die meisten Websites am besten geeignet.",
     "otpModeBalanced": "Ausgewogen (Standard)",
     "otpModeBalancedHint": "Zahlen und gemischte Codes; keine Wörter.",
     "otpModeAlphanumeric": "Alphanumerisch",
-    "otpModeAlphanumericHint": "Bevorzugt gemischte Codes.",
+    "otpModeAlphanumericHint": "Gemischte Codes aus Buchstaben und Ziffern bevorzugen (z. B. A9K2Q7).",
     "otpDetectionProvider": "OTP-Erkennungsmodul",
     "otpDetectionProviderHint": "Wie OTP-Codes und magische Links aus E-Mails extrahiert werden.",
     "otpProviderAlgorithm": "Algorithmus (lokal)",
@@ -2847,7 +2847,7 @@
     "aiClearCacheEmpty": "KI-Cache ist bereits leer",
     "aiClearCacheFailed": "KI-Cache konnte nicht geleert werden",
     "demoMode": "Demo-Modus",
-    "demoModeHint": "Beispieldaten laden. Demo jederzeit über Banner oder Schalter beenden.",
+    "demoModeHint": "Beispieladresse und -mails (OTP, Magic Link) ohne echte Anbieter laden. Demo jederzeit über das Banner oder diesen Schalter beenden.",
     "demoModeEnabled": "Demo-Modus an",
     "demoModeDisabled": "Demo-Modus aus",
     "demoSimulateReceive": "Neue Mail simulieren",
@@ -2888,7 +2888,7 @@
     "siteControlsHide": "Auf dieser Seite ausblenden",
     "siteSaveFailed": "Diese Einstellung konnte nicht gespeichert werden.",
     "clipboardTitle": "Zwischenablage-Privatsphäre",
-    "clipboardHint": "Nach dem Kopieren von OTPs die Zwischenablage automatisch leeren.",
+    "clipboardHint": "Nach dem Kopieren von OTPs oder anderen sensiblen Werten die Zwischenablage automatisch leeren, damit sie nicht für andere Apps liegen bleiben.",
     "clipboardAutoPurge": "Zwischenablage nach dem Kopieren leeren",
     "clipboardPurgeAfter": "Leeren nach",
     "clipboardSeconds": "Sekunden",
@@ -2912,19 +2912,19 @@
       },
       "tempEmail": {
         "title": "Deine Temp-E-Mail",
-        "body": "Das ist deine Wegwerf-Adresse. Tippe zum Kopieren. Mit den Pfeilen wechselst du Adressen."
+        "body": "Das ist Ihre Wegwerf-Adresse. Tippen Sie darauf zum Kopieren. Mit den Pfeilen wechseln Sie Adressen oder öffnen die Liste für aktive / inaktive Konten."
       },
       "doubleTapCopy": {
         "title": "Doppeltippen zum Kopieren",
-        "body": "Doppelklick bzw. Doppeltipp auf die Adresse kopiert sie schnell in die Zwischenablage."
+        "body": "Doppelklicken (oder doppeltippen) Sie auf die Adresszeile, um Ihre Temp-Mail schnell in die Zwischenablage zu kopieren."
       },
       "createAddress": {
         "title": "Weitere Adressen",
-        "body": "Tippe +, um eine neue Adresse zu erzeugen - ideal für neue Anmeldungen."
+        "body": "Tippen Sie auf +, um eine weitere Adresse zu erzeugen. Nützlich, wenn Sie einen neuen Alias für eine neue Registrierung möchten."
       },
       "searchFilter": {
         "title": "Suche & Filter",
-        "body": "Finde Nachrichten nach Text, OTP, Absender oder Datum. Sortierung auch im Menü Ansicht."
+        "body": "Nachrichten nach Text, OTP, Absender oder Datum finden. Sortieren Sie hier oder über das Menü Ansicht in der Tab-Zeile."
       },
       "searchPills": {
         "title": "Such-Pills",
@@ -2940,34 +2940,34 @@
       },
       "emailList": {
         "title": "Posteingangs-Tabs",
-        "body": "Wechsle zwischen Posteingang, Archiv, Gelöscht und Alle. Labels filtern hier ebenfalls."
+        "body": "Wechseln Sie zwischen Posteingang, Archiviert, Gelöscht und Alle. Labels erscheinen hier ebenfalls - tippen Sie auf ein Label zum Filtern. Nutzen Sie Ansicht für Seitengröße, Favicons, Threads und Sortierung."
       },
       "holdSelect": {
         "title": "Halten für Mehrfachauswahl",
-        "body": "Lange auf eine E-Mail drücken öffnet die Auswahlleiste: markieren, labeln, löschen oder archivieren."
+        "body": "Lange auf eine E-Mail-Zeile drücken, um die Auswahlleiste zu öffnen. Markierte Nachrichten mit Stern versehen, labeln, löschen oder archivieren. Aktionsschaltflächen werden während der Auswahl ausgeblendet."
       },
       "footerNav": {
         "title": "Hauptnavigation",
-        "body": "Wechsle zwischen Postfach, Adressen, Autofill (Profile & Anmeldedaten) und Mehr."
+        "body": "Wechseln Sie zwischen Postfach, Adressen, Autofill (Profile & Anmeldedaten) und Mehr für Organisieren, Aktivität, Einstellungen und Info."
       },
       "manageAddresses": {
         "title": "Adressen verwalten",
-        "body": "Archiviere, exportiere oder öffne Adressen. Live und Inaktiv trennen aktive von abgelaufenen."
+        "body": "Hier können Sie Adressen archivieren, exportieren oder öffnen. Die Tabs Aktiv und Inaktiv trennen aktive Sitzungen von abgelaufenen."
       },
       "autofillHub": {
         "title": "Autofill-Manager",
-        "body": "Alles zum Ausfullen von Signup-Formularen findest du hier."
+        "body": "Alles zum Ausfüllen von Registrierungsformularen finden Sie hier. Öffnen Sie Autofill jederzeit über die untere Navigation."
       },
       "autofillProfiles": {
         "title": "Profile",
-        "body": "Profile sind Personen-Vorlagen. Wahle ein Standardprofil fur Autofill All."
+        "body": "Profile sind Personen-Vorlagen (Name, Geburtsdatum, Avatar, Adresse). Wählen Sie ein Standardprofil für Alles ausfüllen auf Websites."
       },
       "autofillCredentials": {
         "title": "Anmeldedaten",
-        "body": "Anmeldedaten werden beim Autofill gespeichert. Kein voller Passwortmanager."
+        "body": "Anmeldedaten werden gespeichert, wenn Sie eine Registrierung automatisch ausfüllen. E-Mail und Passwort auf derselben Website wiederverwenden - kein vollständiger Passwortmanager."
       },
       "settings": {
-        "body": "Suche, Theme, Anbieter, Blockliste und Backup. Die Tour startest du hier oder unter Info erneut."
+        "body": "Einstellungen durchsuchen, Theme, Anbieter, Autofill-Blockliste und Backup/Export. Starten Sie diese Tour jederzeit von hier oder unter Info erneut."
       },
       "about": {
         "title": "Info & häufige Fragen",
@@ -2975,7 +2975,7 @@
       },
       "done": {
         "title": "Fertig!",
-        "body": "Temp-Mail + Autofill + OTP. Rechtsklick aufs Icon: Diese Seite ausfullen. Adressleiste: 1c."
+        "body": "Nutze deine Temp-Mail in Registrierungsformularen - Autofill füllt Felder und zeigt OTPs. Rechtsklick auf das Erweiterungssymbol für Autofill dieser Seite. Tippe 1c in die Adressleiste, um Zugangsdaten zu suchen. Starte diese Tour erneut unter Info."
       }
     }
   },
@@ -3150,12 +3150,6 @@
     "htmlRenderingAudioHint": "Eingebettete Audio-Player rendern",
     "htmlRenderingVideo": "Video-Player (<video>)",
     "htmlRenderingVideoHint": "Eingebettete Video-Player rendern",
-    "htmlRenderingIframe": "Inline-Frames (<iframe>)",
-    "htmlRenderingIframeHint": "Eingebettete Frame-Seiten rendern",
-    "htmlRenderingObject": "Objekte & Embeds (<object>)",
-    "htmlRenderingObjectHint": "Eingebettete Plugin-Objekte rendern",
-    "htmlRenderingForm": "Formularelemente (<form>)",
-    "htmlRenderingFormHint": "Eingabefelder und Schaltflächen rendern",
     "navbarOrderTitle": "Navigationsleiste anpassen",
     "navbarOrderResetConfirm": "Navigationsreihenfolge und Einstellungen zurücksetzen?",
     "navbarOrderHint": "Elemente in der schwebenden Navigationsleiste neu anordnen, ausblenden oder priorisieren",
@@ -3223,9 +3217,9 @@
     "blocklistSuggestCurrent": "Aktuelle Website: {domain}",
     "masterPasswordTooShort": "Das Master-Passwort muss mindestens 12 Zeichen lang sein.",
     "masterPasswordChangeTitle": "Master-Passwort ändern",
-    "masterPasswordChangeSubtitle": "Vault mit einem neuen Passwort neu verschlüsseln. Alle gespeicherten Zugangsdaten werden mit einem neuen Schlüssel neu verschlüsselt.",
+    "masterPasswordChangeSubtitle": "Tresor mit einem neuen Passwort neu verschlüsseln. Alle gespeicherten Zugangsdaten werden mit einem neuen Schlüssel neu verschlüsselt.",
     "masterPasswordSwitchTitle": "Auf Master-Passwort umstellen",
-    "masterPasswordSwitchSubtitle": "Biometrie-/PIN-Schutz durch ein Passwort ersetzen. Einmal mit Biometrie entsperren, dann wird der Vault mit dem neuen Passwort neu verschlüsselt.",
+    "masterPasswordSwitchSubtitle": "Biometrie-/PIN-Schutz durch ein Passwort ersetzen. Einmal mit Biometrie entsperren, dann wird der Tresor mit dem neuen Passwort neu verschlüsselt.",
     "masterPasswordCurrentPlaceholder": "Aktuelles Master-Passwort",
     "masterPasswordCurrentEnterPlaceholder": "Aktuelles Passwort eingeben",
     "masterPasswordCurrentRequired": "Gib dein aktuelles Master-Passwort ein, um es zu ändern.",
@@ -3235,15 +3229,15 @@
     "masterPasswordConfirmPlaceholder": "Passwort erneut eingeben",
     "masterPasswordSave": "Passwort speichern",
     "masterPasswordVerifyTitle": "Neues Passwort bestätigen",
-    "masterPasswordVerifySubtitle": "Der Vault wurde gesperrt, um einen Browser-Neustart zu simulieren. Gib dein neues Passwort erneut ein, um zu beweisen, dass es funktioniert.",
+    "masterPasswordVerifySubtitle": "Der Tresor wurde gesperrt, um einen Browser-Neustart zu simulieren. Gib dein neues Passwort erneut ein, um zu beweisen, dass es funktioniert.",
     "masterPasswordVerifyPlaceholder": "Neues Passwort erneut eingeben",
     "masterPasswordVerifyButton": "Bestätigen & Fertig",
     "masterPasswordVerifyFailed": "Das ist nicht das neue Passwort - versuch es erneut",
-    "masterPasswordRotateTitle": "Vault-Schlüssel rotieren",
+    "masterPasswordRotateTitle": "Tresor-Schlüssel rotieren",
     "masterPasswordRotateSubtitle": "Generiere einen frischen Verschlüsselungsschlüssel und verschlüssele alle gespeicherten Zugangsdaten neu. Dein Passwort bleibt gleich.",
     "masterPasswordRotateButton": "Schlüssel rotieren",
     "masterPasswordVerifyBiometricTitle": "Mit Biometrie bestätigen",
-    "masterPasswordVerifyBiometricSubtitle": "Der Vault wurde gesperrt, um einen Browser-Neustart zu simulieren. Bestätige mit deiner Biometrie-Abfrage, um zu beweisen, dass der rotierte Schlüssel funktioniert.",
+    "masterPasswordVerifyBiometricSubtitle": "Der Tresor wurde gesperrt, um einen Browser-Neustart zu simulieren. Bestätige mit deiner Biometrie-Abfrage, um zu beweisen, dass der rotierte Schlüssel funktioniert.",
     "masterPasswordVerifyBiometricButton": "Mit Biometrie bestätigen",
     "masterPasswordPlaceholder": "Master-Passwort eingeben...",
     "mailViewToolbar": "Nachricht-Detaileisten-Symbolleiste",
@@ -3410,7 +3404,7 @@
     "mailboxRefreshed": "Postfach aktualisiert",
     "mailboxRefreshFailed": "Postfach konnte nicht aktualisiert werden",
     "addressUsernameExists": "Adresse bereits vergeben: {address}",
-    "addressUsernameInactive": "Benutzername archiviert/abgelaufen: {address}",
+    "addressUsernameInactive": "Benutzername existiert als archiviert/abgelaufen: {address}. Heben Sie die Archivierung auf oder verlängern Sie ihn unter Adressen verwalten.",
     "addressRecoveredExisting": "Adresse wiederhergestellt: {address}",
     "autofillStarted": "Autofill gestartet",
     "autofillFailedNoContentScript": "Autofill konnte nicht gestartet werden (Content-Skript nicht geladen)",
@@ -3555,18 +3549,18 @@
     "archivedExpiredNoRenewAgo": "Archiviert & abgelaufen (keine Erneuerung) vor {time}",
     "cannotActivateExpiredNoRenew": "Diese Adresse ist abgelaufen und der Anbieter unterstützt keine Auto-Verlängerung.",
     "dragToLiveRenewTitle": "Auto-Verlängerung aktivieren?",
-    "dragToLiveRenewBody": "Diese Adresse ist abgelaufen. Auto-Verlängerung aktivieren, um sie wieder live zu machen.",
+    "dragToLiveRenewBody": "Diese Adresse ist abgelaufen. Auto-Verlängerung aktivieren, um sie nach erfolgreicher Verlängerung wieder live zu machen.",
     "enableAutoRenew": "Auto-Verlängerung aktivieren",
     "autoRenewOn": "Auto-Verl. An",
     "autoRenewOff": "Auto-Verl. Aus",
     "deleteConfirmTitle": "Adresse löschen",
-    "deleteConfirmBody": "\"{address}\" und gespeicherte E-Mails werden dauerhaft gelöscht.",
+    "deleteConfirmBody": "\"{address}\" und gespeicherte E-Mails werden dauerhaft aus dieser Erweiterung gelöscht. Die Adresse kann auf der Website des Anbieters weiterhin existieren.",
     "deletePermanently": "Dauerhaft löschen",
     "archiveInstead": "Stattdessen archivieren",
-    "deleteConfirmNote": "Archiv behält den lokalen Eintrag.",
+    "deleteConfirmNote": "Archiv behält den lokalen Eintrag und gespeicherte E-Mails. Löschen entfernt sie dauerhaft aus dieser Erweiterung.",
     "deleteLinkedLogins": "{n} gespeicherte Login(s) nutzen diese Adresse",
     "deleteLinkedIdentities": "{n} Identität(en) verknüpft: {names}",
-    "deleteMultiBody": "{n} Adressen dauerhaft löschen?",
+    "deleteMultiBody": "{n} Adressen dauerhaft aus dieser Erweiterung löschen?",
     "newMailAddress": "Neue Adresse",
     "openAddressList": "Kontoliste öffnen",
     "live": "Aktiv",
@@ -3607,7 +3601,7 @@
     "splitTipDomain": "Domain oder Auto-Verlängerung im Detailpanel ändern",
     "autoRenewInNth": "Auto-Verlängerung in {time} ({n}. Verlängerung)",
     "expiresInAutoRenewDisabled": "Läuft ab in {time} (Auto-Verlängerung aus)",
-    "autoRenewAfterExpiry": "Auto-Verlängerung in {time} (nach Ablauf)",
+    "autoRenewAfterExpiry": "Auto-Verlängerung in {time} (die Verlängerung erfolgt, nachdem die Ablaufzeit überschritten ist)",
     "autoRenewWindowHint": "Auto-Verlängerung {n} Min. vor Ablauf",
     "autoRenewWindowTooltip": "Wann die automatische Verlängerung auslöst - Vorlaufzeit, bei gemessener Latenz erweitert",
     "autoRenewRetryIn": "Automatische Verlängerung fehlgeschlagen (Versuch {n}) - nächster Versuch in {time}",

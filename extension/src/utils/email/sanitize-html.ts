@@ -847,9 +847,7 @@ export function sanitizeHtml(
     ...(cachedHtmlSettings.svg ? ['svg', 'path', 'g', 'circle', 'rect'] : []),
     ...(cachedHtmlSettings.audio ? ['audio', 'source'] : []),
     ...(cachedHtmlSettings.video ? ['video', 'source'] : []),
-    ...(cachedHtmlSettings.iframe ? ['iframe'] : []),
-    ...(cachedHtmlSettings.object ? ['object', 'embed', 'param'] : []),
-    ...(cachedHtmlSettings.form ? ['form', 'input', 'button', 'select', 'textarea', 'label'] : []),
+    // Frames, plugins and form controls are never rendered from email.
   ];
 
   const previousDarkMode = activeDarkMode;
@@ -943,9 +941,6 @@ export interface HtmlRenderingSettings {
   svg: boolean;
   audio: boolean;
   video: boolean;
-  iframe: boolean;
-  object: boolean;
-  form: boolean;
   [tag: string]: boolean | undefined;
 }
 
@@ -959,9 +954,6 @@ export const DEFAULT_HTML_RENDERING_SETTINGS: HtmlRenderingSettings = {
   svg: true,
   audio: false,
   video: false,
-  iframe: false,
-  object: false,
-  form: false,
 };
 
 let cachedHtmlSettings: HtmlRenderingSettings = { ...DEFAULT_HTML_RENDERING_SETTINGS };
@@ -996,7 +988,7 @@ function ensureHtmlSettingsListener(): void {
  *
  * Callers that MEMOIZE sanitizer output must include this in their cache key:
  * the sanitizer's effective allow-list is not all passed as options (style,
- * table, svg, audio, video, iframe, object and form come from these settings),
+ * table, svg, audio and video come from these settings),
  * so a memo keyed only by its arguments would keep rendering with the previous
  * allow-list after the user toggled one.
  */

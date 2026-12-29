@@ -136,24 +136,6 @@ const tagOptions: {
     labelKey: 'settings.htmlRenderingVideo',
     hintKey: 'settings.htmlRenderingVideoHint',
   },
-  {
-    key: 'iframe',
-    icon: 'globe',
-    labelKey: 'settings.htmlRenderingIframe',
-    hintKey: 'settings.htmlRenderingIframeHint',
-  },
-  {
-    key: 'object',
-    icon: 'box',
-    labelKey: 'settings.htmlRenderingObject',
-    hintKey: 'settings.htmlRenderingObjectHint',
-  },
-  {
-    key: 'form',
-    icon: 'edit',
-    labelKey: 'settings.htmlRenderingForm',
-    hintKey: 'settings.htmlRenderingFormHint',
-  },
 ];
 </script>
 

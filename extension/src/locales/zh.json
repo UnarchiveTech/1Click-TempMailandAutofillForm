@@ -324,12 +324,12 @@
     "verify": "验证邮箱",
     "verified": "邮箱已验证。可在已保存的登录信息中找到此账户。",
     "pending": "在 AltBox 中打开验证邮件，然后填写验证码。",
-    "failed": "无法完成此操作，请重试。",
+    "failed": "演示无法完成此操作。请重试。",
     "sample": "示例注册网站"
   },
   "about": {
     "title": "临时邮箱与自动注册登录 - AltBox",
-    "description": "一款注重隐私的 浏览器扩展，用于生成临时电子邮件地址并自动填充网页表单。",
+    "description": "一款注重隐私的浏览器扩展，用于生成临时电子邮件地址并自动填充网页表单。",
     "sourceCode": "源代码",
     "demo": "演示",
     "website": "网站",
@@ -343,27 +343,27 @@
     "faq": {
       "otp": {
         "q": "OTP 如何工作？",
-        "a": "验证码会自动识别，可从 OTP 条或邮件中复制。"
+        "a": "当邮件包含验证码时会自动识别。打开 OTP 条或邮件即可复制验证码。你可以在 OTP 条上允许对当前网站进行一键填充。"
       },
       "autofill": {
         "q": "自动填充如何工作？",
-        "a": "在注册页使用当前邮箱和身份填写邮箱、密码等。"
+        "a": "在注册页，扩展可以使用当前邮箱和所选身份填写邮箱、密码、姓名等。确认邮箱字段会填入同一地址。可在设置的屏蔽列表中跳过不想自动填充的网站。"
       },
       "export": {
         "q": "可以备份数据吗？",
-        "a": "可以。设置 → 导出/导入，可选密码保护。"
+        "a": "可以。设置 → 导出/导入可选择类别（设置、身份、登录信息、地址）。可选密码保护会加密备份文件。"
       },
       "privacy": {
         "q": "数据存在哪里？",
-        "a": "保存在浏览器扩展存储中，密码会加密。"
+        "a": "地址数据、OTP 和已保存的登录信息保存在浏览器扩展存储中。密码会静态加密。我们不会为你的邮件内容运营中央账户。"
       },
       "renew": {
         "q": "什么是自动续期？",
-        "a": "部分服务商可在过期前延长地址。"
+        "a": "部分服务商允许在过期前延长临时地址。可在地址上启用自动续期，或在地址过期时使用续期条。"
       },
       "tour": {
         "q": "如何再次了解界面？",
-        "a": "在设置或关于页重新开始产品导览。"
+        "a": "打开设置或关于，并选择“开始产品导览”。双击地址即可复制；长按邮件可打开多选（星标、标签、删除、归档）。"
       },
       "autofillHelp": {
         "q": "为什么页面上没有显示自动填充？",
@@ -525,7 +525,7 @@
   },
   "autofillPage": {
     "disabledTitle": "自动填充已禁用",
-    "disabledDescription": "请在设置中开启自动填充。",
+    "disabledDescription": "请在设置中开启自动填充，以便管理身份和已生成账户，并在网站上填写注册表单。",
     "enableAction": "启用自动填充"
   },
   "automation": {
@@ -1286,10 +1286,10 @@
     "fillMicroStatus": "身份 {identity} · 邮箱 {email} · 提供商 {provider}",
     "chooseIdentity": "选择身份",
     "createIdentity": "创建新身份",
-    "resetFillTitle": "撤销一键填充",
+    "resetFillTitle": "撤销全部填充并恢复表单之前的值",
     "resetFillDone": "已恢复填充前的表单",
-    "existingCredsSignupTitle": "已注册 - 使用其他身份",
-    "existingCredsSignupHint": "该站点已有凭证。",
+    "existingCredsSignupTitle": "你已在此注册 - 请改用其他身份填充",
+    "existingCredsSignupHint": "此网站已有保存的凭据。",
     "existingCredsSignupMenuHint": "该站点已有登录。如需使用其他身份，请在 AltBox 弹窗中切换。",
     "newIdentityFill": "用新身份填写",
     "dryRunTitle": "填充预览",
@@ -1305,8 +1305,8 @@
     "dryRunEmpty": "-",
     "editIdentity": "编辑身份",
     "conflictNewEmail": "邮箱被拒 - 已换为 {email}",
-    "suggestBlockSite": "{domain} 上填充反复失败，可考虑屏蔽",
-    "otpFailedManual": "验证码自动填充失败 - 请手动输入。",
+    "suggestBlockSite": "{domain} 上的自动填充反复失败。可考虑在设置中屏蔽此网站。",
+    "otpFailedManual": "验证码自动填充失败或被拒绝 - 请手动输入验证码（或再次点按填充）。",
     "usernameTaken": "此用户名已被占用。",
     "usernameInvalid": "此用户名不符合网站要求。请编辑后继续。",
     "editUsername": "编辑用户名",
@@ -1317,7 +1317,7 @@
     "waitForOtpShort": "OTP",
     "waitForOtpWaiting": "正在监听验证码…",
     "waitForOtpReceived": "已收到验证码",
-    "waitForOtpTimeout": "超时 - 请打开邮箱",
+    "waitForOtpTimeout": "超时 - 请打开邮箱或重试",
     "waitForOtpCopied": "已复制",
     "waitForOtpFill": "填入",
     "otpCopyFailed": "复制 OTP 失败",
@@ -1458,8 +1458,8 @@
       "errorsNoneLoggingOn": "没有最近存储的错误（已启用日志）",
       "errorsRecorded": "已记录近期扩展程序错误",
       "hoverFine": "精细指针 + 支持悬停。",
-      "hoverLimited": "悬停能力有限。",
-      "hoverNoneTouch": "无悬停 - 触控设备。",
+      "hoverLimited": "已报告悬停，但指针可能受限。",
+      "hoverNoneTouch": "无悬停 - 触控/粗指针（请使用点按/长按，不要依赖仅悬停的界面）。",
       "hoverNone": "不支持悬停。",
       "checkFailed": "检查失败"
     },
@@ -1613,8 +1613,8 @@
     "revertFailed": "没有可恢复的视图",
     "hardResetting": "正在硬重置…",
     "hardResetConfirmTitle": "先导出备份？",
-    "hardResetNoExportWarn": "未找到备份导出。硬重置会清除数据。请先导出 JSON。",
-    "hardResetExportedHint": "上次导出：{date}。可继续或取消。"
+    "hardResetNoExportWarn": "此设备上未找到备份导出。硬重置会永久清除本地数据。如果之后需要还原，请先导出 JSON 备份。",
+    "hardResetExportedHint": "上次备份导出：{date}。你可以现在硬重置，或取消并重新导出一份。"
   },
   "errors": {
     "siteEmailUnavailable": "没有适用于此网站的邮件域名。请选择其他服务商，或在自动填充 → 网站中查看排除项。",
@@ -1778,7 +1778,7 @@
     "firstNames": "名字",
     "lastNames": "姓氏",
     "username": "用户名",
-    "usernameHint": "用于注册表单。若被占用将自动生成新用户名。",
+    "usernameHint": "用于注册表单。如果网站提示已被占用，自动填充会生成新用户名。",
     "usernamePlaceholder": "例如 jordan4821",
     "password": "密码",
     "randomPassword": "随机密码",
@@ -1795,18 +1795,18 @@
     "domainPlaceholder": "域名（例如 linkedin.com）",
     "addDomainOverride": "添加域覆盖",
     "preferredEmail": "自动填充用邮箱",
-    "preferredEmailHint": "默认：随机任意有效邮箱。也可使用当前选中或固定地址。",
+    "preferredEmailHint": "默认在填充时随机选择任意有效邮箱。也可使用当前选中的邮箱，或固定某个地址。",
     "useActiveMailbox": "当前选中的邮箱",
     "useRandomActiveMailbox": "随机任意有效邮箱",
     "usesActiveMailbox": "使用当前邮箱",
-    "preferredEmailExpired": "首选邮箱已过期 - 请续期或更换地址。",
-    "preferredEmailArchived": "首选邮箱已归档 - 请续期、新建身份或更换地址。",
-    "preferredEmailDeleted": "首选邮箱已删除 - 请编辑身份或新建。",
-    "preferredEmailMissing": "首选邮箱已不在邮箱列表中。",
-    "preferredEmailFixHint": "尽量续期，或编辑身份添加其他邮箱，或创建新身份。",
+    "preferredEmailExpired": "首选邮箱已过期 - 在续期或更换地址之前，请避免使用此身份。",
+    "preferredEmailArchived": "首选邮箱已归档 - 如可续期请续期，或创建新身份，或编辑以选择其他地址。",
+    "preferredEmailDeleted": "首选邮箱已删除 - 请编辑此身份，或用有效地址创建新身份。",
+    "preferredEmailMissing": "首选邮箱已不在邮箱列表中 - 请编辑身份或创建新身份。",
+    "preferredEmailFixHint": "如果服务商允许，请续期该地址；或编辑此身份以绑定其他邮箱；或创建新身份。",
     "editPreferredEmail": "编辑邮箱",
     "createNewInstead": "创建新身份",
-    "preferredEmailBadSelected": "该地址已过期/归档/缺失。请选随机、当前或其他地址。",
+    "preferredEmailBadSelected": "此地址已过期、已归档或不存在。请选择随机有效邮箱、当前邮箱或其他有效地址。",
     "noMailboxesYet": "请先创建地址再选择具体邮箱地址。",
     "defaultBadge": "默认",
     "deleteConfirm": "删除此身份？",
@@ -1818,7 +1818,7 @@
     "noUpdateHistory": "暂无历史更新",
     "historyEntry": "更新于 {time}",
     "namePlaceholder": "工作、个人、…",
-    "suggestedNamesHint": "应用语言建议姓名",
+    "suggestedNamesHint": "根据你的语言推荐 - 可随时编辑或清除",
     "gender": "性别",
     "genderMale": "男",
     "genderFemale": "女",
@@ -1838,7 +1838,7 @@
     "profilePictureInvalid": "请选择有效的图片文件。",
     "profilePictureTooLarge": "图片须不超过 500 KB。",
     "clearProfilePicture": "清除图片",
-    "dobAdultHint": "须年满 18 岁。",
+    "dobAdultHint": "须年满 18 岁。如果不想设置出生日期，请留空。",
     "dobPickDate": "选择日期",
     "dobFromRange": "年份范围",
     "dobRandomAdult": "随机生日（18+）",
@@ -2143,7 +2143,7 @@
     "filterNoSuggestions": "无建议",
     "customUsernamePlaceholder": "用户名",
     "customUsernameRules": "1-64 个字符：字母、数字、下划线",
-    "chooseDomainHint": "为此地址选择域名。",
+    "chooseDomainHint": "为此地址选择域名（例如 grr.la、guerrillamail.com）。",
     "emailDomain": "邮件域名",
     "otpLabel": "OTP",
     "uncertainOtp": "可能的验证码：{otp}。使用前请在邮件中核实。",
@@ -2238,7 +2238,7 @@
     "suggestFreshAddress": "{address} 已用于多站 - 建议新地址",
     "renewAction": "续期",
     "rulesTitle": "网站规则",
-    "rulesHint": "匹配域名时使用指定身份与提供商，并可在 N 天后自动归档。",
+    "rulesHint": "如果网站匹配域名规则，则使用指定身份和服务商，并可选择在 N 天后自动归档该地址。",
     "ruleDomainPlaceholder": "example.com 或 *.example.com",
     "ruleDomainLabel": "域名模式",
     "ruleAnyIdentity": "自动选择身份",
@@ -2436,7 +2436,7 @@
     "apply": "应用",
     "rep": "重新检测服务商",
     "editJsonTitle": "编辑服务商 JSON",
-    "editJsonHint": "高级：运行时覆盖 providers.jsonc。无效 JSON 会被拒绝。",
+    "editJsonHint": "高级：在运行时覆盖内置的 providers.jsonc。无效 JSON 会被拒绝。重置会恢复内置列表。",
     "editJsonOpen": "编辑 JSON…",
     "editJsonReload": "重新加载",
     "editJsonReset": "恢复内置",
@@ -2447,8 +2447,8 @@
     "editJsonSaveFailed": "无法保存服务商配置。",
     "addressMovedHint": "地址行为位于“设置 → 邮件”；通知有单独的设置区。",
     "blockedSitesTitle": "常屏蔽临时邮箱的网站",
-    "blockedSitesDescription": "这些服务常拒绝一次性邮箱。注册时请使用更长期或自定义域名。",
-    "blockedSitesNote": "参考列表。可在扩展设置中排除更多站点。",
+    "blockedSitesDescription": "这些热门服务在注册时会拒绝一次性/临时邮箱。在此注册时请使用更长期或自定义域名，或改用其他身份。",
+    "blockedSitesNote": "这是一份精选检测列表，仅供参考。你仍可在扩展设置中将更多网站排除出自动填充。",
     "healthTitle": "服务商健康状态",
     "healthSubtitle": "基于近期创建和获取尝试的可靠性",
     "healthLatency": "平均创建延迟",
@@ -2473,9 +2473,9 @@
   },
   "store": {
     "safariName": "AltBox: 临时邮箱与自动注册",
-    "safariSubtitle": "表单一键自动填写",
+    "safariSubtitle": "一键填写注册表单",
     "safariKeywords": "一次性邮箱,验证码,注册表单",
-    "detail": "不必再手动输入邮箱、验证码和密码。生成一次性临时邮箱地址，即时接收验证码，让 AltBox 在浏览器中自动填写注册和登录表单。真实邮箱始终保持私密；地址在用完即弃。适用于购物结账、试用注册，以及任何你不想透露主邮箱的场合。适用于免费试用、订阅邮件、下载资料和一次性注册。一键创建临时地址，自动识别收到的验证码，可把地址、验证码或登录链接填入表单。保存的登录信息可在“已保存的登录”中再次找到，标签和筛选可以整理收件箱。支持 8 种语言，数据保存在本地，不包含分析统计，并且开源（MIT）。地址在用完后即可弃用，网站只能看到这个临时地址。\n\nAltBox 是 1Click 浏览器扩展系列之一，让每项日常任务一键完成。由 UnarchiveTech 出品。",
+    "detail": "AltBox 将一次性邮箱和表单自动填充整合在一个浏览器扩展中。创建临时邮箱地址，接收验证码，并一键把地址和验证码填入注册或登录表单，让真实收件箱远离试用、一次性下载和临时账户。\n\n- 一键创建临时地址，并可复制到任何地方。\n- 在扩展中收信；验证码和魔法链接会自动识别。\n- 一键把地址、验证码或魔法链接填入页面，或使用页面上的自动填充按钮。\n- 表单会为你填写；自动提交是可选的，且默认关闭。\n- 用生成的密码保存登录信息，之后可在已保存的登录中再次找到。\n- 用标签、筛选、规则、归档和搜索整理收件箱。\n- 使用内置服务商，或添加你自己的兼容服务商实例。\n- 8 种语言，数据保存在本地，无分析统计，开源（MIT）。\n\n适用于商店试用、邮件订阅、要求提供邮箱的下载，以及任何你不想绑定主邮箱的注册。网站只能看到这个临时地址；用完后地址会过期。\n\nAltBox 是 1Click 浏览器扩展系列之一，让每项日常任务一键完成。由 UnarchiveTech 出品。",
     "caption": {
       "mailboxOverview": "临时收件箱即时开启 - 验证码实时送达",
       "autofill": "一键自动填写任意网站上的邮箱、验证码和密码栏",
@@ -2711,7 +2711,7 @@
     "vaultProtection": "保险库安全与保护",
     "vaultProtectionDescription": "使用主密码或生物识别保护已保存的密码和凭据",
     "vaultAutoLockTimeout": "自动锁定超时",
-    "vaultAutoLockTimeoutDescription": "在处于非活动状态一段时间后自动锁定保管库",
+    "vaultAutoLockTimeoutDescription": "在处于非活动状态一段时间后自动锁定保险库",
     "vaultTimeout5m": "5 分钟",
     "vaultTimeout15m": "15 分钟（默认）",
     "vaultTimeout30m": "30 分钟",
@@ -2721,10 +2721,10 @@
     "vaultStandard": "标准（未保护）",
     "vaultMasterPassword": "主密码",
     "vaultBiometrics": "生物识别 / PIN",
-    "vaultSetStandard": "Vault已设置为标准访问",
-    "biometricVaultEnabled": "已启用生物识别Vault锁定",
+    "vaultSetStandard": "保险库已设置为标准访问",
+    "biometricVaultEnabled": "已启用生物识别保险库锁定",
     "biometricSetupFailed": "生物识别设置失败或已取消",
-    "masterPasswordVaultEnabled": "已启用主密码Vault锁定",
+    "masterPasswordVaultEnabled": "已启用主密码保险库锁定",
     "masterPasswordWrongCurrent": "当前主密码不正确",
     "masterPasswordMigrationFailed": "无法重新加密已保存的数据 - 未进行任何更改",
     "masterPasswordSwitched": "已设置主密码 - 保险库已从生物识别切换并重新生成密钥",
@@ -2805,20 +2805,20 @@
     "encryptBackupPrompt": "使用密码加密备份（可选）",
     "passwordPlaceholder": "密码（最少 4 个字符）",
     "confirmPasswordPlaceholder": "确认密码",
-    "decryptBackupPrompt": "此备份已加密。请输入密码以解密。",
+    "decryptBackupPrompt": "此备份受密码保护。请输入密码以解密。",
     "passwordsDoNotMatch": "密码不匹配。",
     "autofillLoginPreference": "已保存登录偏好",
     "autofillLoginPreferenceHint": "同一网站有多条登录时，使用最近一条或列表优先级（拖拽顺序）。",
     "autofillLoginRecent": "最近",
     "autofillLoginListOrder": "列表优先",
     "otpDetectionMode": "OTP 检测",
-    "otpDetectionModeHint": "OTP 代码检测严格程度。",
+    "otpDetectionModeHint": "在主题和正文中检测验证码的严格程度。",
     "otpModeNumeric": "仅数字",
-    "otpModeNumericHint": "仅纯数字代码。",
+    "otpModeNumericHint": "仅纯数字验证码（例如 482901）。适合大多数网站。",
     "otpModeBalanced": "平衡（默认）",
     "otpModeBalancedHint": "数字与混合；拒绝纯单词。",
     "otpModeAlphanumeric": "字母数字",
-    "otpModeAlphanumericHint": "优先混合代码。",
+    "otpModeAlphanumericHint": "优先使用字母加数字的混合验证码（例如 A9K2Q7）。",
     "otpDetectionProvider": "OTP 检测引擎",
     "otpDetectionProviderHint": "如何从邮件中提取验证码和魔法链接。",
     "otpProviderAlgorithm": "算法（本地）",
@@ -2847,7 +2847,7 @@
     "aiClearCacheEmpty": "AI 缓存已为空",
     "aiClearCacheFailed": "清除 AI 缓存失败",
     "demoMode": "演示模式",
-    "demoModeHint": "加载示例数据。可随时从横幅或此开关退出。",
+    "demoModeHint": "在不使用真实服务商的情况下载入示例地址和邮件（验证码、魔法链接）。可随时从横幅或此开关退出。",
     "demoModeEnabled": "演示模式已开启",
     "demoModeDisabled": "演示模式已关闭",
     "demoSimulateReceive": "模拟新邮件",
@@ -2874,7 +2874,7 @@
     "renewalFailurePolicyRetry": "保持启用并重试",
     "renewalFailurePolicyArchive": "首次失败时归档",
     "autofillFeature": "自动填充功能",
-    "autofillFeatureHint": "在网站上显示自动填充按钮。关闭后完全禁用。",
+    "autofillFeatureHint": "在网站上显示全部填充和字段按钮。关闭后，页面自动填充将完全禁用。",
     "autofillFeatureEnabled": "已启用自动填充",
     "autofillFeatureDisabled": "已禁用自动填充",
     "showSearchSlashIcon": "显示“/”运算符按钮",
@@ -2888,7 +2888,7 @@
     "siteControlsHide": "在此页面隐藏",
     "siteSaveFailed": "无法保存此设置。",
     "clipboardTitle": "剪贴板隐私",
-    "clipboardHint": "复制 OTP 等敏感内容后自动清空剪贴板。",
+    "clipboardHint": "复制 OTP 或其他敏感值后，自动清空剪贴板，避免留给其他应用。",
     "clipboardAutoPurge": "复制后自动清空剪贴板",
     "clipboardPurgeAfter": "清空延迟",
     "clipboardSeconds": "秒",
@@ -2916,7 +2916,7 @@
       },
       "doubleTapCopy": {
         "title": "双击复制",
-        "body": "双击地址栏可快速复制临时邮箱。"
+        "body": "双击（或双触）地址栏，即可快速将临时邮箱复制到剪贴板。"
       },
       "createAddress": {
         "title": "创建更多地址",
@@ -2940,15 +2940,15 @@
       },
       "emailList": {
         "title": "收件箱标签",
-        "body": "Switch between Inbox, Archived, Deleted, and All. Use View for favicons, threads, and sort options."
+        "body": "在收件箱、已归档、已删除和全部之间切换。标签也会显示在这里 - 点按标签即可筛选。使用布局可设置每页数量、网站图标、会话分组和排序。"
       },
       "holdSelect": {
         "title": "长按多选",
-        "body": "长按邮件打开选择条：星标、标签、删除或归档。"
+        "body": "长按邮件行可打开选择条。可为选中邮件加星标、添加标签、删除或归档。选择期间操作按钮会隐藏。"
       },
       "footerNav": {
         "title": "主导航",
-        "body": "邮箱、地址、自动填充（资料与凭据）以及更多。"
+        "body": "在邮箱、地址、自动填充（资料与凭据）以及更多之间切换，进入整理、活动、设置和关于。"
       },
       "manageAddresses": {
         "title": "管理地址",
@@ -2956,15 +2956,15 @@
       },
       "autofillHub": {
         "title": "自动填充管理",
-        "body": "填写注册表单相关功能都在这里。"
+        "body": "填写注册表单所需的功能都在这里。可随时从底部导航打开自动填充。"
       },
       "autofillProfiles": {
         "title": "个人资料",
-        "body": "资料是人物模板。为“全部填充”选择默认资料。"
+        "body": "资料是人物模板（姓名、出生日期、头像、地址）。可为网站上的全部填充选择默认资料。"
       },
       "autofillCredentials": {
         "title": "凭据",
-        "body": "自动填充注册时会保存凭据。不是完整密码管理器。"
+        "body": "自动填充注册时会保存凭据。可在同一网站重复使用邮箱和密码 - 这不是完整的密码管理器。"
       },
       "settings": {
         "body": "搜索偏好、主题、服务商、自动填充屏蔽列表以及备份/导出。可随时从此处或“关于”重新播放此导览。"
@@ -2975,7 +2975,7 @@
       },
       "done": {
         "title": "一切就绪！",
-        "body": "临时邮箱 + 自动填充 + OTP。右键扩展图标。地址栏输入 1c。"
+        "body": "在注册表单中使用临时邮箱 - 自动填充会填写字段并显示验证码。右键扩展图标可自动填充此页。在地址栏输入 1c 可搜索凭据。可从关于页重新播放此导览。"
       }
     }
   },
@@ -3150,12 +3150,6 @@
     "htmlRenderingAudioHint": "渲染嵌入的音频播放器",
     "htmlRenderingVideo": "视频播放器 (<video>)",
     "htmlRenderingVideoHint": "渲染嵌入的视频播放器",
-    "htmlRenderingIframe": "内联框架 (<iframe>)",
-    "htmlRenderingIframeHint": "渲染嵌入的框架页面",
-    "htmlRenderingObject": "对象与嵌入 (<object>)",
-    "htmlRenderingObjectHint": "渲染嵌入的插件对象",
-    "htmlRenderingForm": "表单元素 (<form>)",
-    "htmlRenderingFormHint": "渲染输入框和按钮",
     "navbarOrderTitle": "自定义导航栏",
     "navbarOrderResetConfirm": "将导航顺序和设置恢复为默认值？",
     "navbarOrderHint": "重新排序、隐藏或优先排列底部浮动栏中的导航项目",
@@ -3410,7 +3404,7 @@
     "mailboxRefreshed": "邮箱已刷新",
     "mailboxRefreshFailed": "刷新邮箱失败",
     "addressUsernameExists": "地址已在使用: {address}",
-    "addressUsernameInactive": "用户名已归档/过期: {address}",
+    "addressUsernameInactive": "用户名已存在且处于归档/过期状态: {address}。请从地址管理中取消归档或续期。",
     "addressRecoveredExisting": "已恢复地址: {address}",
     "autofillStarted": "自动填充已开始",
     "autofillFailedNoContentScript": "启动自动填充失败（内容脚本未加载）",
@@ -3555,18 +3549,18 @@
     "archivedExpiredNoRenewAgo": "已归档并过期（不可续期）{time}前",
     "cannotActivateExpiredNoRenew": "该地址已过期，且提供商不支持自动续期。",
     "dragToLiveRenewTitle": "启用自动续期？",
-    "dragToLiveRenewBody": "该地址已过期。启用自动续期以恢复为活跃。",
+    "dragToLiveRenewBody": "该地址已过期。启用自动续期，以便在续期成功后恢复为活跃。",
     "enableAutoRenew": "启用自动续期",
     "autoRenewOn": "自动续期开",
     "autoRenewOff": "自动续期关",
     "deleteConfirmTitle": "删除地址",
-    "deleteConfirmBody": "“{address}”及其邮件将永久删除。",
+    "deleteConfirmBody": "“{address}”及其已保存邮件将从此扩展中永久删除。该地址可能仍存在于服务商网站上。",
     "deletePermanently": "永久删除",
     "archiveInstead": "改为归档",
-    "deleteConfirmNote": "归档会保留本地记录。",
+    "deleteConfirmNote": "归档会保留本地记录和已保存邮件。删除会从此扩展中永久移除它们。",
     "deleteLinkedLogins": "有 {n} 条已保存登录使用此地址",
     "deleteLinkedIdentities": "有 {n} 个身份关联：{names}",
-    "deleteMultiBody": "永久删除 {n} 个地址？",
+    "deleteMultiBody": "从此扩展中永久删除 {n} 个地址？",
     "newMailAddress": "新地址",
     "openAddressList": "打开账户列表",
     "live": "活跃",

@@ -90,7 +90,7 @@
     "unknown": "レポートがありません。この拡張機能はファイルをアップロードもスキャンもしていません。",
     "disabled": "設定 → メールでVirusTotalを有効にしてください。",
     "keyRequired": "設定 → メールに有効な64文字のVirusTotal APIキーを入力してください。",
-    "locked": "保存済みAPIキーを使うには保管庫のロックを解除してください。",
+    "locked": "保存済みAPIキーを使うにはボルトのロックを解除してください。",
     "rateLimited": "照会の上限に達しました。後でお試しください。",
     "unavailable": "添付ファイルを確認できませんでした。アップロードは行っていません。",
     "permissionRequired": "VirusTotalと添付ファイルのホストへのアクセスを許可してください。",
@@ -324,7 +324,7 @@
     "verify": "メールを確認",
     "verified": "メールを確認しました。このアカウントは保存済みログインで確認できます。",
     "pending": "AltBoxで確認メールを開き、コードを入力してください。",
-    "failed": "操作を完了できませんでした。もう一度お試しください。",
+    "failed": "デモはこの操作を完了できませんでした。もう一度お試しください。",
     "sample": "サンプル登録サイト"
   },
   "about": {
@@ -343,27 +343,27 @@
     "faq": {
       "otp": {
         "q": "OTPはどう動きますか？",
-        "a": "認証コードは自動検出され、OTPバーやメッセージからコピーできます。"
+        "a": "メッセージに確認コードが含まれていると自動検出されます。OTPバーまたはメッセージを開いてコードをコピーできます。OTPバーから、現在のサイトでワンクリック入力を許可できます。"
       },
       "autofill": {
         "q": "自動入力は？",
-        "a": "登録フォームに、選択中のメールとIDで入力します。"
+        "a": "登録ページでは、選択中のメールボックスとIDを使ってメール、パスワード、名前などを入力できます。確認用メール欄にも同じアドレスが入ります。入力したくないサイトは設定のブロックリストで除外できます。"
       },
       "export": {
         "q": "バックアップできますか？",
-        "a": "設定のエクスポート/インポートから可能です。"
+        "a": "はい。設定 → エクスポート/インポートでカテゴリ（設定、ID、ログイン、アドレス）を選べます。任意のパスワード保護でバックアップファイルを暗号化できます。"
       },
       "privacy": {
         "q": "データはどこに？",
-        "a": "ブラウザの拡張機能ストレージに保存され、パスワードは暗号化されます。"
+        "a": "アドレスデータ、OTP、保存済みログインはブラウザの拡張機能ストレージに残ります。パスワードは保存時に暗号化されます。メール本文用の中央アカウントは運用していません。"
       },
       "renew": {
         "q": "自動更新とは？",
-        "a": "期限前に一部プロバイダでアドレスを延長できます。"
+        "a": "一部のプロバイダーでは、期限前に一時アドレスを延長できます。アドレスで自動更新を有効にするか、期限切れ時に更新バーを使ってください。"
       },
       "tour": {
         "q": "UIを再確認したい",
-        "a": "設定またはAboutからツアーを再生できます。"
+        "a": "設定または概要を開き、「製品ツアーを開始」を選びます。アドレスをダブルタップするとコピーされ、メールを長押しすると複数選択（スター、ラベル、削除、アーカイブ）が開きます。"
       },
       "autofillHelp": {
         "q": "ページで自動入力が表示されないのはなぜですか？",
@@ -525,7 +525,7 @@
   },
   "autofillPage": {
     "disabledTitle": "自動入力はオフです",
-    "disabledDescription": "設定で自動入力をオンにしてください。",
+    "disabledDescription": "設定で自動入力をオンにすると、IDと生成済みアカウントを管理し、ウェブサイトの登録フォームを入力できます。",
     "enableAction": "自動入力をオン"
   },
   "automation": {
@@ -1019,7 +1019,7 @@
     "backupPasswordHint": "設定すると、アップロードは AES-GCM で暗号化され、ダウンロードはこのパスワードで復号されます - 別のデバイスでの復元に必要です。",
     "allowInsecureHttp": "http:// を許可（平文 - 推奨しません）",
     "autoBackup": "スケジュール自動バックアップ",
-    "autoBackupHint": "有効な間、バックアップを自動的にアップロードします。サーバー URL が設定されている場合のみ実行され、バックアップパスワードが設定されていてもボールトがロックされている場合は、暗号化なしでアップロードする代わりにスキップします。",
+    "autoBackupHint": "有効な間、バックアップを自動的にアップロードします。サーバー URL が設定されている場合のみ実行され、バックアップパスワードが設定されていてもボルトがロックされている場合は、暗号化なしでアップロードする代わりにスキップします。",
     "autoBackupIntervalDays": "間隔（日）",
     "days": "日",
     "lastSyncAt": "最終同期: {date}",
@@ -1101,7 +1101,7 @@
     "excludeSecrets": "秘密情報を除外（共有可能な設定）",
     "excludeSecretsHint": "パスワード、トークン、IDのカスタムパスワードをファイルから削除します。",
     "secretsDeviceKeyHint": "パスワードはこの端末のボルト鍵で暗号化されています。同じボルト設定を使わないと、別の端末では復号できない場合があります。",
-    "vaultLockedWarning": "保管庫はロックされています。保護されたデータをエクスポートする前に、ロックを解除するか「機密情報を除外」を有効にしてください。",
+    "vaultLockedWarning": "ボルトはロックされています。保護されたデータをエクスポートする前に、ロックを解除するか「機密情報を除外」を有効にしてください。",
     "dropOrChoose": ".json バックアップをここにドロップ、またはクリックして参照",
     "pasteClipboard": "クリップボードから JSON を貼り付け",
     "pastePrompt": "バックアップ JSON をここに貼り付け：",
@@ -1286,10 +1286,10 @@
     "fillMicroStatus": "ID {identity} · メール {email} · プロバイダ {provider}",
     "chooseIdentity": "ID を選択",
     "createIdentity": "新しい ID を作成",
-    "resetFillTitle": "オートフィルを元に戻す",
+    "resetFillTitle": "すべて入力を元に戻し、フォームの以前の値を復元",
     "resetFillDone": "入力前の状態に戻しました",
-    "existingCredsSignupTitle": "登録済み - 別のIDを使用",
-    "existingCredsSignupHint": "保存済みの認証情報があります。",
+    "existingCredsSignupTitle": "このサイトではすでに登録済みです - 別のアイデンティティで入力してください",
+    "existingCredsSignupHint": "このサイトの認証情報はすでに保存されています。",
     "existingCredsSignupMenuHint": "保存済みログインがあります。別のIDを使うには、AltBoxのポップアップで切り替えてください。",
     "newIdentityFill": "新しいIDで入力",
     "dryRunTitle": "入力プレビュー",
@@ -1305,8 +1305,8 @@
     "dryRunEmpty": "-",
     "editIdentity": "アイデンティティを編集",
     "conflictNewEmail": "拒否されたため {email} に切替",
-    "suggestBlockSite": "{domain} で失敗が続く場合はブロックを検討",
-    "otpFailedManual": "OTP自動入力に失敗 - 手動で入力してください。",
+    "suggestBlockSite": "{domain} で自動入力が繰り返し失敗しています。設定でこのサイトをブロックすることを検討してください。",
+    "otpFailedManual": "OTPの自動入力に失敗したか拒否されました。コードを手動で入力するか、もう一度入力をタップしてください。",
     "usernameTaken": "このユーザー名はすでに使用されています。",
     "usernameInvalid": "このユーザー名はサイトの要件を満たしていません。編集して続行してください。",
     "editUsername": "ユーザー名を編集",
@@ -1317,7 +1317,7 @@
     "waitForOtpShort": "OTP",
     "waitForOtpWaiting": "確認コードを待機中…",
     "waitForOtpReceived": "OTPを受信",
-    "waitForOtpTimeout": "タイムアウト - メールボックスを開いてください",
+    "waitForOtpTimeout": "タイムアウト - メールボックスを開くか、もう一度お試しください",
     "waitForOtpCopied": "コピーしました",
     "waitForOtpFill": "入力",
     "otpCopyFailed": "OTPのコピーに失敗しました",
@@ -1380,7 +1380,7 @@
     "apiImpacts": {
       "background": "バックグラウンドと拡張機能のメッセージ通信",
       "savedData": "保存データと設定",
-      "sessionData": "保管庫のキーと一時的なセッション状態",
+      "sessionData": "ボルトのキーと一時的なセッション状態",
       "permissionChecks": "権限診断とアクセスが必要な機能",
       "activeTab": "アクティブタブとコンテンツスクリプトの機能",
       "scheduledTasks": "メール確認、有効期限の確認、バックアップ",
@@ -1458,8 +1458,8 @@
       "errorsNoneLoggingOn": "最近の保存されたエラーはありません（ログ有効）",
       "errorsRecorded": "最近の拡張機能エラーが記録されました",
       "hoverFine": "精密ポインタ + ホバー対応。",
-      "hoverLimited": "ホバーは限定的。",
-      "hoverNoneTouch": "ホバーなし - タッチ端末。",
+      "hoverLimited": "ホバーは報告されましたが、ポインタが制限されている可能性があります。",
+      "hoverNoneTouch": "ホバーなし - タッチ/粗いポインタ（ホバー専用UIではなく、タップ/長押しを使用）。",
       "hoverNone": "ホバー非対応。",
       "checkFailed": "チェックに失敗しました"
     },
@@ -1613,8 +1613,8 @@
     "revertFailed": "戻せる前の表示がありません",
     "hardResetting": "リセット中…",
     "hardResetConfirmTitle": "先にバックアップをエクスポート？",
-    "hardResetNoExportWarn": "エクスポートが見つかりません。ハードリセットはデータを消します。先にJSONをエクスポートしてください。",
-    "hardResetExportedHint": "最終エクスポート: {date}。続行またはキャンセル。"
+    "hardResetNoExportWarn": "この端末ではバックアップのエクスポートが見つかりませんでした。ハードリセットはローカルデータを完全に消去します。後で復元したい場合は、先にJSONバックアップをエクスポートしてください。",
+    "hardResetExportedHint": "最終バックアップエクスポート: {date}。今すぐハードリセットするか、キャンセルして新しいコピーをエクスポートできます。"
   },
   "errors": {
     "siteEmailUnavailable": "このサイトで使用できるメールドメインがありません。別のプロバイダーを選ぶか、自動入力 → サイトで除外設定を確認してください。",
@@ -1778,7 +1778,7 @@
     "firstNames": "名",
     "lastNames": "姓",
     "username": "ユーザー名",
-    "usernameHint": "登録フォーム用。使用中なら自動で再生成。",
+    "usernameHint": "登録フォームで使います。サイトで使用済みと表示された場合、自動入力が新しいユーザー名を生成します。",
     "usernamePlaceholder": "例 jordan4821",
     "password": "パスワード",
     "randomPassword": "ランダムパスワード",
@@ -1795,18 +1795,18 @@
     "domainPlaceholder": "ドメイン (例: linkedin.com)",
     "addDomainOverride": "ドメインオーバーライドを追加",
     "preferredEmail": "自動入力用メールアドレス",
-    "preferredEmailHint": "既定: 有効なメールをランダム使用。または選択中／固定アドレス。",
+    "preferredEmailHint": "既定では、入力時に有効なメールボックスをランダムに選びます。または現在選択中のメールボックスを使うか、特定のアドレスを固定します。",
     "useActiveMailbox": "現在選択中のメールボックス",
     "useRandomActiveMailbox": "ランダムな有効メールボックス",
     "usesActiveMailbox": "アクティブなメールボックスを使用",
-    "preferredEmailExpired": "優先メールの期限が切れています。更新するかアドレスを変更してください。",
-    "preferredEmailArchived": "優先メールはアーカイブ済みです。更新・新規作成・別アドレスを選んでください。",
-    "preferredEmailDeleted": "優先メールは削除されました。編集するか新しいIDを作成してください。",
-    "preferredEmailMissing": "優先メールはメールボックスにありません。",
-    "preferredEmailFixHint": "可能なら更新するか、IDを編集するか、新しいIDを作成してください。",
+    "preferredEmailExpired": "優先メールの期限が切れています。アドレスを更新または変更するまで、このアイデンティティは使わないでください。",
+    "preferredEmailArchived": "優先メールはアーカイブ済みです。可能なら更新するか、新しいアイデンティティを作成するか、編集して別のアドレスを選んでください。",
+    "preferredEmailDeleted": "優先メールは削除されました。このアイデンティティを編集するか、有効なアドレスで新しいアイデンティティを作成してください。",
+    "preferredEmailMissing": "優先メールはメールボックスにありません。アイデンティティを編集するか、新しく作成してください。",
+    "preferredEmailFixHint": "プロバイダーが許可していればアドレスを更新するか、このアイデンティティを編集して別のメールを割り当てるか、新しいアイデンティティを作成してください。",
     "editPreferredEmail": "メールを編集",
     "createNewInstead": "新しいIDを作成",
-    "preferredEmailBadSelected": "期限切れ・アーカイブ・不明です。ランダム／現在／別アドレスを選んでください。",
+    "preferredEmailBadSelected": "このアドレスは期限切れ、アーカイブ済み、または見つかりません。ランダムな有効メール、現在のメールボックス、または別の有効なアドレスを選んでください。",
     "noMailboxesYet": "先にアドレスを作成してから、具体的なメールアドレスを選択してください。",
     "defaultBadge": "デフォルト",
     "deleteConfirm": "このIDを削除しますか？",
@@ -1818,7 +1818,7 @@
     "noUpdateHistory": "以前の更新はありません",
     "historyEntry": "{time} に更新",
     "namePlaceholder": "仕事、個人、…",
-    "suggestedNamesHint": "言語に合わせた候補を適用",
+    "suggestedNamesHint": "言語に合わせて提案されています。いつでも編集または消去できます",
     "gender": "性別",
     "genderMale": "男性",
     "genderFemale": "女性",
@@ -1838,7 +1838,7 @@
     "profilePictureInvalid": "有効な画像ファイルを選択してください。",
     "profilePictureTooLarge": "画像は 500 KB 以下にしてください。",
     "clearProfilePicture": "写真を削除",
-    "dobAdultHint": "18歳以上である必要があります。",
+    "dobAdultHint": "18歳以上である必要があります。生年月日を設定しない場合は空欄のままにしてください。",
     "dobPickDate": "日付を選択",
     "dobFromRange": "年の範囲",
     "dobRandomAdult": "ランダムな生年月日（18+）",
@@ -2143,7 +2143,7 @@
     "filterNoSuggestions": "候補なし",
     "customUsernamePlaceholder": "ユーザー名",
     "customUsernameRules": "1〜64文字：英数字とアンダースコア",
-    "chooseDomainHint": "このアドレスのドメインを選択します。",
+    "chooseDomainHint": "このアドレスのドメインを選択します（例: grr.la、guerrillamail.com）。",
     "emailDomain": "メールドメイン",
     "otpLabel": "OTP",
     "uncertainOtp": "確認コードの候補: {otp}。使用前にメールで確認してください。",
@@ -2238,7 +2238,7 @@
     "suggestFreshAddress": "{address} は多数のサイトで使用 - 新しいアドレスを検討",
     "renewAction": "更新",
     "rulesTitle": "サイトルール",
-    "rulesHint": "ドメイン一致時にID・プロバイダーを指定し、N日後に自動アーカイブ。",
+    "rulesHint": "サイトがドメインパターンに一致したら、指定したアイデンティティとプロバイダーを使い、必要に応じて N 日後にアドレスを自動アーカイブします。",
     "ruleDomainPlaceholder": "example.com または *.example.com",
     "ruleDomainLabel": "ドメインパターン",
     "ruleAnyIdentity": "プロフィールを自動選択",
@@ -2436,7 +2436,7 @@
     "apply": "適用",
     "rep": "プロバイダーを再ピング",
     "editJsonTitle": "プロバイダJSONを編集",
-    "editJsonHint": "上級: providers.jsonc を上書き。不正なJSONは拒否。",
+    "editJsonHint": "上級: 同梱の providers.jsonc を実行時に上書きします。不正な JSON は拒否されます。リセットすると組み込みの一覧に戻ります。",
     "editJsonOpen": "JSONを編集…",
     "editJsonReload": "再読込",
     "editJsonReset": "標準に戻す",
@@ -2447,8 +2447,8 @@
     "editJsonSaveFailed": "プロバイダ設定を保存できませんでした。",
     "addressMovedHint": "アドレスの動作は「設定 → メール」、通知は専用セクションにあります。",
     "blockedSitesTitle": "一時メールを拒否しやすいサイト",
-    "blockedSitesDescription": "これらのサービスは使い捨てメールを拒否することがあります。",
-    "blockedSitesNote": "参考リストです。設定で追加のサイトを除外できます。",
+    "blockedSitesDescription": "これらの人気サービスは、登録時に使い捨て/一時メールアドレスを拒否することで知られています。ここでは長期利用または独自ドメインを使うか、別のIDを使ってください。",
+    "blockedSitesNote": "これは案内用の選定済み検出リストです。拡張機能の設定で、追加のサイトを自動入力から除外することもできます。",
     "healthTitle": "プロバイダーの健全性",
     "healthSubtitle": "最近の作成・取得試行に基づく信頼性",
     "healthLatency": "作成の平均レイテンシ",
@@ -2473,9 +2473,9 @@
   },
   "store": {
     "safariName": "AltBox: 一時メール・自動登録",
-    "safariSubtitle": "フォームをワンクリックで入力",
+    "safariSubtitle": "登録フォームをワンクリックで入力",
     "safariKeywords": "使い捨てメール,認証コード,登録フォーム",
-    "detail": "メールアドレス・OTPコード・パスワードの入力はもう不要。使い捨てできる一時的なメールアドレスを生成し、認証コードを即座に受信、AltBoxがブラウザ上でサインアップやログインのフォームに自動入力します。本物の受信箱は非公開のまま。アドレスは不要になったら自動失効。ネットショップ、トライアル登録など、本アドレスを渡したくないあらゆる場面で動作します。無料トライアル、ニュースレター、資料ダウンロード、一度だけの登録などに最適です。ワンクリックで一時アドレスを作成し、届いた認証コードを自動で検出して、アドレス・OTP・マジックリンクをフォームへ入力できます。保存したログインは Saved Logins から再確認でき、タグやフィルターで受信箱を整理できます。8 言語に対応し、データは端末内に保存、解析なし、オープンソース（MIT）です。\n\nAltBox は、日常の作業をワンクリックにするブラウザ拡張機能シリーズ 1Click の一つです。UnarchiveTech 製。",
+    "detail": "AltBoxは使い捨てメールとフォーム自動入力を1つのブラウザ拡張機能にまとめています。一時メールアドレスを作成し、確認コードを受け取り、アドレスとコードを登録またはログインフォームへワンクリックで入力できるので、本物の受信箱を試用、一度きりのダウンロード、捨てアカウントから守れます。\n\n- ワンクリックで一時アドレスを作成し、どこへでもコピーできます。\n- 拡張機能でメールを受信し、確認コードとマジックリンクを自動検出します。\n- アドレス、OTP、マジックリンクをワンクリックでページに入力するか、ページ上の自動入力ボタンを使えます。\n- フォームは自動入力されます。自動送信は任意で、初期状態ではオフです。\n- 生成したパスワードでログインを保存し、保存済みログインから再度見つけられます。\n- タグ、フィルター、ルール、アーカイブ、検索で受信箱を整理できます。\n- 内蔵プロバイダーを使うか、互換性のある独自プロバイダーを追加できます。\n- 8言語、データは端末内、解析なし、オープンソース（MIT）。\n\nストアの試用、ニュースレター、メールを求めるダウンロード、本アドレスに紐づけたくない登録に便利です。サイトには使い捨てアドレスだけが見え、不要になったアドレスは失効します。\n\nAltBox は、日常の作業をワンクリックにするブラウザ拡張機能シリーズ 1Click の一つです。UnarchiveTech 製。",
     "caption": {
       "mailboxOverview": "一時受信箱を即座に開設 - 認証コードがリアルタイムで届く",
       "autofill": "ワンクリックでメール・OTP・パスワード欄を任意のサイトに入力",
@@ -2630,7 +2630,7 @@
     "applyFilter": "保存した検索「{name}」を適用",
     "subtitle": "タグ・ラベル・フィルターを一か所に",
     "tagsHint": "タグは使い捨てのアドレスを素早く整理・絞り込みます",
-    "labelsHint": "ラベルは各メールを分類します",
+    "labelsHint": "ラベルはメールボックス全体の個々のメールを分類します",
     "filtersHint": "保存した検索フィルターで複雑な条件をすぐ再開できます"
   },
   "playground": {
@@ -2717,14 +2717,14 @@
     "vaultTimeout30m": "30分",
     "vaultTimeout1h": "1時間",
     "vaultTimeoutSession": "ブラウザ終了時",
-    "vaultTimeoutNever": "なし",
+    "vaultTimeoutNever": "自動ロックしない",
     "vaultStandard": "標準（保護なし）",
     "vaultMasterPassword": "マスターパスワード",
     "vaultBiometrics": "生体認証 / PIN",
-    "vaultSetStandard": "Vaultを標準アクセスに設定しました",
-    "biometricVaultEnabled": "生体認証Vaultロックを有効にしました",
+    "vaultSetStandard": "ボルトを標準アクセスに設定しました",
+    "biometricVaultEnabled": "生体認証ボルトロックを有効にしました",
     "biometricSetupFailed": "生体認証の設定に失敗したか、キャンセルされました",
-    "masterPasswordVaultEnabled": "マスターパスワードVaultロックを有効にしました",
+    "masterPasswordVaultEnabled": "マスターパスワードボルトロックを有効にしました",
     "masterPasswordWrongCurrent": "現在のマスターパスワードが正しくありません",
     "masterPasswordMigrationFailed": "保存データを再暗号化できませんでした - 何も変更されていません",
     "masterPasswordSwitched": "マスターパスワードを設定 - ボルトを生体認証から切り替えて再キー化しました",
@@ -2812,13 +2812,13 @@
     "autofillLoginRecent": "最新",
     "autofillLoginListOrder": "リスト優先",
     "otpDetectionMode": "OTP 検出",
-    "otpDetectionModeHint": "OTP コード検出の厳密さ。",
+    "otpDetectionModeHint": "件名と本文で OTP コードを検出する厳密さ。",
     "otpModeNumeric": "数字のみ",
-    "otpModeNumericHint": "数字だけのコード。",
+    "otpModeNumericHint": "数字だけのコード（例: 482901）。ほとんどのサイトに適しています。",
     "otpModeBalanced": "バランス（既定）",
     "otpModeBalancedHint": "数字と混合。単語は除外。",
     "otpModeAlphanumeric": "英数字",
-    "otpModeAlphanumericHint": "英数字混合を優先。",
+    "otpModeAlphanumericHint": "英字と数字が混在するコードを優先します（例: A9K2Q7）。",
     "otpDetectionProvider": "OTP検出エンジン",
     "otpDetectionProviderHint": "メールからOTPコードとマジックリンクを抽出する方法。",
     "otpProviderAlgorithm": "アルゴリズム（ローカル）",
@@ -2847,7 +2847,7 @@
     "aiClearCacheEmpty": "AIキャッシュはすでに空です",
     "aiClearCacheFailed": "AIキャッシュのクリアに失敗しました",
     "demoMode": "デモモード",
-    "demoModeHint": "サンプルデータを読み込み。バナーまたはトグルでいつでも終了。",
+    "demoModeHint": "実際のプロバイダーなしでサンプルのアドレスとメール（OTP、マジックリンク）を読み込みます。バナーまたはこの切り替えからいつでも終了できます。",
     "demoModeEnabled": "デモモードオン",
     "demoModeDisabled": "デモモードオフ",
     "demoSimulateReceive": "新着をシミュレート",
@@ -2888,7 +2888,7 @@
     "siteControlsHide": "このページでは隠す",
     "siteSaveFailed": "この設定を保存できませんでした。",
     "clipboardTitle": "クリップボードのプライバシー",
-    "clipboardHint": "OTPなどをコピーした後、自動でクリップボードを消去します。",
+    "clipboardHint": "OTPやその他の機密値をコピーした後、他のアプリに残らないようクリップボードを自動で消去します。",
     "clipboardAutoPurge": "コピー後にクリップボードを消去",
     "clipboardPurgeAfter": "消去まで",
     "clipboardSeconds": "秒",
@@ -2916,7 +2916,7 @@
       },
       "doubleTapCopy": {
         "title": "ダブルタップでコピー",
-        "body": "アドレスをダブルクリックするとクリップボードにコピーします。"
+        "body": "アドレスバーをダブルクリック（またはダブルタップ）すると、一時メールをすばやくクリップボードにコピーします。"
       },
       "createAddress": {
         "title": "アドレスを追加",
@@ -2940,15 +2940,15 @@
       },
       "emailList": {
         "title": "受信トレイのタブ",
-        "body": "Switch between Inbox, Archived, Deleted, and All. Use View for favicons, threads, and sort options."
+        "body": "受信トレイ、アーカイブ済み、削除済み、すべての間で切り替えます。ラベルもここに表示され、タップすると絞り込めます。レイアウトでページサイズ、ファビコン、スレッド、並べ替えを設定できます。"
       },
       "holdSelect": {
         "title": "長押しで複数選択",
-        "body": "メールを長押しすると選択バーが開き、スター・ラベル・削除・アーカイブができます。"
+        "body": "メール行を長押しすると選択バーが開きます。選択したメッセージにスターを付ける、ラベルを追加する、削除する、アーカイブできます。選択中は操作ボタンが隠れます。"
       },
       "footerNav": {
         "title": "メインナビゲーション",
-        "body": "メールボックス、アドレス、自動入力（プロファイルと認証情報）、その他。"
+        "body": "メールボックス、アドレス、自動入力（プロファイルと認証情報）、その他を切り替え、整理、アクティビティ、設定、情報へ移動します。"
       },
       "manageAddresses": {
         "title": "アドレスの管理",
@@ -2956,15 +2956,15 @@
       },
       "autofillHub": {
         "title": "自動入力マネージャー",
-        "body": "サインアップフォーム入力に関するすべてがここにあります。"
+        "body": "登録フォームの入力に関する機能はすべてここにあります。下部ナビからいつでも自動入力を開けます。"
       },
       "autofillProfiles": {
         "title": "プロファイル",
-        "body": "プロファイルは人物テンプレートです。すべて入力のデフォルトを選べます。"
+        "body": "プロファイルは人物テンプレートです（名前、生年月日、アバター、住所）。サイトでのすべて入力用に既定のプロファイルを選べます。"
       },
       "autofillCredentials": {
         "title": "認証情報",
-        "body": "サインアップ自動入力時に保存。本格的なパスワードマネージャではありません。"
+        "body": "登録を自動入力すると認証情報が保存されます。同じサイトでメールとパスワードを再利用できます。本格的なパスワードマネージャーではありません。"
       },
       "settings": {
         "body": "設定の検索、テーマ、プロバイダー、自動入力ブロックリスト、バックアップ/エクスポート。このツアーはいつでもここまたはバージョン情報から再生できます。"
@@ -2975,7 +2975,7 @@
       },
       "done": {
         "title": "準備完了！",
-        "body": "仮メール + 自動入力 + OTP。拡張機能を右クリック。アドレスバーで 1c。"
+        "body": "登録フォームで一時メールを使います。自動入力が欄を埋め、OTPを表示します。拡張機能アイコンを右クリックするとこのページを自動入力できます。アドレスバーに 1c と入力すると認証情報を検索できます。このツアーは概要から再生できます。"
       }
     }
   },
@@ -3150,12 +3150,6 @@
     "htmlRenderingAudioHint": "埋め込み音声プレーヤーをレンダリング",
     "htmlRenderingVideo": "動画プレーヤー (<video>)",
     "htmlRenderingVideoHint": "埋め込み動画プレーヤーをレンダリング",
-    "htmlRenderingIframe": "インラインフレーム (<iframe>)",
-    "htmlRenderingIframeHint": "埋め込みフレームページをレンダリング",
-    "htmlRenderingObject": "オブジェクト (<object>)",
-    "htmlRenderingObjectHint": "埋め込みプラグインオブジェクトをレンダリング",
-    "htmlRenderingForm": "フォーム要素 (<form>)",
-    "htmlRenderingFormHint": "入力フィールドとボタンをレンダリング",
     "navbarOrderTitle": "ナビゲーションバーをカスタマイズ",
     "navbarOrderResetConfirm": "ナビゲーションの順序と設定を初期値に戻しますか？",
     "navbarOrderHint": "フローティングバーのナビゲーション項目の順序変更、非表示、優先度設定",
@@ -3410,7 +3404,7 @@
     "mailboxRefreshed": "メールボックスを更新しました",
     "mailboxRefreshFailed": "メールボックスの更新に失敗しました",
     "addressUsernameExists": "使用中のアドレス: {address}",
-    "addressUsernameInactive": "アーカイブ/期限切れ: {address}",
+    "addressUsernameInactive": "ユーザー名はアーカイブ/期限切れとして存在します: {address}。アドレス管理からアーカイブ解除または更新してください。",
     "addressRecoveredExisting": "アドレスを復元: {address}",
     "autofillStarted": "自動入力を開始しました",
     "autofillFailedNoContentScript": "自動入力の開始に失敗しました（コンテンツスクリプトが読み込まれていません）",
@@ -3555,18 +3549,18 @@
     "archivedExpiredNoRenewAgo": "アーカイブ＆期限切れ（更新なし）{time}前",
     "cannotActivateExpiredNoRenew": "このアドレスは期限切れで、プロバイダは自動更新に対応していません。",
     "dragToLiveRenewTitle": "自動更新を有効にしますか？",
-    "dragToLiveRenewBody": "このアドレスは期限切れです。自動更新を有効にしてライブに戻します。",
+    "dragToLiveRenewBody": "このアドレスは期限切れです。更新が成功したらライブに戻すため、自動更新を有効にしてください。",
     "enableAutoRenew": "自動更新を有効にする",
     "autoRenewOn": "自動更新オン",
     "autoRenewOff": "自動更新オフ",
     "deleteConfirmTitle": "アドレスを削除",
-    "deleteConfirmBody": "「{address}」と保存メールは完全に削除されます。",
+    "deleteConfirmBody": "「{address}」と保存済みメールはこの拡張機能から完全に削除されます。アドレスはプロバイダーのサイトに残っている場合があります。",
     "deletePermanently": "完全に削除",
     "archiveInstead": "代わりにアーカイブ",
-    "deleteConfirmNote": "アーカイブはローカル記録を残します。",
+    "deleteConfirmNote": "アーカイブはローカル記録と保存メールを残します。削除すると、この拡張機能から完全に取り除かれます。",
     "deleteLinkedLogins": "このアドレスを使う保存ログイン: {n}件",
     "deleteLinkedIdentities": "リンクされたID: {n}件（{names}）",
-    "deleteMultiBody": "{n}件のアドレスを完全に削除しますか？",
+    "deleteMultiBody": "この拡張機能から {n} 件のアドレスを完全に削除しますか？",
     "newMailAddress": "新しいアドレス",
     "openAddressList": "アカウント一覧を開く",
     "live": "稼働中",
@@ -3607,7 +3601,7 @@
     "splitTipDomain": "詳細パネルでドメインや自動更新を変更",
     "autoRenewInNth": "{time} 後に自動更新（{n}回目）",
     "expiresInAutoRenewDisabled": "{time} 後に期限切れ（自動更新オフ）",
-    "autoRenewAfterExpiry": "{time} 後に自動更新（期限切れ後に更新）",
+    "autoRenewAfterExpiry": "{time} 後に自動更新（期限切れ時刻を過ぎてから更新されます）",
     "autoRenewWindowHint": "期限切れ {n} 分前に自動更新",
     "autoRenewWindowTooltip": "自動更新が作動するタイミング - 先行時間と測定された遅延に基づく",
     "autoRenewRetryIn": "自動更新に失敗（{n} 回目の試行）- {time} 後に再試行",

@@ -18,7 +18,7 @@
     "ruleLimit": "各タブに保存できるルールは40件までです。追加する前に既存のルールを削除してください。"
   },
   "backup": {
-    "vaultLockedWarning": "保管庫はロックされています。保護されたデータをエクスポートする前に、ロックを解除するか「機密情報を除外」を有効にしてください。"
+    "vaultLockedWarning": "ボルトはロックされています。保護されたデータをエクスポートする前に、ロックを解除するか「機密情報を除外」を有効にしてください。"
   },
   "common": {
     "cancel": "キャンセル",
@@ -72,10 +72,10 @@
     "fillMicroStatus": "ID {identity} · メール {email} · プロバイダ {provider}",
     "chooseIdentity": "ID を選択",
     "createIdentity": "新しい ID を作成",
-    "resetFillTitle": "オートフィルを元に戻す",
+    "resetFillTitle": "すべて入力を元に戻し、フォームの以前の値を復元",
     "resetFillDone": "入力前の状態に戻しました",
-    "existingCredsSignupTitle": "登録済み - 別のIDを使用",
-    "existingCredsSignupHint": "保存済みの認証情報があります。",
+    "existingCredsSignupTitle": "このサイトではすでに登録済みです - 別のアイデンティティで入力してください",
+    "existingCredsSignupHint": "このサイトの認証情報はすでに保存されています。",
     "existingCredsSignupMenuHint": "保存済みログインがあります。別のIDを使うには、AltBoxのポップアップで切り替えてください。",
     "newIdentityFill": "新しいIDで入力",
     "dryRunTitle": "入力プレビュー",
@@ -91,8 +91,8 @@
     "dryRunEmpty": "-",
     "editIdentity": "アイデンティティを編集",
     "conflictNewEmail": "拒否されたため {email} に切替",
-    "suggestBlockSite": "{domain} で失敗が続く場合はブロックを検討",
-    "otpFailedManual": "OTP自動入力に失敗 - 手動で入力してください。",
+    "suggestBlockSite": "{domain} で自動入力が繰り返し失敗しています。設定でこのサイトをブロックすることを検討してください。",
+    "otpFailedManual": "OTPの自動入力に失敗したか拒否されました。コードを手動で入力するか、もう一度入力をタップしてください。",
     "usernameTaken": "このユーザー名はすでに使用されています。",
     "usernameInvalid": "このユーザー名はサイトの要件を満たしていません。編集して続行してください。",
     "editUsername": "ユーザー名を編集",
@@ -103,7 +103,7 @@
     "waitForOtpShort": "OTP",
     "waitForOtpWaiting": "確認コードを待機中…",
     "waitForOtpReceived": "OTPを受信",
-    "waitForOtpTimeout": "タイムアウト - メールボックスを開いてください",
+    "waitForOtpTimeout": "タイムアウト - メールボックスを開くか、もう一度お試しください",
     "waitForOtpCopied": "コピーしました",
     "waitForOtpFill": "入力",
     "otpCopyFailed": "OTPのコピーに失敗しました",

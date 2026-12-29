@@ -1,11 +1,11 @@
 {
-  "extName": { "message": "Wegwerfmail & Auto-Anmeldung/Login - AltBox" },
+  "extName": { "message": "Wegwerfmail & Auto-Registrierung/Login - AltBox" },
   "extNameSafari": { "message": "AltBox: Wegwerfmail" },
   "extDescription": {
-    "message": "AltBox: Wegwerfmail und Autofill für Anmeldung und Login mit einem Klick. Teil der 1Click-Erweiterungen."
+    "message": "AltBox: Wegwerfmail und Autofill für Registrierung und Login mit einem Klick. Teil der 1Click-Erweiterungen."
   },
   "cmdAutofillForm": {
-    "message": "Das Anmeldeformular auf der aktuellen Seite automatisch ausfüllen"
+    "message": "Das Registrierungsformular auf der aktuellen Seite automatisch ausfüllen"
   },
   "cmdOpenAutofillManager": { "message": "Autofill-Verwaltung öffnen (Profile & Zugangsdaten)" },
   "cmdQuickGenerateInbox": { "message": "Schnell eine neue temporäre E-Mail-Adresse erzeugen" },

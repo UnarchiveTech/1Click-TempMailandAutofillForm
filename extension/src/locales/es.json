@@ -324,7 +324,7 @@
     "verify": "Verificar correo",
     "verified": "Correo verificado. Encontrarás esta cuenta en los accesos guardados.",
     "pending": "Abre el correo de verificación en AltBox e introduce su código.",
-    "failed": "No se pudo completar la acción. Inténtalo de nuevo.",
+    "failed": "La demo no pudo completar esta acción. Inténtalo de nuevo.",
     "sample": "Sitio de registro de ejemplo"
   },
   "about": {
@@ -343,27 +343,27 @@
     "faq": {
       "otp": {
         "q": "¿Cómo funcionan los OTP?",
-        "a": "Los códigos se detectan solos. Cópialos desde la barra OTP o el mensaje."
+        "a": "Cuando un mensaje contiene un código de verificación, se detecta automáticamente. Abre la barra OTP o el mensaje para copiar el código. Puedes permitir el relleno con un clic en el sitio actual desde la barra OTP."
       },
       "autofill": {
         "q": "¿Cómo funciona el autocompletado?",
-        "a": "En registros rellena email, contraseña y nombre con el buzón y la identidad activos."
+        "a": "En las páginas de registro la extensión puede rellenar correo, contraseña, nombre y más con el buzón activo y la identidad seleccionada. Los campos de confirmar correo reciben la misma dirección. Usa la lista de bloqueo en Ajustes para omitir sitios que no quieras rellenar."
       },
       "export": {
         "q": "¿Puedo respaldar mis datos?",
-        "a": "Sí. Ajustes Exportar/Importar. Protección opcional con contraseña."
+        "a": "Sí. Ajustes → Exportar/Importar permite elegir categorías (ajustes, identidades, inicios de sesión, direcciones). La protección opcional con contraseña cifra el archivo de copia."
       },
       "privacy": {
         "q": "¿Dónde se guardan mis datos?",
-        "a": "En el almacenamiento de la extensión. Contraseñas cifradas."
+        "a": "Los datos de direcciones, los OTP y los inicios de sesión guardados permanecen en el almacenamiento de la extensión del navegador. Las contraseñas se cifran en reposo. No operamos una cuenta central para el contenido de tu correo."
       },
       "renew": {
         "q": "¿Qué es la renovación automática?",
-        "a": "Algunos proveedores alargan la dirección antes de caducar."
+        "a": "Algunos proveedores permiten alargar una dirección temporal antes de que caduque. Activa la renovación automática en una dirección o usa la barra de renovación cuando caduque."
       },
       "tour": {
         "q": "¿Volver a ver la interfaz?",
-        "a": "Ajustes o Acerca de: Hacer tour. Doble toque copia; mantener selecciona varios."
+        "a": "Abre Ajustes o Acerca de y elige «Hacer tour del producto». Doble toque en tu dirección la copia; mantener pulsado un correo abre la selección múltiple (destacar, etiquetar, eliminar, archivar)."
       },
       "autofillHelp": {
         "q": "¿Por qué no aparece el autocompletado en una página?",
@@ -525,7 +525,7 @@
   },
   "autofillPage": {
     "disabledTitle": "Autocompletar desactivado",
-    "disabledDescription": "Activa Autocompletar en Ajustes.",
+    "disabledDescription": "Activa Autocompletar en Ajustes para gestionar identidades y cuentas generadas, y para rellenar formularios de registro en sitios web.",
     "enableAction": "Activar autocompletar"
   },
   "automation": {
@@ -1019,7 +1019,7 @@
     "backupPasswordHint": "Si se define, las subidas se cifran con AES-GCM y las descargas se descifran con esta contraseña - necesaria para restaurar en otro dispositivo.",
     "allowInsecureHttp": "Permitir http:// (texto claro - no recomendado)",
     "autoBackup": "Copia de seguridad automática programada",
-    "autoBackupHint": "Sube la copia automáticamente mientras esté activada. Solo se ejecuta si hay una URL de servidor - si hay una contraseña de copia configurada pero el buzón está bloqueado, se omite en lugar de subir sin cifrar.",
+    "autoBackupHint": "Sube la copia automáticamente mientras esté activada. Solo se ejecuta si hay una URL de servidor - si hay una contraseña de copia configurada pero la bóveda está bloqueada, se omite en lugar de subir sin cifrar.",
     "autoBackupIntervalDays": "Intervalo (días)",
     "days": "días",
     "lastSyncAt": "Última sincronización: {date}",
@@ -1065,7 +1065,7 @@
     "importComplete": "Importación completada",
     "importCompleteHint": "Los datos seleccionados se han combinado en la extensión.",
     "chooseFile": "Elegir archivo de copia (.json)",
-    "chooseWhatToImport": "Selecciona categorías para importar.",
+    "chooseWhatToImport": "Selecciona las categorías que quieres importar (todos los elementos presentes están seleccionados de forma predeterminada).",
     "importAction": "Importar",
     "importing": "Importando…",
     "emptyBackup": "Este archivo no tiene datos importables.",
@@ -1073,7 +1073,7 @@
     "includeEmails": "Incluir correos almacenados y archivados",
     "includeEmailsHint": "Solo se restaurarán correos de direcciones que importes.",
     "includeExpired": "Incluir direcciones caducadas",
-    "includeExpiredHint": "Las sesiones caducadas pueden no recibir correo.",
+    "includeExpiredHint": "Las sesiones caducadas pueden no recibir correo. Los proveedores renovables a veces se pueden renovar más tarde; los no renovables se importan solo como historial.",
     "nonRenewableWarning": "{n} dirección(es) caducada(s) no renovables se archivarán.",
     "addressSummary": "{total} direcciones · {expired} caducadas ({renewable} renovables, {nonRenewable} no renovables)",
     "summaryAddresses": "{n} dirección(es)",
@@ -1100,7 +1100,7 @@
     "exportPreviewBody": "{identities} identidades · {logins} inicios · {inboxes} direcciones ({expired} caducadas) · {filters} filtros",
     "excludeSecrets": "Excluir secretos (config compartible)",
     "excludeSecretsHint": "Quitar contraseñas, tokens y contraseñas de identidad.",
-    "secretsDeviceKeyHint": "Las contraseñas se cifran con la clave de bóveda de este dispositivo.",
+    "secretsDeviceKeyHint": "Las contraseñas se cifran con la clave de bóveda de este dispositivo. Restaurar en otro dispositivo puede no descifrarlas salvo que uses la misma configuración de bóveda.",
     "vaultLockedWarning": "La bóveda está bloqueada. Desbloquéala o activa «Excluir secretos» antes de exportar datos protegidos.",
     "dropOrChoose": "Suelta una copia .json aquí, o haz clic",
     "pasteClipboard": "Pegar JSON del portapapeles",
@@ -1118,7 +1118,7 @@
     "expiredSkip": "Omitir caducadas (recomendado)",
     "expiredSkipHint": "No importar sesiones ya caducadas.",
     "expiredRenewableOnly": "Importar solo caducadas renovables",
-    "expiredRenewableOnlyHint": "Solo proveedores que admiten renovación.",
+    "expiredRenewableOnlyHint": "Conservar las sesiones caducadas solo de proveedores que admiten renovación (p. ej. Guerrilla).",
     "expiredAll": "Importar todas las caducadas como historial",
     "expiredAllHint": "Las no renovables se importan solo como archivo.",
     "expiredWillSkip": "Se omitirán {n} sesión(es) caducada(s).",
@@ -1271,8 +1271,8 @@
     "generateFailed": "No se pudo generar o rellenar. Inténtalo desde la extensión.",
     "returnToForm": "Configuración lista - vuelve al formulario para continuar.",
     "emailAlreadyUsedChip": "Ya usado en este sitio - generando una dirección nueva…",
-    "vaultLocked": "Cofre bloqueado - por favor desbloquee la extensión",
-    "vaultLockedReplayHint": "Se encontró un inicio de sesión guardado, pero el cofre está bloqueado: desbloquéalo para reutilizarlo",
+    "vaultLocked": "Bóveda bloqueada - desbloquea la extensión",
+    "vaultLockedReplayHint": "Se encontró un inicio de sesión guardado, pero la bóveda está bloqueada: desbloquéala para reutilizarla",
     "fillSuccess": "Formulario rellenado correctamente",
     "autofilling": "Rellenando automáticamente…",
     "emailFilled": "Correo rellenado",
@@ -1286,10 +1286,10 @@
     "fillMicroStatus": "Identidad {identity} · correo {email} · proveedor {provider}",
     "chooseIdentity": "Elegir identidad",
     "createIdentity": "Crear identidad",
-    "resetFillTitle": "Deshacer Autofill All",
+    "resetFillTitle": "Deshacer Autocompletar todo y restaurar los valores anteriores del formulario",
     "resetFillDone": "Formulario restaurado",
-    "existingCredsSignupTitle": "Ya te registraste - usa otra identidad",
-    "existingCredsSignupHint": "Ya hay credenciales.",
+    "existingCredsSignupTitle": "Ya te registraste aquí: rellena con otra identidad",
+    "existingCredsSignupHint": "Ya existen credenciales guardadas para este sitio.",
     "existingCredsSignupMenuHint": "Hay un login guardado. Para usar otra identidad, cámbiala en la ventana de AltBox.",
     "newIdentityFill": "Rellenar nueva identidad",
     "dryRunTitle": "Vista previa",
@@ -1305,8 +1305,8 @@
     "dryRunEmpty": "-",
     "editIdentity": "Editar identidad",
     "conflictNewEmail": "Correo rechazado - cambiado a {email}",
-    "suggestBlockSite": "Autofill falla en {domain}. ¿Bloquear sitio?",
-    "otpFailedManual": "Fallo el OTP automático - introdúcelo manualmente.",
+    "suggestBlockSite": "El autocompletado sigue fallando en {domain}. Considera bloquear este sitio en Ajustes.",
+    "otpFailedManual": "El autocompletado del OTP falló o fue rechazado: introdúcelo manualmente (o pulsa Rellenar de nuevo).",
     "usernameTaken": "Este nombre de usuario ya está en uso.",
     "usernameInvalid": "Este nombre de usuario no cumple los requisitos del sitio. Edítalo para continuar.",
     "editUsername": "Editar usuario",
@@ -1317,7 +1317,7 @@
     "waitForOtpShort": "OTP",
     "waitForOtpWaiting": "Escuchando código de verificación…",
     "waitForOtpReceived": "OTP recibido",
-    "waitForOtpTimeout": "Tiempo agotado - abre el buzón",
+    "waitForOtpTimeout": "Tiempo agotado: abre el buzón o inténtalo de nuevo",
     "waitForOtpCopied": "¡Copiado!",
     "waitForOtpFill": "Rellenar",
     "otpCopyFailed": "Error al copiar el OTP",
@@ -1458,8 +1458,8 @@
       "errorsNoneLoggingOn": "No hay errores recientes almacenados (registro activado)",
       "errorsRecorded": "Se registró un error reciente de la extensión",
       "hoverFine": "Puntero fino + hover admitido.",
-      "hoverLimited": "Hover limitado.",
-      "hoverNoneTouch": "Sin hover - táctil.",
+      "hoverLimited": "Se informó de hover, pero el puntero puede estar limitado.",
+      "hoverNoneTouch": "Sin hover: puntero táctil/grueso (usa toque/mantener, no una interfaz solo de hover).",
       "hoverNone": "Hover no admitido.",
       "checkFailed": "Comprobación fallida"
     },
@@ -1613,8 +1613,8 @@
     "revertFailed": "No hay vista anterior que restaurar",
     "hardResetting": "Restableciendo…",
     "hardResetConfirmTitle": "¿Exportar copia primero?",
-    "hardResetNoExportWarn": "No hay export. El reinicio borra datos. Exporte JSON primero.",
-    "hardResetExportedHint": "Última export: {date}. Puede reiniciar o cancelar."
+    "hardResetNoExportWarn": "No se encontró una exportación de copia en este dispositivo. El reinicio completo borra de forma permanente los datos locales. Exporta primero una copia JSON si quieres restaurar más tarde.",
+    "hardResetExportedHint": "Última exportación de copia: {date}. Puedes reiniciar ahora, o cancelar y exportar una copia nueva."
   },
   "errors": {
     "siteEmailUnavailable": "No hay un dominio de correo adecuado para este sitio. Elige otro proveedor o revisa las exclusiones en Autorrelleno → Sitios.",
@@ -1778,7 +1778,7 @@
     "firstNames": "Nombres",
     "lastNames": "Apellidos",
     "username": "Nombre de usuario",
-    "usernameHint": "Para formularios. Si está ocupado se genera otro.",
+    "usernameHint": "Se usa en formularios de registro. Si el sitio dice que está ocupado, el autocompletado genera uno nuevo.",
     "usernamePlaceholder": "p. ej. jordan4821",
     "password": "Contraseña",
     "randomPassword": "Contraseña aleatoria",
@@ -1795,18 +1795,18 @@
     "domainPlaceholder": "Dominio (ej. linkedin.com)",
     "addDomainOverride": "Agregar anulación de dominio",
     "preferredEmail": "Correo para autocompletar",
-    "preferredEmailHint": "Por defecto: buzón activo aleatorio. O el seleccionado / una dirección fija.",
+    "preferredEmailHint": "De forma predeterminada, elige cualquier buzón activo al azar al rellenar. O usa el buzón seleccionado ahora, o fija una dirección concreta.",
     "useActiveMailbox": "Buzón seleccionado actualmente",
     "useRandomActiveMailbox": "Buzón activo aleatorio",
     "usesActiveMailbox": "Usa el buzón activo",
-    "preferredEmailExpired": "El correo preferido expiró: renueva o cambia la dirección.",
-    "preferredEmailArchived": "El correo preferido está archivado: renueva, crea identidad o cambia dirección.",
-    "preferredEmailDeleted": "El correo preferido se eliminó: edita o crea una identidad nueva.",
-    "preferredEmailMissing": "El correo preferido ya no está en tus buzones.",
-    "preferredEmailFixHint": "Renueva si es posible, edita la identidad o crea una nueva con otra dirección.",
+    "preferredEmailExpired": "El correo preferido ha caducado: evita usar esta identidad hasta que renueves o cambies la dirección.",
+    "preferredEmailArchived": "El correo preferido está archivado: renuévalo si es posible, crea una identidad nueva o edítala para elegir otra dirección.",
+    "preferredEmailDeleted": "El correo preferido se eliminó: edita esta identidad o crea una nueva con una dirección activa.",
+    "preferredEmailMissing": "El correo preferido ya no está en tus buzones: edita la identidad o crea una nueva.",
+    "preferredEmailFixHint": "Renueva la dirección si tu proveedor lo permite, edita esta identidad para asociar otro correo o crea una identidad nueva.",
     "editPreferredEmail": "Editar correo",
     "createNewInstead": "Nueva identidad",
-    "preferredEmailBadSelected": "Dirección caducada/archivada/ausente. Elige aleatoria, actual u otra.",
+    "preferredEmailBadSelected": "Esta dirección está caducada, archivada o no existe. Elige un buzón activo al azar, el buzón actual u otra dirección activa.",
     "noMailboxesYet": "Crea una dirección primero para elegir un correo específico.",
     "defaultBadge": "Predeterminada",
     "deleteConfirm": "¿Eliminar esta identidad?",
@@ -1818,7 +1818,7 @@
     "noUpdateHistory": "Sin actualizaciones previas",
     "historyEntry": "Actualizada {time}",
     "namePlaceholder": "Trabajo, Personal, …",
-    "suggestedNamesHint": "Aplicar sugerencias del idioma",
+    "suggestedNamesHint": "Sugeridos para tu idioma: edítalos o bórralos cuando quieras",
     "gender": "Género",
     "genderMale": "Masculino",
     "genderFemale": "Femenino",
@@ -1838,7 +1838,7 @@
     "profilePictureInvalid": "Elige un archivo de imagen válido.",
     "profilePictureTooLarge": "La imagen debe ser de 500 KB o menos.",
     "clearProfilePicture": "Quitar foto",
-    "dobAdultHint": "Debe tener 18 años o más.",
+    "dobAdultHint": "Debe tener 18 años o más. Déjalo vacío si prefieres no indicar una fecha de nacimiento.",
     "dobPickDate": "Elegir fecha",
     "dobFromRange": "Rango de años",
     "dobRandomAdult": "Fecha aleatoria (18+)",
@@ -2143,7 +2143,7 @@
     "filterNoSuggestions": "Sin sugerencias",
     "customUsernamePlaceholder": "usuario",
     "customUsernameRules": "1-64 caracteres: letras, números, guiones bajos",
-    "chooseDomainHint": "Elige un dominio para esta dirección.",
+    "chooseDomainHint": "Elige un dominio para esta dirección (p. ej. grr.la, guerrillamail.com).",
     "emailDomain": "Dominio de correo",
     "otpLabel": "OTP",
     "uncertainOtp": "Posible código de verificación: {otp}. Compruébalo en el mensaje antes de usarlo.",
@@ -2238,7 +2238,7 @@
     "suggestFreshAddress": "{address} usada en muchos sitios - considera una nueva",
     "renewAction": "Renovar",
     "rulesTitle": "Reglas de sitio",
-    "rulesHint": "Si el sitio coincide: identidad, proveedor y autoarchivo tras N días.",
+    "rulesHint": "Si un sitio coincide con un patrón de dominio, usa una identidad y un proveedor concretos y, si quieres, archiva la dirección automáticamente tras N días.",
     "ruleDomainPlaceholder": "example.com o *.example.com",
     "ruleDomainLabel": "Patrón de dominio",
     "ruleAnyIdentity": "Identidad automática",
@@ -2436,7 +2436,7 @@
     "apply": "Aplicar",
     "rep": "Volver a hacer ping a los proveedores",
     "editJsonTitle": "Editar JSON de proveedores",
-    "editJsonHint": "Avanzado: anula providers.jsonc. JSON inválido se rechaza.",
+    "editJsonHint": "Avanzado: anula el providers.jsonc incluido en tiempo de ejecución. El JSON no válido se rechaza. Restablecer recupera la lista integrada.",
     "editJsonOpen": "Editar JSON…",
     "editJsonReload": "Recargar",
     "editJsonReset": "Restablecer",
@@ -2447,8 +2447,8 @@
     "editJsonSaveFailed": "No se pudo guardar la configuración del proveedor.",
     "addressMovedHint": "Las opciones de dirección están en Ajustes → Correo; las notificaciones tienen su propia sección.",
     "blockedSitesTitle": "Sitios que suelen bloquear temp mail",
-    "blockedSitesDescription": "Estos servicios suelen rechazar direcciones desechables. Prefiere un dominio duradero o personalizado.",
-    "blockedSitesNote": "Lista orientativa. Puedes excluir más sitios en Ajustes de la extensión.",
+    "blockedSitesDescription": "Estos servicios populares rechazan direcciones desechables o temporales al registrarse. Prefiere un dominio duradero o personalizado al registrarte aquí, o usa otra identidad.",
+    "blockedSitesNote": "Esta es una lista de detección seleccionada que se muestra como guía. Aún puedes excluir más sitios del autocompletado en Ajustes de la extensión.",
     "healthTitle": "Estado del proveedor",
     "healthSubtitle": "Fiabilidad de los intentos recientes de creación y recuperación",
     "healthLatency": "Latencia media de creación",
@@ -2473,9 +2473,9 @@
   },
   "store": {
     "safariName": "AltBox: correo temporal",
-    "safariSubtitle": "Rellena formularios en 1 clic",
+    "safariSubtitle": "Rellena el registro en 1 clic",
     "safariKeywords": "correo desechable,códigos de verificación,registro",
-    "detail": "Deja de teclear correos, códigos OTP y contraseñas. Genera direcciones de correo temporales desechables, recibe los códigos de verificación al instante y deja que AltBox los rellene automáticamente en formularios de registro e inicio de sesión, directamente en tu navegador. Tu bandeja real permanece privada; las direcciones caducan cuando terminas con ellas. Funciona con tiendas en línea, pruebas gratuitas y cualquier sitio donde no quieras dar tu correo principal.\n\nAltBox forma parte de 1Click, nuestra línea de extensiones de navegador que resuelven cada tarea diaria en un clic. Creada por UnarchiveTech.",
+    "detail": "AltBox combina correo desechable y autocompletado de formularios en una sola extensión. Crea una dirección temporal, recibe el código de verificación y rellena la dirección y el código en un formulario de registro o inicio de sesión con un clic, para que tu bandeja real quede fuera de pruebas, descargas puntuales y cuentas desechables.\n\n- Crea una dirección temporal con un clic y cópiala donde quieras.\n- Recibe el correo en la extensión; los códigos de verificación y los enlaces mágicos se detectan automáticamente.\n- Rellena la dirección, el OTP o el enlace mágico en la página con un clic, o usa el botón Autocompletar de la página.\n- Los formularios se rellenan por ti; enviarlos automáticamente es opcional y está desactivado de forma predeterminada.\n- Guarda el inicio de sesión con una contraseña generada y encuéntralo después en Inicios de sesión guardados.\n- Organiza las bandejas con etiquetas, filtros, reglas, archivo y búsqueda.\n- Usa los proveedores integrados o añade tu propia instancia compatible.\n- 8 idiomas, datos locales, sin analítica, código abierto (MIT).\n\nÚtil para pruebas de tiendas, boletines, descargas que piden un correo y cualquier registro que no quieras vincular a tu dirección principal. El sitio solo ve la dirección desechable; las direcciones caducan cuando terminas con ellas.\n\nAltBox forma parte de 1Click, nuestra línea de extensiones de navegador que resuelven cada tarea diaria en un clic. Creada por UnarchiveTech.",
     "caption": {
       "mailboxOverview": "Bandeja temporal al instante: los códigos de verificación llegan en tiempo real",
       "autofill": "Un clic rellena los campos de correo, OTP y contraseña en cualquier sitio",
@@ -2721,22 +2721,22 @@
     "vaultStandard": "Estándar (sin protección)",
     "vaultMasterPassword": "Contraseña maestra",
     "vaultBiometrics": "Biometría / PIN",
-    "vaultSetStandard": "Vault configurado con acceso estándar",
-    "biometricVaultEnabled": "Bloqueo biométrico del vault activado",
+    "vaultSetStandard": "Bóveda configurada con acceso estándar",
+    "biometricVaultEnabled": "Bloqueo biométrico de la bóveda activado",
     "biometricSetupFailed": "La configuración biométrica falló o se canceló",
-    "masterPasswordVaultEnabled": "Bloqueo del vault con contraseña maestra activado",
+    "masterPasswordVaultEnabled": "Bloqueo de la bóveda con contraseña maestra activado",
     "masterPasswordWrongCurrent": "La contraseña maestra actual es incorrecta",
     "masterPasswordMigrationFailed": "No se pudieron re-cifrar los datos guardados - no se cambió nada",
-    "masterPasswordSwitched": "Contraseña maestra establecida - vault cambiado de biometría y re-cifrado",
+    "masterPasswordSwitched": "Contraseña maestra establecida - bóveda cambiada de biometría y re-cifrada",
     "masterPasswordVerified": "Verificada con bloqueo nuevo - tu nueva contraseña sobrevive a un reinicio del navegador",
-    "masterPasswordChangeCanceled": "Cambio cancelado - vault restaurado con tu contraseña anterior",
+    "masterPasswordChangeCanceled": "Cambio cancelado - bóveda restaurada con tu contraseña anterior",
     "masterPasswordLockedOut": "Demasiados intentos - espera un momento e inténtalo de nuevo, o cancela para deshacer el cambio",
-    "vaultRotateKey": "Rotar clave del vault",
+    "vaultRotateKey": "Rotar clave de la bóveda",
     "vaultRotateKeyHint": "Re-cifra todas las credenciales guardadas con una clave nueva",
     "masterPasswordRotatePreflight": "Se re-cifrarán {count} credenciales",
     "masterPasswordRotatePreflightLocked": "Se encontraron {count} credenciales - introduce tu contraseña para confirmar que son legibles",
     "masterPasswordRotateUndecryptable": "{count} credenciales no pudieron descifrarse y bloquearán la rotación",
-    "masterPasswordRotated": "Clave del vault rotada - {count} credenciales re-cifradas",
+    "masterPasswordRotated": "Clave de la bóveda rotada - {count} credenciales re-cifradas",
     "masterPasswordBiometricUnlockFailed": "El desbloqueo biométrico falló - inténtalo de nuevo o desactiva la protección primero",
     "masterPasswordFailed": "No se pudo establecer la contraseña maestra",
     "contrastLevel": "Nivel de contraste",
@@ -2812,13 +2812,13 @@
     "autofillLoginRecent": "Más reciente",
     "autofillLoginListOrder": "Prioridad de lista",
     "otpDetectionMode": "Detección de OTP",
-    "otpDetectionModeHint": "Qué tan estricta es la detección de códigos OTP.",
+    "otpDetectionModeHint": "Qué tan estricta es la detección de códigos OTP en asuntos y cuerpos.",
     "otpModeNumeric": "Solo números",
-    "otpModeNumericHint": "Solo códigos numéricos.",
+    "otpModeNumericHint": "Solo códigos numéricos (p. ej. 482901). Lo mejor para la mayoría de sitios.",
     "otpModeBalanced": "Equilibrado (predeterminado)",
     "otpModeBalancedHint": "Números y mixtos; rechaza palabras.",
     "otpModeAlphanumeric": "Alfanumérico",
-    "otpModeAlphanumericHint": "Prefiere códigos mixtos.",
+    "otpModeAlphanumericHint": "Prefiere códigos mixtos de letras y dígitos (p. ej. A9K2Q7).",
     "otpDetectionProvider": "Motor de detección de OTP",
     "otpDetectionProviderHint": "Cómo se extraen los códigos OTP y los enlaces mágicos de los correos.",
     "otpProviderAlgorithm": "Algoritmo (local)",
@@ -2847,7 +2847,7 @@
     "aiClearCacheEmpty": "El caché de IA ya está vacío",
     "aiClearCacheFailed": "No se pudo vaciar el caché de IA",
     "demoMode": "Modo demo",
-    "demoModeHint": "Datos de demo. Sal cuando quieras desde el banner o este interruptor.",
+    "demoModeHint": "Carga una dirección y correos de ejemplo (OTP, enlace mágico) sin proveedores reales. Sal cuando quieras desde el banner o este interruptor.",
     "demoModeEnabled": "Modo demo activado",
     "demoModeDisabled": "Modo demo desactivado",
     "demoSimulateReceive": "Simular correo nuevo",
@@ -2874,7 +2874,7 @@
     "renewalFailurePolicyRetry": "Mantener activa y reintentar",
     "renewalFailurePolicyArchive": "Archivar tras el primer fallo",
     "autofillFeature": "Función de autocompletar",
-    "autofillFeatureHint": "Mostrar Autofill All y botones en sitios. Si está off, no hay autocompletado.",
+    "autofillFeatureHint": "Mostrar Autocompletar todo y los botones de campo en los sitios. Si está desactivado, el autocompletado de contenido queda totalmente deshabilitado.",
     "autofillFeatureEnabled": "Autocompletar activado",
     "autofillFeatureDisabled": "Autocompletar desactivado",
     "showSearchSlashIcon": "Mostrar botón « / »",
@@ -2888,7 +2888,7 @@
     "siteControlsHide": "Ocultar en esta página",
     "siteSaveFailed": "No se pudo guardar este ajuste.",
     "clipboardTitle": "Privacidad del portapapeles",
-    "clipboardHint": "Tras copiar un OTP, vaciar el portapapeles automáticamente.",
+    "clipboardHint": "Tras copiar OTP u otros valores sensibles, vaciar el portapapeles automáticamente para que no queden disponibles para otras apps.",
     "clipboardAutoPurge": "Vaciar portapapeles tras copiar",
     "clipboardPurgeAfter": "Vaciar tras",
     "clipboardSeconds": "segundos",
@@ -2916,7 +2916,7 @@
       },
       "doubleTapCopy": {
         "title": "Doble toque para copiar",
-        "body": "Doble clic en la dirección la copia al portapapeles."
+        "body": "Haz doble clic (o doble toque) en la barra de dirección para copiar rápidamente tu correo temporal al portapapeles."
       },
       "createAddress": {
         "title": "Crear más direcciones",
@@ -2940,34 +2940,34 @@
       },
       "emailList": {
         "title": "Pestañas de bandeja",
-        "body": "Switch between Inbox, Archived, Deleted, and All. Use View for favicons, threads, and sort options."
+        "body": "Cambia entre Bandeja, Archivados, Eliminados y Todo. Las etiquetas también aparecen aquí: toca una etiqueta para filtrar. Usa Diseño para el tamaño de página, favicons, hilos y orden."
       },
       "holdSelect": {
         "title": "Mantén para multiselección",
-        "body": "Mantén un correo: destacar, etiquetar, eliminar o archivar."
+        "body": "Mantén pulsada una fila de correo para abrir la barra de selección. Destaca, etiqueta, elimina o archiva los mensajes seleccionados. Los botones de acción se ocultan mientras seleccionas."
       },
       "footerNav": {
         "title": "Navegación principal",
-        "body": "Buzon, Direcciones, Autocompletar (Perfiles y Credenciales), y Mas."
+        "body": "Salta entre Buzón, Direcciones, Autocompletar (Perfiles y Credenciales) y Más para Organizar, Actividad, Ajustes y Acerca de."
       },
       "manageAddresses": {
         "title": "Gestionar direcciones",
-        "body": "Aquí puedes archivar, exportar o abrir cualquier dirección. Live e Inactivos separan sesiones activas de caducadas."
+        "body": "Aquí puedes archivar, exportar o abrir cualquier dirección. Las pestañas Activo e Inactivo separan las sesiones activas de las caducadas."
       },
       "autofillHub": {
         "title": "Gestor de autocompletar",
-        "body": "Todo para rellenar formularios de registro esta aqui."
+        "body": "Todo para rellenar formularios de registro está aquí. Abre Autocompletar desde la navegación inferior cuando quieras."
       },
       "autofillProfiles": {
         "title": "Perfiles",
-        "body": "Los perfiles son plantillas de persona para Autofill All."
+        "body": "Los perfiles son plantillas de persona (nombre, fecha de nacimiento, avatar, dirección). Elige un perfil predeterminado para Autocompletar todo en los sitios."
       },
       "autofillCredentials": {
         "title": "Credenciales",
-        "body": "Credenciales guardadas al autofill de registro. No es un gestor de contrasenas completo."
+        "body": "Las credenciales se guardan cuando autocompletas un registro. Reutiliza el correo y la contraseña en el mismo sitio; no es un gestor de contraseñas completo."
       },
       "settings": {
-        "body": "Busca preferencias, tema, proveedores, lista de bloqueo de autofill y copia de seguridad. Repite el tour cuando quieras."
+        "body": "Busca preferencias, tema, proveedores, lista de bloqueo de autocompletado y copia de seguridad/exportación. Repite este tour cuando quieras desde aquí o desde Acerca de."
       },
       "about": {
         "title": "Acerca de y preguntas frecuentes",
@@ -2975,7 +2975,7 @@
       },
       "done": {
         "title": "¡Listo!",
-        "body": "Email temporal + autofill + OTP. Clic derecho en el icono. Barra: 1c."
+        "body": "Usa tu correo temporal en formularios de registro: Autocompletar rellena campos y muestra OTP. Clic derecho en el icono de la extensión para Autocompletar esta página. Escribe 1c en la barra de direcciones para buscar credenciales. Repite este tour desde Acerca de."
       }
     }
   },
@@ -3150,12 +3150,6 @@
     "htmlRenderingAudioHint": "Renderizar reproductores de audio incrustados",
     "htmlRenderingVideo": "Reproductor de video (<video>)",
     "htmlRenderingVideoHint": "Renderizar reproductores de video incrustados",
-    "htmlRenderingIframe": "Marcos integrados (<iframe>)",
-    "htmlRenderingIframeHint": "Renderizar páginas de marcos integrados",
-    "htmlRenderingObject": "Objetos e incrustaciones (<object>)",
-    "htmlRenderingObjectHint": "Renderizar objetos de complementos",
-    "htmlRenderingForm": "Elementos de formulario (<form>)",
-    "htmlRenderingFormHint": "Renderizar campos de entrada y botones",
     "navbarOrderTitle": "Personalizar barra de navegación",
     "navbarOrderResetConfirm": "¿Restablecer el orden y los ajustes de navegación?",
     "navbarOrderHint": "Reordenar, ocultar o priorizar elementos de navegación en la barra flotante",
@@ -3223,27 +3217,27 @@
     "blocklistSuggestCurrent": "Sitio actual: {domain}",
     "masterPasswordTooShort": "La contraseña maestra debe tener al menos 12 caracteres.",
     "masterPasswordChangeTitle": "Cambiar contraseña maestra",
-    "masterPasswordChangeSubtitle": "Re-cifra el vault con una contraseña nueva. Todas las credenciales guardadas se re-cifran con una clave nueva.",
+    "masterPasswordChangeSubtitle": "Re-cifra la bóveda con una contraseña nueva. Todas las credenciales guardadas se re-cifran con una clave nueva.",
     "masterPasswordSwitchTitle": "Cambiar a contraseña maestra",
-    "masterPasswordSwitchSubtitle": "Reemplaza la protección biométrica/PIN por una contraseña. Te desbloquearás una vez con biometría y el vault se re-cifrará con tu nueva contraseña.",
+    "masterPasswordSwitchSubtitle": "Reemplaza la protección biométrica/PIN por una contraseña. Te desbloquearás una vez con biometría y la bóveda se re-cifrará con tu nueva contraseña.",
     "masterPasswordCurrentPlaceholder": "Contraseña maestra actual",
     "masterPasswordCurrentEnterPlaceholder": "Introduce la contraseña actual",
     "masterPasswordCurrentRequired": "Introduce tu contraseña maestra actual para cambiarla.",
     "masterPasswordMismatch": "Las contraseñas no coinciden.",
-    "masterPasswordSubtitle": "Protege tus contraseñas guardadas y la caja fuerte de credenciales",
+    "masterPasswordSubtitle": "Protege tus contraseñas guardadas y la bóveda de credenciales",
     "masterPasswordEnterPlaceholder": "Introduce al menos 12 caracteres",
     "masterPasswordConfirmPlaceholder": "Vuelve a introducir la contraseña",
     "masterPasswordSave": "Guardar contraseña",
     "masterPasswordVerifyTitle": "Verifica tu nueva contraseña",
-    "masterPasswordVerifySubtitle": "El vault se bloqueó para simular un reinicio del navegador. Vuelve a introducir tu nueva contraseña para demostrar que desbloquea.",
+    "masterPasswordVerifySubtitle": "La bóveda se bloqueó para simular un reinicio del navegador. Vuelve a introducir tu nueva contraseña para demostrar que desbloquea.",
     "masterPasswordVerifyPlaceholder": "Vuelve a introducir tu nueva contraseña",
     "masterPasswordVerifyButton": "Verificar y terminar",
     "masterPasswordVerifyFailed": "Esa no es la nueva contraseña - inténtalo de nuevo",
-    "masterPasswordRotateTitle": "Rotar clave del vault",
+    "masterPasswordRotateTitle": "Rotar clave de la bóveda",
     "masterPasswordRotateSubtitle": "Genera una clave de cifrado nueva y re-cifra todas las credenciales guardadas. Tu contraseña sigue igual.",
     "masterPasswordRotateButton": "Rotar clave",
     "masterPasswordVerifyBiometricTitle": "Verificar con biometría",
-    "masterPasswordVerifyBiometricSubtitle": "El vault se bloqueó para simular un reinicio del navegador. Confirma con tu aviso biométrico para demostrar que la clave rotada funciona.",
+    "masterPasswordVerifyBiometricSubtitle": "La bóveda se bloqueó para simular un reinicio del navegador. Confirma con tu aviso biométrico para demostrar que la clave rotada funciona.",
     "masterPasswordVerifyBiometricButton": "Verificar con biometría",
     "masterPasswordPlaceholder": "Ingrese la contraseña maestra...",
     "mailViewToolbar": "Barra de herramientas de detalle del mensaje",
@@ -3410,7 +3404,7 @@
     "mailboxRefreshed": "Buzón actualizado",
     "mailboxRefreshFailed": "Error al actualizar el buzón",
     "addressUsernameExists": "Dirección en uso: {address}",
-    "addressUsernameInactive": "Usuario archivado/caducado: {address}",
+    "addressUsernameInactive": "El nombre de usuario existe como archivado/caducado: {address}. Desarchívalo o renuévalo desde Gestionar direcciones.",
     "addressRecoveredExisting": "Dirección restaurada: {address}",
     "autofillStarted": "Autocompletado iniciado",
     "autofillFailedNoContentScript": "Error al iniciar el autocompletado (script de contenido no cargado)",
@@ -3555,18 +3549,18 @@
     "archivedExpiredNoRenewAgo": "Archivado y caducado (sin renovación) hace {time}",
     "cannotActivateExpiredNoRenew": "Esta dirección ha caducado y el proveedor no admite renovación automática.",
     "dragToLiveRenewTitle": "¿Activar renovación automática?",
-    "dragToLiveRenewBody": "Esta dirección ha caducado. Activa la renovación automática para volver a en vivo.",
+    "dragToLiveRenewBody": "Esta dirección ha caducado. Activa la renovación automática para volver a en vivo cuando la renovación tenga éxito.",
     "enableAutoRenew": "Activar renovación automática",
     "autoRenewOn": "Auto-renov. activada",
     "autoRenewOff": "Auto-renov. desactivada",
     "deleteConfirmTitle": "Eliminar dirección",
-    "deleteConfirmBody": "\"{address}\" y sus correos se eliminarán permanentemente.",
+    "deleteConfirmBody": "\"{address}\" y sus correos guardados se eliminarán permanentemente de esta extensión. La dirección puede seguir existiendo en el sitio del proveedor.",
     "deletePermanently": "Eliminar permanentemente",
     "archiveInstead": "Archivar en su lugar",
-    "deleteConfirmNote": "Archivar conserva el registro local.",
+    "deleteConfirmNote": "Archivar conserva el registro local y los correos guardados. Eliminar los quita de forma permanente de esta extensión.",
     "deleteLinkedLogins": "{n} inicio(s) de sesión usan esta dirección",
     "deleteLinkedIdentities": "{n} identidad(es) vinculadas: {names}",
-    "deleteMultiBody": "Eliminar permanentemente {n} direcciones?",
+    "deleteMultiBody": "¿Eliminar de forma permanente {n} direcciones de esta extensión?",
     "newMailAddress": "Nueva dirección",
     "openAddressList": "Abrir lista de cuentas",
     "live": "Activo",
@@ -3607,7 +3601,7 @@
     "splitTipDomain": "Cambia el dominio o la auto-renovación en el panel",
     "autoRenewInNth": "Auto-renueva en {time} (renovación {n})",
     "expiresInAutoRenewDisabled": "Caduca en {time} (Auto-renovación desactivada)",
-    "autoRenewAfterExpiry": "Auto-renueva en {time} (tras caducar)",
+    "autoRenewAfterExpiry": "Renovación automática en {time} (la renovación ocurre después de que pase la hora de caducidad)",
     "autoRenewWindowHint": "Auto-renovación {n} min antes de vencer",
     "autoRenewWindowTooltip": "Cuándo se dispara la renovación automática - tu antelación, ampliada si la latencia medida lo requiere",
     "autoRenewRetryIn": "La renovación automática falló (intento {n}) - próximo intento en {time}",
