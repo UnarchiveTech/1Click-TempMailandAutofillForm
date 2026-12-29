@@ -336,4 +336,5 @@ Unit and Chrome tests; not checked in Firefox or Safari.
 ## Dependency update checks
 
 - The change-note check no longer counts `scripts/package.json` or `scripts/bun.lock` as code, so Dependabot updates there pass.
-- The hidden-field autofill tests attach their input to the page; jsdom 31 appears to report no style for a detached one. Not run on jsdom 31.
+- The hidden-field autofill tests attach their input to the page; jsdom 31 appears to report no style for a detached one. The tests pass on jsdom 31.3.0.
+- All packages are on their latest versions except `typescript`, which stays on 6 because 7 has no JavaScript API. Checked on the last commit: typecheck, audit, unit tests, Chrome/Firefox/Safari builds, docs build and links, and Chrome tests (410 passed, 3 skipped). The Firefox, WebKit and mirror suites were not run.
