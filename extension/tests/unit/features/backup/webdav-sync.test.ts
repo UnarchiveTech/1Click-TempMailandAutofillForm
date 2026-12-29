@@ -316,6 +316,13 @@ describe('uploadExportToWebDAV', () => {
     expect(String(fetchCalls[1].init.body)).toBe('old backup');
   });
 
+  test('does not overwrite a file it could not copy', async () => {
+    fetchResponses.push(new Response('', { status: 500 }));
+    const res = await uploadExportToWebDAV(CONFIG, { categories: ['settings'] });
+    expect(res.success).toBe(false);
+    expect(fetchCalls.map((call) => call.init.method)).toEqual(['GET']);
+  });
+
   test('with a category subset only those categories are exported', async () => {
     store.themeMode = 'dark';
     store.addresses = [

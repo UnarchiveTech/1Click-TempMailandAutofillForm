@@ -347,6 +347,12 @@ Unit and Chrome tests; not checked in Firefox or Safari.
 
 Checked: typecheck, audit, unit tests, Chrome tests (410 passed, 3 skipped), a headless Chrome read refused from a content script, and the WebKit preview before the last listener edit. Not checked in installed Firefox or Safari.
 
+## WebDAV keeps a file it cannot copy
+
+- An upload now stops if the existing backup cannot be read, unless the server says there is no file (404). Before, it overwrote the file without keeping a copy.
+
+Checked with unit tests. The installed Firefox suite also passed with the storage change above; Safari was not tested.
+
 ## Inactivity alert test
 
 - The 360px inactivity preview test empties its inbox under the mail lock and marks the seeded message seen; a mail check in flight could put it back. Test only. It passed 600 repeated runs under load.

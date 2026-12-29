@@ -412,11 +412,12 @@ export async function uploadWebDAVBackup(
 export async function downloadWebDAVBackup(
   config: WebDAVConfig,
   filename = '1click-mail-backup.json'
-): Promise<{ success: boolean; payload?: string; error?: LocalizedMessage }> {
+): Promise<{ success: boolean; payload?: string; error?: LocalizedMessage; missing?: boolean }> {
   const safe = await validateWebDAVUrl(config.url, config.allowInsecureHttp);
   if (!safe.ok) {
     return { success: false, error: localizedMessage(safe.error ?? 'errors.webdavUrlNotAllowed') };
   }
+  let missing = false;
   try {
     const targetUrl = buildWebDAVTargetUrl(config.url, filename);
     const payload = await withWebDAVTimeout(async (signal) => {
@@ -430,6 +431,7 @@ export async function downloadWebDAVBackup(
         config.allowInsecureHttp
       );
       if (!res.ok) {
+        missing = res.status === 404;
         throw webdavError(
           ErrorCode.NETWORK_ERROR,
           `File download failed (Status ${res.status})`,
@@ -449,6 +451,7 @@ export async function downloadWebDAVBackup(
     // status a slot-bearing key needs survives without a context round-trip.
     return {
       success: false,
+      missing,
       error: formatWebDAVError(err, 'errors.webdavDownloadFailed'),
     };
   }
@@ -675,7 +678,9 @@ export async function uploadPayloadToWebDAV(
     // Keep the file about to be replaced, so one bad upload cannot take the
     // only good copy with it.
     const previous = await downloadWebDAVBackup(config, filename);
-    if (previous.success && previous.payload) {
+    // Only a file that is not there may be written without a copy.
+    if (!previous.success && !previous.missing) return { success: false, error: previous.error };
+    if (previous.payload) {
       const kept = await uploadWebDAVBackup(
         config,
         previous.payload,
