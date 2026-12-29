@@ -56,10 +56,18 @@ test('bump-version --tag commits the bump so the tag contains it', () => {
   const repo = join(base, 'release');
   mkdirSync(join(repo, 'scripts/generate'), { recursive: true });
   mkdirSync(join(repo, 'scripts/lib'), { recursive: true });
-  for (const file of ['generate/bump-version.ts', 'lib/git.ts']) {
+  for (const file of ['generate/bump-version.ts', 'lib/git.ts', 'lib/release-version.ts']) {
     copyFileSync(join(PROJECT_ROOT, '../scripts', file), join(repo, 'scripts', file));
   }
-  put(join(repo, 'extension/package.json'), '{\n  "version": "1.0.0"\n}\n');
+  // A stand-in capture: the real one drives a browser.
+  put(
+    join(repo, 'extension/package.json'),
+    JSON.stringify({
+      version: '1.0.0',
+      scripts: { 'docs:screenshots': 'echo new > ../docs/public/screenshots/a.png' },
+    })
+  );
+  put(join(repo, 'docs/public/screenshots/a.png'), 'old');
   const env = {
     PATH: process.env.PATH ?? '',
     // Outside the repository, so tool caches cannot dirty the tree.
@@ -77,10 +85,12 @@ test('bump-version --tag commits the bump so the tag contains it', () => {
   run(['git', 'commit', '-qm', 'init']);
 
   const bumped = run([process.execPath, script, 'patch', '--tag']);
-  expect(bumped.stderr.toString()).toBe('');
-  expect(bumped.exitCode).toBe(0);
+  expect(bumped.exitCode, bumped.stderr.toString()).toBe(0);
   const tagged = run(['git', 'show', 'v1.0.1:extension/package.json']).stdout.toString();
   expect(JSON.parse(tagged).version).toBe('1.0.1');
+  expect(run(['git', 'show', 'v1.0.1:docs/public/screenshots/a.png']).stdout.toString()).toBe(
+    'new\n'
+  );
 
   // A dirty tree is refused before package.json is touched.
   put(join(repo, 'stray.txt'));

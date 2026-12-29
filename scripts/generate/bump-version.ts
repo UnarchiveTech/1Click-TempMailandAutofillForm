@@ -28,6 +28,7 @@
  */
 
 import { GitCommandError, runGit, runGitCapture } from '../lib/git';
+import { compareVersions, newestVersion } from '../lib/release-version';
 
 const PKG_PATH = `${import.meta.dir}/../../extension/package.json`;
 
@@ -158,8 +159,25 @@ function verifyReleaseState(currentVersion: string): void {
 }
 
 /**
+ * A release is the one time the published docs/store screenshots are
+ * recaptured. Runs after the version is written so the captured build carries
+ * it; a failed capture puts the old version back.
+ */
+async function captureScreenshots(previousVersion: string): Promise<void> {
+  const result = Bun.spawnSync([process.execPath, 'run', 'docs:screenshots'], {
+    cwd: `${import.meta.dir}/../../extension`,
+    stdout: 'inherit',
+    stderr: 'inherit',
+  });
+  if (result.success) return;
+  await writeVersion(previousVersion);
+  console.error('✗ Screenshot capture failed. Fix it, or pass --skip-screenshots.');
+  process.exit(1);
+}
+
+/**
  * --tag/--push commit the bump before tagging, so they need a clean tree (the
- * commit must hold the version change and nothing else) and an unused tag.
+ * commit must hold the release's changes and nothing else) and an unused tag.
  * Checked BEFORE package.json is written, so a refusal leaves nothing behind.
  */
 function assertTaggable(version: string): void {
@@ -173,15 +191,16 @@ function assertTaggable(version: string): void {
   }
 }
 
-function gitTag(version: string, opts: { tag: boolean; push: boolean }): void {
+function gitTag(version: string, files: string[], opts: { tag: boolean; push: boolean }): void {
   if (!opts.tag && !opts.push) return;
   const tagName = `v${version}`;
   try {
     if (opts.tag) {
       // The tag must point at a commit that carries this version: the release
       // workflow rejects a tag that disagrees with package.json.
-      runGit(['commit', '-m', `chore: release ${tagName}`, '--', 'package.json'], {
-        okMessage: `Committed package.json for ${tagName}`,
+      runGit(['add', '--', ...files], { okMessage: `Staged release files for ${tagName}` });
+      runGit(['commit', '-m', `chore: release ${tagName}`, '--', ...files], {
+        okMessage: `Committed the release for ${tagName}`,
       });
       runGit(['tag', '-a', tagName, '-m', `Release ${tagName}`], {
         okMessage: `Created tag ${tagName}`,
@@ -209,6 +228,7 @@ interface Args {
   push: boolean;
   dryRun: boolean;
   check: boolean;
+  screenshots: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -220,6 +240,7 @@ function parseArgs(argv: string[]): Args {
     push: false,
     dryRun: false,
     check: false,
+    screenshots: true,
   };
 
   const positional: string[] = [];
@@ -228,6 +249,7 @@ function parseArgs(argv: string[]): Args {
     else if (arg === '--push') args.push = true;
     else if (arg === '--check') args.check = true;
     else if (arg === '--dry-run') args.dryRun = true;
+    else if (arg === '--skip-screenshots') args.screenshots = false;
     else if (arg.startsWith('--preid=')) args.preid = arg.slice('--preid='.length);
     else if (arg === '--help' || arg === '-h') {
       printHelp();
@@ -263,6 +285,8 @@ Flags:
   --check        Verify release state (clean tree + latest tag matches
                  package.json) and fail early on mismatch
   --dry-run      Show the new version without writing anything
+  --skip-screenshots
+                 Do not recapture the docs/store screenshots
   --help, -h     Show this help
 
 Examples:
@@ -302,6 +326,11 @@ if (args.explicit) {
 }
 
 console.log(`${current} → ${next}`);
+const newest = newestVersion(runGitCapture(['tag', '--list', 'v*']).split('\n'));
+if (newest && compareVersions(next, newest) <= 0) {
+  console.error(`✗ ${next} is not newer than the latest release ${newest}.`);
+  process.exit(1);
+}
 if (args.dryRun) {
   console.log('(dry run - no changes written)');
   process.exit(0);
@@ -310,4 +339,9 @@ if (args.dryRun) {
 if (args.tag || args.push) assertTaggable(next);
 
 await writeVersion(next);
-gitTag(next, { tag: args.tag || args.push, push: args.push });
+const releaseFiles = ['package.json'];
+if (args.screenshots) {
+  await captureScreenshots(current);
+  releaseFiles.push('../docs/public/screenshots');
+}
+gitTag(next, releaseFiles, { tag: args.tag || args.push, push: args.push });

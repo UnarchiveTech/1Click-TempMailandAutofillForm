@@ -2,9 +2,11 @@ name: Build and Release Extensions
 
 on:
   push:
-    # Tag pushes are the release trigger. Plain pushes to main intentionally do
-    # NOT build (nothing consumes those artifacts) - use workflow_dispatch for
-    # ad-hoc builds of a branch.
+    # A push to main releases when package.json holds a version newer than every
+    # tag (a '-' in it makes a pre-release); the release creates the tag. Other
+    # pushes to main stop after the version job. No path filter, so a release
+    # that failed is retried by the push that fixes it. Tags still work by hand.
+    branches: [main]
     tags:
       - "v*"
   workflow_dispatch:
@@ -26,11 +28,12 @@ on:
         default: false
 
 # Same-ref tag retriggers cancel the older run - the newest build is
-# authoritative. Manual runs are never cancelled: one may be part-way through a
-# store upload. Store submissions also have their own single-flight group.
+# authoritative. Runs on main are never cancelled, so a later push cannot stop a
+# release half way. Manual runs are never cancelled: one may be part-way through
+# a store upload. Store submissions also have their own single-flight group.
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/tags/') && github.event_name != 'workflow_dispatch' }}
 
 permissions:
   # Safe default - every job below overrides with the least privilege it needs.
@@ -57,11 +60,15 @@ jobs:
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       sanitized_version: ${{ steps.sanitize.outputs.version }}
-      from_tag: ${{ steps.resolve.outputs.from_tag }}
+      publish: ${{ steps.resolve.outputs.publish }}
+      tag: ${{ steps.resolve.outputs.tag }}
       prerelease: ${{ steps.resolve.outputs.prerelease }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # All tags, to tell whether package.json holds a new version.
+          fetch-depth: 0
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -83,7 +90,7 @@ jobs:
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             echo "PR build - using package.json version: $PKG_VERSION"
             echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
-            echo "from_tag=false"       >> "$GITHUB_OUTPUT"
+            echo "publish=false"        >> "$GITHUB_OUTPUT"
             echo "prerelease=$(pre "$PKG_VERSION")" >> "$GITHUB_OUTPUT"
           elif [[ "$EVENT_NAME" == "push" && "$GITHUB_REF_VAL" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_VAL#refs/tags/}"
@@ -97,7 +104,8 @@ jobs:
             fi
             echo "Tag $TAG matches package.json $PKG_VERSION - using $TAG_VERSION"
             echo "version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
-            echo "from_tag=true"        >> "$GITHUB_OUTPUT"
+            echo "publish=true"         >> "$GITHUB_OUTPUT"
+            echo "tag=$TAG"             >> "$GITHUB_OUTPUT"
             echo "prerelease=$(pre "$TAG_VERSION")" >> "$GITHUB_OUTPUT"
           elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             OVERRIDE="$VERSION_OVERRIDE"
@@ -105,18 +113,21 @@ jobs:
               OVERRIDE="${OVERRIDE#v}"
               echo "Manual override: $OVERRIDE (package.json: $PKG_VERSION)"
               echo "version=$OVERRIDE" >> "$GITHUB_OUTPUT"
-              echo "from_tag=false"     >> "$GITHUB_OUTPUT"
+              echo "publish=false"      >> "$GITHUB_OUTPUT"
               echo "prerelease=$(pre "$OVERRIDE")" >> "$GITHUB_OUTPUT"
             else
               echo "Dispatch with no override - using package.json: $PKG_VERSION"
               echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
-              echo "from_tag=false"       >> "$GITHUB_OUTPUT"
+              echo "publish=false"        >> "$GITHUB_OUTPUT"
               echo "prerelease=$(pre "$PKG_VERSION")" >> "$GITHUB_OUTPUT"
             fi
           else
-            echo "Branch push - using package.json: $PKG_VERSION"
+            # Fails the run on a version that goes backwards or is reused.
+            PUBLISH=$(bun ../scripts/tools/plan-release.ts)
+            echo "Push to main - package.json $PKG_VERSION, release: $PUBLISH"
             echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
-            echo "from_tag=false"       >> "$GITHUB_OUTPUT"
+            echo "publish=$PUBLISH"     >> "$GITHUB_OUTPUT"
+            echo "tag=v$PKG_VERSION"    >> "$GITHUB_OUTPUT"
             echo "prerelease=$(pre "$PKG_VERSION")" >> "$GITHUB_OUTPUT"
           fi
 
@@ -163,7 +174,7 @@ jobs:
   # The checks do not depend on the browser, so they run once for all builds.
   checks:
     needs: version
-    if: needs.version.outputs.from_tag == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.version.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -212,9 +223,9 @@ jobs:
 
   build:
     needs: [version, checks]
-    # Gate: run only for tag pushes (from_tag) or manual dispatch - never for
-    # plain pushes to a branch.
-    if: needs.version.outputs.from_tag == 'true' || github.event_name == 'workflow_dispatch'
+    # Gate: run only for a release (tag push, or a new version on main) or
+    # manual dispatch.
+    if: needs.version.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       # Reads the repo + uploads the per-browser zips as workflow artifacts.
@@ -250,7 +261,7 @@ jobs:
       - name: Build extension for ${{ matrix.browser }}
         env:
           # Forward the resolved version to wxt.config.ts via VERSION_OVERRIDE.
-          # If from_tag=true this equals the (already-validated) tag; otherwise
+          # On a tag push this equals the (already-validated) tag; otherwise
           # it's identical to package.json, so passing it is a no-op.
           VERSION_OVERRIDE: ${{ needs.version.outputs.version }}
         run: bun wxt build --browser ${{ matrix.browser }}
@@ -304,7 +315,7 @@ jobs:
   release:
     needs: [version, build]
     runs-on: ubuntu-latest
-    if: needs.version.outputs.from_tag == 'true'
+    if: needs.version.outputs.publish == 'true'
     permissions:
       # Downloads artifacts (actions: read) and creates/uploads the GitHub
       # Release and its assets (contents: write).
@@ -346,7 +357,7 @@ jobs:
           # This job has no checkout, so gh needs to be told the repository.
           GH_REPO: ${{ github.repository }}
           # Via env, never interpolated into the script: a tag may hold `$()`.
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -360,8 +371,10 @@ jobs:
         if: steps.release_exists.outputs.exists == 'false'
         uses: softprops/action-gh-release@68548d16fef1848a358cdd0ebde4a2d4e623b261 # v3
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
+          # Created here, on the built commit, for a release from main.
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ needs.version.outputs.tag }}
           # Beta/rc tags (e.g. v3.1.0-beta.2) publish as GitHub pre-releases -
           # they never reach the stores (the submit job refuses pre-releases).
           prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
@@ -380,7 +393,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.tag }}
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           gh release upload "$TAG" \

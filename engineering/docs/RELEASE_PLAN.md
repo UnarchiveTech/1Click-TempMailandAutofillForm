@@ -4,9 +4,14 @@ How a version ships from commit to stores. Decisions recorded 2026-09-03.
 
 ## Model (agreed)
 
-- **Manual tag-based releases.** Bump with `bun run bump-version <version>`, push the tag.
-  CI (`release.yml`) builds, verifies manifest versions, and attaches artifacts. We never
-  auto-tag or auto-release on merge.
+- **A new version on main is a release** (changed 2026-12-30). Bump with
+  `bun run bump-version <version>`, commit and push. CI (`release.yml`) builds, verifies
+  manifest versions, creates the `v<version>` tag and the GitHub Release. A version with a
+  `-` (for example `3.0.1-beta-1`) is a pre-release. It must be newer than every tag, or the
+  run fails. `3.0.0` is out, so the next beta is `3.0.1-beta-1`, not `3.0.0-beta-13`.
+  Pushing a tag by hand still works but is not needed.
+- **A released version is never replaced**, force push or not. To fix a release, bump to the
+  next version.
 - **Chrome + Firefox store submissions are automated** via a manual `workflow_dispatch`
   `submit` job (dry-run first, then upload-only, then submit for review).
 - **Safari is always a manual App Store Connect upload** (no public API exists).
@@ -18,7 +23,7 @@ How a version ships from commit to stores. Decisions recorded 2026-09-03.
 ## One release, end to end
 
 ```
-git tag vX.Y.Z && git push origin vX.Y.Z
+bun run bump-version X.Y.Z, commit, git push origin main
         │
         ▼  ── CI/CD (100% automatic) ─────────────────────────────
         │  • checks + unit tests (every PR)
@@ -96,7 +101,7 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 
 ## Safety rules baked into release.yml
 
-- `submit` job is `workflow_dispatch`-only: a tag push never publishes.
+- `submit` job is `workflow_dispatch`-only: a release never publishes to a store.
 - `dry_run` defaults to true; `submit_review` defaults to false (upload-only).
 - Missing secrets fail the job with a message pointing at this file.
 - The dispatch builds zips from the current HEAD - dispatch only when the

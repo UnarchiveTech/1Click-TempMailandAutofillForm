@@ -98,7 +98,7 @@
     "docs:build": "bun install --cwd ../docs --frozen-lockfile && bun ../scripts/docs/docs-astro-build.ts",
     "docs:preview": "bun ../scripts/docs/docs-preview.ts",
     "docs:check-links": "bun ../scripts/docs/docs-check-links.ts",
-    "docs:screenshots": "bun run build && bun x --no-install playwright test tests/e2e/docs-screenshots.e2e.ts --project=extension-chrome",
+    "docs:screenshots": "bun run build && DOCS_SCREENSHOT_DIR=../docs/public/screenshots bun x --no-install playwright test tests/e2e/docs-screenshots.e2e.ts --project=extension-chrome",
     "probe:icons": "bun run build && bun x --no-install playwright test tests/e2e/icon-render.e2e.ts --project=extension-chrome",
     "docs:validate": "bun run docs:build && bun run docs:check-links",
     "bump-version": "bun ../scripts/generate/bump-version.ts",

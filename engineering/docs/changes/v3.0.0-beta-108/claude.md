@@ -409,3 +409,22 @@ Checked: typecheck, audit, unit tests, Chrome/Firefox/Safari builds, the install
 
 - Removed the three switches under HTML Element Rendering. They were off by default; anyone who had one on no longer sees that content.
 
+## Screenshots are recaptured at release, not per commit
+
+- An ordinary test run now writes the docs screenshots to `test-output/`. Only `docs:screenshots` (and the docs preview workflow) writes `docs/public/screenshots`.
+- `bump-version` recaptures them and, with `--tag`, commits them with the version. `--skip-screenshots` turns that off; a failed capture restores the old version.
+- The docs deploy no longer captures on each push to main; it publishes the committed images.
+- A tag made without a bump still needs `bun run docs:screenshots` by hand.
+
+Checked: script and e2e unit tests, typecheck, and the Chrome screenshot spec leaving the committed images unchanged. The real `docs:screenshots` run from `bump-version` (the test uses a stand-in) and the two workflows were not run.
+
+## A new version on main releases itself
+
+- `release.yml` now also runs on pushes to main. When `package.json` holds a version newer than every `v*` tag it runs the checks and builds, then creates the tag and the GitHub Release; a `-` in the version makes a pre-release. The newest released version does nothing; an older or reused one fails the run.
+- `bump-version` refuses a version that is not newer than the local tags.
+- Betas are ordered by number (`beta-12` after `beta-9`). Since `v3.0.0` exists, the next version has to be above it.
+- Store submission is still manual.
+
+Checked: unit tests for the order and the workflow steps, and `plan-release.ts` against this repository's tags. The workflow itself has not run on GitHub.
+- Pre-commit now checks a changed version against the tags on GitHub and says stable or beta.
+- A released version is never replaced, by a force push or otherwise.

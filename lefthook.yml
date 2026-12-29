@@ -25,6 +25,9 @@ pre-commit:
     - group:
         parallel: true
         jobs:
+          - name: version
+            # A changed package.json version is a release: it must be a new one.
+            run: cd extension && bun ../scripts/tools/check-version-bump.ts
           - name: audit
             # THE commit-time gate. Runs exactly what CI runs (`bun run audit`):
             # every gate listed in AUDIT_GATES in scripts/audit.ts, so

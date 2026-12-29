@@ -5,7 +5,9 @@ import { expect, test } from './fixtures';
 // Published images show real site icons, so this spec keeps the real network.
 test.use({ liveNetwork: true });
 
-const outputDir = process.env.DOCS_SCREENSHOT_DIR || '../docs/public/screenshots';
+// Only `docs:screenshots` (run at release) names the committed directory; an
+// ordinary test run must not rewrite the published images.
+const outputDir = process.env.DOCS_SCREENSHOT_DIR;
 /** Keep documentation captures representative of the real extension popup. */
 const POPUP_VIEWPORT = { width: 360, height: 600 } as const;
 const SETTLE_MS = 300;
@@ -419,9 +421,10 @@ test.describe('Documentation screenshots', () => {
     // 38 captures (19 per theme incl. hub tabs + scrolled sections) + reloads -
     // far beyond the 30s global default.
     test.setTimeout(300_000);
-    const directory = testInfo.project.metadata.preview
-      ? testInfo.outputPath('docs-screenshots')
-      : outputDir;
+    const directory =
+      outputDir && !testInfo.project.metadata.preview
+        ? outputDir
+        : testInfo.outputPath('docs-screenshots');
     await mkdir(directory, { recursive: true });
     await extensionPage.setViewportSize(POPUP_VIEWPORT);
 

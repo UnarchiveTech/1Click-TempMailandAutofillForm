@@ -76,6 +76,16 @@ enforces this: a changed `src/`, `scripts/` or root build-config path
 `engineering/docs/changes/<release>/<agent>.md` in the same change set fails the gate. Tests
 and docs alone do not owe a note; the manifest and lockfile are out of scope.
 
+## Release screenshots
+
+The committed images in `docs/public/screenshots/` are recaptured when a new
+version is released, never per commit. `bun run bump-version` does it. An
+ordinary test run writes its captures to `test-output/`.
+
+Pushing a new `version` in `extension/package.json` to main releases it (a `-`
+makes a pre-release), so change that field only to release, with
+`bun run bump-version`. See `engineering/docs/RELEASE_PLAN.md`.
+
 ## Development Guidelines
 
 ### 1. Entrypoint Svelte File Changes
