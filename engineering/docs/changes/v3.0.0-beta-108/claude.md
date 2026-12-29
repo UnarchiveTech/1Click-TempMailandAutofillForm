@@ -452,3 +452,4 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 
 - `md3-rendered-audit`, `compact-gutters` and `dialog-density` run their cases in parallel when workers allow. Run alone on macOS they went from 15, 31 and 35 s to about 8, 15 and 16 s. CI uses one worker.
 - The theme audit now waits for each screen to finish loading. Without that it sometimes counted the placeholder, one at a time too, and more often in parallel.
+- Eleven browser test files are renamed for what they cover (`release-polish`, `drag-polish`, the `automation-actions-part-*` files and others), with the timing baseline updated. Contents unchanged.

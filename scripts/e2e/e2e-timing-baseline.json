@@ -44,21 +44,21 @@
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/automation-actions-part-2.e2e.ts",
+      "file": "tests/e2e/automation-schedules-and-batches.e2e.ts",
       "durationMs": 2371,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/automation-actions-part-3.e2e.ts",
+      "file": "tests/e2e/automation-scoped-rules-and-sites.e2e.ts",
       "durationMs": 2778,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/automation-actions-part-4.e2e.ts",
+      "file": "tests/e2e/automation-site-guards-and-protection.e2e.ts",
       "durationMs": 2500,
       "status": "passed",
       "retry": 0
@@ -142,7 +142,7 @@
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/drag-polish.e2e.ts",
+      "file": "tests/e2e/selection-drag-and-drop.e2e.ts",
       "durationMs": 1980,
       "status": "passed",
       "retry": 0
@@ -254,7 +254,7 @@
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/mail-provider-revamp.e2e.ts",
+      "file": "tests/e2e/mail-provider-settings.e2e.ts",
       "durationMs": 1733,
       "status": "passed",
       "retry": 0
@@ -296,7 +296,7 @@
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/mailbox-polish.e2e.ts",
+      "file": "tests/e2e/mailbox-links-and-identity-controls.e2e.ts",
       "durationMs": 4533,
       "status": "passed",
       "retry": 0
@@ -478,28 +478,28 @@
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/reader-detection-polish.e2e.ts",
+      "file": "tests/e2e/reader-actions-and-verification.e2e.ts",
       "durationMs": 2367,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/reader-layout-polish.e2e.ts",
+      "file": "tests/e2e/reader-media-and-popup-layout.e2e.ts",
       "durationMs": 1246,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/release-flow-ownership.e2e.ts",
+      "file": "tests/e2e/rule-action-and-review-focus.e2e.ts",
       "durationMs": 1750,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/release-polish.e2e.ts",
+      "file": "tests/e2e/mailbox-dates-tables-and-gutters.e2e.ts",
       "durationMs": 2080,
       "status": "passed",
       "retry": 0
@@ -604,7 +604,7 @@
     },
     {
       "project": "extension-chrome",
-      "file": "tests/e2e/ui-interaction-polish.e2e.ts",
+      "file": "tests/e2e/tabs-gestures-and-navigation.e2e.ts",
       "durationMs": 1458,
       "status": "passed",
       "retry": 0
@@ -688,21 +688,21 @@
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/automation-actions-part-2.e2e.ts",
+      "file": "tests/e2e/automation-schedules-and-batches.e2e.ts",
       "durationMs": 3386,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/automation-actions-part-3.e2e.ts",
+      "file": "tests/e2e/automation-scoped-rules-and-sites.e2e.ts",
       "durationMs": 4344,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/automation-actions-part-4.e2e.ts",
+      "file": "tests/e2e/automation-site-guards-and-protection.e2e.ts",
       "durationMs": 2943,
       "status": "passed",
       "retry": 0
@@ -779,7 +779,7 @@
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/drag-polish.e2e.ts",
+      "file": "tests/e2e/selection-drag-and-drop.e2e.ts",
       "durationMs": 2340,
       "status": "passed",
       "retry": 0
@@ -891,7 +891,7 @@
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/mail-provider-revamp.e2e.ts",
+      "file": "tests/e2e/mail-provider-settings.e2e.ts",
       "durationMs": 1767,
       "status": "passed",
       "retry": 0
@@ -933,7 +933,7 @@
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/mailbox-polish.e2e.ts",
+      "file": "tests/e2e/mailbox-links-and-identity-controls.e2e.ts",
       "durationMs": 2867,
       "status": "passed",
       "retry": 0
@@ -1115,28 +1115,28 @@
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/reader-detection-polish.e2e.ts",
+      "file": "tests/e2e/reader-actions-and-verification.e2e.ts",
       "durationMs": 2500,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/reader-layout-polish.e2e.ts",
+      "file": "tests/e2e/reader-media-and-popup-layout.e2e.ts",
       "durationMs": 2214,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/release-flow-ownership.e2e.ts",
+      "file": "tests/e2e/rule-action-and-review-focus.e2e.ts",
       "durationMs": 2200,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/release-polish.e2e.ts",
+      "file": "tests/e2e/mailbox-dates-tables-and-gutters.e2e.ts",
       "durationMs": 3680,
       "status": "passed",
       "retry": 0
@@ -1241,7 +1241,7 @@
     },
     {
       "project": "mirror-firefox",
-      "file": "tests/e2e/ui-interaction-polish.e2e.ts",
+      "file": "tests/e2e/tabs-gestures-and-navigation.e2e.ts",
       "durationMs": 2567,
       "status": "passed",
       "retry": 0
@@ -1318,21 +1318,21 @@
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/automation-actions-part-2.e2e.ts",
+      "file": "tests/e2e/automation-schedules-and-batches.e2e.ts",
       "durationMs": 3600,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/automation-actions-part-3.e2e.ts",
+      "file": "tests/e2e/automation-scoped-rules-and-sites.e2e.ts",
       "durationMs": 4344,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/automation-actions-part-4.e2e.ts",
+      "file": "tests/e2e/automation-site-guards-and-protection.e2e.ts",
       "durationMs": 2255,
       "status": "passed",
       "retry": 0
@@ -1409,7 +1409,7 @@
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/drag-polish.e2e.ts",
+      "file": "tests/e2e/selection-drag-and-drop.e2e.ts",
       "durationMs": 2160,
       "status": "passed",
       "retry": 0
@@ -1521,7 +1521,7 @@
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/mail-provider-revamp.e2e.ts",
+      "file": "tests/e2e/mail-provider-settings.e2e.ts",
       "durationMs": 1579,
       "status": "passed",
       "retry": 0
@@ -1563,7 +1563,7 @@
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/mailbox-polish.e2e.ts",
+      "file": "tests/e2e/mailbox-links-and-identity-controls.e2e.ts",
       "durationMs": 2600,
       "status": "passed",
       "retry": 0
@@ -1745,28 +1745,28 @@
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/reader-detection-polish.e2e.ts",
+      "file": "tests/e2e/reader-actions-and-verification.e2e.ts",
       "durationMs": 2500,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/reader-layout-polish.e2e.ts",
+      "file": "tests/e2e/reader-media-and-popup-layout.e2e.ts",
       "durationMs": 2410,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/release-flow-ownership.e2e.ts",
+      "file": "tests/e2e/rule-action-and-review-focus.e2e.ts",
       "durationMs": 1650,
       "status": "passed",
       "retry": 0
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/release-polish.e2e.ts",
+      "file": "tests/e2e/mailbox-dates-tables-and-gutters.e2e.ts",
       "durationMs": 3760,
       "status": "passed",
       "retry": 0
@@ -1871,7 +1871,7 @@
     },
     {
       "project": "mirror-safari-webkit",
-      "file": "tests/e2e/ui-interaction-polish.e2e.ts",
+      "file": "tests/e2e/tabs-gestures-and-navigation.e2e.ts",
       "durationMs": 1858,
       "status": "passed",
       "retry": 0
