@@ -36,3 +36,4 @@ Universal autofill must score _any_ signup form. That, plus per-site blocklist r
 - Purge clipboard for OTPs/passwords (30-60s auto-clear).
 - Set retention to `0` to keep forever, or prune via Storage settings.
 - Encrypt exports (PBKDF2 600k + AES-GCM) and rotate device keys per install.
+- Set a master password to lock stored secrets. Standard mode keeps the key in the browser profile with the data, so it is convenience encryption, not a lock: anyone who can read your browser profile can decrypt it.

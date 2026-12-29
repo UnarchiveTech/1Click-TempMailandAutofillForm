@@ -49,6 +49,7 @@ import { createBrowserNotification } from '@/utils/notifications/notification-pe
 import { perfEnd, perfMark, perfStart } from '@/utils/perf/perf-marks.js';
 import { initializeDefaultProvider } from '@/utils/provider/instance-manager.js';
 import { MASTER_KEY_ID } from '@/utils/security/crypto.js';
+import { syncStandardKey } from '@/utils/security/standard-key-store.js';
 import { markMailExpected } from '@/utils/storage/mail-expected.js';
 import {
   createEmailReadChecker,
@@ -1823,8 +1824,17 @@ export default defineBackground(() => {
     }
   });
 
+  // Firefox: keep the standard-mode key out of reach of content scripts.
+  const storeStandardKey = () =>
+    void syncStandardKey(MASTER_KEY_ID, 'vault_security_config').catch((error) =>
+      logError('Could not move the encryption key', error)
+    );
+  storeStandardKey();
+
   // Keep settings & User-Agent rules in sync with storage changes
   browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (changes[MASTER_KEY_ID]?.newValue || changes.vault_security_config))
+      storeStandardKey();
     if (area === 'session' && changes[MASTER_KEY_ID]) {
       void refreshAiConfig().catch((err) => logError('sync AI config failed', err));
     }

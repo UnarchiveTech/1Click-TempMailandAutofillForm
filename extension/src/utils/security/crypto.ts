@@ -18,6 +18,7 @@ import { DecryptionError, EncryptionError, KeyRotationError } from '../errors.js
 import { logError } from '../logger.js';
 import { withAddressLock, withLock } from '../mutex.js';
 import { writeWithRetry } from '../storage/storage-write.js';
+import { readStandardKey, STANDARD_KEY_LOCK } from './standard-key-store.js';
 
 /**
  * Versioned Argon2id profile used for password-derived vault and backup keys.
@@ -177,12 +178,10 @@ async function _getOrCreateMasterKeyImpl(holdsCreationLock = false): Promise<Cry
 
     // Protected vault: prefer session key only (raw key must not live in local)
     const sessionKeyData = await browser.storage.session.get(MASTER_KEY_ID);
-    const localKeyData = await browser.storage.local.get(MASTER_KEY_ID);
-
     const sessionKeyJson =
       typeof sessionKeyData[MASTER_KEY_ID] === 'string' ? sessionKeyData[MASTER_KEY_ID] : '';
-    const localKeyJson =
-      typeof localKeyData[MASTER_KEY_ID] === 'string' ? localKeyData[MASTER_KEY_ID] : '';
+    // A protected vault never reads a stored raw key, wherever it rests.
+    const localKeyJson = isProtectedVault ? '' : await readStandardKey(MASTER_KEY_ID);
 
     // Prefer session when protected (unlocked); otherwise local for standard mode.
     // SECURITY: in protected mode we NEVER fall back to a raw key in local
@@ -779,11 +778,13 @@ async function rotateEncryptionKeyUnlocked(): Promise<void> {
 
     // Multi-key set stays ATOMIC through the retry wrapper (one set call per
     // attempt) - a retry can never split the payloads from the new key.
-    await writeAutomationStorage({
-      ...result.data,
-      [MASTER_KEY_ID]: newKeyJson,
-      [KEY_METADATA_ID]: newMetadataJson,
-    });
+    await withLock(STANDARD_KEY_LOCK, () =>
+      writeAutomationStorage({
+        ...result.data,
+        [MASTER_KEY_ID]: newKeyJson,
+        [KEY_METADATA_ID]: newMetadataJson,
+      })
+    );
 
     // Also update session storage if available
     try {

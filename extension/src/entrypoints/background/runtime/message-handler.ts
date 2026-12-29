@@ -115,6 +115,7 @@ import { getErrorMessage, toResultErrorKey, ValidationError } from '@/utils/erro
 import { allowsSiteEmail } from '@/utils/provider/site-email-domains.js';
 import { decrypt, encrypt, looksLikeCiphertext } from '@/utils/security/crypto.js';
 import { normalizeSavedLoginCredential } from '@/utils/security/login-credential-normalization.js';
+import { dropStandardKey } from '@/utils/security/standard-key-store.js';
 import { normalizeFaviconContentType } from '@/utils/ui/favicon-content-type.js';
 import { domainsShareSiteBoundary, hostMatchesDomainScope } from '@/utils/validation.js';
 import { isTabRelatedToOtp } from '../../content/content-frame-gate.js';
@@ -3144,6 +3145,7 @@ export const handlers: Partial<HandlerMap> = {
         logWarn('Non-fatal error clearing alarms during hard reset:', alarmErr);
       }
       await browser.storage.session.clear();
+      await dropStandardKey();
       try {
         if (self.caches) {
           const cacheNames = await self.caches.keys();

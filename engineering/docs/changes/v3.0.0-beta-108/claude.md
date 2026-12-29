@@ -397,3 +397,11 @@ A compromised script can still read another identity's details, though not its p
 
 Checked: typecheck, audit, unit tests, Chrome/Firefox/Safari builds, the installed Firefox suite and the WebKit tests. Chrome: 401 passed, 3 skipped, 10 failed in a shared tree; rerun alone 8 passed, one was a temporary file that no longer exists, and one floating-navigation toast layout check still failed. Installed Safari was not tested. The saved-login browser test now brings its tab to the front.
 
+## Firefox keeps the encryption key away from web pages
+
+- In Standard mode, Firefox now keeps the key in the extension's own database. Content scripts there can read `storage.local`, but not that database. The background moves an existing key on its next start.
+- `storage.local` is still where a new key is committed, together with the data encrypted under it.
+- If the database is lost, encrypted data cannot be read; the extension reports an error instead of making a new key.
+- Chrome is unchanged: content scripts are already blocked from `storage.local`.
+- Safari is unchanged and still exposed. A [third-party port](https://github.com/prooflinedev/session-recorder-chrome-extension/pull/127) reports that Safari gives an extension a new origin on reinstall, which would lose the database. Neither Apple nor we have confirmed it.
+
