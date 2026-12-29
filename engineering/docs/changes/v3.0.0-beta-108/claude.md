@@ -332,3 +332,8 @@ Unit and Chrome tests; not checked in Firefox or Safari.
 - Sender icons come only from Google's icon service, never the sender's host.
 
 Unit and Chrome tests; not checked in Firefox or Safari.
+
+## Dependency update checks
+
+- The change-note check no longer counts `scripts/package.json` or `scripts/bun.lock` as code, so Dependabot updates there pass.
+- The hidden-field autofill tests attach their input to the page; jsdom 31 appears to report no style for a detached one. Not run on jsdom 31.

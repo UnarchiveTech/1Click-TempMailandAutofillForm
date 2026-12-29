@@ -66,8 +66,12 @@ export const BUILD_CONFIG_PATTERNS: readonly RegExp[] = [
   /^lefthook\.ya?ml$/,
 ];
 
+/** `scripts/` has its own manifest and lockfile; they are dependency churn, not code. */
+const SCRIPTS_MANIFESTS: readonly string[] = ['scripts/package.json', 'scripts/bun.lock'];
+
 /** True when a changed path is code or a root build config. */
 export function isCodePath(path: string): boolean {
+  if (SCRIPTS_MANIFESTS.includes(path)) return false;
   return (
     CODE_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix)) ||
     BUILD_CONFIG_PATTERNS.some((pattern) => pattern.test(path))

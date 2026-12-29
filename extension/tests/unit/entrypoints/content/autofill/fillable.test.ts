@@ -19,6 +19,8 @@ Object.assign(globalThis, {
 
 function visibleInput(): HTMLInputElement {
   const el = document.createElement('input');
+  // On the page: an element that is not connected has no computed style.
+  document.body.append(el);
   Object.defineProperty(el, 'getBoundingClientRect', {
     configurable: true,
     value: () => ({ width: 100, height: 24, top: 0, left: 0 }) as DOMRect,

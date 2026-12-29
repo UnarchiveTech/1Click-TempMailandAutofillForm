@@ -90,6 +90,8 @@ describe('evaluateChangeNotes', () => {
     for (const notCode of [
       'package.json',
       'bun.lock',
+      'scripts/package.json',
+      'scripts/bun.lock',
       '.github/workflows/pr-validation.yml',
       'docs-site/tsconfig.json',
       'nested/bunfig.toml',
