@@ -27,5 +27,10 @@ updates:
       bun-dependencies:
         patterns:
           - "*"
+    # TypeScript 7 has no JavaScript API, which `wxt prepare` needs, so every
+    # install failed. The native compiler is installed as `@typescript/native`.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"

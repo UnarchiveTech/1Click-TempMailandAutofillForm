@@ -5,13 +5,6 @@ on:
     branches:
       - main
       - master
-    # Docs/README-only PRs skip the heavy suite (audit, e2e, 3-browser build).
-    # NOTE: keep the ignored list tight - anything touching code, locales,
-    # package.json, or .github must still trigger the full validation.
-    paths-ignore:
-      - "docs/**"
-      - "engineering/**"
-      - "**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -28,7 +21,31 @@ defaults:
     working-directory: extension
 
 jobs:
+  # Docs-only pull requests skip the suite here rather than with `paths-ignore`:
+  # a workflow that never starts never reports the required `validate` check.
+  # Keep the pattern tight: code, locales, package.json and .github must run.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      # The pull request checkout is the merge commit; its first parent is the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+            if ! grep -qvE '^(docs|engineering)/|\.md$' <<< "$files"; then code=false; fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   browser-shard-plan:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -55,6 +72,8 @@ jobs:
           retention-days: 7
 
   audit:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -114,6 +133,8 @@ jobs:
           REQUIRE_BRANCH_PROTECTION: ${{ vars.REQUIRE_BRANCH_PROTECTION }}
 
   typecheck:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -136,6 +157,8 @@ jobs:
         run: bun run typecheck
 
   unit-tests:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -163,6 +186,8 @@ jobs:
 
   build-chrome:
     name: Build extension (chrome)
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -199,6 +224,8 @@ jobs:
 
   build-firefox:
     name: Build extension (firefox)
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -233,6 +260,8 @@ jobs:
 
   build-safari:
     name: Build extension (safari)
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -270,6 +299,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     needs:
+      - scope
       - audit
       - typecheck
       - unit-tests
@@ -291,7 +321,10 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success")'
+          # Skipped jobs are accepted only when the scope job found no code.
+          echo "$RESULTS" | jq -e '.scope as $scope | $scope.result == "success" and
+            all(.[]; .result == "success" or
+              (.result == "skipped" and $scope.outputs.code == "false"))'
 
   web-demo:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'

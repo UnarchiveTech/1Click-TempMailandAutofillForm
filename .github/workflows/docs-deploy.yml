@@ -15,6 +15,7 @@ on:
       - "*/bun.lock"
       - "extension/wxt.config.ts"
       - ".github/workflows/docs-deploy.yml"
+      - ".github/actions/playwright-deps/**"
   workflow_dispatch:
 
 permissions:
@@ -59,7 +60,9 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install Chromium for Playwright
-        run: bun x playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-deps
+        with:
+          browser: chromium
 
       - name: Build extension used by screenshots
         run: bun run build

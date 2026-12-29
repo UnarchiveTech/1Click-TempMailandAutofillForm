@@ -67,6 +67,7 @@ jobs:
 
           if changed ../docs/ ../scripts/docs/ ../scripts/lib/ \
               package.json bun.lock ../.github/workflows/docs-preview.yml \
+              ../.github/actions/playwright-deps/ \
               tests/e2e/docs-screenshots.e2e.ts; then
             echo "preview=true" >> "$GITHUB_OUTPUT"
           fi
@@ -97,7 +98,9 @@ jobs:
 
       - name: Install Chromium for Playwright
         if: steps.scope.outputs.screenshots == 'true'
-        run: bun x playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-deps
+        with:
+          browser: chromium
 
       - name: Build extension used by screenshots
         if: steps.scope.outputs.screenshots == 'true'

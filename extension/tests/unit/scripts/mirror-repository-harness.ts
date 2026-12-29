@@ -22,8 +22,16 @@ export let checkout: string;
 export let repos: Record<Forge, string>;
 export let initial: string;
 
+// `git commit <paths>` runs the hook with GIT_INDEX_FILE set, which would send
+// these repositories to the real checkout's index.
+function cleanEnv() {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+  );
+}
+
 export function git(...args: string[]) {
-  const result = spawnSync('git', ['-C', checkout, ...args], { encoding: 'utf8' });
+  const result = spawnSync('git', ['-C', checkout, ...args], { encoding: 'utf8', env: cleanEnv() });
   if (result.status !== 0) throw new Error(result.error?.message ?? result.stderr);
   return result.stdout.trim();
 }
@@ -42,7 +50,7 @@ export function sync(source: Forge, target: Forge, mode: string, ref = main, exp
     cwd: checkout,
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...cleanEnv(),
       MIRROR_SOURCE_HOST: hosts[source],
       MIRROR_SOURCE_REPO: repos[source],
       MIRROR_TARGET_HOST: hosts[target],

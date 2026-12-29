@@ -33,6 +33,26 @@ test('browser suites wait only for their matching build and validation requires 
   ]);
 });
 
+test('a docs-only pull request skips the suite and still reports validate', () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync('../.github/workflows/pr-validation.yml', 'utf8')
+  ) as {
+    on: { pull_request: Record<string, unknown> };
+    jobs: Record<string, { needs?: string | string[]; if?: string }>;
+  };
+  expect(workflow.on.pull_request['paths-ignore']).toBeUndefined();
+  // A job with nothing to wait for must itself wait for the scope job.
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    if (name === 'scope' || (job.needs && job.needs !== 'scope')) continue;
+    expect([name, job.needs, job.if]).toEqual([
+      name,
+      'scope',
+      "needs.scope.outputs.code == 'true'",
+    ]);
+  }
+  expect(workflow.jobs.validate.needs).toContain('scope');
+});
+
 test('browser jobs on the runner keep their system packages between runs', () => {
   const workflow = Bun.YAML.parse(
     readFileSync('../.github/workflows/pr-validation.yml', 'utf8')

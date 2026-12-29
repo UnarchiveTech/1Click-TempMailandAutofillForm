@@ -5,7 +5,7 @@ description: >-
 
 inputs:
   browser:
-    description: chromium, firefox or webkit
+    description: chromium, firefox or webkit, or several separated by spaces
     required: true
 
 runs:
@@ -33,7 +33,9 @@ runs:
       working-directory: extension
       env:
         BROWSER: ${{ inputs.browser }}
-      run: bun x playwright install --with-deps "$BROWSER"
+      run: |
+        read -ra browsers <<< "$BROWSER"
+        bun x playwright install --with-deps "${browsers[@]}"
 
     # autoclean drops versions the index no longer offers.
     - name: Collect the packages

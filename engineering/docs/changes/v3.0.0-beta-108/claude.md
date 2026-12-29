@@ -293,7 +293,12 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 - The onboarding footer no longer takes the scrollbar margin, so the main button stays put when a step scrolls (classic scrollbars: Linux, Windows). Checked in Chrome with the margin forced on macOS; not rerun on Linux, Firefox or Safari. The test background restart is skipped in engine previews, which have no CDP.
 - Faster unit tests: the mirror-repository cases are split over two files with a shared harness, and the vocabulary gate tests scan the source tree once. Same 4877 passing tests; the parallel suite went from 20–25 s to about 14 s on macOS.
 - The PR validation WebKit job runs in Playwright's container image instead of installing system packages with apt, which took up to 20 minutes on a slow mirror. A test keeps the image tag equal to the `@playwright/test` version. The job marks the checkout as a git safe directory: the first CI run failed there. The Chrome and preview jobs went back to installing with apt, because footer-order, avatar-centring, onboarding and attachment tests failed in the image. The web demo and docs workflows also still use apt.
-- Those three PR validation jobs keep the downloaded system packages in the Actions cache (`.github/actions/playwright-deps`), because a slow Ubuntu mirror took up to 13 minutes to send them. apt still refreshes its index from the mirror. Time saved not yet measured.
+- Those three PR validation jobs keep the downloaded system packages in the Actions cache (`.github/actions/playwright-deps`), because a slow Ubuntu mirror took up to 13 minutes to send them. apt still refreshes its index from the mirror. With the cache filled, apt downloaded no packages; a slow mirror has not been seen since.
+- The web demo and docs workflows use the same package cache. Not yet run in CI.
+- A docs-only pull request now starts PR Validation and skips the suite, so the required `validate` check reports instead of waiting. Not yet run on a pull request.
+- Dependabot no longer offers TypeScript majors: TypeScript 7 has no JavaScript API and `wxt prepare` failed on it. The open Dependabot pull requests still contain it.
+- The mirror-repository tests drop `GIT_*` variables, so they pass in the hook of `git commit <paths>`.
+- The address provider-tabs test marks its live address active: it was sometimes read back archived. What archives it is not established.
 
 ## New logo
 

@@ -81,11 +81,19 @@ test('address provider tabs and no-match recovery reflect the available addresse
 }) => {
   const providers = page.getByRole('tablist', { name: 'Provider', exact: true });
   // Work still running from page load can rewrite the addresses, so set them
-  // again until both providers show.
+  // again until both providers show. State that the first one is live: it has
+  // been read back archived, and then no retry could show its tab.
+  const live = await page.evaluate(async () => {
+    const { addresses } = await chrome.storage.local.get('addresses');
+    return {
+      ...addresses[0],
+      status: 'active',
+      accountStatus: 'active',
+      expiresAt: Date.now() + 3_600_000,
+    };
+  });
   await expect(async () => {
-    await page.evaluate(async () => {
-      const { addresses } = await chrome.storage.local.get('addresses');
-      const live = addresses[0];
+    await page.evaluate(async (live) => {
       await chrome.storage.local.set({
         addresses: [
           live,
@@ -99,7 +107,7 @@ test('address provider tabs and no-match recovery reflect the available addresse
           },
         ],
       });
-    });
+    }, live);
     await page.goto(extensionUrl(extensionId, 'popup.html?view=addresses'));
     await expect(providers.getByRole('tab')).toHaveCount(2, { timeout: 2000 });
   }).toPass();

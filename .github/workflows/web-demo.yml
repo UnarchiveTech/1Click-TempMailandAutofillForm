@@ -57,7 +57,9 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: bun run audit
       - run: bun run build:web-demo
-      - run: bun x playwright install --with-deps chromium firefox webkit
+      - uses: ./.github/actions/playwright-deps
+        with:
+          browser: chromium firefox webkit
       - run: bun run test:web-demo
         env:
           # The runner has 4 cores; the default on CI is one worker.
