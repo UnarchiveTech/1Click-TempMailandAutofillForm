@@ -67,7 +67,6 @@ const EXPECTED_CONTENT_SCRIPT_HANDLERS = [
   'generateLocaleAwarePhone',
   'generateLocaleExtras',
   'getActiveAddressMeta',
-  'getAddresses',
   'getFieldMap',
   'getIconSvg',
   'getPerfReport',

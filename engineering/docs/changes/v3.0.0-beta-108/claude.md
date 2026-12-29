@@ -388,3 +388,12 @@ A compromised script can still read another identity's details, though not its p
 - On switching, only the selection's position slides. Widths, the icon's included, change at once, so no in-between size is ever shown.
 - The active item no longer keeps empty room after its label for the unread mark, which sits on its icon.
 
+## Web pages get less address data
+
+- A page script now gets only each mailbox's id, address, status and expiry, also right after it creates one. Before, creation returned the provider tokens, and every read returned notes, tags and provider details.
+- `getAddresses` can no longer be called from a page script; no page script used it.
+- A saved password is shown to a page script only on the tab in front. The background still cannot prove a click happened.
+- The page still gets every address: the on-page menu and address rotation need them.
+
+Checked: typecheck, audit, unit tests, Chrome/Firefox/Safari builds, the installed Firefox suite and the WebKit tests. Chrome: 401 passed, 3 skipped, 10 failed in a shared tree; rerun alone 8 passed, one was a temporary file that no longer exists, and one floating-navigation toast layout check still failed. Installed Safari was not tested. The saved-login browser test now brings its tab to the front.
+

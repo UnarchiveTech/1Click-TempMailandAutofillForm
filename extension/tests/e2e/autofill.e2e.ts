@@ -544,6 +544,8 @@ test.describe('Content-script autofill on a real web page', () => {
       })
     );
     await page.reload();
+    // A click comes from the tab in front, the only one given a saved password.
+    await page.bringToFront();
     const button = await waitForButton(
       cdp,
       (button) =>

@@ -322,9 +322,8 @@ describe('getStorageViaBg content-read allowlist', () => {
     expect(resp).toEqual({
       success: true,
       data: {
-        addresses: [
-          expect.not.objectContaining({ token: expect.anything(), sidToken: expect.anything() }),
-        ],
+        // Only what a fill needs: no tokens, provider, notes or tags.
+        addresses: [{ id: 'a1', address: 'a@example.com', expiresAt: 2 }],
         identities: [expect.objectContaining({ hasCustomPassword: true })],
         passwordSettings: { useCustom: true, hasCustomPassword: true },
         loginInfo: [{ domain: 'example.com', email: 'a@example.com' }],

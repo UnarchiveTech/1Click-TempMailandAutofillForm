@@ -532,16 +532,17 @@ async function isOtpOptedInForContentSender(sender: RuntimeMessageSender): Promi
   );
 }
 
+/**
+ * All a page script needs of a mailbox: which one, its address, and whether it
+ * is still live. Listed by name so a new record field stays in the extension.
+ */
+function contentAddress({ id, address, accountStatus, expiresAt }: Address) {
+  return { id, address, accountStatus, expiresAt };
+}
+
 function redactContentStorageData(data: Record<string, unknown>): void {
   if (Array.isArray(data.addresses)) {
-    data.addresses = filterPersistedAddresses(data.addresses).map((address) => {
-      const safeAddress = { ...address };
-      delete safeAddress.token;
-      delete safeAddress.sidToken;
-      delete (safeAddress as { __encryptedToken?: string }).__encryptedToken;
-      delete (safeAddress as { __encryptedSidToken?: string }).__encryptedSidToken;
-      return safeAddress;
-    });
+    data.addresses = filterPersistedAddresses(data.addresses).map(contentAddress);
   }
   if (Array.isArray(data.identities)) {
     data.identities = filterPersistedIdentities(data.identities).map((identity) => {
@@ -1794,7 +1795,8 @@ export const handlers: Partial<HandlerMap> = {
    * when the user explicitly interacted with it.
    *
    * The token is:
-   *   • HMAC-SHA256 signed with a key derived from the extension runtime ID
+   *   • HMAC-SHA256 signed with a random secret kept in storage.session
+   *     (see gesture-token.ts)
    *   • Single-use (nonce tracked in session storage)
    *   • Time-limited (5-second expiry window)
    *
@@ -1806,7 +1808,13 @@ export const handlers: Partial<HandlerMap> = {
    * include the requesting tab id. The page cannot read the key or replay a
    * token issued for a different tab.
    */
-  createAddressWithGesture: async (message, sender, sendResponse) => {
+  createAddressWithGesture: async (message, sender, respond) => {
+    // A page script gets the new mailbox without its provider tokens.
+    const sendResponse = (result: unknown) => {
+      const { inbox } = (result ?? {}) as { inbox?: Address };
+      if (isExtensionSender(sender) || !inbox) return respond(result);
+      respond({ ...(result as object), inbox: contentAddress(inbox) });
+    };
     try {
       // Demo mode is fully client-side - never hit real providers. The in-field
       // menu must work there without opening the extension, so it needs no
@@ -2642,27 +2650,9 @@ export const handlers: Partial<HandlerMap> = {
     }
   },
 
-  getAddresses: async (_message, sender, sendResponse) => {
+  getAddresses: async (_message, _sender, sendResponse) => {
     try {
-      const addresses = await getAddresses();
-      if (!isExtensionSender(sender)) {
-        const rejected = await getSiteRejectedEmailDomains(siteEmailHost(sender));
-        sendResponse({
-          success: true,
-          addresses: addresses
-            .filter((address) => !rejected.length || allowsSiteEmail(address.address, rejected))
-            .map((address) => {
-              const safeAddress = { ...address };
-              delete safeAddress.token;
-              delete safeAddress.sidToken;
-              delete (safeAddress as { __encryptedToken?: string }).__encryptedToken;
-              delete (safeAddress as { __encryptedSidToken?: string }).__encryptedSidToken;
-              return safeAddress;
-            }),
-        });
-        return;
-      }
-      sendResponse({ success: true, addresses });
+      sendResponse({ success: true, addresses: await getAddresses() });
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
     }
@@ -3774,8 +3764,13 @@ export const handlers: Partial<HandlerMap> = {
           ? (message as { addressId: string }).addressId
           : null;
       const replay = await findSiteReplayForDomain(domain, addressId);
-      // A page's content script gets the password only once the user picks reuse.
-      const reveal = isExtensionSender(sender) || (message as { reveal?: boolean }).reveal === true;
+      // A page's content script gets the password only once the user picks reuse,
+      // and so only on the tab in front. `reveal` is the script's own word: no
+      // click in a page can be proven to the background.
+      const reveal =
+        isExtensionSender(sender) ||
+        ((message as { reveal?: boolean }).reveal === true &&
+          (sender.tab as { active?: boolean } | undefined)?.active !== false);
       sendResponse({
         success: true,
         ...replay,
@@ -4709,7 +4704,6 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   'flagReturnToForm',
   'updateSessionCredentials',
   'clearSessionCredentials',
-  'getAddresses',
   'getProvider',
   'recordPageVisit',
   'recordEmailRead',
