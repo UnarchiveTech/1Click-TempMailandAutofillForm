@@ -1,6 +1,6 @@
 <script lang="ts">
 import { fitLabelFontSize, resolveLabelFontFamily } from '@/utils/ui/fit-label-font.js';
-import { NAV_DOT_SIZE_PX, NAV_LABEL_BASE_FONT_PX } from '@/utils/ui/nav-layout.js';
+import { NAV_DOT_SIZE_PX, NAV_PROPORTION_FONT_PX } from '@/utils/ui/nav-layout.js';
 
 /** The parent is the actual icon box; its font follows the destination label. */
 let {
@@ -41,7 +41,7 @@ $effect(() => {
   class={countText ? 'nav-badge' : 'nav-icon-dot'}
   class:label-anchor={anchor === 'label'}
   bind:this={badgeElement}
-  style:--nav-dot-size={`${NAV_DOT_SIZE_PX / NAV_LABEL_BASE_FONT_PX}em`}
+  style:--nav-dot-size={`${NAV_DOT_SIZE_PX / NAV_PROPORTION_FONT_PX}em`}
   style:--nav-indicator-limit={`${iconSizePx / 2}px`}
   style:font-size={countText ? `${countFontPx}px` : undefined}
   aria-hidden="true">{countText ?? ''}</span

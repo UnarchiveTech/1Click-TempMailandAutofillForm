@@ -61,7 +61,7 @@ export const NAV_ITEM_PADDING_PX = 28;
  */
 export const NAV_GAP_PX = 6;
 /** Per-side float inset (`.bottom-nav-container` padding-inline). */
-export const NAV_FLOAT_INSET_PX = 10;
+export const NAV_FLOAT_INSET_PX = 5;
 /** Floating strips use the same available span as the navbar + FAB row.
  * Resolve against the owning pane, so split views stay inside their list pane. */
 export const NAV_FLOAT_CONTENT_WIDTH_CSS = `calc(100% - ${2 * NAV_FLOAT_INSET_PX}px)`;
@@ -72,7 +72,7 @@ export const NAV_FLOAT_CONTENT_WIDTH_CSS = `calc(100% - ${2 * NAV_FLOAT_INSET_PX
  * different variable owned by the shell, so it drifted away from the island
  * whenever the safe area changed.
  */
-export const NAV_FLOAT_BOTTOM_PX = 10;
+export const NAV_FLOAT_BOTTOM_PX = 5;
 /**
  * Circular FAB - `.fab-btn` min-width/min-height (2.25rem). It is square via
  * `aspect-ratio: 1/1` and stretches with the pill, so in a font-scaled locale
@@ -88,10 +88,10 @@ export const NAV_SCALE_HEADROOM_PX = 4;
 /** Pre-fit label font (the fitters' initial state) - see the pill's CSS. */
 export const NAV_LABEL_DEFAULT_FONT_PX = 13;
 /**
- * Fitter starting size for the primary pill - 14, the label font of the XS/S
- * action tiers, so the pill at full size reads at the sanctioned button size.
+ * Fitter starting size for the primary pill. One above the XS/S action tiers'
+ * 14, so the labels read larger now the items carry little side padding.
  */
-export const NAV_LABEL_BASE_FONT_PX = 14;
+export const NAV_LABEL_BASE_FONT_PX = 15;
 /**
  * Fitter floor for the primary pill. Deliberately BELOW the action tiers' 12px
  * floor: the pill must fit every locale's labels with no truncation at popup
@@ -108,8 +108,8 @@ export const NAV_LABEL_BASE_FONT_PX = 14;
  * THIS font, so membership and the fit still answer the same question.
  */
 export const NAV_LABEL_MIN_FONT_PX = 10;
-/** Authored per-side item padding (`.nav-item { padding: 8px 14px }`). */
-export const NAV_ITEM_PAD_X_MAX_PX = NAV_ITEM_PADDING_PX / 2;
+/** Authored per-side item padding (`.nav-item { padding: 8px 4px }`). */
+export const NAV_ITEM_PAD_X_MAX_PX = NAV_ITEM_PADDING_PX / 7;
 /**
  * Item-padding floor - the XS/S action tiers' minimum side padding (pinned by
  * a test against `ACTION_BTN_TIERS.XS.minSidePad`), so compressing the pill's
@@ -122,9 +122,11 @@ export const NAV_ITEM_PAD_X_MIN_PX = 4;
  * still use this reference size directly.
  */
 export const NAV_ICON_SIZE_PX = 18;
+/** The label size the icon and dot proportions are stated against. */
+export const NAV_PROPORTION_FONT_PX = 14;
 /** Preserve the navbar's 18px icon / 14px label proportion at every fitted size. */
 export function navIconSizePx(labelFontPx: number): number {
-  return (NAV_ICON_SIZE_PX / NAV_LABEL_BASE_FONT_PX) * labelFontPx;
+  return (NAV_ICON_SIZE_PX / NAV_PROPORTION_FONT_PX) * labelFontPx;
 }
 /**
  * Authored block padding of a nav item (`.nav-item { padding: 8px … }`, per
@@ -139,7 +141,7 @@ export const MORE_ITEM_PAD_BLOCK_PX = 6;
  * box to, and the count's own inset there. Shared so the CSS cannot hold a
  * second copy of it.
  */
-export const MORE_ITEM_PAD_X_PX = 8;
+export const MORE_ITEM_PAD_X_PX = 4;
 /**
  * Label font weight - the value the pill AND the More menu paint their labels
  * with, and the weight every measurement of those labels MUST pass to the
@@ -149,7 +151,7 @@ export const MORE_ITEM_PAD_X_PX = 8;
  * the row spends, which is exactly how labels used to get their last letter
  * shaved. One constant, so paint and measurement cannot drift.
  */
-export const NAV_LABEL_FONT_WEIGHT = 800;
+export const NAV_LABEL_FONT_WEIGHT = 700;
 /** Unread-badge glyph size (`.nav-badge { font-size: 9px }`). */
 export const NAV_BADGE_FONT_PX = 9;
 /**

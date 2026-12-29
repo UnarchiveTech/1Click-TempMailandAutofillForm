@@ -363,15 +363,15 @@ describe('computeNavLayout - measured label widths', () => {
     // width from three primary items to two.
     const usable = 360 - NAV_RESERVED_OUTER_PX - NAV_PILL_ICON_LANE_PX;
     const exact: Record<string, number> = {
-      mailbox: 80,
+      mailbox: 90,
       addresses: 63,
       autofill: 70,
       more: 60,
       organize: 999,
     };
-    // 80 + 63 + 70 + 60 === usable: three primary items are kept because the row
+    // 90 + 63 + 70 + 60 === usable: three primary items are kept because the row
     // fits EXACTLY, with nothing reserved between the segments.
-    expect(80 + 63 + 70 + 60).toBe(usable);
+    expect(90 + 63 + 70 + 60).toBe(usable);
     const layout = computeNavLayout(360, [], exact, 'auto', exact);
     expect(layout.primaryNav.map((i) => i.view)).toEqual([
       'mailbox',
@@ -631,8 +631,8 @@ describe('floating pill geometry - one source per number', () => {
     expect(NAV_RESERVED_OUTER_PX).toBe(
       2 * NAV_FLOAT_INSET_PX + NAV_FAB_SIZE_PX + NAV_GAP_PX + NAV_SCALE_HEADROOM_PX
     );
-    // 2×10 inset + 36 FAB + 6 gap + 4 scale headroom.
-    expect(NAV_RESERVED_OUTER_PX).toBe(66);
+    // 2×5 inset + 36 FAB + 6 gap + 4 scale headroom.
+    expect(NAV_RESERVED_OUTER_PX).toBe(56);
   });
 
   test('pins the pill geometry the CSS and the fitters share', () => {
@@ -669,7 +669,7 @@ describe('floating pill geometry - one source per number', () => {
       // 360px popup in Thai with a `99+` count was ~10px over and shaved
       // 4.38/1.08/2.98/1.89px off the four labels; at 10 the same row renders 4
       // segments with nothing cut.
-    ]).toEqual([28, 6, 10, 10, 36, 4, 13, 14, 10, 14, 4, 9, 3, 14, 0, 18, 3, 12, 8, 8, 6, 14]);
+    ]).toEqual([28, 6, 5, 5, 36, 4, 13, 15, 10, 4, 4, 9, 3, 14, 0, 18, 3, 12, 8, 4, 6, 14]);
   });
 
   test('icon indicators share rendering across the pill, More menu and sidebar', () => {
@@ -777,13 +777,13 @@ describe('floating pill geometry - one source per number', () => {
     // sanctioned hit-target minimum - that is what makes the stepped reduction
     // safe to automate.
     expect(NAV_ITEM_PAD_X_MIN_PX).toBe(ACTION_BTN_TIERS.XS.minSidePad);
-    expect(NAV_ITEM_PAD_X_MAX_PX).toBe(NAV_ITEM_PADDING_PX / 2);
+    expect(NAV_ITEM_PAD_X_MAX_PX).toBe(NAV_ITEM_PADDING_PX / 7);
   });
 
   test('the pill reads at the action tiers\u2019 label font when it has room', () => {
-    // Deliberate: the pill's fitter STARTS at the sanctioned XS/S label size, so
-    // an unscaled locale renders nav labels at the same size as a tier-S button.
-    expect(NAV_LABEL_BASE_FONT_PX).toBe(ACTION_BTN_TIERS.S.labelFont);
+    // Deliberate: nav labels start one size above a tier-S button's, as the
+    // items carry little side padding.
+    expect(NAV_LABEL_BASE_FONT_PX).toBe(ACTION_BTN_TIERS.S.labelFont + 1);
     // ...and floors BELOW the tiers' 12px floor on purpose, so no locale
     // truncates its nav labels at popup width.
     expect(NAV_LABEL_MIN_FONT_PX).toBeLessThan(ACTION_BTN_TIERS.S.minFont);

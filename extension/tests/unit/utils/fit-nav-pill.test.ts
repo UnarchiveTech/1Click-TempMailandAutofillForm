@@ -103,37 +103,17 @@ describe('fitNavPill - levers and floors', () => {
     }
   });
 
-  test('spends padding before it touches the font', () => {
-    // §8.3's order: spacing is the first lever. One pixel under the width at
-    // which the authored pair fits, the padding takes the step - the font is
-    // untouched, because shrinking the labels to buy 1px is what made every
-    // locale render at 11-12px when 12-14 was affordable.
+  test('side padding is already at its floor, so a short row steps the font', () => {
     const justFits = fit({ availPx: sumAtBase + FIXED_AT_MAX_PAD + 0.5 });
     expect(justFits.fontPx).toBe(NAV_LABEL_BASE_FONT_PX);
     expect(justFits.padX).toBe(NAV_ITEM_PAD_X_MAX_PX);
 
     const onePixelShort = fit({ availPx: sumAtBase + FIXED_AT_MAX_PAD - 1 });
-    expect(onePixelShort.padX).toBe(NAV_ITEM_PAD_X_MAX_PX - 2);
-    expect(onePixelShort.fontPx).toBe(NAV_LABEL_BASE_FONT_PX);
+    expect(onePixelShort.padX).toBe(NAV_ITEM_PAD_X_MIN_PX);
+    expect(onePixelShort.fontPx).toBeLessThan(NAV_LABEL_BASE_FONT_PX);
   });
 
-  test('steps the font only when the 0.75 × font gate closes the padding path', () => {
-    // The responsive fitting's two constraints are separate and both hold: padding is spent
-    // first, but it may only fall to 0.75 × F while a lower typography step is
-    // still available. The floor size is what the ladder finally reaches.
-    for (const availPx of [140, 180, 220, 260, 290, 320, 360]) {
-      const result = fit({ availPx });
-      if (result.padX === NAV_ITEM_PAD_X_MAX_PX) {
-        // Padding untouched ⇒ the font must be untouched too: no font cut can
-        // happen before the first padding step is taken.
-        expect(result.fontPx).toBe(NAV_LABEL_BASE_FONT_PX);
-      }
-      // A roomy-looking average may never have bought a smaller font for itself.
-      if (result.fontPx < NAV_LABEL_BASE_FONT_PX) {
-        expect(result.padX).toBeLessThan(NAV_ITEM_PAD_X_MAX_PX);
-      }
-    }
-
+  test('spends both levers before reporting a remainder', () => {
     // Both floors spent at a pathological width - the padding floor is the XS/S
     // tiers' 4px, never lower, and the remainder is reported rather than hidden.
     const squeezed = fit({ availPx: 120 });
@@ -194,32 +174,29 @@ describe('fitNavPill - levers and floors', () => {
     // enough, and the row must spend nothing at all.
     expect(withoutIcon.fontPx).toBe(NAV_LABEL_BASE_FONT_PX);
     expect(withoutIcon.padX).toBe(NAV_ITEM_PAD_X_MAX_PX);
-    // The icon's 21px costs the row exactly one padding step: it is spacing that
-    // pays for it, never the labels' size.
+    // With the icon, the same width no longer holds it: the font pays.
     const iconReserve = fit({
       availPx: sumAtBase + LABELS.length * NAV_ITEM_PAD_X_MAX_PX * 2 + 10,
     });
-    expect(iconReserve.padX).toBe(NAV_ITEM_PAD_X_MAX_PX - 2);
-    expect(iconReserve.fontPx).toBe(NAV_LABEL_BASE_FONT_PX);
+    expect(iconReserve.fontPx).toBeLessThan(NAV_LABEL_BASE_FONT_PX);
     expect(iconReserve.overBudgetPx).toBe(0);
   });
 });
 
 describe('fitNavPill - the font it returns is the largest that fits', () => {
   test('a roomy-looking average never inflates the font past what fits', () => {
-    // 320px over 4 items averages 80px per slot - exactly the condition under
+    // 270px over 4 items still averages over 52px per slot - the condition under
     // which the old fitter raised the font back to 13px WITHOUT checking that
-    // 13px fit, putting the row ~25px over budget in every locale. The fit must
-    // stay at the largest size that actually fits, and fit.
-    const result = fit({ availPx: 320 });
-    expect(320 / LABELS.length).toBeGreaterThanOrEqual(52);
+    // 13px fit. The fit must stay at the largest size that actually fits.
+    const result = fit({ availPx: 270 });
+    expect(270 / LABELS.length).toBeGreaterThanOrEqual(52);
     expect(result.overBudgetPx).toBe(0);
     const needAt13 = LABELS.reduce(
       (total, label) => total + measure(label, NAV_LABEL_DEFAULT_FONT_PX, NAV_LABEL_FONT_WEIGHT),
       0
     );
     // What the old answer would have overflowed by - the failure this replaces.
-    expect(needAt13 - (320 - FIXED_AT_MAX_PAD)).toBeGreaterThan(0);
+    expect(needAt13 - (270 - FIXED_AT_MAX_PAD)).toBeGreaterThan(0);
   });
 
   test('is the largest size that fits at every width, never inflated back up', () => {
@@ -245,11 +222,10 @@ describe('fitNavPill - the font it returns is the largest that fits', () => {
     expect(fit({ availPx: sumAtBase + FIXED_AT_MAX_PAD + 0.5 }).fontPx).toBe(
       NAV_LABEL_BASE_FONT_PX
     );
-    // Half a pixel short is a SPACING problem: the padding takes it and the font
-    // stays at the base - the row never shrinks its text to buy half a pixel.
+    // Half a pixel short takes one font step: there is no padding left to give.
     const barelyShort = fit({ availPx: sumAtBase + FIXED_AT_MAX_PAD - 0.5 });
-    expect(barelyShort.fontPx).toBe(NAV_LABEL_BASE_FONT_PX);
-    expect(barelyShort.padX).toBeLessThan(NAV_ITEM_PAD_X_MAX_PX);
+    expect(barelyShort.fontPx).toBe(NAV_LABEL_BASE_FONT_PX - 0.25);
+    expect(barelyShort.padX).toBe(NAV_ITEM_PAD_X_MIN_PX);
   });
 });
 
@@ -303,7 +279,7 @@ describe('fitNavPill - the unread badge reserve', () => {
     // the row's padding plus the badge's box and gap - the label can never slide
     // under the count, and the count never loses its clearance from the rim.
     const squeezed = fit({ badgeText: '99+', availPx: 220 });
-    expect(squeezed.padX).toBeLessThan(NAV_ITEM_PAD_X_MAX_PX);
+    expect(squeezed.padX).toBe(NAV_ITEM_PAD_X_MIN_PX);
     expect(squeezed.padXEnd).toBe(squeezed.padX + NAV_BADGE_GAP_PX + squeezed.badgeW);
     // The count's box to the segment's rim is the padding the fitter chose - at
     // or above the tier floor, even after every lever has been spent.

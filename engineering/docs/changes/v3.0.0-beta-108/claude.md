@@ -378,13 +378,13 @@ A compromised script can still read another identity's details, though not its p
 
 ## Soft-cornered floating navigation
 
-- The floating bottom bar is now a rectangle with 12px corners that fills the width, 10px from each side, instead of a centred pill. The action button beside it has the same corners, and the items share the spare width.
+- The floating bottom bar is now a rectangle with 12px corners that fills the width, 5px from the sides and bottom of the app frame, instead of a centred pill. The action button beside it has the same corners, and the items share the spare width.
 - Only the active item shows an icon, as before.
 - Checked in Chrome. Installed Firefox ran its browser suite; the look was not inspected there or in Safari.
 
 ## Navigation labels and switching
 
-- Labels have no added letter spacing and are bolder (800). The More menu's side padding is 8px, not 10px, so its usual item order still fits.
+- Labels have no added letter spacing and start at 15px (was 14). Item side padding is 4px (was up to 14px), in the More menu too, so a short row now shrinks the label.
 - On switching, only the selection's position slides. Widths, the icon's included, change at once, so no in-between size is ever shown.
 - The active item no longer keeps empty room after its label for the unread mark, which sits on its icon.
 

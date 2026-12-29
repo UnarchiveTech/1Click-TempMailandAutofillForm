@@ -119,7 +119,8 @@ test.describe(() => {
     if (!toastBox || !demoBox || !navBox) throw new Error('Missing floating UI');
     expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(demoBox.y + 1);
     expect(toastBox.y + toastBox.height).toBeLessThan(navBox.y);
-    expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(345);
+    // The 360px popup less the 8px frame and the navbar's 5px margin.
+    expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(347);
   });
 });
 
