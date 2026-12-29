@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const workflows = join(import.meta.dir, '../../../../.github/workflows');
@@ -71,5 +73,53 @@ describe('workflow supply chain', () => {
     const unconditionalCommands = steps.filter((step) => !step.if).map((step) => step.run);
     expect(unconditionalCommands).toContain('bun run test:web-demo');
     expect(unconditionalCommands).toContain('bun run test:web-demo offline-mail.e2e.ts');
+  });
+
+  test('every Bun version file a workflow names exists', () => {
+    // setup-bun only warns about a missing file and installs the latest Bun.
+    let named = 0;
+    for (const file of readdirSync(workflows).filter((name) => name.endsWith('.yml'))) {
+      const workflow = readFileSync(join(workflows, file), 'utf8');
+      for (const [, path] of workflow.matchAll(/bun-version-file:\s*(\S+)/g)) {
+        named++;
+        expect(existsSync(join(workflows, '../..', path)), `${file}: ${path}`).toBe(true);
+      }
+    }
+    expect(named).toBeGreaterThan(0);
+  });
+
+  test('a release tag is the package version or a pre-release of it', () => {
+    const root = join(workflows, '../..');
+    const { version } = JSON.parse(readFileSync(join(root, 'extension/package.json'), 'utf8'));
+    const step = readWorkflow('release.yml').jobs.version.steps?.find(
+      (candidate) => (candidate as { id?: string }).id === 'resolve'
+    );
+    const resolve = (tag: string) => {
+      const directory = mkdtempSync(join(tmpdir(), 'release-tag-'));
+      try {
+        const output = join(directory, 'output');
+        writeFileSync(output, '');
+        const run = spawnSync('bash', ['-c', step?.run ?? 'exit 2'], {
+          cwd: join(root, 'extension'),
+          env: {
+            ...process.env,
+            EVENT_NAME: 'push',
+            GITHUB_REF_VAL: `refs/tags/${tag}`,
+            VERSION_OVERRIDE: '',
+            GITHUB_OUTPUT: output,
+          },
+        });
+        return { status: run.status, output: readFileSync(output, 'utf8') };
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
+
+    expect(resolve(`v${version}`).output).toContain(`version=${version}\n`);
+    const beta = resolve(`v${version}-beta-12`);
+    expect(beta.output).toContain(`version=${version}-beta-12\n`);
+    expect(beta.output).toContain('prerelease=true\n');
+    expect(resolve('v999.0.0').status).toBe(1);
+    expect(resolve(`v${version}0`).status).toBe(1);
   });
 });

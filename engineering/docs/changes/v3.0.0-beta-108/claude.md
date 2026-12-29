@@ -364,3 +364,10 @@ A compromised script can still read another identity's details, though not its p
 ## Inactivity alert test
 
 - The 360px inactivity preview test empties its inbox under the mail lock and marks the seeded message seen; a mail check in flight could put it back. Test only. It passed 600 repeated runs under load.
+
+## CI/CD fixes
+
+- Workflows read the Bun pin from `extension/package.json`. They named a root `package.json` that does not exist, so CI installed whatever Bun was latest.
+- A pre-release tag of the package version (`v3.0.0-beta-12` for 3.0.0) now releases without a version bump; the last three tag releases failed on that. Such tags are refused by the store submit job.
+- The documentation preview's publish job can read the Pages build (`pages: read`), which it failed without.
+- Updated the pinned release action.
