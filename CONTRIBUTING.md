@@ -292,6 +292,8 @@ See [Architecture](engineering/docs/ARCHITECTURE.md) for the domain-by-domain co
 
 ## Testing
 
+A new unit test that needs the extension API uses `extension/tests/unit/helpers/fake-browser.ts` instead of writing its own fake. Add missing methods there.
+
 For code changes, run the checks listed in [Development Workflow](#development-workflow). At minimum, run the relevant unit tests and build the affected browser target. Before submitting browser-shared changes, use `bun run build:all` to build Chrome, Firefox, and Safari targets.
 
 Browser E2E coverage is separate from build coverage:
