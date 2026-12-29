@@ -3,7 +3,7 @@
  * legible ON the fill - measured on the shipped build, not on a stylesheet.
  *
  * A unit test can prove the ratios from the tokens
- * (`tests/unit/utils/mail-row-state.test.ts`), but it cannot see the responsive fitting,
+ * (`tests/unit/utils/ui/mail-row-state.test.ts`), but it cannot see the responsive fitting,
  * and the responsive fitting is where the previous indicator died twice over:
  *
  *  - the old `ring-2 ring-md-secondary` was a NON-inset box-shadow on a row
@@ -1798,7 +1798,7 @@ async function closeFlyouts(page: Page): Promise<void> {
 /**
  * One control, three states, read out of the pixels of the SAME element.
  *
- * The facts asserted are the contract's own (`tests/unit/utils/row-surface.test.ts`
+ * The facts asserted are the contract's own (`tests/unit/utils/ui/row-surface.test.ts`
  * proves them from the stylesheet in six themes; this proves them on the screen):
  *
  *  1. applied IS the accent role - the dominant pixel equals `--md-primary`;

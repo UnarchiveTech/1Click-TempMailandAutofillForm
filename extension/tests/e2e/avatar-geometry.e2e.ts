@@ -19,7 +19,7 @@
  *    on Roboto and Segoe), so the ±0.5px bound holds on any engine that
  *    implements it; unsupported engines fall back to the em nudge and are
  *    deliberately not covered here (see the DOM unit tests in
- *    tests/unit/components/primitives/avatar.test.ts).
+ *    tests/unit/ui/components/primitives/avatar.test.ts).
  *  - deviceScaleFactor 1, headless Chromium, DPR snap dominates measurement
  *    noise; tolerance is half a CSS pixel on both axes.
  *

@@ -66,7 +66,7 @@ export function avatarPx(tier: AvatarTier = DEFAULT_AVATAR_TIER): number {
 /**
  * The Tailwind box for a wrapper that must be exactly a tier's box - a flip-card
  * layer, a placeholder disc, a stack item. Every value is `w-<px/4> h-<px/4>`;
- * `tests/unit/utils/avatar-size.test.ts` recomputes each one, so a tier cannot
+ * `tests/unit/utils/ui/avatar-size.test.ts` recomputes each one, so a tier cannot
  * ship a box that is not its own size.
  */
 export const AVATAR_BOX: Record<AvatarTier, string> = {

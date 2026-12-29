@@ -84,7 +84,7 @@ const PRINT_DIALOG_BLOCK_THRESHOLD_MS = 250;
  * `sanitizeHtml`'s entity-decode pass re-interprets the header's deliberately
  * displayed `&lt;email&gt;` entities as markup and DOMPurify would drop the
  * address from the printed output. Call sites own the sanitize step;
- * `tests/unit/utils/print-email.test.ts` pins it.
+ * `tests/unit/utils/email/print-email.test.ts` pins it.
  *
  * Returns true only when the print dialog demonstrably opened (see module
  * docstring: `print()` blocking for longer than the threshold is the only

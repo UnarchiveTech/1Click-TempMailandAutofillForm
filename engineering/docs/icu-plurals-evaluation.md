@@ -21,7 +21,7 @@ CLDR itself sanctions for `es`/`fr`/`de`/`ja`/`zh`/`th`.
     slot-identical, and no `<key>Plural` in `en.json` is left unpaired.
   - `check-locale-key-references` - both halves exist as keys (the `*Key:` property
     names put them in translation-key positions).
-  - `tests/unit/utils/i18n-plural.test.ts` - every pair is rendered through the real
+  - `tests/unit/utils/i18n/i18n-plural.test.ts` - every pair is rendered through the real
     dictionaries in all eight locales, so a plural that no count reaches fails the suite.
 - Locales with no singular/plural distinction (`ja`, `zh`, `th`) repeat the value in both
   halves - cheap, correct, and reviewed like any other translation.
@@ -65,7 +65,7 @@ in every locale whose arms were translated generously rather than linguistically
 | Background sync fallbacks | `i18n-background.js` (generated `SYNC_FALLBACKS`) | same regex family                                 | same leak risk on any sync path                                                                    |
 | Translation completeness  | `scripts/check-translations.ts`                   | `INTERPOLATION_RE = /\{(\w+)\}/g`                 | `plural`/`one`/`other`/`#` tokenize as "slots" → **en↔locale parity false positives** until taught |
 | Plural-pair gate          | `scripts/check-plural-keys.ts`                    | keys + slot-identity                              | would need a second message _form_ to recognize                                                    |
-| Render test               | `tests/unit/utils/i18n-plural.test.ts`            | flatten + `fill()` regex                          | counts braces as literal `{slots}`                                                                 |
+| Render test               | `tests/unit/utils/i18n/i18n-plural.test.ts`            | flatten + `fill()` regex                          | counts braces as literal `{slots}`                                                                 |
 
 None of these break for the **existing** 11 pairs - they break the moment an ICU message
 enters a dictionary. That is the migration cost: not the call sites (the engine already

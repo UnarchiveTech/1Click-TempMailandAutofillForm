@@ -25,7 +25,7 @@ export type FitLabelFontOptions = {
 
 /**
  * The stack the app actually RENDERS labels in - `body { font-family }` in
- * `src/styles.css`, pinned by `tests/unit/utils/fit-label-font.test.ts`.
+ * `src/styles.css`, pinned by `tests/unit/utils/ui/fit-label-font.test.ts`.
  *
  * This used to be `system-ui, Roboto, …`, i.e. a *different* order from the one
  * the shell renders with. Measuring a font the app never paints is a silent

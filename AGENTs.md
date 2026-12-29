@@ -845,12 +845,12 @@ fill.
   `hover:bg-md-surface-variant/40`, and hovering a ticked row would wash the
   selection away.
 
-Proven by `tests/unit/utils/row-surface.test.ts` (the state API; for every state
+Proven by `tests/unit/utils/ui/row-surface.test.ts` (the state API; for every state
 and every theme the fill's separation from every base a selectable row rests on,
 the ordering `selected` > `active` > hover, the ink on the fill read through the
 palette's own `--row-ink-core`, and that no state paints a `box-shadow` - parsed
 from the stylesheet, so a retoken or a percentage change fails on the numbers),
-`tests/unit/utils/mail-row-state.test.ts` (the mailbox's vocabulary over it) and
+`tests/unit/utils/ui/mail-row-state.test.ts` (the mailbox's vocabulary over it) and
 by `bun scripts/row-selection-shot.ts`, which
 drives the built extension in `light-standard`, `dark-standard` and `ar` (RTL)
 
@@ -971,7 +971,7 @@ that paints the control's own surface - `.control-surface-selected` and
 state. The underline shape needs no exclusion and gets none: its state is its
 ink and its bar, which no translucent wash imitates.
 
-Proven by `tests/unit/utils/row-surface.test.ts` (the API, the sheet parsed for
+Proven by `tests/unit/utils/ui/row-surface.test.ts` (the API, the sheet parsed for
 both sides, the whisper's exclusions on disk, and the applied fill ≥4× the
 whisper on every surface-family base in all six themes), the audit's
 `HOVER-EQUAL` count of zero, and
@@ -1074,12 +1074,12 @@ call site cannot be checked; a tier can.
   be larger than the icon it holds (the credentials disc is `md` holding an `sm`
   favicon, i.e. exactly its 2px-border inset).
 
-Proven by `tests/unit/utils/avatar-size.test.ts` (every box and ink class
+Proven by `tests/unit/utils/ui/avatar-size.test.ts` (every box and ink class
 recomputed from the tier's px, the ladder's ordering, and a wiring assertion that
 all four list surfaces lay their row avatar out on `row`),
 `tests/unit/scripts/check-avatar-sizes.test.ts` (the gate's verdicts: numeric
 size, disagreeing box, missing tier, unknown tier - and the two forms that are
-legal), `tests/unit/components/primitives/avatar.test.ts` (every tier paints its
+legal), `tests/unit/ui/components/primitives/avatar.test.ts` (every tier paints its
 own px; the default is `sm`) and the geometry e2e
 (`tests/e2e/avatar-geometry.e2e.ts`, whose matrix IS the tier ladder, so a new
 tier cannot ship without pixel coverage) - and, in the running extension, by

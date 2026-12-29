@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { dependencyTests, selectVerification } from '../../../../scripts/checks/verify-changed';
 
 const clipboard = 'src/utils/clipboard/clipboard.ts';
-const clipboardTest = 'tests/unit/utils/clipboard.test.ts';
+const clipboardTest = 'tests/unit/utils/clipboard/clipboard.test.ts';
 const clipboardControls = 'tests/unit/utils/clipboard-controls.test.ts';
 const mailbox = 'tests/e2e/mailbox-address-share.e2e.ts';
 const smoke = 'tests/e2e/message-tabs.e2e.ts';

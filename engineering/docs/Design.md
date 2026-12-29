@@ -452,7 +452,7 @@ to filling the row and equal outer edges.
 `responsiveButtonLayout`.** It is a segmented control (elastic active indicator,
 collapsing active icon, More overflow menu) whose labels share one fitted size,
 so its fitter is the pure `fitNavPill` in `src/utils/ui/fit-nav-pill.ts` - unit
-tested in `tests/unit/utils/fit-nav-pill.test.ts` and verified per locale against
+tested in `tests/unit/utils/ui/fit-nav-pill.test.ts` and verified per locale against
 the SAME harness the responsive fitting uses: the nav panels (M-R) of
 `tests/visual/preview-responsive-button-layout.html`, run by `bun run check:responsive-button-layout` and friends.
 Those panels call the app's own `computeNavLayout` (fed by the same hidden-span
@@ -613,7 +613,7 @@ the More-menu paddings) is emitted once by `navTokenStyle()` from
 `--nav-badge-inset`, `--more-menu-pad-block-start`, `--more-menu-pad-x-end`) are
 injected per surface per fit. A literal in a `<style>` block is a second copy no
 test can compare against the constant it shadows, and a `var()` nobody sets
-silently deletes a box - so `tests/unit/utils/nav-layout.test.ts` pins both
+silently deletes a box - so `tests/unit/utils/ui/nav-layout.test.ts` pins both
 directions (every token emitted is read, every var read is emitted or per-fit).
 The nav panels in `tests/visual/preview-responsive-button-layout.html` then measure the rendered
 result per locale: the count's box-to-segment-rim distance is the row's own side

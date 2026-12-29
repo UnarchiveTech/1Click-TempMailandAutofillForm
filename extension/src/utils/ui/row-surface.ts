@@ -152,7 +152,7 @@ export function controlSurface(selected: unknown, shape: ControlShape = 'fill'):
 
 /**
  * The three shapes an applied control takes, all in `src/styles/row-surfaces.css`
- * and all measured by `tests/unit/utils/row-surface.test.ts`:
+ * and all measured by `tests/unit/utils/ui/row-surface.test.ts`:
  *
  * - `fill` - a filled segment: a chip, a toggle, a chooser row.
  * - `underline` - a tab in a strip whose container is already a surface, where a

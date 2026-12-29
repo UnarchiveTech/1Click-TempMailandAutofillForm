@@ -34,7 +34,7 @@
  * reason makes `.row-surface:not(.row-surface-selected):hover` necessary - a
  * hover wash that repaints a ticked row reads as "no longer selected".
  *
- * Verified by `tests/unit/utils/row-surface.test.ts` (state precedence, one
+ * Verified by `tests/unit/utils/ui/row-surface.test.ts` (state precedence, one
  * state class per row, and the six-theme contrast arithmetic parsed from this
  * file) and by `bun scripts/row-selection-shot.ts`, which drives the built
  * extension in `light-standard`, `dark-standard` and `ar` (RTL) and reads
@@ -277,7 +277,7 @@
  * utility sits in `@layer utilities` and would otherwise win silently, which is
  * how an applied filter could be out-shouted by its own hover.
  *
- * Verified by `tests/unit/utils/row-surface.test.ts`, which recomputes both
+ * Verified by `tests/unit/utils/ui/row-surface.test.ts`, which recomputes both
  * sides for every theme and every surface-family base the whisper can land on.
  */
 

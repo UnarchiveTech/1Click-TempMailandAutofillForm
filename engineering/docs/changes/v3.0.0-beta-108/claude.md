@@ -429,3 +429,7 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 - Pre-commit now checks a changed version against the tags on GitHub and says stable or beta.
 - A released version is never replaced, by a force push or otherwise.
 - A bare `-beta` is numbered by the commit hook or `bump-version`: `3.0.0-beta-001`, then `-002`, from local and GitHub tags.
+
+## Unit tests mirror the source folders
+
+- 124 test files moved so their folder matches the source file of the same name, for example `tests/unit/utils/i18n-plural.test.ts` to `tests/unit/utils/i18n/`, and component tests to `tests/unit/ui/`. Tests with no same-named source did not move. The same 4920 tests pass. Older notes and `engineering/docs-2/` still use the old paths.

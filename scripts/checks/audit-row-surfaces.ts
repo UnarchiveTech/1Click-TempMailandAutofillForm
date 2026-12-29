@@ -121,7 +121,7 @@ export interface Site {
   /**
    * The element states its surface through the shared contract
    * (`rowSurface({ … })`), so its state is not a fill this scan has to grade:
-   * the values there are asserted in `tests/unit/utils/row-surface.test.ts`.
+   * the values there are asserted in `tests/unit/utils/ui/row-surface.test.ts`.
    */
   contract: boolean;
   /**
@@ -411,7 +411,7 @@ export function findSites(file: string, source: string): Site[] {
  * They have no arm pair left for the scan above to grade - that is the point of
  * the migration - so they are listed by name here rather than dropped from the
  * report, and their values are the stylesheet's (`src/styles/row-surfaces.css`),
- * pinned by `tests/unit/utils/row-surface.test.ts`.
+ * pinned by `tests/unit/utils/ui/row-surface.test.ts`.
  */
 export function findControlSites(file: string, source: string): { file: string; line: number }[] {
   const stripped = stripComments(source);
@@ -628,7 +628,7 @@ function main(): void {
       `(floor ${FLOOR}:1, below which a difference is an artefact, not a state).\n` +
       `${contractBacked.length} take their surface from the shared row contract ` +
       `(rowSurface({ … })) and ${controls.length} from the control contract ` +
-      `(controlSurface(…)) - both graded by tests/unit/utils/row-surface.test.ts, not here.\n` +
+      `(controlSurface(…)) - both graded by tests/unit/utils/ui/row-surface.test.ts, not here.\n` +
       `${status.length} status-conditional and ${droppable.length} drop-target surfaces skipped ` +
       `(different axes).`
   );
@@ -658,7 +658,7 @@ function main(): void {
   console.log(
     `\nNot arm-pairs: the mailbox row's surface comes from mailRowSurfaceClass, which ` +
       `delegates to the same contract (src/styles/row-surfaces.css), so it is pinned by ` +
-      `tests/unit/utils/mail-row-state.test.ts rather than by this scan.\n`
+      `tests/unit/utils/ui/mail-row-state.test.ts rather than by this scan.\n`
   );
 
   const failures = rows.filter((r) => /SILENT|DEAD-FILL|RING-ONLY/.test(r.flags.join(' ')));
