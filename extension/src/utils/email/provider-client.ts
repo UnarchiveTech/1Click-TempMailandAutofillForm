@@ -516,9 +516,21 @@ async function readProviderResponseText(response: Response, provider: string): P
   const decoder = new TextDecoder();
   const textChunks: string[] = [];
   let totalBytes = 0;
+  // The request timeout ends at the headers; a stalled body needs its own.
+  let timedOut = false;
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    void reader.cancel().catch(() => undefined);
+  }, PROVIDER_REQUEST_TIMEOUT_MS);
   try {
     while (true) {
       const { done, value } = await reader.read();
+      if (timedOut) {
+        throw new ApiError('Provider response body timed out', {
+          provider,
+          status: response.status,
+        });
+      }
       if (done) break;
       if (!value) continue;
       totalBytes += value.byteLength;
@@ -538,6 +550,7 @@ async function readProviderResponseText(response: Response, provider: string): P
     textChunks.push(decoder.decode());
     return textChunks.join('');
   } finally {
+    clearTimeout(deadline);
     reader.releaseLock();
   }
 }
@@ -691,7 +704,7 @@ export class EmailService {
     } catch {
       /* invalid URLs still fail the static URL gate below */
     }
-    const { ok, error } = await validateFetchUrl(url, { skipDns });
+    const { ok, error } = await validateFetchUrl(url, { bundled: skipDns });
     if (!ok) {
       // The gate names a stable key as its reason; carry it through so the
       // payload says WHY (bad scheme, private network) instead of one generic

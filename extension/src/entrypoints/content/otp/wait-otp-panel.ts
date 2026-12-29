@@ -18,9 +18,11 @@ import { t } from '@/utils/i18n/content-i18n.js';
 import { logDebug } from '@/utils/logger.js';
 import { CONTENT_Z } from '@/utils/ui/portal-layers.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
+import { hostMatchesDomainScope } from '@/utils/validation.js';
 import { detectPageFormType } from '../autofill/form-detector.js';
 import { isTabRelatedToOtp } from '../content-frame-gate.js';
 import { BUTTON_CLASS, getOrCreateShadowRoot } from '../dom/shadow-dom.js';
+import { readOtpOptInList } from '../shared/storage-reads.js';
 import { clipOtpMetaText, normalizeOtpCode, otpFreshEnough } from './otp-code.js';
 import { fillOtp, findOtpInputs } from './otp-handler.js';
 import { waitPanelRecipientMatches } from './otp-recipient.js';
@@ -406,7 +408,13 @@ export async function showWaitOtpPanel(opts?: {
     // A known sender from another service is shown but never auto-filled.
     const unrelatedSender =
       !!meta?.sender && !isTabRelatedToOtp(window.location.hostname, meta.sender);
-    if (autoFill && !unrelatedSender) {
+    // Filling by itself needs the site's opt-in; a panel the user opened is one.
+    const mayFill =
+      !!opts?.focusOnOpen ||
+      (await readOtpOptInList()).some((entry) =>
+        hostMatchesDomainScope(window.location.hostname, entry)
+      );
+    if (autoFill && mayFill && !unrelatedSender) {
       try {
         if (waitExpired || Date.now() >= deadline) return false;
         const formType = detectPageFormType();

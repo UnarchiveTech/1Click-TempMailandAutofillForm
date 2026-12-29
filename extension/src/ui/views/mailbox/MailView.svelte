@@ -1314,6 +1314,7 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
           {$t('mailTimestamp.sender')}:
           <FaviconImage
             email={currentMessage.from}
+            sender
             size="sm"
             class="rounded-full"
             fallbackLetter={avatarInitial(currentMessage.from)}
@@ -1376,6 +1377,7 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
               <div class="flex items-center gap-2">
                 <FaviconImage
                   email={msg.from}
+                  sender
                   size="sm"
                   class="rounded-full"
                   fallbackLetter={avatarInitial(msg.from)}
@@ -1680,6 +1682,7 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
                   {:else}
                     <FaviconImage
                       domain={link.host}
+                      sender
                       size="row"
                       class="shrink-0"
                       fallbackLetter={(link.host[0] || '?').toUpperCase()}
@@ -1953,6 +1956,7 @@ const toolbarBtn = $derived(detailToolbarBtnClass(showToolbarLabels));
           {#each domains.slice(0, 3) as host (host)}
             <FaviconImage
               domain={host}
+              sender
               size="xs"
               class="rounded-full ring-1 ring-md-secondary-container"
               fallbackLetter={(host[0] || '?').toUpperCase()}

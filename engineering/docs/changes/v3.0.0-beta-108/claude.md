@@ -314,3 +314,16 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 - Markdown export converts mail in one linear pass.
 
 Unit and Chrome tests; not checked in Firefox or Safari.
+
+## Limits on web pages, fills and backups
+
+- A content script gets no per-site override passwords or encrypted tokens, only the latest code sent by its own site, and can change wizard sessions, site privacy flags and session credentials only for its own site or tab. Demo mode creates addresses only for the tab in front.
+- A wait panel fills by itself only on an opted-in site, or when you opened it.
+- Autofill skips hidden username fields, leaves unmatched country, state and gender menus alone, and keeps looking past frames with no form.
+- A replace import stops if it cannot save an undo copy.
+- **Scheduled WebDAV backup now requires a backup password**; without one it fails. Every upload keeps the replaced file as `*.previous.json`.
+- Stored mail bodies are capped at 2,000,000 characters and a stalled provider response times out. `data:` links lose their target.
+- Bundled providers are refused if their host resolves to a private address.
+- Sender icons come only from Google's icon service, never the sender's host.
+
+Unit and Chrome tests; not checked in Firefox or Safari.

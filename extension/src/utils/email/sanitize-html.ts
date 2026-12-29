@@ -624,6 +624,8 @@ async function ensureLoaded(): Promise<void> {
         if (node.localName?.toLowerCase() === 'a') {
           node.setAttribute('rel', 'noopener noreferrer');
           node.setAttribute('target', '_blank');
+          // A data: link opens content the sender made as if it were a page.
+          if (/^\s*data:/i.test(node.getAttribute('href') || '')) node.removeAttribute('href');
         }
         // Read before filtering: visibility/opacity are removed below, but still
         // mark a tracking image.

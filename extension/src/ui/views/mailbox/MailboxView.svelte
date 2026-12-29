@@ -5321,6 +5321,7 @@ onDestroy(() => {
                                and the painted size cannot disagree. -->
                                   <FaviconImage
                                     email={mail.from}
+                                    sender
                                     size="row"
                                     enabled={showFavicons}
                                     class="pointer-events-none"
@@ -6126,6 +6127,7 @@ onDestroy(() => {
                     <FaviconImage
                       domain={selectedVerification.website || undefined}
                       email={selectedVerification.email.from}
+                      sender
                       size="sm"
                       fallbackLetter={avatarInitial(
                         selectedVerification.email.from_name || selectedVerification.website

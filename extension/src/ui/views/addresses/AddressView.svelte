@@ -921,6 +921,7 @@ let dependenciesOpen = $state(false);
                   title="{sender.domain} ({sender.count})"
                 >
                   <FaviconImage
+                    sender
                     email={sender.email}
                     domain={sender.domain}
                     size="md"

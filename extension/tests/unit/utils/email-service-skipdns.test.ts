@@ -24,8 +24,9 @@ afterAll(() => {
 // intentionally bypassed (and would hit the network).
 const capturedSkipDns: boolean[] = [];
 mock.module('@/utils/provider/instance-validation.js', () => ({
-  validateFetchUrl: mock(async (_url: string, opts?: { skipDns?: boolean }) => {
-    capturedSkipDns.push(!!opts?.skipDns);
+  validateFetchUrl: mock(async (_url: string, opts?: { bundled?: boolean }) => {
+    // Bundled hosts are still looked up, but tolerate an unreachable resolver.
+    capturedSkipDns.push(!!opts?.bundled);
     return { ok: true };
   }),
 }));

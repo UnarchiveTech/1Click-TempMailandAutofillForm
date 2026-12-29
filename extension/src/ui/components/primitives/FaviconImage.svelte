@@ -29,6 +29,8 @@ let {
   fallbackColor = '',
   /** When false, no network / cache lookup - letter avatar only (saves bandwidth). */
   enabled = true,
+  /** For mail senders: never request the icon from the sender's own host. */
+  sender = false,
   onLoad,
   onError,
 }: {
@@ -40,6 +42,7 @@ let {
   fallbackLetter?: string;
   fallbackColor?: string;
   enabled?: boolean;
+  sender?: boolean;
   onLoad?: () => void;
   onError?: () => void;
 } = $props();
@@ -233,7 +236,9 @@ async function revalidateInBackground(isCancelled: () => boolean) {
 }
 
 async function fetchFaviconChain(isCancelled: () => boolean): Promise<boolean> {
-  const candidates = getFaviconCandidates(fullDomain, px);
+  const candidates = getFaviconCandidates(fullDomain, px).filter(
+    (candidate) => !sender || candidate.attempt === 'google'
+  );
   const visited = new Set<string>();
 
   for (const candidate of candidates) {

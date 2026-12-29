@@ -1789,6 +1789,7 @@ async function confirmAddressRule() {
                           title={sender.domain || sender.email}
                         >
                           <FaviconImage
+                            sender={true}
                             email={sender.email}
                             domain={sender.domain}
                             size="sm"

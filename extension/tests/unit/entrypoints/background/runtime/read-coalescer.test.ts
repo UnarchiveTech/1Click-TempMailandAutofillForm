@@ -152,31 +152,36 @@ const contentSender = (host = 'example.com') => ({
   tab: { id: 7, url: `https://${host}/page` },
 });
 
+const tabSender = (tabId: number) => ({
+  url: 'https://example.com/page',
+  tab: { id: tabId, url: 'https://example.com/page' },
+});
+
 const readSettings = () =>
   callHandler('loadSmartAutofillSettings', { type: 'loadSmartAutofillSettings' }, {});
 const readSession = (tabId: number) =>
   callHandler(
     'getWizardSession',
     { type: 'getWizardSession', domain: 'example.com' },
-    { tab: { id: tabId } }
+    tabSender(tabId)
   );
 const upsertSession = (tabId: number, partial: Record<string, unknown>) =>
   callHandler(
     'upsertWizardSession',
     { type: 'upsertWizardSession', partial: { domain: 'example.com', ...partial } },
-    { tab: { id: tabId } }
+    tabSender(tabId)
   );
 const advanceSession = (tabId: number, step: string) =>
   callHandler(
     'advanceWizardStep',
     { type: 'advanceWizardStep', domain: 'example.com', step },
-    { tab: { id: tabId } }
+    tabSender(tabId)
   );
 const clearSession = (tabId?: number) =>
   callHandler(
     'clearWizardSession',
     { type: 'clearWizardSession', domain: 'example.com' },
-    tabId == null ? {} : { tab: { id: tabId } }
+    tabId == null ? EXT_SENDER : tabSender(tabId)
   );
 const readStorage = (keys: string[], sender: Record<string, unknown> = contentSender()) =>
   callHandler('getStorageViaBg', { type: 'getStorageViaBg', keys }, sender);
@@ -547,7 +552,7 @@ describe('getStorageViaBg coalescing', () => {
 
   test('an opted-in content sender reads latestOtp like any other key', async () => {
     store.otpOptInList = ['example.com'];
-    store.latestOtp = { code: '123456', received_at: Date.now() };
+    store.latestOtp = { code: '123456', sender: 'no-reply@example.com', received_at: Date.now() };
 
     const res = await readStorage(['latestOtp'], contentSender('mail.example.com'));
 

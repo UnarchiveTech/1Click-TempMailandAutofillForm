@@ -465,7 +465,7 @@ export function seedFetchUrlDnsCacheForTests(hostname: string, cachedAtMs: numbe
  */
 export async function validateFetchUrl(
   url: string,
-  opts?: { skipDns?: boolean; allowHttp?: boolean }
+  opts?: { skipDns?: boolean; bundled?: boolean; allowHttp?: boolean }
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const parsed = new URL(url);
@@ -515,6 +515,9 @@ export async function validateFetchUrl(
     }
     fetchUrlDnsCache.set(hostname, Date.now());
   }
+  // A bundled host is refused only on a private answer: an unreachable lookup
+  // service must not take every built-in provider down with it.
+  if (opts?.bundled && dns.error !== 'errors.webdavPrivateNetwork') return { ok: true };
   return dns;
 }
 

@@ -143,6 +143,7 @@ function handleKey(event: KeyboardEvent, key: string) {
         >
           {#if 'view' in tab}<Icon name={UTILITY_TABS[tab.view].icon} class="h-4 w-4 shrink-0" />
           {:else}<FaviconImage
+              sender
               email={tab.thread[0]?.from || ''}
               size="xs"
               fallbackLetter={avatarInitial(tab.thread[0]?.from_name || tab.thread[0]?.from)}

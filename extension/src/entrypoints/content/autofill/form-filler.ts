@@ -235,7 +235,8 @@ export async function findUsernameField(root: ParentNode): Promise<HTMLInputElem
     )
   );
   for (const el of nodes) {
-    if (el.disabled || el.readOnly) continue;
+    // Hidden, off-screen and read-only fields are never filled.
+    if (!isFillableField(el)) continue;
     try {
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
@@ -944,15 +945,6 @@ function validSelectOptions(selectElement: HTMLSelectElement): HTMLOptionElement
   );
 }
 
-export function fillSelectElement(selectElement: HTMLSelectElement): void {
-  const validOptions = validSelectOptions(selectElement);
-  if (validOptions.length > 0) {
-    const randomOption = randomItem(validOptions);
-    if (!randomOption) return;
-    selectElement.value = randomOption.value;
-  }
-}
-
 /** Match a select option to preferred values (value, text, or substring). */
 function matchSelectOption(
   selectElement: HTMLSelectElement,
@@ -1256,10 +1248,6 @@ export async function fillExtendedProfileFields(
     if (opt) {
       commitSelect(countrySelect, opt.value);
       filled.push('country');
-    } else {
-      fillSelectElement(countrySelect);
-      countrySelect.dispatchEvent(new Event('change', { bubbles: true }));
-      filled.push('country');
     }
     // Allow JS to rebuild state options (RunSignup etc.)
     await sleepMs(120);
@@ -1270,8 +1258,7 @@ export async function fillExtendedProfileFields(
     Array.from(form.querySelectorAll('select')).find(
       (el) => el.getAttribute('autocomplete') === 'address-level1' && isFillableField(el)
     ) || findSelect(form, STATE_WORD);
-  // A "region" select may be a tenant or data-center picker: match it, but
-  // never pick one of its options at random.
+  // A select with no matching option is left for the user, never guessed.
   const stateSelect = namedStateSelect || findSelect(form, REGION_WORD);
   if (stateSelect) {
     const statePrefs = state ? [state, state.toUpperCase(), state.toLowerCase()] : [];
@@ -1283,10 +1270,6 @@ export async function fillExtendedProfileFields(
     }
     if (opt) {
       commitSelect(stateSelect, opt.value);
-      filled.push('state');
-    } else if (namedStateSelect) {
-      fillSelectElement(stateSelect);
-      stateSelect.dispatchEvent(new Event('change', { bubbles: true }));
       filled.push('state');
     }
   } else {
@@ -1351,10 +1334,6 @@ export async function fillExtendedProfileFields(
     const opt = matchSelectOption(genderSelect, gPrefs);
     if (opt) {
       commitSelect(genderSelect, opt.value);
-      filled.push('gender');
-    } else {
-      fillSelectElement(genderSelect);
-      genderSelect.dispatchEvent(new Event('change', { bubbles: true }));
       filled.push('gender');
     }
   } else {

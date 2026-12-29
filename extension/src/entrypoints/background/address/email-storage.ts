@@ -454,10 +454,24 @@ export function addSeenIds(
   return next;
 }
 
+/** One oversized message must not fill the extension's storage. */
+const MAX_STORED_BODY_CHARS = 2_000_000;
+
+function capStoredBodies(message: Email): Email {
+  const capped = { ...message };
+  for (const key of ['body', 'body_html', 'body_plain'] as const) {
+    const value = capped[key];
+    if (typeof value === 'string' && value.length > MAX_STORED_BODY_CHARS)
+      capped[key] = value.slice(0, MAX_STORED_BODY_CHARS);
+  }
+  return capped;
+}
+
 export async function storeNewMessages(address: string, newMessages: Email[]): Promise<void> {
   // Classify before persistence and all side effects. Possible codes are kept
   // separately so automation/broadcast/cache consumers see supported OTPs only.
-  newMessages = newMessages.map((message) => {
+  newMessages = newMessages.map((received) => {
+    const message = capStoredBodies(received);
     const classification = classifyEmailCodes(
       message.subject,
       message.body_html || message.body_plain || message.body,

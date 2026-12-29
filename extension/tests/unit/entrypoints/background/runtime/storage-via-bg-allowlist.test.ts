@@ -342,13 +342,55 @@ describe('getStorageViaBg content-read allowlist', () => {
   });
 
   test('requires OTP opt-in before exposing latestOtp to a content script', async () => {
-    storage.latestOtp = { otp: '123456', recipient: 'a@example.com' };
+    storage.latestOtp = {
+      otp: '123456',
+      sender: 'no-reply@example.com',
+      recipient: 'a@example.com',
+    };
     const denied = await callHandler('getStorageViaBg', { keys: 'latestOtp' }, pageSender);
     expect(denied).toEqual({ success: false, error: 'errors.otpAccessNotEnabled' });
 
     storage.otpOptInList = ['example.com'];
     const allowed = await callHandler('getStorageViaBg', { keys: 'latestOtp' }, pageSender);
     expect(allowed).toEqual({ success: true, data: { latestOtp: storage.latestOtp } });
+  });
+
+  test('a code from another site is not handed to an opted-in page', async () => {
+    storage.otpOptInList = ['example.com'];
+    storage.latestOtp = { otp: '123456', sender: 'no-reply@other.test' };
+    // A distinct key list, so no earlier retained read is reused.
+    const resp = await callHandler(
+      'getStorageViaBg',
+      { keys: ['latestOtp', 'themeColors'] },
+      pageSender
+    );
+    expect(resp).toEqual({ success: true, data: {} });
+  });
+
+  test('page copies carry no ciphertext tokens or per-site passwords', async () => {
+    storage.addresses = [
+      {
+        id: 'a1',
+        address: 'a@example.com',
+        __encryptedToken: '_enc_:t',
+        __encryptedSidToken: '_enc_:s',
+      },
+    ];
+    storage.selectedIdentityId = 'i1';
+    storage.identities = [
+      {
+        id: 'i1',
+        name: 'One',
+        domainFieldOverrides: { 'example.com': { username: 'u', customPassword: 'site-secret' } },
+      },
+    ];
+    const resp = await callHandler(
+      'getStorageViaBg',
+      { keys: ['addresses', 'identities'] },
+      pageSender
+    );
+    expect(JSON.stringify(resp)).not.toContain('_enc_');
+    expect(JSON.stringify(resp)).not.toContain('site-secret');
   });
 
   test('content can still read addresses (read side is broad)', async () => {

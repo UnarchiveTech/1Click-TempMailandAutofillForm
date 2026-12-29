@@ -639,6 +639,13 @@ describe('audit regressions', () => {
     expect(tracker).not.toContain('c.example');
   });
 
+  test('a data: link loses its target', async () => {
+    await initSanitize();
+    const out = sanitizeHtml('<a href="data:image/svg+xml,<svg></svg>">open</a>');
+    expect(out).toContain('open');
+    expect(out).not.toContain('data:image');
+  });
+
   test.each(['<style>', '<script>', '<a', '<br', '<!--', '&lt;div ', '<'])(
     'hostile run of %s is processed in linear time',
     async (unit) => {

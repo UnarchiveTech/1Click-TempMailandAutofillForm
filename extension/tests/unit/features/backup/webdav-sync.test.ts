@@ -68,6 +68,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       headers: { 'content-type': 'application/json' },
     });
   }
+  // An upload first looks for the file it replaces: none, unless one is queued.
+  if (init?.method === 'GET' && [201, 204].includes(fetchResponses[0]?.status ?? 0)) {
+    return new Response('', { status: 404 });
+  }
   fetchCalls.push({ url, init: init || {} });
   const r = fetchResponses.shift();
   if (!r) return new Response('', { status: 404 });
@@ -299,6 +303,19 @@ describe('uploadBackupToWebDAV', () => {
 });
 
 describe('uploadExportToWebDAV', () => {
+  test('keeps a copy of the file it is about to replace', async () => {
+    fetchResponses.push(
+      new Response('old backup', { status: 200 }),
+      new Response(null, { status: 201 }),
+      new Response(null, { status: 201 })
+    );
+    const res = await uploadExportToWebDAV(CONFIG, { categories: ['settings'] });
+    expect(res.success).toBe(true);
+    expect(fetchCalls.map((call) => call.init.method)).toEqual(['GET', 'PUT', 'PUT']);
+    expect(fetchCalls[1].url).toContain('.previous.json');
+    expect(String(fetchCalls[1].init.body)).toBe('old backup');
+  });
+
   test('with a category subset only those categories are exported', async () => {
     store.themeMode = 'dark';
     store.addresses = [
@@ -417,6 +434,13 @@ describe('runAutoWebDAVBackup', () => {
     await saveWebDAVSettings({ url: '', autoBackup: true });
     const res = await runAutoWebDAVBackup();
     expect(res.success).toBe(false);
+    expect(fetchCalls).toHaveLength(0);
+  });
+
+  test('never uploads a plain file on its own', async () => {
+    await saveWebDAVSettings({ url: DAV_URL, autoBackup: true });
+    const res = await runAutoWebDAVBackup();
+    expect(res.error?.key).toBe('errors.backupPasswordRequired');
     expect(fetchCalls).toHaveLength(0);
   });
 

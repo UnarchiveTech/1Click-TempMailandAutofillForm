@@ -3168,8 +3168,9 @@ export async function importBackup(
       await writeWithRetry({ [IMPORT_UNDO_KEY]: undo }, areaOf(ext));
       summary.undoAvailable = true;
     } catch (error) {
-      // Best-effort: undo is a convenience, never a hard requirement.
+      // A replace import that cannot be undone must not overwrite anything.
       logError('Failed to capture import undo snapshot', error);
+      throw error;
     }
   };
 

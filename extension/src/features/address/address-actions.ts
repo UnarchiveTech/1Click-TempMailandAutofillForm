@@ -1130,13 +1130,17 @@ async function startSignupInChildFrame(
       target: { tabId, allFrames: true },
       func: () => true,
     });
+    let noForm: StartSignupReply | undefined;
     for (const { frameId } of frames) {
       if (!frameId) continue;
       const reply = (await ext.tabs
         .sendMessage(tabId, { type: 'startSignup', email }, { frameId })
         .catch(() => undefined)) as StartSignupReply | undefined;
-      if (reply) return reply;
+      // A frame without a form says so; the form may be in a later one.
+      if (reply && reply.error !== 'no_form') return reply;
+      noForm ??= reply;
     }
+    return noForm;
   } catch (error) {
     logError('Could not look for a form in embedded frames', error);
   }

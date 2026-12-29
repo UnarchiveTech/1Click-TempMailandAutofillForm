@@ -107,6 +107,7 @@ import { decrypt, encrypt, looksLikeCiphertext } from '@/utils/security/crypto.j
 import { normalizeSavedLoginCredential } from '@/utils/security/login-credential-normalization.js';
 import { normalizeFaviconContentType } from '@/utils/ui/favicon-content-type.js';
 import { domainsShareSiteBoundary, hostMatchesDomainScope } from '@/utils/validation.js';
+import { isTabRelatedToOtp } from '../../content/content-frame-gate.js';
 
 export { normalizeSavedLoginCredential };
 
@@ -204,7 +205,10 @@ import {
 } from '../address/email-storage.js';
 import { updateRefreshAlarm } from '../address/periodic-checks.js';
 import { liveManualRenewals, takeRenewalTurn } from '../address/renewal-retry.js';
-import { handleUpdateSessionCredentials } from '../credentials/session-credentials.js';
+import {
+  clearSessionCredentialsForTab,
+  handleUpdateSessionCredentials,
+} from '../credentials/session-credentials.js';
 import {
   updatePendingSignupEmail,
   updatePendingSignupUsername,
@@ -472,14 +476,31 @@ function isReadableStorageKeyForContentScript(key: string): boolean {
   return false;
 }
 
+/** A cross-site frame must not act with the authority of the page around it. */
+function frameSharesTabSite(sender: RuntimeMessageSender): boolean {
+  if (!sender.url) return true;
+  const tabHost = senderTabHostname(sender)
+    ?.toLowerCase()
+    .replace(/^www\./, '');
+  const frameHost = siteEmailHost(sender);
+  return !!tabHost && !!frameHost && domainsShareSiteBoundary(frameHost, tabHost);
+}
+
+/** A content script may only name its own site in a request. */
+function assertSenderOwnsDomain(sender: RuntimeMessageSender, domain: unknown): void {
+  if (isExtensionSender(sender)) return;
+  if (typeof domain !== 'string' || !isDomainAllowedForSender(domain, sender)) {
+    throw new ValidationError('Domain mismatch', undefined, 'errors.domainMismatch');
+  }
+}
+
 async function isOtpOptedInForContentSender(sender: RuntimeMessageSender): Promise<boolean> {
   const host = senderTabHostname(sender)
     ?.toLowerCase()
     .replace(/^www\./, '');
   if (!host || !(await websiteAutofillEnabled())) return false;
   // The opt-in belongs to the tab's site; a cross-site frame does not share it.
-  const frameHost = siteEmailHost(sender);
-  if (sender.url && !(frameHost && domainsShareSiteBoundary(frameHost, host))) return false;
+  if (!frameSharesTabSite(sender)) return false;
   const { matchStoredSiteRules } = await import('@/features/intelligence/site-rules.js');
   const { otpOptInList, siteRules, featureMode } = (await readAutomationStorage([
     'otpOptInList',
@@ -508,6 +529,8 @@ function redactContentStorageData(data: Record<string, unknown>): void {
       const safeAddress = { ...address };
       delete safeAddress.token;
       delete safeAddress.sidToken;
+      delete (safeAddress as { __encryptedToken?: string }).__encryptedToken;
+      delete (safeAddress as { __encryptedSidToken?: string }).__encryptedSidToken;
       return safeAddress;
     });
   }
@@ -517,6 +540,17 @@ function redactContentStorageData(data: Record<string, unknown>): void {
       delete safeIdentity.customPassword;
       if (typeof identity.customPassword === 'string' && identity.customPassword.length > 0) {
         safeIdentity.hasCustomPassword = true;
+      }
+      // Per-site overrides can carry their own password. The fill only needs to
+      // know one exists: it decrypts the identity's stored password by id.
+      if (safeIdentity.domainFieldOverrides) {
+        safeIdentity.domainFieldOverrides = Object.fromEntries(
+          Object.entries(safeIdentity.domainFieldOverrides).map(([site, fields]) => {
+            const { customPassword, ...safeFields } = fields ?? {};
+            if (customPassword) safeIdentity.hasCustomPassword = true;
+            return [site, safeFields];
+          })
+        );
       }
       return safeIdentity;
     });
@@ -1558,6 +1592,7 @@ export const handlers: Partial<HandlerMap> = {
       sender.id !== browser.runtime.id ||
       sender.tab?.id == null ||
       !host ||
+      !frameSharesTabSite(sender) ||
       !['otpDetection', 'formScanning'].includes(message.feature) ||
       typeof message.enabled !== 'boolean'
     ) {
@@ -1733,24 +1768,24 @@ export const handlers: Partial<HandlerMap> = {
    */
   createAddressWithGesture: async (message, sender, sendResponse) => {
     try {
-      // Demo mode is fully client-side - never hit real providers. Content
-      // flows (in-field "Generate New Email") must still work in demo mode:
-      // route them to the offline demo creator so the showcase stays fully
-      // exercisable without the extension UI being open.
+      // Demo mode is fully client-side - never hit real providers. The in-field
+      // menu must work there without opening the extension, so it needs no
+      // gesture token, only the tab in front.
       const { demoMode } = (await browser.storage.local.get(['demoMode'])) as {
         demoMode?: boolean;
       };
       if (demoMode) {
+        if ((sender.tab as { active?: boolean } | undefined)?.active === false) {
+          sendResponse({ success: false, error: 'errors.permissionDenied' });
+          return;
+        }
         const { createDemoAddress } = await import('@/features/demo/demo-mode.js');
         const addr = await createDemoAddress(browser);
-        if (addr) {
-          sendResponse({ success: true, address: addr });
-        } else {
-          sendResponse({
-            success: false,
-            error: 'errors.demoAddressLimitReached',
-          });
-        }
+        sendResponse(
+          addr
+            ? { success: true, address: addr }
+            : { success: false, error: 'errors.demoAddressLimitReached' }
+        );
         return;
       }
 
@@ -1879,6 +1914,10 @@ export const handlers: Partial<HandlerMap> = {
       // sites, but exclusions are exact-host scoped and must never leak across them.
       const scopedData = { ...data };
       if (!isExt) {
+        // The cached code is global: hand it only to the site that sent it.
+        const otpSender = (data.latestOtp as { sender?: string } | undefined)?.sender;
+        if (data.latestOtp && !isTabRelatedToOtp(siteEmailHost(sender), otpSender || ''))
+          delete scopedData.latestOtp;
         if (requestedKeys.includes('autofillFeatureEnabled'))
           scopedData.autofillFeatureEnabled = await websiteAutofillEnabled();
         // Scope after coalescing: the cache is shared across page origins.
@@ -1908,7 +1947,9 @@ export const handlers: Partial<HandlerMap> = {
             host &&
             (identity.id === selected ||
               identity.id === routed?.identityId ||
-              identity.id === requestedIdentityId)
+              // Only the tab in front can be where the user just chose one.
+              (identity.id === requestedIdentityId &&
+                (sender.tab as { active?: boolean } | undefined)?.active !== false))
               ? identity
               : { id: identity.id, name: identity.name, isDefault: identity.isDefault }
           );
@@ -2502,6 +2543,8 @@ export const handlers: Partial<HandlerMap> = {
               const safeAddress = { ...address };
               delete safeAddress.token;
               delete safeAddress.sidToken;
+              delete (safeAddress as { __encryptedToken?: string }).__encryptedToken;
+              delete (safeAddress as { __encryptedSidToken?: string }).__encryptedSidToken;
               return safeAddress;
             }),
         });
@@ -2697,11 +2740,11 @@ export const handlers: Partial<HandlerMap> = {
     }
   },
 
-  // Deliberately ungated: it only REMOVES stored secrets, so a hostile page
-  // can at worst clear its own pending autofill state - no data leaves.
-  clearSessionCredentials: async (_message, _sender, sendResponse) => {
+  clearSessionCredentials: async (_message, sender, sendResponse) => {
     try {
-      await browser.storage.session.remove('sessionCredentials');
+      // A page may drop its own tab's record, never another tab's.
+      if (isExtensionSender(sender)) await browser.storage.session.remove('sessionCredentials');
+      else if (sender.tab?.id !== undefined) await clearSessionCredentialsForTab(sender.tab.id);
       sendResponse({ success: true });
     } catch (error: unknown) {
       sendResponse(errorPayload(error));
@@ -4195,6 +4238,7 @@ export const handlers: Partial<HandlerMap> = {
       // on one domain must never share a session read. Writes invalidate the
       // retained entry for the exact session they rewrote (see the
       // upsert/advance/clear handlers).
+      assertSenderOwnsDomain(sender, domain);
       const tabId = sender.tab?.id;
       const result = await wizardSessionCoalescer.run({ domain, tabId }, () =>
         getWizardSession(domain, tabId)
@@ -4212,6 +4256,7 @@ export const handlers: Partial<HandlerMap> = {
         // Inject the owning tab so same-domain tabs don't overwrite each other.
         tabId: sender.tab?.id,
       } as Record<string, unknown>;
+      assertSenderOwnsDomain(sender, scoped.domain);
       const result = await upsertWizardSession(
         scoped as Partial<WizardSession> & { domain: string }
       );
@@ -4227,6 +4272,7 @@ export const handlers: Partial<HandlerMap> = {
       const domain = requireString(message, 'domain');
       const step = requireString(message, 'step');
       const extra = (message as { extra?: unknown }).extra;
+      assertSenderOwnsDomain(sender, domain);
       const result = await advanceWizardStep(
         domain,
         step as WizardStep,
@@ -4245,6 +4291,7 @@ export const handlers: Partial<HandlerMap> = {
   clearWizardSession: async (message, sender, sendResponse) => {
     try {
       const domain = requireString(message, 'domain');
+      assertSenderOwnsDomain(sender, domain);
       await clearWizardSession(domain, sender.tab?.id);
       // Invalidate THIS tab's retained read; a tab-less clear hits every
       // session of the domain, so drop all retained reads outright.

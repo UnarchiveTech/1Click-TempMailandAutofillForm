@@ -637,13 +637,14 @@ export async function runAutoWebDAVBackup(): Promise<WebDAVActionResult> {
   if (!settings.url) {
     return { success: false, error: localizedMessage('errors.webdavUrlNotConfigured') };
   }
+  // Nobody is watching a scheduled upload, so it never sends a plain file.
+  if (!settings.backupPasswordEnc) {
+    return { success: false, error: localizedMessage('errors.backupPasswordRequired') };
+  }
   const config = await buildWebDAVConfig(settings);
-  let backupPassword: string | undefined;
-  if (settings.backupPasswordEnc) {
-    backupPassword = await decryptWebDAVPassword(settings.backupPasswordEnc);
-    if (!backupPassword) {
-      return { success: false, error: localizedMessage('errors.webdavBackupPasswordLocked') };
-    }
+  const backupPassword = await decryptWebDAVPassword(settings.backupPasswordEnc);
+  if (!backupPassword) {
+    return { success: false, error: localizedMessage('errors.webdavBackupPasswordLocked') };
   }
   return await uploadBackupToWebDAV(config, backupPassword);
 }
@@ -671,6 +672,17 @@ export async function uploadPayloadToWebDAV(
   filename: string = WEBDAV_BACKUP_FILENAME
 ): Promise<WebDAVActionResult> {
   try {
+    // Keep the file about to be replaced, so one bad upload cannot take the
+    // only good copy with it.
+    const previous = await downloadWebDAVBackup(config, filename);
+    if (previous.success && previous.payload) {
+      const kept = await uploadWebDAVBackup(
+        config,
+        previous.payload,
+        filename.replace(/(\.json)?$/, '.previous.json')
+      );
+      if (!kept.success) return { success: false, error: kept.error };
+    }
     const res = await uploadWebDAVBackup(config, JSON.stringify(payload), filename);
     return res.success
       ? { success: true, message: localizedMessage(filename) }
