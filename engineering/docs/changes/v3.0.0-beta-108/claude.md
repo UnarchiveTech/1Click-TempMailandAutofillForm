@@ -303,3 +303,14 @@ Committed separately from the features above: `scripts/e2e/e2e-firefox.ts`.
 ## Clearer file names
 
 - `read-journal.ts` is now `mail-state-journal.ts`, `SettingsView.svelte` in `blocks/layout` is `SettingsViewShell.svelte`, `Footer.svelte` is `BottomNavBar.svelte`, `shared-ui.ts` is `toast-and-confirm-types.ts`, `utils/dsl/email-fetcher.ts` is `utils/email/provider-fetch.ts` and `email-service.ts` is `provider-client.ts`. Names only; exported names and behaviour are unchanged. Earlier entries use the old names.
+
+## Autofill and backup security fixes
+
+- Backups include inboxes moved past the archived cap, and a replace import keeps the mail of the ones it does not contain.
+- The field icon no longer writes a generated password into a sign-in form; it opens the menu.
+- Mailbox refill skips unfinished and failed signups and sends the password to one frame on the login's site.
+- A saved login offered on a page arrives without its password until you choose it.
+- A stored custom password is refused to background tabs, and the global one when switched off. A compromised content script on the front tab can still ask for any identity.
+- Markdown export converts mail in one linear pass.
+
+Unit and Chrome tests; not checked in Firefox or Safari.

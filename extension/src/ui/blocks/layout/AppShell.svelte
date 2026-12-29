@@ -80,6 +80,7 @@ import Icon from '@/ui/components/icons/Icon.svelte';
 import type { KnownIconName } from '@/ui/components/icons/icon-names.js';
 import Btn from '@/ui/components/primitives/Btn.svelte';
 import { addressTagsList } from '@/utils/address/address-tags.js';
+import { findRefillFrame } from '@/utils/browser/refill-frame.js';
 // --- Utilities used by inline handlers in the shell template ---
 import { copyToClipboardAndSchedulePurge } from '@/utils/clipboard/clipboard.js';
 import { CONSTANTS } from '@/utils/constants.js';
@@ -2417,17 +2418,27 @@ const providerProps = $derived.by(() => ({
                               showToast($t('toasts.autofillFailed'), 'error');
                               return;
                             }
-                            const response = (await browser.tabs.sendMessage(tab.id, {
-                              type: 'refillSavedLogin',
-                              credential: {
-                                domain: login.domain,
-                                email: login.email,
-                                password: login.password,
-                                username: login.username,
-                                name: login.name,
-                                phone: login.phone,
+                            // One frame only: other frames must never receive the password.
+                            const frameId = await findRefillFrame(tab.id, login.domain);
+                            if (frameId === null) {
+                              showToast($t('toasts.autofillFailed'), 'error');
+                              return;
+                            }
+                            const response = (await browser.tabs.sendMessage(
+                              tab.id,
+                              {
+                                type: 'refillSavedLogin',
+                                credential: {
+                                  domain: login.domain,
+                                  email: login.email,
+                                  password: login.password,
+                                  username: login.username,
+                                  name: login.name,
+                                  phone: login.phone,
+                                },
                               },
-                            })) as { success?: boolean } | undefined;
+                              { frameId }
+                            )) as { success?: boolean } | undefined;
                             if (response?.success === true) {
                               showToast($t('toasts.autofillStarted'), 'success');
                             } else {

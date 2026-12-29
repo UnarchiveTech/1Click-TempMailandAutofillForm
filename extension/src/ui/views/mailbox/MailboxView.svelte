@@ -812,8 +812,12 @@ let {
 /** Best matching saved login for the active tab domain */
 let matchingSavedLogin = $derived.by(() => {
   if (!currentDomain || !Array.isArray(savedLogins) || savedLogins.length === 0) return null;
-  const matches = savedLogins.filter((l) =>
-    domainMatchesHost(String(l.domain || l.website || ''), currentDomain)
+  const matches = savedLogins.filter(
+    (l) =>
+      // A signup that never submitted or was rejected has no account to reuse.
+      l.signupStatus !== 'pending_submit' &&
+      l.signupStatus !== 'failed' &&
+      domainMatchesHost(String(l.domain || l.website || ''), currentDomain)
   );
   if (matches.length === 0) return null;
   return [...matches].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))[0];

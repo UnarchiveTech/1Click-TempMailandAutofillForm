@@ -2471,3 +2471,59 @@ test('a backup with an undefined property keeps a valid integrity hash on disk',
   const backup = await buildBackupPayload(source.ext, { categories: ['filters'] });
   await expect(parseBackupText(JSON.stringify(backup))).resolves.toMatchObject({ kind: 'plain' });
 });
+
+describe('archived overflow inboxes', () => {
+  const live = makeAddress({ id: 'live', address: 'live@test.com', expiresAt: NOW + 5000 });
+  const old = makeAddress({ id: 'old', address: 'old@test.com', expiresAt: NOW + 5000 });
+  const mail = [{ id: 'kept', received_at: 1, subject: 'kept' }];
+  const options = {
+    categories: ['addresses' as const],
+    conflictPolicy: 'replace' as const,
+    includeEmails: true,
+    expiredMode: 'all' as const,
+  };
+
+  test('a backup carries overflow inboxes and their mail', async () => {
+    const { ext } = makeExt({
+      addresses: [live],
+      archivedAddressOverflow: [old],
+      emailStorageAddressIndex: { live: live.address, old: old.address },
+      [storedEmailsByAddressKey('old')]: mail,
+    });
+    const payload = await buildBackupPayload(ext, {
+      categories: ['addresses'],
+      includeEmails: true,
+      excludeSecrets: true,
+    });
+    expect((payload.data.addresses as { id: string }[]).map((a) => a.id)).toEqual(['live', 'old']);
+    expect((payload.data.storedEmails as Record<string, unknown[]>)[old.address]).toHaveLength(1);
+  });
+
+  test('a replace import keeps mail of overflow inboxes it does not include', async () => {
+    const { ext, store } = makeExt({
+      addresses: [live],
+      archivedAddressOverflow: [old],
+      emailStorageAddressIndex: { live: live.address, old: old.address },
+      [storedEmailsByAddressKey('old')]: mail,
+    });
+    const payload: BackupFileV3 = {
+      version: '3.0',
+      exportDate: '',
+      data: { addresses: [live], storedEmails: { [live.address]: [] } },
+    };
+    await importBackup(ext, payload, options, async () => {}, NOW);
+    expect(store.emailStorageAddressIndex).toEqual({ live: live.address, old: old.address });
+    expect(store[storedEmailsByAddressKey('old')]).toEqual(mail);
+  });
+
+  test('an imported inbox leaves the overflow list', async () => {
+    const { ext, store } = makeExt({ addresses: [live], archivedAddressOverflow: [old] });
+    const payload: BackupFileV3 = {
+      version: '3.0',
+      exportDate: '',
+      data: { addresses: [live, old] },
+    };
+    await importBackup(ext, payload, options, async () => {}, NOW);
+    expect(store.archivedAddressOverflow).toEqual([]);
+  });
+});

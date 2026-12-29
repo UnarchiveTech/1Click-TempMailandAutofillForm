@@ -4,6 +4,7 @@ import {
   classifyFormIntent,
   detectPageFormType,
   findSignupForm,
+  isSignInSurface,
   isSigninForm,
   isSignupForm,
   scoreSignupForm,
@@ -236,5 +237,24 @@ describe('findSignupForm thresholds', () => {
     `);
     const form = await findSignupForm(55);
     expect(form).not.toBeNull();
+  });
+
+  test('a plain password field on a login form is a sign-in surface', () => {
+    setPageBody(`
+      <form id="f">
+        <h1>Sign in</h1>
+        <input type="email" name="email" />
+        <input type="password" name="password" />
+      </form>
+    `);
+    expect(isSignInSurface(document.getElementById('f') as HTMLFormElement)).toBe(true);
+    setPageBody(`
+      <form id="f">
+        <h1>Create your account</h1>
+        <input type="email" name="email" />
+        <input type="password" name="password" />
+      </form>
+    `);
+    expect(isSignInSurface(document.getElementById('f') as HTMLFormElement)).toBe(false);
   });
 });

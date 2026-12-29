@@ -67,7 +67,7 @@ import {
 } from '@/utils/email/email-links.js';
 import { isEmailStarred } from '@/utils/email/email-star-key.js';
 import { emailExportFilename } from '@/utils/email/export-filename.js';
-import { parseAnchors } from '@/utils/email/html-scan.js';
+import { convertHtmlToMarkdown } from '@/utils/email/html-to-markdown.js';
 import { emailSubjectText } from '@/utils/email/mail-subject.js';
 import { messageSelection } from '@/utils/email/message-selection.js';
 import {
@@ -675,60 +675,6 @@ function downloadAsMarkdown() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
   showToast?.(get(t)('inbox.markdownExported') as string);
-}
-
-/**
- * Rewrite `<a href="…">label</a>` as `[label](href)` in one LINEAR pass.
- *
- * This used to be `/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi`, which is
- * cubic on a body of unterminated `<a` tags: measured 7.6 s for an 18 KB body
- * (`'<a href="'.repeat(2000)`), inside an export the user can trigger on an
- * attacker-controlled message. `parseAnchors` binds each tag with a
- * quote-aware scan first, so the cost is linear. An anchor without an href is
- * left as markup (the trailing `<[^>]*>` strip removes its tags), exactly as
- * the old regex left it.
- */
-function replaceAnchorsWithMarkdown(html: string): string {
-  const anchors = parseAnchors(html);
-  if (anchors.length === 0) return html;
-  let out = '';
-  let cursor = 0;
-  for (const anchor of anchors) {
-    out += html.slice(cursor, anchor.start);
-    out += anchor.hasHref
-      ? `[${anchor.innerHtml}](${anchor.href})`
-      : html.slice(anchor.start, anchor.end);
-    cursor = anchor.end;
-  }
-  return out + html.slice(cursor);
-}
-
-function convertHtmlToMarkdown(html: string): string {
-  if (!html) return '';
-  let text = html;
-  text = text.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '\n# $1\n');
-  text = text.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '\n## $1\n');
-  text = text.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, '\n### $1\n');
-  text = text.replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, '\n#### $1\n');
-  text = replaceAnchorsWithMarkdown(text);
-  text = text.replace(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"[^>]*>/gi, '![$2]($1)');
-  text = text.replace(/<img[^>]*src="([^"]*)"[^>]*>/gi, '![]($1)');
-  text = text.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**');
-  text = text.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*');
-  text = text.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, '`$1`');
-  text = text.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, '\n> $1\n');
-  text = text.replace(/<br\s*\/?>/gi, '\n');
-  text = text.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '\n$1\n');
-  text = text.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '- $1\n');
-  text = text.replace(/<[^>]*>/g, '');
-  text = text
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-  return text.trim();
 }
 
 onMount(async () => {

@@ -64,7 +64,7 @@ import {
   ZIP_WORD,
 } from './field-tokens.js';
 import { isFillableField } from './fillable.js';
-import { classifyFormIntent } from './form-detector.js';
+import { isSignInSurface } from './form-detector.js';
 import { generateSmartPassword } from './generators.js';
 import { findNewPasswordTargets } from './password-fields.js';
 import { startUsernameRecovery } from './username-recovery.js';
@@ -2104,11 +2104,7 @@ export async function fillSignupForm(
     // surface nothing is generated and no login record is created: the new
     // value would overwrite the user's password and never work.
     const passwordTargets = findNewPasswordTargets(form);
-    const signInOnly =
-      passwordTargets.length < 2 &&
-      !form.querySelector('input[autocomplete~="new-password"]') &&
-      (!!form.querySelector('input[autocomplete~="current-password"]') ||
-        classifyFormIntent(form as HTMLFormElement) === 'signin');
+    const signInOnly = isSignInSurface(form);
 
     let password = '';
     if (signInOnly) {

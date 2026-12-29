@@ -135,6 +135,25 @@ describe('decryptStoredCustomPassword storage scoping', () => {
     });
   });
 
+  test('refuses a background tab and a switched-off password', async () => {
+    storageFixture.passwordSettings = { useCustom: false, customPassword: 'enc:global-secret' };
+    expect(await callHandler(messageFor('passwordSettings'))).toEqual({
+      success: false,
+      error: 'errors.validationError',
+    });
+
+    storageFixture.passwordSettings = { useCustom: true, customPassword: 'enc:global-secret' };
+    const hidden = await new Promise((resolve) => {
+      void (handlers.decryptStoredCustomPassword as unknown as (...args: unknown[]) => unknown)(
+        messageFor('passwordSettings'),
+        { ...sender, tab: { ...sender.tab, active: false } },
+        resolve
+      );
+    });
+    expect(hidden).toEqual({ success: false, error: 'errors.validationError' });
+    expect(decryptSpy).not.toHaveBeenCalled();
+  });
+
   test('a domain override applies to its own domain only', async () => {
     storageFixture.identities = [
       {

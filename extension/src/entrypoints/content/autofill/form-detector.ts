@@ -12,6 +12,7 @@ import {
   safeName,
   safePlaceholder,
 } from '@/utils/security/dom-safe.js';
+import { findNewPasswordTargets } from './password-fields.js';
 
 export function detectPageFormType(): FormPageType {
   try {
@@ -591,6 +592,19 @@ export function classifyFormIntent(
   if (score >= 55) return 'signup';
   if (passwords.length === 1 && visible.some(isEmailish) && !hasName) return 'signin';
   return 'unknown';
+}
+
+/**
+ * True when a generated password must not be written here: it would overwrite
+ * the user's own password on a sign-in form and never work.
+ */
+export function isSignInSurface(form: ParentNode): boolean {
+  if (form.querySelector('input[autocomplete~="new-password"]')) return false;
+  if (findNewPasswordTargets(form).length >= 2) return false;
+  return (
+    !!form.querySelector('input[autocomplete~="current-password"]') ||
+    classifyFormIntent(form as HTMLFormElement) === 'signin'
+  );
 }
 
 /** True when form is primarily a login/sign-in surface (reuse identity OK). */

@@ -812,7 +812,7 @@ export type BackgroundMessage =
       archivedRetentionDays?: number;
     }
   | { type: 'findReusableIdentity'; domain: string; addressId?: string }
-  | { type: 'findSiteReplay'; domain: string; addressId?: string }
+  | { type: 'findSiteReplay'; domain: string; addressId?: string; reveal?: boolean }
   | { type: 'copySiteLoginPassword'; domain: string; email: string; addressId?: string }
   | { type: 'recordUIRenderTime'; renderTime: number }
   | { type: 'checkAttachmentReputation'; inbox: string; messageId: string; index: number }

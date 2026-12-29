@@ -74,6 +74,7 @@ import { readLoginInfo, readSelectedProvider } from '../shared/storage-reads.js'
 import {
   classifyFormIntent,
   detectPageFormType,
+  isSignInSurface,
   isSigninForm,
   isSignupForm,
   scoreSignupForm,
@@ -796,7 +797,7 @@ export async function injectAutoFillButtons(
 
   // ── Disposable-identity replay for this site ────────────────────────
   // Site profile + saved logins for domain (any inbox). Best-effort.
-  let replayCredential: ReusableCredential | null = null;
+  let replayCredential: (ReusableCredential & { lookupAddressId?: string }) | null = null;
   let replayIdentityId = '';
   let replayAddressId = '';
   try {
@@ -817,7 +818,7 @@ export async function injectAutoFillButtons(
       hasSavedLogin?: boolean;
     };
     if (response?.found && response.credential) {
-      replayCredential = response.credential;
+      replayCredential = { ...response.credential, lookupAddressId: activeAddressId || '' };
       replayIdentityId = response.lastIdentityId || '';
       replayAddressId = response.lastAddressId || '';
     } else if (response?.vaultLocked && response.hasSavedLogin) {
@@ -1025,7 +1026,8 @@ export async function injectAutoFillButtons(
       // Known single-value fields: fill immediately (more reliable than menu-only)
       try {
         // Current-password and non-password fields fall through to the menu.
-        if (isPassword && isNewPasswordTarget(inputField)) {
+        // On a sign-in form the icon opens the menu instead of generating.
+        if (isPassword && isNewPasswordTarget(inputField) && !isSignInSurface(form)) {
           const password = await getPasswordToFill(inputField, form);
           fillPasswordAndTwins(form, inputField, password);
           await updateAndCopyCredentials({ password });
@@ -1149,6 +1151,24 @@ type IdentityFill = {
   state?: string | null;
   address?: string | null;
 };
+
+/** Ask for the password of the saved login offered earlier; fails rather than filling another. */
+async function revealReplayPassword(
+  credential: ReusableCredential & { lookupAddressId?: string }
+): Promise<ReusableCredential> {
+  if (credential.password) return credential;
+  const response = (await sendMessageViaBg({
+    type: 'findSiteReplay',
+    domain: window.location.hostname,
+    addressId: credential.lookupAddressId || '',
+    reveal: true,
+  })) as { credential?: ReusableCredential };
+  const found = response?.credential;
+  if (!found?.password || found.email !== credential.email) {
+    throw new Error('Saved login is no longer available');
+  }
+  return found;
+}
 
 async function runFillAll(
   form: HTMLFormElement | HTMLElement,
@@ -1446,13 +1466,17 @@ async function runFillAll(
       /* ignore */
     }
 
+    // The password is fetched now that the user has chosen the saved login.
+    const replayFill =
+      usedReplay && replayCredential ? await revealReplayPassword(replayCredential) : undefined;
+
     // Taken before the fill, so only text the page adds in response counts.
     const conflictBaseline = snapshotConflictText(form);
     const fillResult = await fillSignupForm(
       form,
       updateAndCopyCredentials,
       usedReplay ? undefined : identity,
-      usedReplay ? (replayCredential ?? undefined) : undefined,
+      replayFill,
       { fieldSelectors, email: reviewedEmail }
     );
 
@@ -2071,7 +2095,8 @@ async function addFillAllButton(
         true
       );
     }
-    if (replayCredential.password) {
+    // Offered replays always have a password; copying goes through the background.
+    if (replayCredential.email) {
       addAction(copyLabel, async (button) => {
         try {
           const copied = await copySiteCredentialPasswordViaBg(

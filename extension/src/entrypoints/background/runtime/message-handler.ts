@@ -3593,7 +3593,10 @@ export const handlers: Partial<HandlerMap> = {
       const replay = await findSiteReplayForDomain(domain, addressId || null);
       sendResponse({
         found: !!replay.credential,
-        credential: replay.credential,
+        credential:
+          replay.credential && !isExtensionSender(sender)
+            ? { ...replay.credential, password: '' }
+            : replay.credential,
         lastEmail: replay.lastEmail,
         lastAddressId: replay.lastAddressId,
         lastIdentityId: replay.lastIdentityId,
@@ -3616,7 +3619,15 @@ export const handlers: Partial<HandlerMap> = {
           ? (message as { addressId: string }).addressId
           : null;
       const replay = await findSiteReplayForDomain(domain, addressId);
-      sendResponse({ success: true, ...replay, found: !!replay.credential });
+      // A page's content script gets the password only once the user picks reuse.
+      const reveal = isExtensionSender(sender) || (message as { reveal?: boolean }).reveal === true;
+      sendResponse({
+        success: true,
+        ...replay,
+        credential:
+          replay.credential && !reveal ? { ...replay.credential, password: '' } : replay.credential,
+        found: !!replay.credential,
+      });
     } catch (error: unknown) {
       sendResponse({ success: false, found: false, error: errorPayload(error).error });
     }
@@ -3798,13 +3809,22 @@ export const handlers: Partial<HandlerMap> = {
   decryptStoredCustomPassword: async (message, sender, sendResponse) => {
     try {
       assertCryptoOracleSender(message, sender);
+      // Fills happen on the tab in front of the user, never a background one.
+      if (!isExtensionSender(sender) && (sender.tab as { active?: boolean })?.active === false) {
+        throw new ValidationError(
+          'Custom password unavailable',
+          undefined,
+          'errors.validationError'
+        );
+      }
       const source = requireString(message, 'source');
       let ciphertext: string | null = null;
       if (source === 'passwordSettings') {
         const { passwordSettings } = (await browser.storage.local.get('passwordSettings')) as {
-          passwordSettings?: { customPassword?: string };
+          passwordSettings?: { useCustom?: boolean; customPassword?: string };
         };
-        ciphertext = passwordSettings?.customPassword ?? null;
+        // A stored password that is switched off is never filled, so never sent.
+        ciphertext = passwordSettings?.useCustom ? (passwordSettings.customPassword ?? null) : null;
       } else if (source === 'identity') {
         const identityId = requireString(message, 'identityId');
         const domain = requireString(message, 'domain');

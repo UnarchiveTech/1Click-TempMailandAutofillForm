@@ -1098,6 +1098,23 @@ type BackupStorage = {
 /**
  * Overlay current ID-keyed mailbox bags onto the backup-shaped object.
  */
+/**
+ * Inboxes moved past the archived cap live in `archivedAddressOverflow`. A
+ * backup carries them as ordinary addresses, so their mail and secrets go
+ * through the same hydration, stripping and import paths.
+ */
+async function withOverflowAddresses(
+  ext: { storage: { local: { get: (keys: string[]) => Promise<Record<string, unknown>> } } },
+  data: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const { archivedAddressOverflow } = await ext.storage.local.get(['archivedAddressOverflow']);
+  if (!Array.isArray(archivedAddressOverflow) || archivedAddressOverflow.length === 0) {
+    return { ...data };
+  }
+  const live = Array.isArray(data.addresses) ? (data.addresses as Address[]) : [];
+  return { ...data, addresses: mergeById(live, archivedAddressOverflow as Address[]) };
+}
+
 async function hydrateEmailMapsForBackup(
   ext: BackupStorage,
   data: Record<string, unknown>
@@ -1256,6 +1273,17 @@ async function persistImportedEmailBagsUnlocked(
     }
     if (metaResult.readEmails && typeof metaResult.readEmails === 'object') {
       readEmails = metaResult.readEmails as Record<string, boolean>;
+    }
+  }
+
+  // Overflow inboxes the import did not bring in keep their mail.
+  if (writeBags && policy === 'replace' && previousIndex) {
+    const { archivedAddressOverflow } =
+      'archivedAddressOverflow' in additionalPatch
+        ? additionalPatch
+        : await ext.storage.local.get(['archivedAddressOverflow']);
+    for (const record of (archivedAddressOverflow || []) as Array<{ id?: string }>) {
+      if (record.id && previousIndex[record.id]) index[record.id] = previousIndex[record.id];
     }
   }
 
@@ -1440,7 +1468,7 @@ export async function inspectLocalForExport(
   const keys = keysForCategories(categories.length ? categories : ALL_BACKUP_CATEGORIES);
   const raw = await readAutomationStorage(keys, ext.storage.local);
   const data = (categories.length ? categories : ALL_BACKUP_CATEGORIES).includes('addresses')
-    ? await hydrateEmailMapsForBackup(ext, { ...raw })
+    ? await hydrateEmailMapsForBackup(ext, await withOverflowAddresses(ext, raw))
     : raw;
   const payload: BackupFileV3 = {
     version: '3.0',
@@ -1900,7 +1928,7 @@ export async function buildBackupPayload(
   const keys = keysForCategories(categories);
   const result = await readAutomationStorage(keys, ext.storage.local);
   const hydrated = categories.includes('addresses')
-    ? await hydrateEmailMapsForBackup(ext, { ...result })
+    ? await hydrateEmailMapsForBackup(ext, await withOverflowAddresses(ext, result))
     : result;
   let data = stripSensitiveFields({ ...hydrated });
   if (categories.includes('settings')) {
@@ -3283,6 +3311,14 @@ export async function importBackup(
       if (active) toSet.activeAddressId = active.id;
 
       await captureReplaceUndo();
+
+      // An imported inbox must not stay in the overflow list as well.
+      const { archivedAddressOverflow } = await ext.storage.local.get(['archivedAddressOverflow']);
+      if (Array.isArray(archivedAddressOverflow)) {
+        const listed = new Set(list.map((address) => address.id));
+        const rest = (archivedAddressOverflow as Address[]).filter((a) => !listed.has(a.id));
+        if (rest.length !== archivedAddressOverflow.length) toSet.archivedAddressOverflow = rest;
+      }
 
       // Only touch the ID-keyed email surface when email bags were included.
       // Settings/address-only replace imports must not prune or rewrite mail.
