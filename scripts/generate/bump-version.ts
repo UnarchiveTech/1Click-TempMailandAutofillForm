@@ -28,7 +28,7 @@
  */
 
 import { GitCommandError, runGit, runGitCapture } from '../lib/git';
-import { compareVersions, newestVersion } from '../lib/release-version';
+import { compareVersions, newestVersion, numberBeta, releaseTags } from '../lib/release-version';
 
 const PKG_PATH = `${import.meta.dir}/../../extension/package.json`;
 
@@ -256,8 +256,8 @@ function parseArgs(argv: string[]): Args {
       process.exit(0);
     } else if (arg === 'patch' || arg === 'minor' || arg === 'major' || arg === 'prerelease') {
       args.kind = arg;
-    } else if (SEMVER_RE.test(arg)) {
-      args.explicit = arg;
+    } else if (SEMVER_RE.test(arg.replace(/^v/, ''))) {
+      args.explicit = arg.replace(/^v/, '');
     } else {
       positional.push(arg);
     }
@@ -325,8 +325,10 @@ if (args.explicit) {
   process.exit(0);
 }
 
+const tags = releaseTags();
+next = numberBeta(next, tags);
 console.log(`${current} → ${next}`);
-const newest = newestVersion(runGitCapture(['tag', '--list', 'v*']).split('\n'));
+const newest = newestVersion(tags);
 if (newest && compareVersions(next, newest) <= 0) {
   console.error(`✗ ${next} is not newer than the latest release ${newest}.`);
   process.exit(1);

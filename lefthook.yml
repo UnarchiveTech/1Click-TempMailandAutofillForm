@@ -22,12 +22,13 @@ pre-commit:
       root: "extension/"
       run: bun fmt --no-script {staged_files}
       stage_fixed: true
+    - name: version
+      # A changed package.json version is a release: it must be a new one. Runs
+      # before the checks because it numbers a bare "-beta" in place.
+      run: cd extension && bun ../scripts/tools/check-version-bump.ts
     - group:
         parallel: true
         jobs:
-          - name: version
-            # A changed package.json version is a release: it must be a new one.
-            run: cd extension && bun ../scripts/tools/check-version-bump.ts
           - name: audit
             # THE commit-time gate. Runs exactly what CI runs (`bun run audit`):
             # every gate listed in AUDIT_GATES in scripts/audit.ts, so

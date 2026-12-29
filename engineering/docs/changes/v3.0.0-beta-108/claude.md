@@ -428,3 +428,4 @@ Checked: script and e2e unit tests, typecheck, and the Chrome screenshot spec le
 Checked: unit tests for the order and the workflow steps, and `plan-release.ts` against this repository's tags. The workflow itself has not run on GitHub.
 - Pre-commit now checks a changed version against the tags on GitHub and says stable or beta.
 - A released version is never replaced, by a force push or otherwise.
+- A bare `-beta` is numbered by the commit hook or `bump-version`: `3.0.0-beta-001`, then `-002`, from local and GitHub tags.

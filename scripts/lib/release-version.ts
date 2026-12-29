@@ -5,6 +5,8 @@
  * repository's `beta-12` is newer than `beta-9`.
  */
 
+import { GitCommandError, runGitCapture } from './git';
+
 const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 
 function compareParts(a: string, b: string): number {
@@ -31,6 +33,39 @@ export function compareVersions(a: string, b: string): number {
     if (order !== 0) return order;
   }
   return left.pre.length - right.pre.length;
+}
+
+/**
+ * A bare `3.0.0-beta` (or `v3.0.0-beta`) gets the next free number of that
+ * version's betas: `3.0.0-beta-001`, then `-002`. Anything else is returned as is.
+ */
+export function numberBeta(version: string, tags: string[]): string {
+  const core = /^v?(\d+\.\d+\.\d+)-beta$/.exec(version)?.[1];
+  if (!core) return version;
+  const prefix = `v${core}-beta-`;
+  const taken = tags
+    .filter((tag) => tag.startsWith(prefix))
+    .map((tag) => Number(tag.slice(prefix.length)))
+    .filter(Number.isInteger);
+  return `${core}-beta-${String(Math.max(0, ...taken) + 1).padStart(3, '0')}`;
+}
+
+/**
+ * Local and origin's release tags. Releases create their tags on GitHub, so
+ * the local ones may lag behind.
+ */
+export function releaseTags(): string[] {
+  const local = runGitCapture(['tag', '--list', 'v*']).split('\n').filter(Boolean);
+  try {
+    const remote = runGitCapture(['ls-remote', '--tags', '--refs', 'origin', 'v*'])
+      .split('\n')
+      .flatMap((line) => line.split('refs/tags/')[1] ?? []);
+    return [...new Set([...local, ...remote])];
+  } catch (error) {
+    if (!(error instanceof GitCommandError)) throw error;
+    console.warn('! Could not reach origin; checking the local tags only.');
+    return local;
+  }
 }
 
 /** The newest release tag, ignoring tags that are not versions. */

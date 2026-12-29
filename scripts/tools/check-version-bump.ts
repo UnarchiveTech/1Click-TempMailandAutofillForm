@@ -1,38 +1,46 @@
 #!/usr/bin/env bun
 
 /**
- * Pre-commit: when the commit changes `version` in extension/package.json, the
- * new one must not be released already and must be newer than every release.
- * Says whether it will go out as stable or beta.
+ * Pre-commit: when the commit changes `version` in extension/package.json, a
+ * bare `-beta` gets the next number, and the result must not be released
+ * already and must be newer than every release. Says whether it will go out as
+ * stable or beta.
  */
 
-import { GitCommandError, runGitCapture } from '../lib/git';
-import { shouldRelease } from '../lib/release-version';
+import { runGitCapture } from '../lib/git';
+import { numberBeta, releaseTags, shouldRelease } from '../lib/release-version';
 
-/** `version` of package.json in the index (`''`) or in a commit. */
-function versionAt(revision: string): string {
-  return JSON.parse(runGitCapture(['show', `${revision}:extension/package.json`])).version;
+const PATH = 'extension/package.json';
+
+/** package.json in the index (`''`) or in a commit. */
+function textAt(revision: string): string {
+  return runGitCapture(['show', `${revision}:${PATH}`]);
 }
 
-/** Release tags are created on GitHub, so local ones may lag behind. */
-function releaseTags(): string[] {
-  try {
-    return runGitCapture(['ls-remote', '--tags', '--refs', 'origin', 'v*'])
-      .split('\n')
-      .flatMap((line) => line.split('refs/tags/')[1] ?? []);
-  } catch (error) {
-    if (!(error instanceof GitCommandError)) throw error;
-    console.warn('! Could not reach origin; checking the local tags only.');
-    return runGitCapture(['tag', '--list', 'v*']).split('\n').filter(Boolean);
-  }
+/**
+ * Put the numbered version in the index and the working file. Only the version
+ * changes, so unstaged edits stay out of the commit.
+ */
+async function rewrite(from: string, to: string): Promise<void> {
+  const swap = (text: string) => text.replace(`"version": "${from}"`, `"version": "${to}"`);
+  const blob = Bun.spawnSync(['git', 'hash-object', '-w', '--stdin'], {
+    stdin: Buffer.from(swap(textAt(''))),
+  });
+  const hash = blob.stdout.toString().trim();
+  runGitCapture(['update-index', '--cacheinfo', `100644,${hash},${PATH}`]);
+  const root = runGitCapture(['rev-parse', '--show-toplevel']).trim();
+  await Bun.write(`${root}/${PATH}`, swap(await Bun.file(`${root}/${PATH}`).text()));
 }
 
-const version = versionAt('');
-if (version !== versionAt('HEAD')) {
+const written: string = JSON.parse(textAt('')).version;
+if (written !== JSON.parse(textAt('HEAD')).version) {
   try {
-    if (!shouldRelease(version, releaseTags())) {
+    const tags = releaseTags();
+    const version = numberBeta(written, tags);
+    if (!shouldRelease(version, tags)) {
       throw new Error(`Version ${version} is already released.`);
     }
+    if (version !== written) await rewrite(written, version);
     console.log(`✓ ${version} will release as ${version.includes('-') ? 'beta' : 'stable'}.`);
   } catch (error) {
     console.error(`✗ ${error instanceof Error ? error.message : error}`);

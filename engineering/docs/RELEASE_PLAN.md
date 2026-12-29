@@ -8,8 +8,10 @@ How a version ships from commit to stores. Decisions recorded 2026-09-03.
   `bun run bump-version <version>`, commit and push. CI (`release.yml`) builds, verifies
   manifest versions, creates the `v<version>` tag and the GitHub Release. A version with a
   `-` (for example `3.0.1-beta-1`) is a pre-release. It must be newer than every tag, or the
-  run fails. `3.0.0` is out, so the next beta is `3.0.1-beta-1`, not `3.0.0-beta-13`.
+  run fails.
   Pushing a tag by hand still works but is not needed.
+- **Betas number themselves.** Write `3.0.0-beta` (in `package.json`, or to
+  `bump-version`); the commit hook or `bump-version` makes it `3.0.0-beta-001`, then `-002`.
 - **A released version is never replaced**, force push or not. To fix a release, bump to the
   next version.
 - **Chrome + Firefox store submissions are automated** via a manual `workflow_dispatch`
