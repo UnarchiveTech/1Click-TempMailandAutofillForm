@@ -19,6 +19,10 @@
  *      password fields. An unchanged page cannot pass this assertion.
  *   3. Popup/app/sidepanel document mounts and the real storage-backed runtime
  *      handler, reached through Firefox's privileged UI navigation.
+ *   4. A saved login stays readable after the background is stopped and the encryption key
+ *      has moved out of storage.local; a listed sender's code reaches the clipboard (through
+ *      demo mail, from the settings page); removing website access stops injection and
+ *      granting it again restores it.
  *   Remaining limitations:
  *     - Firefox WebDriver forbids
  *       navigating to moz-extension:// URLs ("Navigation ... is not allowed
@@ -157,6 +161,29 @@ async function openExtensionPage(driver: WebDriver, page: string): Promise<void>
 }
 
 /**
+ * Asks for website access with a real click on a button added to the open extension page;
+ * permissions.request is refused without one.
+ */
+async function grantWebsiteAccess(driver: WebDriver): Promise<void> {
+  await driver.executeScript(
+    `const button = document.createElement('button');
+     button.id = 'e2e-grant-access';
+     button.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647;width:80px;height:30px';
+     button.onclick = () => browser.permissions.request({ origins: ['<all_urls>'] });
+     document.body.append(button);`
+  );
+  // The types omit findElement.
+  const page = driver as unknown as {
+    findElement(locator: { css: string }): Promise<{ click(): Promise<void> }>;
+  };
+  await (await page.findElement({ css: '#e2e-grant-access' })).click();
+  await waitFor(
+    () => driver.executeScript("return browser.permissions.contains({ origins: ['<all_urls>'] })"),
+    'website access granted'
+  );
+}
+
+/**
  * Sets up the installed, unmodified build the way a user would reach it: website access is
  * granted by a real click (Firefox's prompt is switched off in this profile), then the demo
  * data is written to the extension's storage.
@@ -170,22 +197,7 @@ async function prepareExtension(driver: WebDriver): Promise<void> {
       ),
     'popup for test setup'
   );
-  await driver.executeScript(
-    `const button = document.createElement('button');
-     button.id = 'e2e-grant-access';
-     button.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647;width:80px;height:30px';
-     button.onclick = () => browser.permissions.request({ origins: ['<all_urls>'] });
-     document.body.append(button);`
-  );
-  // A real click: permissions.request is refused without one. The types omit findElement.
-  const page = driver as unknown as {
-    findElement(locator: { css: string }): Promise<{ click(): Promise<void> }>;
-  };
-  await (await page.findElement({ css: '#e2e-grant-access' })).click();
-  await waitFor(
-    () => driver.executeScript("return browser.permissions.contains({ origins: ['<all_urls>'] })"),
-    'website access granted'
-  );
+  await grantWebsiteAccess(driver);
   await driver.executeScript('return browser.storage.local.set(arguments[0])', {
     ...demoSeedStorage(),
     smartAutofillSettings: {
@@ -525,6 +537,131 @@ async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
   }
 }
 
+/** Opens an extension page and waits until it, not the page before it, is on screen. */
+async function openReadyExtensionPage(driver: WebDriver, page: string): Promise<void> {
+  // Leaving first means an earlier extension page cannot pass for the new one.
+  await driver.get('about:blank');
+  await openExtensionPage(driver, page);
+  await waitFor(
+    () =>
+      driver.executeScript(
+        "return location.protocol === 'moz-extension:' && document.readyState === 'complete' && !!document.querySelector('#app')"
+      ),
+    `${page} ready`
+  );
+}
+
+/** Stops the background page the way Firefox does when it has been idle. */
+async function suspendBackground(driver: WebDriver): Promise<void> {
+  const firefox = driver as FirefoxDriver;
+  await firefox.setContext('chrome');
+  try {
+    // Firefox keeps a busy background running, so ask again until it has stopped.
+    await waitFor(
+      () =>
+        driver.executeScript(
+          `const { extension } = WebExtensionPolicy.getByID('1click-temp-mail@unarchive.tech');
+           return extension.terminateBackground().then(() => extension.backgroundState === 'stopped');`
+        ),
+      'background stopped',
+      30_000
+    );
+  } finally {
+    await firefox.setContext('content');
+  }
+}
+
+/** The key leaves storage.local, and a saved login is still readable after a background restart. */
+async function testSavedLoginSurvivesRestart(driver: WebDriver): Promise<void> {
+  console.log('  • encryption key is moved away and a saved login survives a background restart…');
+  await openReadyExtensionPage(driver, 'popup.html');
+  const password = 'e2e-Saved-Login-1!';
+  const saved = await driver.executeScript(
+    `return browser.runtime.sendMessage({
+       type: 'saveLoginCredential',
+       credential: { id: 'e2e-login', domain: 'login.example.com', email: 'demo.user@example.com',
+                     username: 'demo.user', password: arguments[0], createdAt: Date.now() },
+       password: arguments[0],
+     }).then(result => result.success === true);`,
+    password
+  );
+  assert(saved, 'The login was not saved');
+  await waitFor(
+    () =>
+      driver.executeScript(
+        `return browser.storage.local.get(['1click_master_encryption_key', 'standard_key_moved'])
+           .then(data => !data['1click_master_encryption_key'] && data.standard_key_moved === true);`
+      ),
+    'encryption key moved out of storage.local'
+  );
+  const stored = await driver.executeScript(
+    "return browser.storage.local.get('loginInfo').then(data => JSON.stringify(data.loginInfo));"
+  );
+  assert(!String(stored).includes(password), 'The password is stored as plain text');
+  // Without the session copy the background has to read the key from its own database.
+  await driver.executeScript(
+    "return browser.storage.session.remove('1click_master_encryption_key');"
+  );
+  await suspendBackground(driver);
+  const read = await driver.executeScript(
+    `return browser.runtime.sendMessage({ type: 'findSiteReplay', domain: 'login.example.com' })
+       .then(result => result.credential?.password);`
+  );
+  assert(read === password, 'The saved password could not be read after the restart');
+}
+
+async function testOtpAutoCopy(driver: WebDriver): Promise<void> {
+  console.log('  • a one-time code from a listed sender is copied to the clipboard…');
+  // Settings reads demo mode when it opens. Index 0 is the GitHub message, code 482901.
+  await openReadyExtensionPage(driver, 'popup.html');
+  await driver.executeScript(
+    `return browser.storage.local.set({
+       demoMode: true, demoReceiveIndex: 0, otpAutoCopyList: ['github.com'],
+     });`
+  );
+  await openReadyExtensionPage(driver, 'app.html?view=settings');
+  await driver.executeScript("return navigator.clipboard.writeText('');");
+  await waitFor(
+    () =>
+      driver.executeScript(
+        `const skip = [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Skip tour');
+         if (skip) skip.click();
+         const button = [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Simulate new mail');
+         button?.click();
+         return !!button;`
+      ),
+    'demo mail button'
+  );
+  await waitFor(
+    () => driver.executeScript("return navigator.clipboard.readText().then(t => t === '482901')"),
+    'the code on the clipboard'
+  );
+  await driver.executeScript('return browser.storage.local.set({ demoMode: false });');
+}
+
+/** Removing website access stops the content script; granting it again brings it back. */
+async function testWebsiteAccessRemoval(driver: WebDriver): Promise<void> {
+  console.log('  • removing and restoring website access stops and restarts injection…');
+  await openReadyExtensionPage(driver, 'popup.html');
+  await driver.executeScript("return browser.permissions.remove({ origins: ['<all_urls>'] });");
+  await waitFor(
+    () =>
+      driver.executeScript(
+        'return browser.scripting.getRegisteredContentScripts().then(scripts => scripts.length === 0)'
+      ),
+    'website scripts unregistered'
+  );
+  await driver.get(DEMO_URL);
+  await sleep(3000);
+  const injected = await driver.executeScript(
+    "return document.querySelector('#email')?.hasAttribute('data-oc-pad-end') ?? false"
+  );
+  assert(!injected, 'The content script still ran without website access');
+  await openReadyExtensionPage(driver, 'popup.html');
+  await grantWebsiteAccess(driver);
+  await testAddonLoadsAndInjects(driver);
+}
+
 // ── main ────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -595,6 +732,9 @@ async function main(): Promise<void> {
     await check('content-injection', () => testAddonLoadsAndInjects(activeDriver));
     await check('autofill-shortcut', () => testAutofillCommandPipeline(activeDriver));
     await check('autofill-control', () => testNativeAutofillControl(activeDriver));
+    await check('saved-login-restart', () => testSavedLoginSurvivesRestart(activeDriver));
+    await check('otp-auto-copy', () => testOtpAutoCopy(activeDriver));
+    await check('website-access', () => testWebsiteAccessRemoval(activeDriver));
     const failures = checks.filter((result) => result.status === 'failed');
     if (failures.length) throw new Error(`${failures.length} native Firefox checks failed`);
 
