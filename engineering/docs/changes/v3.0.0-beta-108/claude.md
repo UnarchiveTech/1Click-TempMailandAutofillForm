@@ -465,3 +465,8 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 ## Navbar order test no longer depends on fonts
 
 - `nav-order.e2e.ts` turns off the More menu's auto-arrange, which reorders items by width and did so with Linux fonts in CI. Passes locally on Chrome; not yet rerun in CI.
+
+## Automatic retry of runner failures
+
+- `retry-runner-failures.yml` re-runs the failed jobs of PR Validation or the Safari smoke run when every failure carries a runner message from GitHub and the branch has not moved, at most twice. Test and build failures are not retried.
+- The delay is the wait timer of the `delayed-retry` environment, which has to be set in the repository settings; without it the retry starts at once. Not yet run in CI; the runner messages matched are not confirmed against a real lost runner.

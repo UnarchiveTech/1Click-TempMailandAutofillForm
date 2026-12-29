@@ -1,0 +1,46 @@
+name: Retry runner failures
+
+# Re-runs failed jobs later when the machine failed, not the code. It reads its
+# script from the default branch and never checks out the run's commit.
+on:
+  workflow_run:
+    workflows:
+      - PR Validation
+      - Safari smoke (real browser, macOS)
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  retry:
+    # At most two retries: the third attempt is the last.
+    if: >-
+      contains(fromJSON('["failure", "cancelled", "timed_out", "startup_failure"]'),
+      github.event.workflow_run.conclusion) &&
+      github.event.workflow_run.run_attempt < 3
+    # The wait before retrying is this environment's "wait timer" setting.
+    environment: delayed-retry
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: extension/package.json
+
+      - name: Retry if only the runner failed and the branch has not moved
+        run: bun scripts/tools/retry-runner-failures.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
