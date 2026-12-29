@@ -13,7 +13,7 @@ AltBox ships as a Manifest V3 extension for Chromium, Firefox, and Safari - one 
 
 ## Chrome / Chromium (load unpacked)
 
-1. Download the latest `chrome-*.zip` from [Releases](https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm/releases) and unzip it.
+1. Download the latest `chrome-*.zip` from [Releases](https://github.com/UnarchiveTech/AltBox/releases) and unzip it.
 2. Open `chrome://extensions` → enable **Developer mode**.
 3. **Load unpacked** → select the unzipped folder (must contain `manifest.json`).
 4. Pin AltBox, open the popup, and complete onboarding.

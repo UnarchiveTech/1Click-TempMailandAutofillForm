@@ -649,7 +649,7 @@ function renderPage(slug: string, title: string, body: string, searchDataJson: s
     <aside class="site-sidebar">
       <p class="sidebar-label">Documentation</p>
       <nav aria-label="Documentation">${nav}</nav>
-      <a class="sidebar-source" href="https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm/releases" target="_blank" rel="noopener">
+      <a class="sidebar-source" href="https://github.com/UnarchiveTech/AltBox/releases" target="_blank" rel="noopener">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6c0 5 3.9 9.4 9 10 5.1-.6 9-5 9-10V6z"/><path d="M12 8v4m0 4h.01"/></svg>
         <span>GitHub Releases</span>
       </a>

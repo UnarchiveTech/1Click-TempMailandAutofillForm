@@ -6,7 +6,7 @@
 
 Mirror the Git history, `main`, and tags for Temp Mail & Autofill Form by 1Click across GitHub, GitLab, and Codeberg. GitHub remains the home for pull request checks, release publishing, and docs and demo deployment. Issues, reviews, release attachments, CI artifacts, and deployment settings stay on their respective platforms.
 
-The [README](../README.md) identifies `github.com/UnarchiveTech/1Click-TempMailandAutofillForm.git` as the upstream project. The local checkout is on `main`. GitHub validation also accepts `master`. Add `master` to the sync allowlist only if a maintainer confirms it is still an active branch. Confirm the GitLab and Codeberg namespaces and repository visibility before provisioning the mirrors.
+The [README](../README.md) identifies `github.com/UnarchiveTech/AltBox.git` as the upstream project. The local checkout is on `main`. GitHub validation also accepts `master`. Add `master` to the sync allowlist only if a maintainer confirms it is still an active branch. Confirm the GitLab and Codeberg namespaces and repository visibility before provisioning the mirrors.
 
 ## Workflow files and settings
 
@@ -25,11 +25,11 @@ Both return modes default to `off`. Set `MIRROR_RETURN_MODE` on GitLab or `GH_SY
 Example values, pending confirmation of the mirror namespaces:
 
 ```text
-GITLAB_REPO=gitlab.com/<gitlab-namespace>/1Click-TempMailandAutofillForm.git
-CODEBERG_REPO=codeberg.org/<codeberg-namespace>/1Click-TempMailandAutofillForm.git
+GITLAB_REPO=gitlab.com/<gitlab-namespace>/AltBox.git
+CODEBERG_REPO=codeberg.org/<codeberg-namespace>/AltBox.git
 CODEBERG_USERNAME=<codeberg-account-that-issued-the-token>
-GITHUB_REPO=github.com/UnarchiveTech/1Click-TempMailandAutofillForm.git
-GH_SYNC_REPO=github.com/UnarchiveTech/1Click-TempMailandAutofillForm.git
+GITHUB_REPO=github.com/UnarchiveTech/AltBox.git
+GH_SYNC_REPO=github.com/UnarchiveTech/AltBox.git
 ```
 
 Use a distinct service identity for each direction, restricted to its destination repository. Give `GITLAB_TOKEN` Git-over-HTTPS `write_repository` access. Give `CODEBERG_TOKEN` repository write access and set `CODEBERG_USERNAME` to its account. Configure separate repository-scoped GitHub PATs with Contents write for the return legs so their pushes can trigger GitHub Actions. Add Workflows write only if the approved import policy includes changes to `.github/workflows`. Reserve creation of `v*` tags in a GitHub ruleset for release maintainers and keep the return identities outside that bypass list. The runner passes credentials through an ephemeral helper scoped to the exact HTTPS repository. Keep CI debug tracing off for these jobs. [GitLab token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/) · [Codeberg HTTPS authentication](https://docs.codeberg.org/security/2fa/) · [GitHub workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)

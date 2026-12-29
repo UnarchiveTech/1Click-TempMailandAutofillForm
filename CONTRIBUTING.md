@@ -35,8 +35,8 @@ Be respectful, inclusive, and constructive. We welcome contributions from everyo
 2. Clone your fork:
 
    ```bash
-   git clone https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm.git
-   cd 1Click-TempMailandAutofillForm
+   git clone https://github.com/UnarchiveTech/AltBox.git
+   cd AltBox
    ```
 3. Install dependencies (Bun):
 

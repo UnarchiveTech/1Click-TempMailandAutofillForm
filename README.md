@@ -118,7 +118,7 @@ Firefox, Safari, and Edge links above are **store pages that are not live yet** 
 
 ### Chrome
 
-1. Download the latest release from the [Releases](https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm/releases) page
+1. Download the latest release from the [Releases](https://github.com/UnarchiveTech/AltBox/releases) page
 2. Extract the downloaded zip file
 3. Open Chrome and navigate to `chrome://extensions/`
 4. Enable "Developer mode" in the top right
@@ -126,7 +126,7 @@ Firefox, Safari, and Edge links above are **store pages that are not live yet** 
 
 ### Firefox
 
-1. Download the latest Firefox release from the [Releases](https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm/releases) page
+1. Download the latest Firefox release from the [Releases](https://github.com/UnarchiveTech/AltBox/releases) page
 2. Extract the downloaded zip file
 3. Open Firefox and navigate to `about:debugging#/runtime/this-firefox`
 4. Click "Load Temporary Add-on" and select the `manifest.json` file in the extracted folder
@@ -200,8 +200,8 @@ external agents** in Safari's Developer settings.
 
 ```bash
 # Clone the repository
-git clone https://github.com/UnarchiveTech/1Click-TempMailandAutofillForm.git
-cd 1Click-TempMailandAutofillForm
+git clone https://github.com/UnarchiveTech/AltBox.git
+cd AltBox
 
 # The extension lives in extension/; run the commands below from there
 cd extension
