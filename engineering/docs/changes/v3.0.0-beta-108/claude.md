@@ -461,6 +461,7 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 ## More CI browser shards
 
 - PR validation uses 6 Chrome shards (was 4) and 8 each for the Firefox and Safari previews (was 6). Replaying recent CI timings, the slowest shard's test time should drop by about 35–80 s, for 6 more jobs. Not yet run in CI.
+- Undone: with the extra jobs, shards waited for free runners and a passing run took 578 s against about 490 s before. Back to 4 Chrome and 6 per preview.
 
 ## Navbar order test no longer depends on fonts
 
