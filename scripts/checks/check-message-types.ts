@@ -302,6 +302,7 @@ const ALLOWED_UNHANDLED: Record<string, 'content' | 'ui' | 'offscreen' | 'broadc
   rescanForms: 'content',
   autofillBlocklistChanged: 'content',
   sitePrivacySettingsChanged: 'content',
+  websiteAutofillShutdown: 'content',
   webmcpAccessChanged: 'content',
   refillSavedLogin: 'content',
   // Dev-only perf report: background asks the tab's content script for its

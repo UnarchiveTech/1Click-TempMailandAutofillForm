@@ -27,6 +27,7 @@ const TYPE_KEYED_TYPES: ReadonlySet<string> = new Set([
   'refillSavedLogin',
   'autofillBlocklistChanged',
   'sitePrivacySettingsChanged',
+  'websiteAutofillShutdown',
   // Diagnostics: the dev perf report merges the active tab's mark ring by
   // asking this script for it (getPerfReport in message-handler). Read-only.
   'collectPerfMarks',

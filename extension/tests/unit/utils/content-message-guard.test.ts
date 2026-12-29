@@ -47,6 +47,7 @@ describe('isTrustedContentScriptMessage - sender check', () => {
       ['refillSavedLogin', { type: 'refillSavedLogin', credential: {} }],
       ['autofillBlocklistChanged', { type: 'autofillBlocklistChanged' }],
       ['sitePrivacySettingsChanged', { type: 'sitePrivacySettingsChanged' }],
+      ['websiteAutofillShutdown', { type: 'websiteAutofillShutdown' }],
       ['collectPerfMarks', { type: 'collectPerfMarks' }],
     ];
     expect(samples).toHaveLength(CONTENT_SCRIPT_MESSAGE_TYPES.size);

@@ -892,6 +892,11 @@ export type BackgroundMessage =
       enabled: boolean;
     }
   | { type: 'removeLatestOtp'; otp: string; recipient: string }
+  | { type: 'getPageSettings' }
+  | { type: 'websiteAutofillShutdown' }
+  | { type: 'getUserAgentSpoof' }
+  | { type: 'setSiteAutofill'; enabled: boolean }
+  | { type: 'recordOtpWait'; address: string; active: boolean }
   | {
       type: 'completeOtpUse';
       otp: string;

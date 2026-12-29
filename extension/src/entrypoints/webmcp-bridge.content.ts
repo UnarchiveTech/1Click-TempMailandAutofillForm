@@ -19,7 +19,7 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { injectScript } from 'wxt/utils/inject-script';
-import { websiteAutofillEnabled } from '@/features/settings/feature-mode.js';
+import { getWebmcpHintViaBg } from '@/utils/content/content-bg-bridge.js';
 import { logError, logInfo, setContentLogging } from '@/utils/content/content-logger.js';
 
 /** Must match the CHANNEL in webmcp-page.unlisted.ts. */
@@ -73,31 +73,13 @@ export default defineContentScript({
   runAt: 'document_start',
   allFrames: false,
   async main(ctx) {
-    if (!(await websiteAutofillEnabled())) return;
+    const settings = await getWebmcpHintViaBg();
+    if (!settings?.autofillEnabled) return;
     // Respect the developer-settings logging toggle so raw WebMCP output
     // only appears when the user opted in (Settings → Developer → Enable logging).
-    let loggingEnabled = false;
-    let possiblyGranted = false;
-    try {
-      const result = await browser.storage.local.get([
-        'developerSettings',
-        'webmcpAccessList',
-        'webmcpSiteDecisions',
-      ]);
-      const dev = result.developerSettings as { enableLogging?: boolean } | undefined;
-      loggingEnabled = dev?.enableLogging === true;
-      // A hint only: the background remains the authority, including tab grants.
-      // Default opted-out browsing must not wake the worker on every navigation.
-      possiblyGranted =
-        (Array.isArray(result.webmcpAccessList) && result.webmcpAccessList.length > 0) ||
-        (!!result.webmcpSiteDecisions &&
-          typeof result.webmcpSiteDecisions === 'object' &&
-          Object.values(result.webmcpSiteDecisions).some(
-            (choice) => choice === 'always' || choice === 'once'
-          ));
-    } catch {
-      /* storage unavailable - leave logging off */
-    }
+    const loggingEnabled = settings.loggingEnabled;
+    // A hint only: the background remains the authority, including tab grants.
+    let possiblyGranted = settings.webmcpPossible;
     setContentLogging('[AltBox WebMCP]', loggingEnabled);
 
     // Pass the flag into the page script's MAIN-world context via a data

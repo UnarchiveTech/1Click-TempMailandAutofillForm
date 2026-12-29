@@ -6,7 +6,7 @@ import type {
   SignupPageEvidence,
   SignupProgress,
 } from '@/features/intelligence/signup-state.js';
-import { websiteAutofillEnabled } from '@/features/settings/feature-mode.js';
+import { websiteAutofillEnabledViaBg } from '@/utils/content/content-bg-bridge.js';
 import { isTrustedContentScriptMessage } from '@/utils/content/content-message-guard.js';
 import { detectHumanVerification } from './autofill/challenge-detector.js';
 import {
@@ -38,7 +38,7 @@ export default defineContentScript({
   allFrames: true,
   runAt: 'document_end',
   async main() {
-    if (!(await websiteAutofillEnabled())) return;
+    if (!(await websiteAutofillEnabledViaBg())) return;
     const isTopFrame = window.self === window.top;
     let runtimeStarted = false;
     let runtimeLoading = false;

@@ -611,6 +611,66 @@ export async function isSiteEmailAllowedViaBg(email: string): Promise<boolean> {
   return allowsSiteEmail(email, rejected);
 }
 
+/** The settings a page script needs; the background reads them for the sender's site. */
+export type PageSettings = {
+  autofillEnabled: boolean;
+  blocked: boolean;
+  loggingEnabled: boolean;
+  webmcpPossible: boolean;
+};
+
+const PAGE_SETTINGS_TTL_MS = 30_000;
+let pageSettings: { value: Promise<PageSettings | null>; at: number } | null = null;
+
+export function invalidatePageSettingsCache(): void {
+  pageSettings = null;
+}
+
+function getPageSettingsViaBg(): Promise<PageSettings | null> {
+  if (pageSettings && Date.now() - pageSettings.at < PAGE_SETTINGS_TTL_MS)
+    return pageSettings.value;
+  const value = safeSendCall('getPageSettings', () =>
+    browser.runtime.sendMessage({ type: 'getPageSettings' })
+  ).then((response) => {
+    const settings = (response as { settings?: PageSettings } | undefined)?.settings;
+    // A failed read is not retained.
+    if (!settings) pageSettings = null;
+    return settings ?? null;
+  });
+  pageSettings = { value, at: Date.now() };
+  return value;
+}
+
+/** False when the setting cannot be read. */
+export async function websiteAutofillEnabledViaBg(): Promise<boolean> {
+  invalidatePageSettingsCache();
+  return (await getPageSettingsViaBg())?.autofillEnabled === true;
+}
+
+export async function isSiteBlockedViaBg(): Promise<boolean> {
+  const settings = await getPageSettingsViaBg();
+  if (!settings) throw new Error('Site autofill preference unavailable');
+  return settings.blocked;
+}
+
+export async function getWebmcpHintViaBg(): Promise<PageSettings | null> {
+  return getPageSettingsViaBg();
+}
+
+export async function setSiteAutofillViaBg(enabled: boolean): Promise<boolean> {
+  const response = (await safeSendCall('setSiteAutofill', () =>
+    browser.runtime.sendMessage({ type: 'setSiteAutofill', enabled })
+  )) as { success?: boolean } | undefined;
+  invalidatePageSettingsCache();
+  return response?.success === true;
+}
+
+export async function recordOtpWaitViaBg(address: string, active: boolean): Promise<void> {
+  await safeSendCall('recordOtpWait', () =>
+    browser.runtime.sendMessage({ type: 'recordOtpWait', address, active })
+  );
+}
+
 /** Get storage values via background (offloads browser.storage from content). */
 export async function getStorageViaBg(
   keys: string | string[],

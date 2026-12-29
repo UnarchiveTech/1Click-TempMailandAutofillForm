@@ -52,6 +52,8 @@ const BROWSER_STUB = `
         (window.__ocSent ||= []).push(message);
         if (message?.type === 'getSitePrivacySettings')
           return res({ success: true, settings: { otpDetection: true, formScanning: true } });
+        if (message?.type === 'getPageSettings')
+          return res({ success: true, settings: { autofillEnabled: true, blocked: false } });
         return res(message?.type === 'clearSessionCredentials' ? { success: true } : {});
       },
       onMessage: { addListener: noop, removeListener: noop },

@@ -1,37 +1,22 @@
 import { browser } from 'wxt/browser';
-import {
-  FEATURE_MODE_KEY,
-  WEBSITE_ACCESS_GRANTED_KEY,
-  websiteAutofillEnabled,
-} from '@/features/settings/feature-mode.js';
+import { isTrustedContentScriptMessage } from '@/utils/content/content-message-guard.js';
 
+/** The background decides when page scripts must stop; they cannot watch storage. */
 export function watchWebsiteAutofillShutdown(shutdown: () => void): () => void {
   let listening = true;
-  const stop = () => {
-    if (!listening) return;
-    unsubscribe();
-    shutdown();
-  };
-  const onChanged: Parameters<typeof browser.storage.onChanged.addListener>[0] = (
-    changes,
-    area
-  ) => {
-    if (area !== 'local') return;
-    const grant = changes[WEBSITE_ACCESS_GRANTED_KEY];
-    // A missing or initially false grant is valid for explicit activeTab fills.
-    if (grant?.oldValue === true && grant.newValue === false) stop();
-    else if (changes[FEATURE_MODE_KEY] || changes.autofillFeatureEnabled)
-      void websiteAutofillEnabled()
-        .then((enabled) => {
-          if (!enabled) stop();
-        })
-        .catch(stop);
+  const onMessage = (message: unknown, sender: { id?: string }): undefined => {
+    if (!isTrustedContentScriptMessage(message, sender.id, browser.runtime.id)) return;
+    const runtimeMessage = message as { type: string };
+    if (runtimeMessage.type === 'websiteAutofillShutdown' && listening) {
+      unsubscribe();
+      shutdown();
+    }
   };
   function unsubscribe() {
     if (!listening) return;
     listening = false;
-    browser.storage.onChanged.removeListener(onChanged);
+    browser.runtime.onMessage.removeListener(onMessage);
   }
-  browser.storage.onChanged.addListener(onChanged);
+  browser.runtime.onMessage.addListener(onMessage);
   return unsubscribe;
 }

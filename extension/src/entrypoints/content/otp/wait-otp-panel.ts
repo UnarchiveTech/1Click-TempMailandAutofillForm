@@ -4,7 +4,6 @@
  */
 
 import { browser } from 'wxt/browser';
-import { recordDeliveryEvent } from '@/features/diagnostics/delivery-trace.js';
 import { watchOtpFailure } from '@/features/intelligence/conflict-watch.js';
 import { detectSignupPage } from '@/features/intelligence/signup-page.js';
 import {
@@ -12,6 +11,7 @@ import {
   consumeLatestOtpViaBg,
   copyToClipboardViaBg,
   getStorageViaBg,
+  recordOtpWaitViaBg,
   sendMessageViaBg,
 } from '@/utils/content/content-bg-bridge.js';
 import { t } from '@/utils/i18n/content-i18n.js';
@@ -117,11 +117,7 @@ export async function showWaitOtpPanel(opts?: {
   // Delivery trace: this inbox is "waiting for a code" until the panel is torn
   // down. Best-effort and never awaited - the trace must not delay the panel.
   if (expectedRecipient) {
-    void recordDeliveryEvent(browser, expectedRecipient, {
-      kind: 'otp-wait',
-      at: startedAt,
-      active: true,
-    });
+    void recordOtpWaitViaBg(expectedRecipient, true);
   }
   let filledOtp: string | null = null;
   let waitExpired = false;
@@ -337,11 +333,7 @@ export async function showWaitOtpPanel(opts?: {
     if (activeHandle?.cleanup === cleanup) activeHandle = null;
     if (expectedRecipient && !otpWaitEndRecorded) {
       otpWaitEndRecorded = true;
-      void recordDeliveryEvent(browser, expectedRecipient, {
-        kind: 'otp-wait',
-        at: Date.now(),
-        active: false,
-      });
+      void recordOtpWaitViaBg(expectedRecipient, false);
     }
   };
 

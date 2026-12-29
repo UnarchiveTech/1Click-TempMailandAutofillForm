@@ -8,7 +8,22 @@ type StorageListener = (
 ) => void;
 const storageListeners = new Set<StorageListener>();
 let granted = false;
+type MessageListener = (message: unknown, sender: { id: string }) => undefined;
+const messageListeners = new Set<MessageListener>();
 const browser = {
+  runtime: {
+    id: 'own',
+    onMessage: {
+      addListener: (listener: MessageListener) => messageListeners.add(listener),
+      removeListener: (listener: MessageListener) => messageListeners.delete(listener),
+    },
+  },
+  tabs: {
+    query: async () => [{ id: 1 }],
+    sendMessage: async (_tabId: number, message: unknown) => {
+      for (const listener of [...messageListeners]) listener(message, { id: 'own' });
+    },
+  },
   storage: {
     local: {
       get: async () => ({ ...stored }),
@@ -89,7 +104,7 @@ test('revocation stops both existing frame listeners without treating initial la
     expect(stopGate).toHaveBeenCalledTimes(1);
     expect(stopRuntime).toHaveBeenCalledTimes(1);
     expect(registered.size).toBe(0);
-    expect(storageListeners.size).toBe(0);
+    expect(messageListeners.size).toBe(0);
   } finally {
     unwatchGate();
     unwatchRuntime();

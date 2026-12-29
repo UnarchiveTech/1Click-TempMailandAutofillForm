@@ -1,10 +1,8 @@
 import {
-  isDomainBlocked,
-  notifyAutofillBlocklistChanged,
-  toggleAutofillBlocklist,
-} from '@/utils/content/autofill-blocklist.js';
-import {
   getSitePrivacySettingsViaBg,
+  invalidatePageSettingsCache,
+  isSiteBlockedViaBg,
+  setSiteAutofillViaBg,
   setSitePrivacySettingViaBg,
 } from '@/utils/content/content-bg-bridge.js';
 import {
@@ -84,7 +82,8 @@ export function mountSitePrivacyControls(): () => void {
       cacheSitePrivacySettings(loaded);
       let autofillEnabled = true;
       try {
-        autofillEnabled = !(await isDomainBlocked(location.hostname));
+        invalidatePageSettingsCache();
+        autofillEnabled = !(await isSiteBlockedViaBg());
       } catch (error: unknown) {
         logError('Could not read site autofill preference', error);
       }
@@ -129,10 +128,9 @@ export function mountSitePrivacyControls(): () => void {
       status.textContent = '';
       try {
         if (row.feature === 'autofill') {
-          const currentlyBlocked = await isDomainBlocked(location.hostname);
-          if (checkbox.checked === currentlyBlocked) {
-            await toggleAutofillBlocklist(location.hostname);
-            await notifyAutofillBlocklistChanged();
+          if (!(await setSiteAutofillViaBg(checkbox.checked))) {
+            logError('Could not save site autofill preference');
+            await reportSaveFailure();
           }
         } else {
           const saved = await setSitePrivacySettingViaBg(row.feature, checkbox.checked);

@@ -338,3 +338,11 @@ Unit and Chrome tests; not checked in Firefox or Safari.
 - The change-note check no longer counts `scripts/package.json` or `scripts/bun.lock` as code, so Dependabot updates there pass.
 - The hidden-field autofill tests attach their input to the page; jsdom 31 appears to report no style for a detached one. The tests pass on jsdom 31.3.0.
 - All packages are on their latest versions except `typescript`, which stays on 6 because 7 has no JavaScript API. Checked on the last commit: typecheck, audit, unit tests, Chrome/Firefox/Safari builds, docs build and links, and Chrome tests (410 passed, 3 skipped). The Firefox, WebKit and mirror suites were not run.
+
+## Content scripts lose direct storage access
+
+- Content scripts get settings, the identity's User-Agent and the code-wait record from the background, which also tells them when to stop. `storage.local` is then limited to extension pages with `setAccessLevel`.
+- **Only Chrome enforces this.** Firefox and Safari have no such restriction for `storage.local`, so content scripts there can still read it.
+- The developer logging setting no longer reaches the page scripts that read it from storage; the WebMCP bridge still follows it.
+
+Checked: typecheck, audit, unit tests, Chrome tests (410 passed, 3 skipped), a headless Chrome read refused from a content script, and the WebKit preview before the last listener edit. Not checked in installed Firefox or Safari.

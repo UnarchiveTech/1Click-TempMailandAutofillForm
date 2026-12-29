@@ -37,8 +37,8 @@ export async function initLogger(): Promise<void> {
 
     const logLevelStr = developerSettings?.logLevel || 'info';
     currentLogLevel = parseLogLevel(logLevelStr);
-  } catch (error) {
-    console.error('[Logger] Failed to initialize:', error);
+  } catch {
+    // Page scripts cannot read storage; stay quiet on the site's console.
     isLoggingEnabled = false;
   }
 }

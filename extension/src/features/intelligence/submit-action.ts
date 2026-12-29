@@ -10,8 +10,8 @@ import type { SignupAttemptRef, SignupProgress } from './signup-state.js';
 /** Resolve explicit auto-submit consent; a read failure is always denied. */
 export async function hasAutoSubmitConsent(
   loadSettings: () => Promise<{ autoClickSubmitButtons?: unknown }> = async () => {
-    const { loadSmartAutofillSettings } = await import('./smart-settings.js');
-    return loadSmartAutofillSettings();
+    const { loadSmartAutofillSettingsViaBg } = await import('@/utils/content/content-bg-bridge.js');
+    return (await loadSmartAutofillSettingsViaBg()) as { autoClickSubmitButtons?: unknown };
   }
 ): Promise<boolean> {
   try {

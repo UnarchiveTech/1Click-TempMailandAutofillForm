@@ -1,6 +1,5 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { websiteAutofillEnabled } from '@/features/settings/feature-mode.js';
 import { logError, setContentLogging } from '@/utils/content/content-logger.js';
 import { inferPlatformFromUA, isSafeUserAgentString } from '@/utils/content/user-agent.js';
 
@@ -20,19 +19,13 @@ export default defineContentScript({
   main() {
     void (async () => {
       try {
-        if (!(await websiteAutofillEnabled())) return;
+        // The background reads the identity; this script only receives its User-Agent.
+        const reply = (await browser.runtime.sendMessage({ type: 'getUserAgentSpoof' })) as
+          { userAgent?: string } | undefined;
+        const customUA = reply?.userAgent;
         // Errors are never suppressed by the logger; this only namespaces them
         // (`[AltBox UA] …`) instead of logging a bare line into the host page.
         setContentLogging('[AltBox UA]', false);
-
-        const { identities = [], selectedIdentityId } = await browser.storage.local.get([
-          'identities',
-          'selectedIdentityId',
-        ]);
-        const activeIdentity = (identities as import('@/utils/types.js').Identity[]).find(
-          (i) => i.id === selectedIdentityId
-        );
-        const customUA = activeIdentity?.userAgent;
 
         if (!customUA || !isSafeUserAgentString(customUA)) return;
 

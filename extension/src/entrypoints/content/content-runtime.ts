@@ -1,7 +1,6 @@
 import { browser } from 'wxt/browser';
 import { queryAllDeep } from '@/features/intelligence/dom-pierce.js';
 import { resumeSignupOutcome } from '@/features/intelligence/submit-action.js';
-import { isDomainBlocked } from '@/utils/content/autofill-blocklist.js';
 import {
   advanceWizardStepViaBg,
   completeAccountWorkflowReviewViaBg,
@@ -10,8 +9,10 @@ import {
   getSitePrivacySettingsViaBg,
   getStorageViaBg,
   getWizardSessionViaBg,
+  invalidatePageSettingsCache,
   invalidateSitePrivacySettingsCache,
   isExtensionContextInvalidated,
+  isSiteBlockedViaBg,
   loadSmartAutofillSettingsViaBg,
   sendMessageViaBg,
 } from '@/utils/content/content-bg-bridge.js';
@@ -260,11 +261,10 @@ export function startContentRuntime(): void {
     idleGateBypass = false;
     const scanStart = perfStart('content.scan');
     try {
-      const currentDomain = window.location.hostname;
       const [sitePrivacy, autofillEnabled, domainBlocked] = await Promise.all([
         refreshSitePrivacySettings(),
         readAutofillFeatureEnabled(),
-        isDomainBlocked(currentDomain),
+        isSiteBlockedViaBg(),
       ]);
       if (generation !== scanGeneration) return;
       suppressedUntil =
@@ -962,7 +962,7 @@ export function startContentRuntime(): void {
               return;
             }
             const privacy = await refreshSitePrivacySettings();
-            if (!privacy.formScanning || (await isDomainBlocked(currentDomain))) {
+            if (!privacy.formScanning || (await isSiteBlockedViaBg())) {
               const result = {
                 success: false,
                 filledFields: [],
@@ -1112,7 +1112,7 @@ export function startContentRuntime(): void {
               sendResponse({ success: true, handled: false, reason: 'site_disabled' });
               return;
             }
-            if (await isDomainBlocked(currentDomain)) {
+            if (await isSiteBlockedViaBg()) {
               sendResponse({ success: true, handled: false, reason: 'blocked' });
               return;
             }
@@ -1242,7 +1242,7 @@ export function startContentRuntime(): void {
             }
             // A blocked site must not advertise autofill availability through
             // the background AF badge or diagnostics form check.
-            if (await isDomainBlocked(window.location.hostname)) {
+            if (await isSiteBlockedViaBg()) {
               sendResponse({ formDetected: false, blocked: true });
               return;
             }
@@ -1274,7 +1274,7 @@ export function startContentRuntime(): void {
               sendFormPresence(false);
               return;
             }
-            if (await isDomainBlocked(window.location.hostname)) {
+            if (await isSiteBlockedViaBg()) {
               sendResponse({ ok: true, formDetected: false, blocked: true });
               return;
             }
@@ -1324,7 +1324,7 @@ export function startContentRuntime(): void {
               return;
             }
             const privacy = await refreshSitePrivacySettings();
-            if (!privacy.formScanning || (await isDomainBlocked(window.location.hostname))) {
+            if (!privacy.formScanning || (await isSiteBlockedViaBg())) {
               sendResponse({ success: false, error: 'autofill_blocked' });
               return;
             }
@@ -1355,11 +1355,11 @@ export function startContentRuntime(): void {
       }
 
       if (runtimeMessage.type === 'autofillBlocklistChanged') {
+        invalidatePageSettingsCache();
         window.dispatchEvent(new CustomEvent('autofill-blocklist-changed'));
         void (async () => {
           try {
-            const currentDomain = window.location.hostname;
-            const blocked = await isDomainBlocked(currentDomain);
+            const blocked = await isSiteBlockedViaBg();
             if (blocked) {
               // Remove any injected buttons if domain was just blocked
               clearInjectedUi();

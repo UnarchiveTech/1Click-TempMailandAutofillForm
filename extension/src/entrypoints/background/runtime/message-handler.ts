@@ -2,7 +2,10 @@
  * Runtime message handler - routes incoming messages to the appropriate module functions
  */
 import { browser } from 'wxt/browser';
-import { applyUserAgentSpoofToTab } from '@/entrypoints/background/apply-user-agent-spoof.js';
+import {
+  applyUserAgentSpoofToTab,
+  resolveSpoofedUserAgent,
+} from '@/entrypoints/background/apply-user-agent-spoof.js';
 import { clearAiDetectionCache } from '@/entrypoints/background/parsing/ai-detection.js';
 import { matchKindFromText } from '@/entrypoints/background/parsing/field-text.js';
 import {
@@ -20,6 +23,7 @@ import {
   runReauthBatch,
 } from '@/features/address/reauthenticate-address.js';
 import { AUTOMATION_RULES_KEY, readAutomationStorage } from '@/features/automation/rule-storage.js';
+import { recordDeliveryEvent } from '@/features/diagnostics/delivery-trace.js';
 import { getActiveAddressMeta } from '@/features/intelligence/active-inbox-meta.js';
 import {
   recordAutofillFailure,
@@ -89,6 +93,12 @@ import {
   copyToClipboardFromBackground,
 } from '@/utils/clipboard/clipboard.js';
 import { CONSTANTS } from '@/utils/constants.js';
+import {
+  addToAutofillBlocklist,
+  isBlockedByList,
+  notifyAutofillBlocklistChanged,
+  removeFromAutofillBlocklist,
+} from '@/utils/content/autofill-blocklist.js';
 import {
   normalizeSitePrivacyHost,
   SITE_PRIVACY_SETTINGS_KEY,
@@ -1698,6 +1708,15 @@ export const handlers: Partial<HandlerMap> = {
     sendResponse({ success: await applyUserAgentSpoofToTab(tabId) });
   },
 
+  getUserAgentSpoof: async (_message, _sender, sendResponse) => {
+    try {
+      const spoof = (await websiteAutofillEnabled()) ? await resolveSpoofedUserAgent() : null;
+      sendResponse({ success: true, userAgent: spoof?.userAgent });
+    } catch (error: unknown) {
+      sendResponse(errorPayload(error));
+    }
+  },
+
   createAddress: async (message, sender, sendResponse) => {
     try {
       // Demo mode is fully client-side - refuse real provider creates
@@ -2220,6 +2239,78 @@ export const handlers: Partial<HandlerMap> = {
       }
       sendResponse({ success: true });
     } catch (error) {
+      sendResponse(errorPayload(error));
+    }
+  },
+
+  getPageSettings: async (_message, sender, sendResponse) => {
+    try {
+      const stored = (await browser.storage.local.get([
+        FEATURE_MODE_KEY,
+        'autofillFeatureEnabled',
+        'autofillBlocklist',
+        'developerSettings',
+        'webmcpAccessList',
+        'webmcpSiteDecisions',
+      ])) as Record<string, unknown>;
+      const host = siteEmailHost(sender);
+      const blocklist = Array.isArray(stored.autofillBlocklist)
+        ? (stored.autofillBlocklist as string[])
+        : [];
+      const decisions = stored.webmcpSiteDecisions;
+      sendResponse({
+        success: true,
+        // Answers only: a page script never receives the lists themselves.
+        settings: {
+          autofillEnabled: isWebsiteAutofillEnabled(stored),
+          blocked: !!host && isBlockedByList(host, blocklist),
+          loggingEnabled:
+            (stored.developerSettings as { enableLogging?: boolean } | undefined)?.enableLogging ===
+            true,
+          webmcpPossible:
+            (Array.isArray(stored.webmcpAccessList) && stored.webmcpAccessList.length > 0) ||
+            (!!decisions &&
+              typeof decisions === 'object' &&
+              Object.values(decisions).some((choice) => choice === 'always' || choice === 'once')),
+        },
+      });
+    } catch (error: unknown) {
+      sendResponse(errorPayload(error));
+    }
+  },
+
+  setSiteAutofill: async (message, sender, sendResponse) => {
+    const host = siteEmailHost(sender);
+    const { enabled } = message as { enabled?: unknown };
+    if (!host || !frameSharesTabSite(sender) || typeof enabled !== 'boolean') {
+      sendResponse({ success: false });
+      return;
+    }
+    try {
+      const changed = enabled
+        ? await removeFromAutofillBlocklist(host)
+        : await addToAutofillBlocklist(host);
+      if (changed) await notifyAutofillBlocklistChanged();
+      sendResponse({ success: true });
+    } catch (error: unknown) {
+      sendResponse(errorPayload(error));
+    }
+  },
+
+  recordOtpWait: async (message, _sender, sendResponse) => {
+    try {
+      const address = requireString(message, 'address').trim().toLowerCase();
+      const known = (await getRawAddresses()).some(
+        (item) => item.address?.toLowerCase() === address
+      );
+      if (known)
+        await recordDeliveryEvent(browser, address, {
+          kind: 'otp-wait',
+          at: Date.now(),
+          active: (message as { active?: unknown }).active === true,
+        });
+      sendResponse({ success: known });
+    } catch (error: unknown) {
       sendResponse(errorPayload(error));
     }
   },
@@ -4649,6 +4740,10 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   'getSitePrivacySettings',
   'setSitePrivacySetting',
   'removeLatestOtp',
+  'getPageSettings',
+  'setSiteAutofill',
+  'recordOtpWait',
+  'getUserAgentSpoof',
   'completeOtpUse',
   'claimOtp',
   'webmcpTool',
