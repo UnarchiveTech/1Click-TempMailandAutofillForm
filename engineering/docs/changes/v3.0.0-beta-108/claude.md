@@ -346,3 +346,7 @@ Unit and Chrome tests; not checked in Firefox or Safari.
 - The developer logging setting no longer reaches the page scripts that read it from storage; the WebMCP bridge still follows it.
 
 Checked: typecheck, audit, unit tests, Chrome tests (410 passed, 3 skipped), a headless Chrome read refused from a content script, and the WebKit preview before the last listener edit. Not checked in installed Firefox or Safari.
+
+## Inactivity alert test
+
+- The 360px inactivity preview test empties its inbox under the mail lock and marks the seeded message seen; a mail check in flight could put it back. Test only. It passed 600 repeated runs under load.

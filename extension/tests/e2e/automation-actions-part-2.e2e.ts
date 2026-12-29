@@ -128,16 +128,22 @@ test('gallery 59 previews and saves an inactivity alert for all tagged inboxes a
       addresses: { id: string; address: string; createdAt: number }[];
     };
     const [inbox] = addresses;
-    await chrome.storage.local.set({
-      addresses: [
-        {
-          ...inbox,
-          createdAt: Date.now() - 4 * 86_400_000,
-          tags: [{ name: 'Critical', color: '#ff0000' }],
-        },
-      ],
-      [`storedEmailsByAddress_${inbox.id}`]: [],
-    });
+    // Under the mail lock, and with the seeded message marked seen: a check that
+    // read it before this write must not put it back.
+    await navigator.locks.request('1click:emails_storage_lock', () =>
+      chrome.storage.local.set({
+        addresses: [
+          {
+            ...inbox,
+            createdAt: Date.now() - 4 * 86_400_000,
+            tags: [{ name: 'Critical', color: '#ff0000' }],
+          },
+        ],
+        [`storedEmailsByAddress_${inbox.id}`]: [],
+        seenEmailIds: { [inbox.address]: ['demo-seed-1'] },
+        lastMessageTimestamps: {},
+      })
+    );
     await chrome.storage.session.set({ automationActiveTab: 'mailbox' });
   });
   await page.goto(extensionUrl(extensionId, 'popup.html?view=automation'));
