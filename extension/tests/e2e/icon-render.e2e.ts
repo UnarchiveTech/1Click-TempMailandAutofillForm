@@ -918,6 +918,9 @@ async function walkShell(page: Page, shell: Shell, origin: string): Promise<Shel
 }
 
 test.describe('Icon render probe', () => {
+  // The three shells share no state, so each can have its own worker.
+  test.describe.configure({ mode: 'parallel' });
+
   for (const shell of SHELLS) {
     test(`${shell.id}: every icon the built extension renders paints`, async ({
       extensionPage,

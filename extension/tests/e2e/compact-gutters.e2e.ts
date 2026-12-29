@@ -43,6 +43,9 @@ async function checkDialog(page: Page, name: string, output: string, surface: Lo
   await expect(surface, `${name} closes after dismissal`).toBeHidden();
 }
 
+// Each shell and language sets up its own browser, so they can run side by side.
+test.describe.configure({ mode: 'parallel' });
+
 for (const shell of [
   { file: 'popup.html', width: 360, height: 600 },
   { file: 'sidepanel.html', width: 420, height: 800 },

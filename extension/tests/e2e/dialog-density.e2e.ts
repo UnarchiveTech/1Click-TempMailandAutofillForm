@@ -8,6 +8,8 @@ import { extensionUrl } from './preview-harness';
 // The address export asks its provider for the latest messages. This probe
 // uses the built-in offline provider so that step never needs a live inbox.
 test.use({ legacyDemo: true });
+// The tests share no state, so they can run side by side.
+test.describe.configure({ mode: 'parallel' });
 
 async function capture(
   page: Page,

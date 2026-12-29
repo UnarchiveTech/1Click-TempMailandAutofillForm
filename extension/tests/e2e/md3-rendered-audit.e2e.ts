@@ -12,6 +12,9 @@ const themes = [
   'dark-high',
 ];
 
+// Each shell seeds its own browser, so they can run side by side.
+test.describe.configure({ mode: 'parallel' });
+
 for (const shell of [
   { file: 'popup.html', width: 360, height: 600 },
   { file: 'sidepanel.html', width: 420, height: 820 },
@@ -34,6 +37,8 @@ for (const shell of [
       // first skeleton or the previous mailbox would mislabel the evidence.
       await page.waitForFunction(() => !new URL(location.href).searchParams.has('view'));
       await page.waitForSelector('.view-crossfade');
+      // A busy machine can still be showing the loading placeholder here.
+      await expect(page.locator('.view-crossfade [aria-busy="true"]')).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
       for (const theme of themes) {
         await page.evaluate(async (value) => {

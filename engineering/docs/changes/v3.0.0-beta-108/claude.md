@@ -440,6 +440,15 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 
 - The read-coalescer, long-press and clock tests use Bun's fake timers instead of sleeping. Same tests and assertions; the three files went from about 5.6 s to under 0.1 s. Breaking the expiry, suppression and tick timing still fails them.
 
+## Icon render test runs its three shells side by side
+
+- `icon-render.e2e.ts` runs popup, side panel and app in parallel when more than one worker is available. Alone on macOS it went from 57 s to 24 s, with the same surface and icon counts. CI uses one worker, so it is no faster there. The full Chrome run and the Firefox and WebKit previews were not timed.
+
 ## Unit tests mirror the source folders
 
 - 124 test files moved so their folder matches the source file of the same name, for example `tests/unit/utils/i18n-plural.test.ts` to `tests/unit/utils/i18n/`, and component tests to `tests/unit/ui/`. Tests with no same-named source did not move. The same 4920 tests pass. Older notes and `engineering/docs-2/` still use the old paths.
+
+## Three more browser tests run side by side, and history names are gone
+
+- `md3-rendered-audit`, `compact-gutters` and `dialog-density` run their cases in parallel when workers allow. Run alone on macOS they went from 15, 31 and 35 s to about 8, 15 and 16 s. CI uses one worker.
+- The theme audit now waits for each screen to finish loading. Without that it sometimes counted the placeholder, one at a time too, and more often in parallel.
