@@ -353,6 +353,14 @@ Checked: typecheck, audit, unit tests, Chrome tests (410 passed, 3 skipped), a h
 
 Checked with unit tests. The installed Firefox suite also passed with the storage change above; Safari was not tested.
 
+## Pages cannot switch identities
+
+- A page script gets a custom password only for the selected identity, or the one routed to its site. It can no longer change the selected identity or teach site routing another one.
+- The on-page identity menu shows only the current identity; switch in the AltBox popup. A second signup on a site no longer picks a different identity by itself.
+- Non-English wording of the two changed hints needs a native-speaker review.
+
+A compromised script can still read another identity's details, though not its password.
+
 ## Inactivity alert test
 
 - The 360px inactivity preview test empties its inbox under the mail lock and marks the seeded message seen; a mail check in flight could put it back. Test only. It passed 600 repeated runs under load.

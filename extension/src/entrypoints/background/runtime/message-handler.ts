@@ -477,7 +477,6 @@ const CONTENT_SCRIPT_WRITABLE_STORAGE_KEYS = new Set<string>([
   // which persists them in ephemeral storage.session (the popup's reader),
   // not persistent local. See the handler for the full rationale.
   'preferredDisposableDomains',
-  'selectedIdentityId',
 ]);
 
 function isReadableStorageKeyForContentScript(key: string): boolean {
@@ -589,6 +588,28 @@ function redactContentStorageData(data: Record<string, unknown>): void {
 
 export function isWritableStorageKeyForContentScript(key: string): boolean {
   return CONTENT_SCRIPT_WRITABLE_STORAGE_KEYS.has(key);
+}
+
+/**
+ * The identities a page script may use: the one the user selected, and the one
+ * routed to the sender's site. Only the extension's own UI changes either.
+ */
+async function currentIdentityIds(
+  sender: RuntimeMessageSender,
+  identities: Identity[]
+): Promise<Set<string>> {
+  const { selectedIdentityId } = (await browser.storage.local.get('selectedIdentityId')) as {
+    selectedIdentityId?: string;
+  };
+  const current =
+    identities.find((identity) => identity.id === selectedIdentityId) ||
+    identities.find((identity) => identity.isDefault) ||
+    identities[0];
+  const host = siteEmailHost(sender);
+  const routed = host
+    ? await routeIdentityForDomain(host, identities, selectedIdentityId ?? null)
+    : null;
+  return new Set([current?.id, routed?.identityId].filter((id): id is string => !!id));
 }
 
 /**
@@ -3966,7 +3987,11 @@ export const handlers: Partial<HandlerMap> = {
           identities?: Identity[];
         };
         const identity = identities.find((i) => i.id === identityId);
-        if (!identity) {
+        if (
+          !identity ||
+          (!isExtensionSender(sender) &&
+            !(await currentIdentityIds(sender, identities)).has(identityId))
+        ) {
           throw new ValidationError(
             'Custom password unavailable',
             undefined,
@@ -4204,6 +4229,14 @@ export const handlers: Partial<HandlerMap> = {
     try {
       const opts = (message as { opts?: Record<string, unknown> }).opts || {};
       assertCryptoOracleSender(opts as { domain?: string }, sender);
+      // The outcome teaches site routing, so a page cannot name another identity.
+      if (!isExtensionSender(sender) && typeof opts.identityId === 'string') {
+        const { identities = [] } = (await browser.storage.local.get('identities')) as {
+          identities?: Identity[];
+        };
+        if (!(await currentIdentityIds(sender, identities)).has(opts.identityId))
+          delete opts.identityId;
+      }
       await recordAutofillOutcome(opts as Parameters<typeof recordAutofillOutcome>[0]);
       // Write-through: the outcome just rewrote the profile shouldPreferReplay
       // aggregates. Keyed through the same normalized encoding so casing

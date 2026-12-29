@@ -76,6 +76,23 @@ describe('what a content sender may change', () => {
     expect(Object.keys(local)).toHaveLength(0);
   });
 
+  test('a page cannot get the password of an identity that is not current', async () => {
+    local.identities = [
+      { id: 'mine', name: 'Mine', customPassword: 'x' },
+      { id: 'other', name: 'Other', customPassword: 'y' },
+    ];
+    local.selectedIdentityId = 'mine';
+    const res = (await call(
+      'decryptStoredCustomPassword',
+      { source: 'identity', identityId: 'other', domain: 'example.com' },
+      page
+    )) as { success?: boolean; decrypted?: string };
+    expect(res.success).toBe(false);
+    expect(res.decrypted).toBeUndefined();
+    await call('setStorageViaBg', { items: { selectedIdentityId: 'other' } }, page);
+    expect(local.selectedIdentityId).toBe('mine');
+  });
+
   test('a wizard session cannot be written for another domain', async () => {
     const res = await call(
       'upsertWizardSession',

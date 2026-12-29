@@ -2172,23 +2172,13 @@ async function addFillAllButton(
         'identities',
         'selectedIdentityId',
       ])) as { identities?: IdentityFill[]; selectedIdentityId?: string };
-      if (hasExistingCredsOnSignup && identities.length > 1) {
-        // Prefer a different identity than the one last used for this domain
-        const lastId = (replayCredential as { identityId?: string } | null)?.identityId;
-        selected =
-          identities.find((i) => i.id !== lastId && i.id !== selectedIdentityId) ||
-          identities.find((i) => i.id !== lastId) ||
-          identities.find((i) => i.id !== selectedIdentityId) ||
-          identities[0];
-      } else {
-        const routed = (await routeIdentityForDomainViaBg(
-          window.location.hostname,
-          identities as unknown as import('@/utils/types.js').Identity[],
-          selectedIdentityId
-        )) as { identity: IdentityFill | null; identityId: string | null } | null;
-        selected =
-          routed?.identity || identities.find((i) => i.id === selectedIdentityId) || identities[0];
-      }
+      const routed = (await routeIdentityForDomainViaBg(
+        window.location.hostname,
+        identities as unknown as import('@/utils/types.js').Identity[],
+        selectedIdentityId
+      )) as { identity: IdentityFill | null; identityId: string | null } | null;
+      selected =
+        routed?.identity || identities.find((i) => i.id === selectedIdentityId) || identities[0];
     } catch {
       /* ignore */
       const { identities = [], selectedIdentityId } = (await getStorageViaBg([
@@ -2262,7 +2252,6 @@ async function addFillAllButton(
         e.preventDefault();
         e.stopPropagation();
         closeActivePopup();
-        void setStorageViaBg({ selectedIdentityId: id.id });
         // Always generate with chosen identity on signup (never silent reuse)
         void runWithIdentity(id, hasExistingCredsOnSignup || !isReplay);
       };
@@ -2344,18 +2333,21 @@ async function addFillAllButton(
       menu.appendChild(hint);
     }
 
+    // A page may not switch identities; that happens in the extension's own UI.
+    const current =
+      identities.find((i) => i.id === selectedIdentityId) ||
+      identities.find((i) => (i as { isDefault?: boolean }).isDefault) ||
+      identities[0];
+
     addRow(
       isReplay ? await t('contentAutofill.reuseIdentity') : await t('contentAutofill.autofillAll'),
       () => {
-        const selected = identities.find((i) => i.id === selectedIdentityId) || identities[0];
-        void runWithIdentity(selected, hasExistingCredsOnSignup);
+        void runWithIdentity(current, hasExistingCredsOnSignup);
       },
       true
     );
 
-    for (const id of identities.slice(0, 12)) {
-      addIdentityRow(id, id.id === selectedIdentityId);
-    }
+    if (current) addIdentityRow(current, true);
 
     addRow(await t('contentAutofill.createIdentity'), () => {
       void openExtensionForReason('create-identity', 'create-identity');
