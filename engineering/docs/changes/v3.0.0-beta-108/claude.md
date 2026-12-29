@@ -375,3 +375,16 @@ A compromised script can still read another identity's details, though not its p
 - A pre-release tag of the package version (`v3.0.0-beta-12` for 3.0.0) now releases without a version bump; the last three tag releases failed on that. Such tags are refused by the store submit job.
 - The documentation preview's publish job can read the Pages build (`pages: read`), which it failed without.
 - Updated the pinned release action.
+
+## Soft-cornered floating navigation
+
+- The floating bottom bar is now a rectangle with 12px corners that fills the width, 10px from each side, instead of a centred pill. The action button beside it has the same corners, and the items share the spare width.
+- Only the active item shows an icon, as before.
+- Checked in Chrome. Installed Firefox ran its browser suite; the look was not inspected there or in Safari.
+
+## Navigation labels and switching
+
+- Labels have no added letter spacing and are bolder (800). The More menu's side padding is 8px, not 10px, so its usual item order still fits.
+- On switching, only the selection's position slides. Widths, the icon's included, change at once, so no in-between size is ever shown.
+- The active item no longer keeps empty room after its label for the unread mark, which sits on its icon.
+

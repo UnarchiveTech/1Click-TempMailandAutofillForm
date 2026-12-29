@@ -10,7 +10,7 @@ These terms mean different things in this project:
 - **Dialog / modal popup**: a temporary overlay inside one of the extension surfaces.
 - **Bottom sheet**: a dialog-style overlay aligned to the bottom edge.
 - **Sidebar**: the persistent navigation column used in wide Sidepanel and App layouts.
-- **Floating navigation**: the compact bottom navigation pill used when the sidebar is not shown.
+- **Floating navigation**: the compact bottom navigation bar used when the sidebar is not shown: a full-width rectangle with 12px corners, 10px from each side. Code and notes still call it the pill.
 
 Calling something a “popup” without saying which one is ambiguous: it may mean the browser popup window or an in-app dialog.
 

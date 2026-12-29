@@ -61,7 +61,7 @@ export const NAV_ITEM_PADDING_PX = 28;
  */
 export const NAV_GAP_PX = 6;
 /** Per-side float inset (`.bottom-nav-container` padding-inline). */
-export const NAV_FLOAT_INSET_PX = 15;
+export const NAV_FLOAT_INSET_PX = 10;
 /** Floating strips use the same available span as the navbar + FAB row.
  * Resolve against the owning pane, so split views stay inside their list pane. */
 export const NAV_FLOAT_CONTENT_WIDTH_CSS = `calc(100% - ${2 * NAV_FLOAT_INSET_PX}px)`;
@@ -139,7 +139,7 @@ export const MORE_ITEM_PAD_BLOCK_PX = 6;
  * box to, and the count's own inset there. Shared so the CSS cannot hold a
  * second copy of it.
  */
-export const MORE_ITEM_PAD_X_PX = 10;
+export const MORE_ITEM_PAD_X_PX = 8;
 /**
  * Label font weight - the value the pill AND the More menu paint their labels
  * with, and the weight every measurement of those labels MUST pass to the
@@ -149,7 +149,7 @@ export const MORE_ITEM_PAD_X_PX = 10;
  * the row spends, which is exactly how labels used to get their last letter
  * shaved. One constant, so paint and measurement cannot drift.
  */
-export const NAV_LABEL_FONT_WEIGHT = 700;
+export const NAV_LABEL_FONT_WEIGHT = 800;
 /** Unread-badge glyph size (`.nav-badge { font-size: 9px }`). */
 export const NAV_BADGE_FONT_PX = 9;
 /**
@@ -179,14 +179,14 @@ export const NAV_ICON_GAP_PX = 3;
  * items sit 4px from the island's corners, so a larger island radius is
  * compared directly and reads as a bubble around mini pills.
  */
-export const NAV_ITEM_RADIUS_PX = 28;
+export const NAV_ITEM_RADIUS_PX = 12;
 /**
- * Island radius (`.floating-nav { border-radius }` only) - the floating pill's
- * own shape. The More menu island deliberately does NOT use it: it carries the
- * item radius instead (see above). Both are tokens so the pill, the menu and
- * the visual harness cannot disagree about the outline.
+ * Island radius (`.floating-nav` and the FAB beside it): the soft-cornered
+ * rectangle's own shape. The More menu island deliberately does NOT use it: it
+ * carries the item radius instead (see above). Both are tokens so the bar, the
+ * menu and the visual harness cannot disagree about the outline.
  */
-export const NAV_ISLAND_RADIUS_PX = 36;
+export const NAV_ISLAND_RADIUS_PX = 12;
 /** Unread-badge inline padding (`.nav-badge { padding: 0 3px }`, per side). */
 export const NAV_BADGE_PAD_X_PX = 3;
 /** Unread-badge minimum width (`.nav-badge { min-width: 14px }`). */

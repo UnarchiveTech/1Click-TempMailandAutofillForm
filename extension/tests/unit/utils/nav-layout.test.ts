@@ -363,15 +363,15 @@ describe('computeNavLayout - measured label widths', () => {
     // width from three primary items to two.
     const usable = 360 - NAV_RESERVED_OUTER_PX - NAV_PILL_ICON_LANE_PX;
     const exact: Record<string, number> = {
-      mailbox: 70,
+      mailbox: 80,
       addresses: 63,
       autofill: 70,
       more: 60,
       organize: 999,
     };
-    // 70 + 63 + 70 + 60 === usable: three primary items are kept because the row
+    // 80 + 63 + 70 + 60 === usable: three primary items are kept because the row
     // fits EXACTLY, with nothing reserved between the segments.
-    expect(70 + 63 + 70 + 60).toBe(usable);
+    expect(80 + 63 + 70 + 60).toBe(usable);
     const layout = computeNavLayout(360, [], exact, 'auto', exact);
     expect(layout.primaryNav.map((i) => i.view)).toEqual([
       'mailbox',
@@ -631,9 +631,8 @@ describe('floating pill geometry - one source per number', () => {
     expect(NAV_RESERVED_OUTER_PX).toBe(
       2 * NAV_FLOAT_INSET_PX + NAV_FAB_SIZE_PX + NAV_GAP_PX + NAV_SCALE_HEADROOM_PX
     );
-    // The 76 the nav split has always reserved, now explained by its parts
-    // (2×15 inset + 36 FAB + 6 gap + 4 scale headroom) instead of "~40px FAB".
-    expect(NAV_RESERVED_OUTER_PX).toBe(76);
+    // 2×10 inset + 36 FAB + 6 gap + 4 scale headroom.
+    expect(NAV_RESERVED_OUTER_PX).toBe(66);
   });
 
   test('pins the pill geometry the CSS and the fitters share', () => {
@@ -670,7 +669,7 @@ describe('floating pill geometry - one source per number', () => {
       // 360px popup in Thai with a `99+` count was ~10px over and shaved
       // 4.38/1.08/2.98/1.89px off the four labels; at 10 the same row renders 4
       // segments with nothing cut.
-    ]).toEqual([28, 6, 15, 10, 36, 4, 13, 14, 10, 14, 4, 9, 3, 14, 0, 18, 3, 28, 8, 10, 6, 14]);
+    ]).toEqual([28, 6, 10, 10, 36, 4, 13, 14, 10, 14, 4, 9, 3, 14, 0, 18, 3, 12, 8, 8, 6, 14]);
   });
 
   test('icon indicators share rendering across the pill, More menu and sidebar', () => {

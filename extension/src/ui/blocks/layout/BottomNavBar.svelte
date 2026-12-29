@@ -1105,7 +1105,8 @@ $effect(() => {
           </span>
           <span
             class="nav-label"
-            class:label-indicated={!!(countText || labelDot || (isMore && moreHasIndicator))}
+            class:label-indicated={!isActive &&
+              !!(countText || labelDot || (isMore && moreHasIndicator))}
           >
             <span class="nav-label-text">{label}</span>
             {#if !isActive && (countText || labelDot || (isMore && moreHasIndicator))}<NavIconIndicator
@@ -1220,6 +1221,8 @@ $effect(() => {
   display: flex;
   align-items: center;
   position: relative;
+  /* Fills the row between the two insets; the items share the spare width. */
+  flex: 1;
   /* Apple Liquid Glass material: the fill stays very translucent - the blur
        and saturation do the work - with a bright specular rim and inner glow.
        The MD surface token keeps it theme-aware (flips with light/dark). */
@@ -1288,9 +1291,8 @@ $effect(() => {
   z-index: 1;
   pointer-events: none;
   box-sizing: border-box;
-  transition:
-    transform var(--motion-slow, 0.35s) var(--motion-ease, cubic-bezier(0.2, 0, 0, 1)),
-    width var(--motion-slow, 0.35s) var(--motion-ease, cubic-bezier(0.2, 0, 0, 1));
+  /* Only the position slides. Animating any width showed in-between sizes. */
+  transition: transform var(--motion-slow, 0.35s) var(--motion-ease, cubic-bezier(0.2, 0, 0, 1));
 }
 @media (prefers-reduced-motion: reduce) {
   .pill-indicator {
@@ -1492,9 +1494,7 @@ $effect(() => {
        menu icons the spec leaves outlined. */
   transition:
     opacity 0.25s ease 0.05s,
-    transform 0.25s ease 0.05s,
-    width 0.28s cubic-bezier(0.2, 0, 0, 1),
-    margin 0.28s cubic-bezier(0.2, 0, 0, 1);
+    transform 0.25s ease 0.05s;
 }
 
 .nav-item.active .nav-icon {
@@ -1516,6 +1516,8 @@ $effect(() => {
        is the one thing that must render at exactly the size the fitter bought. */
   font-size: var(--nav-font-size);
   line-height: 1;
+  /* No added tracking: the strip rule's spacing reads as loose at this size. */
+  letter-spacing: 0;
   /* The text child clips to its fitted width; the indicator must remain
        visible in the label's reserved upper corner. */
   overflow-x: visible;
@@ -1580,7 +1582,11 @@ $effect(() => {
   pointer-events: none;
 }
 
-/* Circular FAB - height matches floating-nav via stretch + aspect-ratio */
+.floating-nav .nav-item {
+  flex: 1 1 auto;
+}
+
+/* FAB - height matches floating-nav via stretch + aspect-ratio */
 .fab-btn {
   align-self: stretch;
   width: auto;
@@ -1590,7 +1596,7 @@ $effect(() => {
        NAV_FAB_SIZE_PX (see nav-layout.ts), injected as --fab-size. */
   min-width: var(--fab-size);
   min-height: var(--fab-size);
-  border-radius: 50%;
+  border-radius: var(--nav-island-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
