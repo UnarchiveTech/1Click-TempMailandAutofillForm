@@ -15,9 +15,9 @@ export interface TimingAttempt {
 
 /** Shards per project; the workflow matrix has to list the same numbers. */
 export const SHARDS = {
-  'extension-chrome': 4,
-  'mirror-firefox': 6,
-  'mirror-safari-webkit': 6,
+  'extension-chrome': 6,
+  'mirror-firefox': 8,
+  'mirror-safari-webkit': 8,
 };
 
 /**

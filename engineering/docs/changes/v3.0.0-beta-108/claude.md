@@ -457,3 +457,7 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 ## Shared fake browser for new unit tests
 
 - `tests/unit/helpers/fake-browser.ts` provides in-memory storage with change events, runtime and tab messages. Its own tests are in `tests/unit/harness/fake-browser.test.ts`. Existing tests were not converted.
+
+## More CI browser shards
+
+- PR validation uses 6 Chrome shards (was 4) and 8 each for the Firefox and Safari previews (was 6). Replaying recent CI timings, the slowest shard's test time should drop by about 35–80 s, for 6 more jobs. Not yet run in CI.
