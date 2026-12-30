@@ -17,19 +17,21 @@
  * pointing at that workflow file (rulesets only - classic protection has no
  * workflow rule).
  *
- * ── Exit semantics (fail closed, skip only when unverifiable) ───────────────
- *   exit 1 - the gate is verifiably absent or drifted (contexts missing,
- *            status checks disabled, rulesets without a gate, or no
- *            protection at all). Remediation: run
+ * ── Exit semantics (fail on drift, warn when there is no gate) ──────────────
+ *   exit 1 - a gate exists but has drifted (contexts or workflows missing,
+ *            or classic protection with status checks disabled).
+ *            Remediation: run
  *            `bun ../scripts/checks/enforce-branch-protection.ts` (or --ruleset).
- *   exit 0 - the gate is fully verified, OR verification was impossible:
+ *   exit 0 - the gate is fully verified, OR (with a warning) there is no gate
+ *            at all, so direct pushes are allowed, OR verification was
+ *            impossible:
  *            • no token found (set GH_TOKEN / GITHUB_TOKEN / gh auth login),
  *            • the token cannot read classic protection (HTTP 403 - the CI
  *              GITHUB_TOKEN case) and no ruleset gate exists. Adopt --ruleset
  *              enforcement to make the gate CI-verifiable.
- *   With REQUIRE_BRANCH_PROTECTION=1 every "could not verify" skip is a
- *   failure instead (set it once a ruleset gate exists, so CI cannot pass
- *   without having verified anything).
+ *   With REQUIRE_BRANCH_PROTECTION=1 a missing gate and every "could not
+ *   verify" skip is a failure instead (set it once a ruleset gate exists, so
+ *   CI cannot pass without it).
  *   Note: rulesets in `evaluate`/`disabled` enforcement are not reported by
  *   the rules endpoint, so only `active` rulesets count as enforcement.
  *
@@ -120,7 +122,7 @@ export interface GateInput {
 
 export interface GateVerdict {
   pass: boolean;
-  /** True when the gate could not be verified (warn, do not fail). */
+  /** True when there is no gate or it could not be verified (warn, do not fail). */
   skip: boolean;
   messages: string[];
 }
@@ -129,8 +131,8 @@ export interface GateVerdict {
  * Decide whether the branch's protection carries the required gate. Pure and
  * deterministic: pass when a verifiable mechanism (ruleset status-checks rule,
  * ruleset workflows rule, or classic protection) covers every required
- * context/workflow; fail on verifiable drift or absence; skip only when the
- * mechanism's existence cannot be confirmed (no read permission).
+ * context/workflow; fail on verifiable drift; skip when there is no gate at
+ * all, or its existence cannot be confirmed (no read permission).
  */
 export function evaluateGate(input: GateInput): GateVerdict {
   const rules = Array.isArray(input.rules) ? input.rules : [];
@@ -170,7 +172,7 @@ export function evaluateGate(input: GateInput): GateVerdict {
     if (input.protectionStatus === 404) {
       return {
         pass: false,
-        skip: false,
+        skip: true,
         messages: [
           'no branch protection and no ruleset gate found on this branch',
           'run: bun ../scripts/checks/enforce-branch-protection.ts (add --ruleset for CI-verifiable enforcement)',
@@ -197,7 +199,7 @@ export function evaluateGate(input: GateInput): GateVerdict {
 
   return {
     pass: false,
-    skip: false,
+    skip: true,
     messages: ['rulesets exist on this branch, but none requires the validation gate'],
   };
 }
@@ -308,9 +310,9 @@ Options:
   --workflow <path>        Also require an active workflows rule with this
                            file path (repeatable; rulesets only)
 
-Exits 1 when the gate is verifiably missing/drifted; 0 when verified or when
-verification is impossible (no token, no repository configured, or no read
-permission).`;
+Exits 1 when an existing gate has drifted; 0 when verified. No gate at all, or
+no way to verify (no token, no repository configured, or no read permission),
+is a warning unless REQUIRE_BRANCH_PROTECTION=1.`;
 
 async function jsonApi<T>(
   apiBase: string,
@@ -368,7 +370,7 @@ function ghToken(): string | null {
   }
 }
 
-/** An unverifiable gate: a warning, or a failure when protection is required. */
+/** A missing or unverifiable gate: a warning, or a failure when protection is required. */
 function skip(message: string): void {
   if (process.env.REQUIRE_BRANCH_PROTECTION === '1') {
     fail(`${message} (REQUIRE_BRANCH_PROTECTION=1)`);

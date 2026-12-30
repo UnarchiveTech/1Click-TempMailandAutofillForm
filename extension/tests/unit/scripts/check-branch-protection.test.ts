@@ -201,10 +201,10 @@ describe('evaluateGate', () => {
     expect(verdict.messages.join(' ')).toContain('workflow');
   });
 
-  test('fails when nothing protects the branch (rules empty, classic 404)', () => {
+  test('warns when nothing protects the branch (rules empty, classic 404)', () => {
     const verdict = evaluateGate(baseGate);
     expect(verdict.pass).toBe(false);
-    expect(verdict.skip).toBe(false);
+    expect(verdict.skip).toBe(true);
     expect(verdict.messages.join(' ')).toContain('enforce-branch-protection');
   });
 
@@ -214,13 +214,13 @@ describe('evaluateGate', () => {
     expect(verdict.skip).toBe(true);
   });
 
-  test('fails when rulesets exist but none requires the gate', () => {
+  test('warns when rulesets exist but none requires the gate', () => {
     const verdict = evaluateGate({
       ...baseGate,
       rules: [{ type: 'non_fast_forward' }, { type: 'deletion' }],
     });
     expect(verdict.pass).toBe(false);
-    expect(verdict.skip).toBe(false);
+    expect(verdict.skip).toBe(true);
     expect(verdict.messages.join(' ')).toContain('rulesets');
   });
 

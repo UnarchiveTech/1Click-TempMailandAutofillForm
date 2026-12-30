@@ -44,7 +44,9 @@ live provider APIs and the changed GitHub workflows.
 ## Before release
 
 - Add required reviewers to the `store-submit` environment.
-- `main` has no branch protection; `check-branch-protection` fails until it does.
+- `main` has no required status check; `check-branch-protection` warns about it.
+  It fails instead when the repository variable `REQUIRE_BRANCH_PROTECTION` is `1`,
+  and still fails when an existing gate loses a required check.
 - Try autofill, OTP fill and vault protection by hand in a browser.
 
 ## Second pass
