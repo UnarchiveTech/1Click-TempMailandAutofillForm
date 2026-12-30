@@ -2050,7 +2050,7 @@
     "allowOtpAutofill": "允许在此网站自动填充一次性密码（OTP）",
     "allowOtpAutoCopy": "自动复制此网站的一次性密码（OTP）",
     "allowWebmcpAccess": "允许此网站的脚本使用邮件功能",
-    "allowWebmcpAccessHelp": "“全部允许”会记住此网站。“允许一次”持续到此标签页跳转或关闭。“永不允许”将阻止此网站，直到您更改选择。获准的脚本可以读取邮件并管理临时收件箱。",
+    "allowWebmcpAccessHelp": "“全部允许”会记住此网站。“允许一次”持续到此标签页跳转或关闭。“永不允许”将阻止此网站，直到您更改选择。获准的脚本可以读取此收件箱中的所有邮件（包括其他服务发来的验证码和登录链接），并管理临时收件箱。",
     "siteAllowAll": "全部允许",
     "siteAllowOnce": "允许一次",
     "siteNever": "永不允许",

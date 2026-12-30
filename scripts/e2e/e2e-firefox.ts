@@ -23,6 +23,9 @@
  *      has moved out of storage.local; a listed sender's code reaches the clipboard (through
  *      demo mail, from the settings page); removing website access stops injection and
  *      granting it again restores it.
+ *   5. A code is filled by the wait panel, and without it only on an opted-in site. The code
+ *      is sent with the background's message from an extension page, so fetching the mail and
+ *      the background's own broadcast are not covered.
  *   Remaining limitations:
  *     - Firefox WebDriver forbids
  *       navigating to moz-extension:// URLs ("Navigation ... is not allowed
@@ -482,14 +485,11 @@ async function reportAutofillControlFailure(
   }
 }
 
-async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
-  console.log('  • native closed-root Autofill All control fills the real signup page…');
-  await testAddonLoadsAndInjects(driver);
-  // Recorded before the button is measured, so nothing is added between measuring and clicking.
-  await driver.executeScript(
-    `window.__e2eClicks = [];
-     window.addEventListener('click', event => window.__e2eClicks.push({ target: event.target.tagName, trusted: event.isTrusted, x: event.clientX, y: event.clientY }), true);`
-  );
+/** Clicks one of the extension's own buttons on the page, with real pointer input. */
+async function clickContentButton(
+  driver: WebDriver,
+  title: string
+): Promise<{ x: number; y: number }> {
   let rect: Awaited<ReturnType<WebElement['getRect']>> | undefined;
   // The button exists at the page's top-left corner before it is moved beside the form, so a
   // position counts only once it is away from that corner and the same on two readings.
@@ -499,7 +499,7 @@ async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
     if (!host) return false;
     // The startup scan can replace the control between two WebDriver calls.
     const root = await host.getShadowRoot();
-    const button = await root.findElement({ css: 'button[title="Autofill all fields"]' });
+    const button = await root.findElement({ css: `button[title="${title}"]` });
     rect = (await driver.executeScript(
       `const { x, y, width, height } = arguments[0].getBoundingClientRect();
        return { x, y, width, height };`,
@@ -509,8 +509,8 @@ async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
     const settled = position === previous;
     previous = position;
     return settled && rect.width > 0 && rect.height > 0 && (rect.x > 0 || rect.y > 0);
-  }, 'native Autofill All control');
-  assert(rect, 'Native Autofill All control was not found');
+  }, `native ${title} control`);
+  assert(rect, `Native ${title} control was not found`);
   // Firefox's element-click precheck retargets closed-root hit tests to the
   // host and calls it an obstruction. Use real viewport pointer input instead;
   // the filled-field assertions still fail if anything actually covers it.
@@ -523,6 +523,18 @@ async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
     .move({ origin: 'viewport', ...point })
     .click()
     .perform();
+  return point;
+}
+
+async function testNativeAutofillControl(driver: WebDriver): Promise<void> {
+  console.log('  • native closed-root Autofill All control fills the real signup page…');
+  await testAddonLoadsAndInjects(driver);
+  // Recorded before the button is measured, so nothing is added between measuring and clicking.
+  await driver.executeScript(
+    `window.__e2eClicks = [];
+     window.addEventListener('click', event => window.__e2eClicks.push({ target: event.target.tagName, trusted: event.isTrusted, x: event.clientX, y: event.clientY }), true);`
+  );
+  const point = await clickContentButton(driver, 'Autofill all fields');
   try {
     await waitFor(
       () =>
@@ -662,6 +674,95 @@ async function testWebsiteAccessRemoval(driver: WebDriver): Promise<void> {
   await testAddonLoadsAndInjects(driver);
 }
 
+const addOtpField = `const input = document.createElement('input');
+  input.id = 'e2e-otp';
+  input.autocomplete = 'one-time-code';
+  input.maxLength = 6;
+  document.body.prepend(input);`;
+
+/**
+ * Sends a code to the demo page's content script from an extension page in a second tab, using
+ * the message the background sends when mail with a code arrives. Returns the script's answer.
+ */
+async function sendCodeToDemoTab(driver: WebDriver, otp: string): Promise<string> {
+  // selenium-webdriver's types omit the tab methods.
+  const tabs = driver as unknown as {
+    getWindowHandle(): Promise<string>;
+    close(): Promise<void>;
+    switchTo(): {
+      newWindow(type: 'tab'): Promise<void>;
+      window(handle: string): Promise<void>;
+    };
+  };
+  const demoTab = await tabs.getWindowHandle();
+  await tabs.switchTo().newWindow('tab');
+  try {
+    await openReadyExtensionPage(driver, 'popup.html');
+    return String(
+      await driver.executeScript(
+        `const [url, otp] = arguments;
+         return browser.tabs.query({}).then(tabs => browser.tabs.sendMessage(
+           tabs.find(tab => tab.url === url).id,
+           { type: 'fillOTP', otp, sender: 'codes@localhost', recipient: 'demo.user@example.com' }
+         )).then(answer => JSON.stringify(answer));`,
+        DEMO_URL,
+        otp
+      )
+    );
+  } finally {
+    await tabs.close();
+    await tabs.switchTo().window(demoTab);
+  }
+}
+
+async function waitForCodeField(driver: WebDriver, otp: string): Promise<void> {
+  await waitFor(
+    () =>
+      driver.executeScript(
+        "return document.querySelector('#e2e-otp')?.value === arguments[0]",
+        otp
+      ),
+    'the code in the page field'
+  );
+}
+
+/** The panel opened from the page's OTP button fills a code that arrives while it waits. */
+async function testWaitForCodePanel(driver: WebDriver): Promise<void> {
+  console.log('  • the wait-for-code panel fills a code that arrives while it is open…');
+  await testNativeAutofillControl(driver);
+  await driver.executeScript(addOtpField);
+  await clickContentButton(driver, 'Wait for OTP');
+  await sleep(500);
+  const answer = await sendCodeToDemoTab(driver, '314159');
+  assert(answer.includes('"handled":true'), `The panel did not take the code: ${answer}`);
+  await waitForCodeField(driver, '314159');
+}
+
+/** Without a panel, a code is filled only on a site that opted in. */
+async function testCodeFilling(driver: WebDriver): Promise<void> {
+  console.log('  • a code is filled into the page only after the site opts in…');
+  const load = async (optIn: string[]) => {
+    await openReadyExtensionPage(driver, 'popup.html');
+    await driver.executeScript(
+      'return browser.storage.local.set({ otpOptInList: arguments[0] })',
+      optIn
+    );
+    await testAddonLoadsAndInjects(driver);
+    await driver.executeScript(addOtpField);
+  };
+  await load([]);
+  const refused = await sendCodeToDemoTab(driver, '271828');
+  assert(refused.includes('not_opted_in'), `Expected a refusal, got: ${refused}`);
+  assert(
+    !(await driver.executeScript("return document.querySelector('#e2e-otp').value")),
+    'A code was filled on a site that had not opted in'
+  );
+  await load(['localhost']);
+  const answer = await sendCodeToDemoTab(driver, '271828');
+  assert(answer.includes('"handled":true'), `The code was not filled: ${answer}`);
+  await waitForCodeField(driver, '271828');
+}
+
 // ── main ────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -735,6 +836,8 @@ async function main(): Promise<void> {
     await check('saved-login-restart', () => testSavedLoginSurvivesRestart(activeDriver));
     await check('otp-auto-copy', () => testOtpAutoCopy(activeDriver));
     await check('website-access', () => testWebsiteAccessRemoval(activeDriver));
+    await check('code-wait-panel', () => testWaitForCodePanel(activeDriver));
+    await check('code-filling', () => testCodeFilling(activeDriver));
     const failures = checks.filter((result) => result.status === 'failed');
     if (failures.length) throw new Error(`${failures.length} native Firefox checks failed`);
 

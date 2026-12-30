@@ -2050,7 +2050,7 @@
     "allowOtpAutofill": "Autoriser le remplissage automatique du code de validation sur ce site",
     "allowOtpAutoCopy": "Copier automatiquement les codes de validation de ce site",
     "allowWebmcpAccess": "Autoriser les scripts de ce site à utiliser les outils de messagerie",
-    "allowWebmcpAccessHelp": "Tout autoriser mémorise ce site. Autoriser une fois dure jusqu’à la navigation ou la fermeture de cet onglet. Jamais bloque le site jusqu’à modification. Les scripts autorisés peuvent lire les messages et gérer les boîtes temporaires.",
+    "allowWebmcpAccessHelp": "Tout autoriser mémorise ce site. Autoriser une fois dure jusqu’à la navigation ou la fermeture de cet onglet. Jamais bloque le site jusqu’à modification. Les scripts autorisés peuvent lire tous les messages de cette boîte, y compris les codes et liens de connexion d’autres services, et gérer les boîtes temporaires.",
     "siteAllowAll": "Tout autoriser",
     "siteAllowOnce": "Autoriser une fois",
     "siteNever": "Jamais",

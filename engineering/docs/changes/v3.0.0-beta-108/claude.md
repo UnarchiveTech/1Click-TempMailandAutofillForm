@@ -472,7 +472,20 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 - Three new checks on the installed add-on: a saved login is readable after a background restart with the key moved out of `storage.local`; a listed sender's code is copied to the clipboard; removing website access stops injection and restoring it brings it back.
 - Passed 8 runs in a row headless on macOS; each failed when its feature was deliberately broken. Not yet run in CI. The one-time code wait panel and code filling are still not covered.
 
+## Real Firefox covers code filling
+
+- Two more checks: the wait panel fills a code that arrives while it is open, and without a panel a code is filled only on an opted-in site. The code is sent with the background's message from an extension page, so mail fetching and the background's broadcast are not covered.
+- Passed 7 runs in a row headless on macOS; both failed when broken on purpose. Not yet run in CI.
+
 ## Automatic retry of runner failures
 
 - `retry-runner-failures.yml` re-runs the failed jobs of PR Validation or the Safari smoke run when every failure carries a runner message from GitHub and the branch has not moved, at most twice. Test and build failures are not retried.
 - The delay is the wait timer of the `delayed-retry` environment, which has to be set in the repository settings; without it the retry starts at once. Not yet run in CI; the runner messages matched are not confirmed against a real lost runner.
+
+## Site approval says what it gives away
+
+- The "Allow this site's scripts to use email tools" help now says an allowed script reads all mail in the inbox, including codes and sign-in links from other services. All eight locales; non-English wording needs review. Nothing is blocked that was allowed before (owner's choice).
+- The privacy page states that Firefox and Safari cannot block the extension's page script from storage (owner's choice to document, not to encrypt stored mail).
+- Settings search no longer matches "iframe", "object" or "form" for HTML rendering; those switches are gone.
+
+Checked: lint and formatting, typecheck, change-note check and the translation unit tests. The new text was not viewed in a real Chrome, Firefox or Safari.

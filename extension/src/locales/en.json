@@ -2050,7 +2050,7 @@
     "allowOtpAutofill": "Allow OTP Auto-fill on this site",
     "allowOtpAutoCopy": "Auto-copy OTPs from this site",
     "allowWebmcpAccess": "Allow this site's scripts to use email tools",
-    "allowWebmcpAccessHelp": "Allow all remembers this site. Allow once lasts until this tab navigates or closes. Never blocks this site until changed. Allowed scripts can read messages and manage temporary inboxes.",
+    "allowWebmcpAccessHelp": "Allow all remembers this site. Allow once lasts until this tab navigates or closes. Never blocks this site until changed. Allowed scripts can read all mail in this inbox, including codes and sign-in links from other services, and manage temporary inboxes.",
     "siteAllowAll": "Allow all",
     "siteAllowOnce": "Allow once",
     "siteNever": "Never",
