@@ -276,7 +276,8 @@
     "siteOtpDetection": "Détection des codes OTP",
     "siteFormScanning": "Analyse des formulaires",
     "siteControlsHide": "Masquer sur cette page",
-    "siteSaveFailed": "Impossible d’enregistrer ce réglage."
+    "siteSaveFailed": "Impossible d’enregistrer ce réglage.",
+    "siteAutofillOffHint": "Réactivez le remplissage automatique depuis le menu contextuel ou les réglages."
   },
   "savedLoginInfo": {
     "identity": "Identité",

@@ -276,7 +276,8 @@
     "siteOtpDetection": "ตรวจจับ OTP",
     "siteFormScanning": "สแกนแบบฟอร์ม",
     "siteControlsHide": "ซ่อนในหน้านี้",
-    "siteSaveFailed": "บันทึกการตั้งค่านี้ไม่ได้"
+    "siteSaveFailed": "บันทึกการตั้งค่านี้ไม่ได้",
+    "siteAutofillOffHint": "เปิดการกรอกอัตโนมัติอีกครั้งได้จากเมนูคลิกขวาหรือการตั้งค่า"
   },
   "savedLoginInfo": {
     "identity": "ข้อมูลประจำตัว",

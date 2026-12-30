@@ -57,7 +57,6 @@ const EXPECTED_CONTENT_SCRIPT_HANDLERS = [
   'copyToClipboard',
   'createAddressWithGesture',
   'decryptStoredCustomPassword',
-  'encryptData',
   'ensureContentRuntime',
   'findReusableIdentity',
   'findSiteReplay',

@@ -7,7 +7,6 @@ import {
   buildSelectorHint,
   classifyFieldFastViaBg,
   decryptStoredCustomPasswordViaBg,
-  encryptViaBg,
   generateIdentityViaBg,
   generateLocaleExtrasViaBg,
   generateLocalePhoneViaBg,
@@ -2367,15 +2366,7 @@ export async function fillSignupForm(
     const { selectedIdentityId } = (await getStorageViaBg(['selectedIdentityId'])) as {
       selectedIdentityId?: string;
     };
-    // Encrypt password at rest. Never abort the whole save if encryption fails -
-    // otherwise successful autofill leaves no saved-login history.
-    let storedPassword = '';
-    try {
-      storedPassword = await encryptViaBg(password);
-    } catch (err) {
-      logError('Failed to encrypt password before saving credential; password not persisted:', err);
-    }
-
+    // The record carries no password: the background encrypts the one sent beside it.
     const newCredential: CredentialsHistoryItem = {
       id: credentialId,
       email: emailAddress,
@@ -2383,7 +2374,7 @@ export async function fillSignupForm(
       name: nameFilled ? fullName : null,
       phone: randomPhone,
       website: randomWebsite || pageHost,
-      password: storedPassword,
+      password: '',
       domain: pageHost,
       timestamp: Date.now(),
       addressId: selectedAddressId,
@@ -2404,7 +2395,7 @@ export async function fillSignupForm(
       const bg = (await sendMessageViaBg<{ success?: boolean }>({
         type: 'saveLoginCredential',
         credential: newCredential,
-        // Re-encrypted under the store lock, so a concurrent re-key cannot orphan it.
+        // Encrypted under the store lock, so a concurrent re-key cannot orphan it.
         password,
       })) as { success?: boolean };
       if (!bg?.success) {

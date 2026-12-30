@@ -276,7 +276,8 @@
     "siteOtpDetection": "اكتشاف رمز التحقق",
     "siteFormScanning": "فحص النماذج",
     "siteControlsHide": "إخفاء في هذه الصفحة",
-    "siteSaveFailed": "تعذّر حفظ هذا الإعداد."
+    "siteSaveFailed": "تعذّر حفظ هذا الإعداد.",
+    "siteAutofillOffHint": "أعد تشغيل الملء التلقائي من قائمة النقر بالزر الأيمن أو من الإعدادات."
   },
   "savedLoginInfo": {
     "identity": "الهوية",
