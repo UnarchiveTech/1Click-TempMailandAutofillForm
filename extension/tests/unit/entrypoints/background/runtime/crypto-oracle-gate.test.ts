@@ -8,9 +8,9 @@ import type { RuntimeMessageSender } from '@/utils/types';
 
 /**
  * The encryption-oracle gate (assertCryptoOracleSender) hardens
- * encryptData / decryptStoredCustomPassword, which any page's content script
- * can reach: extension pages always pass; content scripts must claim the
- * hostname of the page they are injected on, verified against sender.tab.url.
+ * encryptData (extension pages only, via the dispatcher) and
+ * decryptStoredCustomPassword, which a content script can reach: it must claim
+ * the hostname of the page it is injected on, verified against sender.tab.url.
  * The scoped decrypt handler's storage resolution lives in
  * decrypt-stored-custom-password.test.ts.
  */
@@ -168,5 +168,24 @@ describe('encryptData / decryptStoredCustomPassword sender gate', () => {
       pageSender('https://example.com/login')
     );
     expect(resp).toEqual({ success: false, error: 'errors.invalidRequestFormat' });
+  });
+});
+
+describe('setSiteAutofill from a page', () => {
+  test('cannot unblock its own site', async () => {
+    let response: unknown;
+    const handler = handlers.setSiteAutofill as unknown as (
+      msg: Record<string, unknown>,
+      s: RuntimeMessageSender,
+      respond: SendResponse
+    ) => Promise<void>;
+    await handler(
+      { type: 'setSiteAutofill', enabled: true },
+      pageSender('https://example.com/login'),
+      (value) => {
+        response = value;
+      }
+    );
+    expect(response).toEqual({ success: false });
   });
 });

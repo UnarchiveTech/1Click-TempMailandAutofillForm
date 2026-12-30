@@ -276,7 +276,8 @@
     "siteOtpDetection": "OTP の検出",
     "siteFormScanning": "フォームのスキャン",
     "siteControlsHide": "このページでは隠す",
-    "siteSaveFailed": "この設定を保存できませんでした。"
+    "siteSaveFailed": "この設定を保存できませんでした。",
+    "siteAutofillOffHint": "自動入力を再びオンにするには、右クリックメニューか設定を使ってください。"
   },
   "savedLoginInfo": {
     "identity": "ID",

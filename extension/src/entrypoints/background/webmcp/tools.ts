@@ -53,6 +53,7 @@ import type { Address, Email, EmailFilters } from '@/utils/types.js';
 import { validateAndConsumeGestureToken } from '@/utils/ui/gesture-token.js';
 import { checkNewEmails, createAddress, deleteAddress } from '../address/address-manager.js';
 import { storeNewMessages } from '../address/email-storage.js';
+import { hideForeignLinks, isLinkVisibleTo } from './foreign-links.js';
 
 export interface WebmcpToolResult {
   success: boolean;
@@ -118,16 +119,17 @@ function emailAccessDenied(): WebmcpToolResult {
 }
 
 /** Compact email listing (keeps tool output well under Chrome's ~1.5K budget). */
-function compactEmail(email: Email): Record<string, unknown> {
-  const preview = String(email.body_plain || email.body || '')
+function compactEmail(email: Email, siteHost: string | null): Record<string, unknown> {
+  // Links are hidden before the cut, so a shortened one cannot slip through.
+  const preview = hideForeignLinks(String(email.body_plain || email.body || ''), siteHost)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120);
   return {
     id: email.id,
     from: email.from || '',
-    fromName: email.from_name || '',
-    subject: email.subject || '',
+    fromName: hideForeignLinks(email.from_name || '', siteHost),
+    subject: hideForeignLinks(email.subject || '', siteHost),
     receivedAt: receivedAtOrNull(email.received_at || 0),
     hasOtp: isRealOtp(email.otp),
     preview,
@@ -495,8 +497,10 @@ async function fetchInboxMessages(
 
 async function getLatestEmails(
   args: Record<string, unknown>,
-  meta: ActiveInboxMeta
+  meta: ActiveInboxMeta,
+  senderTabUrl?: string
 ): Promise<WebmcpToolResult> {
+  const siteHost = getHostnameFromUrl(senderTabUrl);
   if (!meta.addressId) {
     return {
       success: false,
@@ -523,7 +527,7 @@ async function getLatestEmails(
     .slice()
     .sort((a, b) => (b.received_at || 0) - (a.received_at || 0))
     .slice(0, limit)
-    .map(compactEmail);
+    .map((email) => compactEmail(email, siteHost));
 
   return { success: true, result: { count: emails.length, emails } };
 }
@@ -620,7 +624,7 @@ async function getOtpFrom(
       otp: best.otp,
       sender: best.from || '',
       senderName: best.from_name || '',
-      subject: best.subject || '',
+      subject: hideForeignLinks(best.subject || '', callerHost),
       receivedAt: receivedAtOrNull(best.received_at || 0),
       address: bestAddress,
     },
@@ -732,7 +736,7 @@ async function getEmail(
     return { success: false, error: `Email "${emailId}" not found for the requested address.` };
   }
   const email = pick.email;
-  const body = String(email.body_plain || email.body || '')
+  const body = hideForeignLinks(String(email.body_plain || email.body || ''), callerHost)
     .replace(/\r\n/g, '\n')
     .trim();
   const bodyTruncated = body.length > EMAIL_BODY_CAP;
@@ -742,15 +746,20 @@ async function getEmail(
       id: email.id,
       address: pick.address,
       from: email.from || '',
-      fromName: email.from_name || '',
-      subject: email.subject || '',
+      fromName: hideForeignLinks(email.from_name || '', callerHost),
+      subject: hideForeignLinks(email.subject || '', callerHost),
       receivedAt: receivedAtOrNull(email.received_at || 0),
       hasOtp: isRealOtp(email.otp),
       otp: isRealOtp(email.otp) ? email.otp : undefined,
       hasAttachment: Boolean(email.hasAttachment) || (email.attachments?.length ?? 0) > 0,
       attachments:
         email.attachments?.map((a) => ({ filename: a.filename, mimeType: a.mimeType })) ?? [],
-      magicLinks: email.magicLinks?.map((m) => ({ url: m.url, label: m.label ?? undefined })) ?? [],
+      magicLinks: (email.magicLinks ?? [])
+        .filter((m) => isLinkVisibleTo(m.url, callerHost))
+        .map((m) => ({
+          url: m.url,
+          label: m.label ? hideForeignLinks(m.label, callerHost) : undefined,
+        })),
       body: bodyTruncated ? body.slice(0, EMAIL_BODY_CAP) : body,
       bodyTruncated,
     },
@@ -759,8 +768,10 @@ async function getEmail(
 
 async function searchEmails(
   args: Record<string, unknown>,
-  meta: ActiveInboxMeta
+  meta: ActiveInboxMeta,
+  senderTabUrl?: string
 ): Promise<WebmcpToolResult> {
+  const siteHost = getHostnameFromUrl(senderTabUrl);
   if (!meta.addressId) {
     return {
       success: false,
@@ -782,11 +793,23 @@ async function searchEmails(
 
   // checkNewEmails applies filterMessages to the merged (API + stored) list.
   const { messages } = await fetchInboxMessages(meta.addressId, filters);
+  // A site's search matches only the text it may read; otherwise repeated
+  // queries would spell out a hidden link.
+  const needle = siteHost ? query?.toLowerCase() : undefined;
   const emails = messages
-    .slice()
+    .filter(
+      (m) =>
+        !needle ||
+        hideForeignLinks(
+          [m.subject, m.from, m.from_name, m.body_plain || m.body, m.otp].join('\n'),
+          siteHost
+        )
+          .toLowerCase()
+          .includes(needle)
+    )
     .sort((a, b) => (b.received_at || 0) - (a.received_at || 0))
     .slice(0, limit)
-    .map(compactEmail);
+    .map((email) => compactEmail(email, siteHost));
 
   return {
     success: true,
@@ -925,10 +948,10 @@ const TOOL_IMPL: Record<
   get_active_email: (_args, _id, _url, meta) => getActiveEmail(meta),
   create_temp_email: (_args, senderTabId, senderTabUrl) =>
     createTempEmail(senderTabId, senderTabUrl),
-  get_latest_emails: (args, _id, _url, meta) => getLatestEmails(args, meta),
+  get_latest_emails: (args, _id, url, meta) => getLatestEmails(args, meta, url),
   get_latest_otp: (_args, _id, url, meta) => getLatestOtp(meta, url),
   get_otp_from: (args, _id, url, meta) => getOtpFrom(args, meta, url),
-  search_emails: (args, _id, _url, meta) => searchEmails(args, meta),
+  search_emails: (args, _id, url, meta) => searchEmails(args, meta, url),
   list_addresses: (_args, _id, url, meta) => listAddresses(meta, url),
   get_email: (args, _id, url, meta) => getEmail(args, meta, url),
   burn_inbox: (args, senderTabId, senderTabUrl, meta) =>

@@ -685,6 +685,35 @@ describe('get_email', () => {
     expect(r.body).toContain('https://example.com/reset?token=abc');
   });
 
+  test("hides other sites' links from an approved page, in mail and in search", async () => {
+    seedActiveAddress(makeAddress({ address: 'alpha@test.com' }));
+    store.webmcpAccessList = ['example.com'];
+    const body =
+      'Ours https://example.com/verify?t=1 theirs https://bank.example/reset?token=secret';
+    const email = makeEmail({
+      id: 'mixed',
+      subject: 'See https://bank.example/reset?token=secret',
+      body,
+      body_plain: body,
+      magicLinks: [
+        { url: 'https://example.com/verify?t=1', score: 10 },
+        { url: 'https://bank.example/reset?token=secret', score: 9 },
+      ],
+    });
+    seedMailbox('inbox-1', 'alpha@test.com', { stored: [email] });
+    mockCheckNewEmails.mockImplementation(async () => [email as unknown as Email]);
+
+    const page = 'https://example.com/';
+    const read = await handleWebmcpTool('get_email', { emailId: 'mixed' }, 52, page);
+    expect(read.success).toBe(true);
+    expect(JSON.stringify(read.result)).not.toContain('secret');
+    expect(JSON.stringify(read.result)).toContain('https://example.com/verify?t=1');
+
+    const probe = await handleWebmcpTool('search_emails', { query: 'token=secret' }, 52, page);
+    expect((probe.result as { count: number }).count).toBe(0);
+    mockCheckNewEmails.mockImplementation(async () => []);
+  });
+
   test('truncates bodies over the 10k cap', async () => {
     seedMailbox('inbox-1', 'alpha@test.com', {
       stored: [makeEmail({ id: 'big', body_plain: 'x'.repeat(12_000) })],

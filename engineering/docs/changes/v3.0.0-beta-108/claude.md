@@ -489,3 +489,15 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 - Settings search no longer matches "iframe", "object" or "form" for HTML rendering; those switches are gone.
 
 Checked: lint and formatting, typecheck, change-note check and the translation unit tests. The new text was not viewed in a real Chrome, Firefox or Safari.
+
+## Tighter limits on page scripts, website agents and the AI address
+
+- A website's email tools get only links to that site; others read "[link hidden]", sign-in links to other sites are dropped, and search matches only the visible text. Codes and message text are still readable. Links sent through a tracking domain are hidden too.
+- Page scripts can no longer call `encryptData`; the background encrypts a saved login's password itself. A locked vault saves the login without a password.
+- The on-page controls can block autofill for a site but not unblock it; a hint points to the right-click menu or Settings. New string in all eight locales, not reviewed by native speakers.
+- A public AI host name that resolves to a private address is refused. A private address typed directly still works. This adds a DNS lookup (dns.google, then Cloudflare) before AI calls to a public host.
+- Not done: encrypting stored mail on Firefox (measured, then left as documented by the owner: reading 120 inboxes of 41 mails went from 245 ms to 391 ms as bytes and 3.8 s as base64 text, in a headless Firefox page using IndexedDB), a confirmation before reusing a saved password (owner's choice), and limiting the address list a page script receives.
+
+Checked: typecheck, unit tests, lint, audit, and the browser runs below. Installed Safari was not tested.
+- Supersedes "Nothing is blocked" above: the approval help and privacy page now say links to other sites are hidden.
+- Browser runs, headless on macOS: Chrome extension suite 410 passed, 3 skipped; installed Firefox suite passed. Neither has a test for the block-only control or link hiding.

@@ -276,7 +276,8 @@
     "siteOtpDetection": "OTP detection",
     "siteFormScanning": "Form scanning",
     "siteControlsHide": "Hide on this page",
-    "siteSaveFailed": "Could not save this setting."
+    "siteSaveFailed": "Could not save this setting.",
+    "siteAutofillOffHint": "Turn autofill back on from the right-click menu or Settings."
   },
   "savedLoginInfo": {
     "identity": "Identity",

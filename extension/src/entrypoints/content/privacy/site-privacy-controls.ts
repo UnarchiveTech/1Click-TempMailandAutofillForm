@@ -91,8 +91,23 @@ export function mountSitePrivacyControls(): () => void {
         controls[0].checked = autofillEnabled;
         controls[1].checked = settings.otpDetection;
         controls[2].checked = settings.formScanning;
+        lockBlockedAutofill();
       }
     }
+  };
+
+  // This panel can block the site; only the extension itself can unblock it.
+  const offHint = document.createElement('div');
+  offHint.hidden = true;
+  offHint.style.cssText =
+    'font-size:var(--md-type-body-small-size,12px);line-height:var(--md-type-body-small-line,16px);color:var(--md-on-surface-variant);';
+  void t('privacy.siteAutofillOffHint').then((hint) => {
+    if (!disposed) offHint.textContent = hint;
+  });
+  const lockBlockedAutofill = () => {
+    const blocked = !controls[0].checked;
+    controls[0].disabled = blocked;
+    offHint.hidden = !blocked;
   };
 
   const rows = [
@@ -149,10 +164,12 @@ export function mountSitePrivacyControls(): () => void {
         controls.forEach((control) => {
           control.disabled = false;
         });
+        lockBlockedAutofill();
       }
     });
     label.append(text, checkbox);
     panel.append(label);
+    if (row.feature === 'autofill') panel.append(offHint);
     controls.push(checkbox);
   }
 

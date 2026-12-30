@@ -66,6 +66,17 @@ afterEach(() => {
   setOtpDetectionProvider('algorithm');
 });
 
+/** Answer the DNS lookup made before an AI call, so `aiMock` counts AI calls only. */
+function useAiFetch(aiMock: unknown, dnsAddress = '93.184.216.34') {
+  const forward = aiMock as typeof fetch;
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) =>
+    String(url).startsWith('https://dns.google/')
+      ? Response.json({
+          Answer: String(url).endsWith('type=A') ? [{ type: 1, data: dnsAddress }] : [],
+        })
+      : forward(url, init)) as typeof fetch;
+}
+
 describe('extractJsonObject', () => {
   it('parses a bare JSON object', () => {
     expect(extractJsonObject('{"otp":"123456","magicLink":null}')).toEqual({
@@ -424,7 +435,7 @@ describe('detectOtpAndMagicLinks', () => {
       if (init?.redirect === 'error') throw new TypeError('Redirect rejected');
       return Response.json({ choices: [{ message: { content: '{"otp":"123456"}' } }] });
     });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    useAiFetch(fetchMock);
 
     const result = await detectOtpAndMagicLinks({
       subject: 'Your verification code is 392811',
@@ -438,6 +449,39 @@ describe('detectOtpAndMagicLinks', () => {
       expect.objectContaining({ method: 'POST', redirect: 'error' })
     );
     expect(result.otp).toBe('392811');
+  });
+
+  it('sends nothing when a public AI host name resolves to a private address', async () => {
+    setOtpDetectionProvider('ai');
+    setAiConfig('https://rebound.example.org/v1', 'sk-test', 'model');
+    const fetchMock = mock(async () => Response.json({}));
+    useAiFetch(fetchMock, '192.168.1.10');
+
+    const result = await detectOtpAndMagicLinks({
+      subject: '',
+      bodyHtml: '',
+      bodyPlain: 'Your verification code: 123456',
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.otp).toBe('123456');
+  });
+
+  it('still calls a private address the user typed', async () => {
+    setOtpDetectionProvider('ai');
+    setAiConfig('https://192.168.1.10/v1', 'sk-test', 'local-model');
+    const fetchMock = mock(async () =>
+      Response.json({ choices: [{ message: { content: '{"otp":"654321"}' } }] })
+    );
+    useAiFetch(fetchMock);
+
+    await detectOtpAndMagicLinks({
+      subject: '',
+      bodyHtml: '',
+      bodyPlain: 'Your verification code: 654321',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to the local algorithm when AI is selected but not configured', async () => {
@@ -519,7 +563,7 @@ describe('AI detection cache', () => {
     const fetchMock = mock(async () => {
       throw new Error('fetch should not be called');
     });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    useAiFetch(fetchMock);
 
     const results = await detectOtpAndMagicLinksBatch([email]);
 
@@ -532,7 +576,7 @@ describe('AI detection cache', () => {
     const fetchMock = mock(async () =>
       jsonReply('[{"index":0,"otp":"111111","magicLink":null,"magicLinkLabel":null}]')
     );
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    useAiFetch(fetchMock);
 
     const results = await detectOtpAndMagicLinksBatch([email]);
 
@@ -557,7 +601,7 @@ describe('AI detection cache', () => {
     const fetchMock = mock(async () =>
       jsonReply('[{"index":0,"otp":"333333","magicLink":null,"magicLinkLabel":null}]')
     );
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    useAiFetch(fetchMock);
 
     const results = await detectOtpAndMagicLinksBatch([email]);
 
@@ -580,7 +624,7 @@ describe('AI detection cache', () => {
     const fetchMock = mock(async () =>
       jsonReply('[{"index":0,"otp":"999999","magicLink":null,"magicLinkLabel":null}]')
     );
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    useAiFetch(fetchMock);
 
     const results = await detectOtpAndMagicLinksBatch([cachedEmail, freshEmail]);
 
@@ -599,7 +643,7 @@ describe('AI detection cache', () => {
     const fetchMock = mock(async () => {
       throw new Error('fetch should not be called');
     });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    useAiFetch(fetchMock);
 
     const results = await detectOtpAndMagicLinksBatch([email]);
 
@@ -622,7 +666,7 @@ describe('AI detection cache', () => {
     const fetchMock = mock(async () =>
       jsonReply('[{"index":0,"otp":"482901","magicLink":null,"magicLinkLabel":null}]')
     );
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    useAiFetch(fetchMock);
 
     const results = await detectOtpAndMagicLinksBatch([email], { bypassCache: true });
 
@@ -646,7 +690,7 @@ describe('AI detection cache', () => {
     const fetchMock = mock(async () =>
       jsonReply('[{"index":0,"otp":"111111","magicLink":null,"magicLinkLabel":null}]')
     );
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    useAiFetch(fetchMock);
 
     await detectOtpAndMagicLinksBatch([email]);
 

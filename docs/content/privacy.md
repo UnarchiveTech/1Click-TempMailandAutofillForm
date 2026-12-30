@@ -38,4 +38,4 @@ Universal autofill must score _any_ signup form. That, plus per-site blocklist r
 - Encrypt exports (PBKDF2 600k + AES-GCM) and rotate device keys per install.
 - Set a master password to lock stored secrets. Standard mode keeps the key in the browser profile with the data, so it is convenience encryption, not a lock: anyone who can read your browser profile can decrypt it.
 - Websites cannot read the extension's storage. The extension's own script running inside a page is also blocked from it in Chrome, but Firefox and Safari offer no such block: a flaw in that script could expose stored mail and addresses there, and in Safari the Standard-mode key too. A master password protects saved secrets, not stored mail.
-- A website you allow to use email tools can read all mail in the inbox you approve, including codes and sign-in links sent by other services.
+- A website you allow to use email tools can read all mail in the inbox you approve, including codes sent by other services. Links to other sites are hidden from it.

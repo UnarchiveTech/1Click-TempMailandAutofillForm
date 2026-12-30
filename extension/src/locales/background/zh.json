@@ -276,7 +276,8 @@
     "siteOtpDetection": "OTP 检测",
     "siteFormScanning": "表单扫描",
     "siteControlsHide": "在此页面隐藏",
-    "siteSaveFailed": "无法保存此设置。"
+    "siteSaveFailed": "无法保存此设置。",
+    "siteAutofillOffHint": "请通过右键菜单或设置重新开启自动填充。"
   },
   "savedLoginInfo": {
     "identity": "身份",

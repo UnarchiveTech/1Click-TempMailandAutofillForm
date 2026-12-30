@@ -164,28 +164,12 @@ async function safeSendCall(type: string, send: () => Promise<unknown>): Promise
 }
 
 /**
- * Page-domain claim for the crypto handlers. encryptData and
- * decryptStoredCustomPassword are gated in the background by
- * assertCryptoOracleSender: extension pages pass via isExtensionSender, and
- * content scripts must claim the hostname of the page they are actually
- * injected on (verified against sender.tab.url). Falls back to '' in
- * non-DOM contexts (service worker) where the gate's extension-page branch
- * applies anyway.
+ * Page-domain claim for decryptStoredCustomPassword. The background gates it
+ * with assertCryptoOracleSender: a content script must claim the hostname of
+ * the page it is actually injected on (verified against sender.tab.url).
  */
 function cryptoDomainClaim(): string {
   return typeof location !== 'undefined' ? location.hostname : '';
-}
-
-/** Encrypt text via background. */
-export async function encryptViaBg(text: string): Promise<string> {
-  const resp = (await safeSendCall('encryptData', () =>
-    browser.runtime.sendMessage({
-      type: 'encryptData',
-      text,
-      domain: cryptoDomainClaim(),
-    })
-  )) as { success: true; encrypted: string } | undefined;
-  return resp?.encrypted ?? '';
 }
 
 /**

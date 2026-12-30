@@ -2312,7 +2312,14 @@ export const handlers: Partial<HandlerMap> = {
   setSiteAutofill: async (message, sender, sendResponse) => {
     const host = siteEmailHost(sender);
     const { enabled } = message as { enabled?: unknown };
-    if (!host || !frameSharesTabSite(sender) || typeof enabled !== 'boolean') {
+    // A page may only block its site. Unblocking is for the extension's own
+    // pages and menu, so a page script cannot undo the user's block.
+    if (
+      !host ||
+      !frameSharesTabSite(sender) ||
+      typeof enabled !== 'boolean' ||
+      (enabled && !isExtensionSender(sender))
+    ) {
       sendResponse({ success: false });
       return;
     }
@@ -2921,13 +2928,13 @@ export const handlers: Partial<HandlerMap> = {
       }
       const plain = (message as { password?: unknown }).password;
       await withLock('login_info_lock', async () => {
-        // Ciphertext made before this lock may predate a vault re-key; encrypting
-        // here cannot. A locked vault keeps what the sender encrypted.
-        if (credential.password && typeof plain === 'string' && plain) {
+        // Encrypting inside the lock cannot straddle a vault re-key. A locked
+        // vault saves the login without a password.
+        if (typeof plain === 'string' && plain) {
           try {
             credential.password = await encrypt(plain);
           } catch (error) {
-            logDebug('saveLoginCredential: kept sender ciphertext', error);
+            logDebug('saveLoginCredential: password not encrypted', error);
           }
         }
         const result = (await browser.storage.local.get(['loginInfo'])) as {
@@ -4748,13 +4755,12 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   'classifyFieldFast',
   // Field-generation / form-badge / clipboard / crypto handlers - called by
   // content scripts through content-bg-bridge (generateIdentityViaBg,
-  // formPresence badge pings, copyToClipboardViaBg, encryptViaBg, and the
-  // storage-scoped decryptStoredCustomPasswordViaBg).
-  // encryptData / decryptStoredCustomPassword are further gated by
-  // assertCryptoOracleSender, which binds each request to the sender's page
-  // domain (mirrors the saveLoginCredential / findSiteReplay / copySiteLoginPassword gates). The raw
-  // text-carrying decryptData primitive was removed - the scoped decrypt
-  // never accepts ciphertext in the message.
+  // formPresence badge pings, copyToClipboardViaBg, and the storage-scoped
+  // decryptStoredCustomPasswordViaBg).
+  // decryptStoredCustomPassword is further gated by assertCryptoOracleSender,
+  // which binds each request to the sender's page domain (mirrors the
+  // saveLoginCredential / findSiteReplay / copySiteLoginPassword gates). It never
+  // accepts ciphertext in the message, and encryptData is extension-only.
   'generateIdentityField',
   'formPresence',
   // Only shortens the polling interval for a while.
@@ -4762,7 +4768,6 @@ export const CONTENT_SCRIPT_ALLOWED_HANDLERS = new Set<string>([
   // Dev-only perf report: read-only ring-buffer dump, no sensitive payload.
   'getPerfReport',
   'copyToClipboard',
-  'encryptData',
   'decryptStoredCustomPassword',
   'getStorageViaBg',
   'setStorageViaBg',

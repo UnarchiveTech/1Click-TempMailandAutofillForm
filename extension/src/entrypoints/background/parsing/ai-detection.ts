@@ -25,6 +25,7 @@ import {
   ValidationError,
 } from '@/utils/errors.js';
 import { log, logError, logWarn } from '@/utils/logger.js';
+import { isPublicHostname, validateFetchUrl } from '@/utils/provider/instance-validation.js';
 import { removeWithRetry, writeWithRetry } from '@/utils/storage/storage-write.js';
 import {
   extractMagicLinks,
@@ -263,7 +264,20 @@ async function chatCompletion(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
   try {
-    const res = await fetch(buildEndpoint(config.baseUrl), {
+    const endpoint = buildEndpoint(config.baseUrl);
+    // A private address the user typed (a local model) is allowed. A public name
+    // that resolves to one is refused: the key and mail would go somewhere else.
+    if (isPublicHostname(new URL(endpoint).hostname)) {
+      const safety = await validateFetchUrl(endpoint, { bundled: true });
+      if (!safety.ok) {
+        throw new ValidationError(
+          'AI endpoint refused',
+          { field: 'aiBaseUrl' },
+          safety.error ?? 'errors.invalidUrl'
+        );
+      }
+    }
+    const res = await fetch(endpoint, {
       method: 'POST',
       redirect: 'error', // A 307 or 308 could forward the email body to another origin.
       headers: {
