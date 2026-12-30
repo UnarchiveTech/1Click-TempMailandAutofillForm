@@ -2050,7 +2050,7 @@
     "allowOtpAutofill": "Permitir autocompletado de OTP en este sitio",
     "allowOtpAutoCopy": "Copiar automáticamente los OTP de este sitio",
     "allowWebmcpAccess": "Permitir que los scripts de este sitio usen herramientas de correo",
-    "allowWebmcpAccessHelp": "Permitir todo recuerda este sitio. Permitir una vez dura hasta navegar o cerrar esta pestaña. Nunca bloquea el sitio hasta que lo cambies. Los scripts autorizados pueden leer mensajes y gestionar buzones temporales.",
+    "allowWebmcpAccessHelp": "Permitir todo recuerda este sitio. Permitir una vez dura hasta navegar o cerrar esta pestaña. Nunca bloquea el sitio hasta que lo cambies. Los scripts autorizados pueden leer todo el correo de este buzón, incluidos códigos y enlaces de acceso de otros servicios, y gestionar buzones temporales.",
     "siteAllowAll": "Permitir todo",
     "siteAllowOnce": "Permitir una vez",
     "siteNever": "Nunca",

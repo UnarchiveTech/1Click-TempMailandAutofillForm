@@ -2926,7 +2926,7 @@ function focusSettingsSearch() {
                 <SettingCard
                   variant="row"
                   id="setting-subpage-html"
-                  data-search-alias="html element rendering tags img style table svg audio video iframe object form sanitize"
+                  data-search-alias="html element rendering tags img style table svg audio video sanitize"
                 >
                   <button
                     type="button"
