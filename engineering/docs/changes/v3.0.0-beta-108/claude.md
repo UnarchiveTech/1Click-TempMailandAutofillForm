@@ -477,6 +477,12 @@ Checked: unit tests for the order and the workflow steps, and `plan-release.ts` 
 - Two more checks: the wait panel fills a code that arrives while it is open, and without a panel a code is filled only on an opted-in site. The code is sent with the background's message from an extension page, so mail fetching and the background's broadcast are not covered.
 - Passed 7 runs in a row headless on macOS; both failed when broken on purpose. Not yet run in CI.
 
+## Mail fetching and remote images are tested in both browsers
+
+- `tests/cross-browser/mail.cross.ts` checks, in installed Chrome and Firefox: the background's periodic check fetches new mail and its code reaches the page; an opened message loads no remote picture with images off; an allowed picture is fetched without cookies or referrer. This covers the mail fetching and broadcast noted as missing above.
+- Provider requests are answered by ExtKitJS routes (canary.112). In Firefox the cookie and referrer check reads the `credentials` and referrer policy the background asked `fetch` for, not what was sent.
+- Passed 10 runs in a row per browser, headless on macOS. A cookie leak, a referrer leak and forced-on pictures each failed it in both; the "no script runs" assertion was not proven that way.
+
 ## Automatic retry of runner failures
 
 - `retry-runner-failures.yml` re-runs the failed jobs of PR Validation or the Safari smoke run when every failure carries a runner message from GitHub and the branch has not moved, at most twice. Test and build failures are not retried.
@@ -501,3 +507,11 @@ Checked: lint and formatting, typecheck, change-note check and the translation u
 Checked: typecheck, unit tests, lint, audit, and the browser runs below. Installed Safari was not tested.
 - Supersedes "Nothing is blocked" above: the approval help and privacy page now say links to other sites are hidden.
 - Browser runs, headless on macOS: Chrome extension suite 410 passed, 3 skipped; installed Firefox suite passed. Neither has a test for the block-only control or link hiding.
+
+## One test body for Chrome and Firefox
+
+- `bun run test:e2e:cross` builds both browsers and runs `extension/tests/cross-browser/` in each, on ExtKitJS. It covers the footer order, the More menu, a navbar click, the in-field control on a web page, and the mail checks above.
+- Chrome runs a copy of the build with website access granted; Firefox runs the build as shipped.
+- PR Validation runs it in a new `e2e-cross` job that `validate` requires. Not yet run in CI. Pushes straight to main do not run it, like the other browser suites.
+
+Safari is not covered.

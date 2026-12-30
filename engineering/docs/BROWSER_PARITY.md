@@ -14,7 +14,8 @@ Status on 2026-12-27. "Yes" means an automated check exists, not that it passed 
 | Autofill by on-page button | Yes | Yes, failing locally | No |
 | Permission grant and refusal | To confirm | No | No |
 | Background wake-up after suspension | To confirm | No | No |
-| New mail arrives and notifies | To confirm | No | No |
+| New mail arrives and notifies | Partial (ExtKitJS: code filled, no notification) | Partial (ExtKitJS: code filled, no notification) | No |
+| Remote pictures in mail stay private | Yes (ExtKitJS) | Yes (ExtKitJS) | No |
 | Backup export and import | Yes | No | No |
 | Automation rules | Yes | Partial (rule preview only) | No |
 | The other shared scenarios in `tests/e2e` | Yes | No | No |

@@ -91,6 +91,7 @@
     "test:e2e:headed": "bun x --no-install playwright test --headed",
     "test:live:runsignup": "bun x --no-install playwright test --config=playwright.live.config.ts",
     "test:e2e:firefox": "bun ../scripts/e2e/e2e-firefox.ts",
+    "test:e2e:cross": "bun ../scripts/e2e/e2e-cross.ts",
     "test:e2e:webkit": "bun x --no-install playwright test --config=playwright.webkit.config.ts",
     "test:e2e:mirror": "bun x --no-install playwright test --config=playwright.mirror.config.ts",
     "test:e2e:firefox:ui": "bun run test:e2e:mirror --project=mirror-firefox",
@@ -113,7 +114,7 @@
     "hash-wasm": "^4.13.0",
     "qrcode": "^1.5.4",
     "re2js": "2.13.1",
-    "svelte": "^5.63.0",
+    "svelte": "^5.63.1",
     "svelte-i18n": "^4.0.1"
   },
   "devDependencies": {
@@ -129,7 +130,7 @@
     "@typescript/native": "npm:typescript@7.1.2",
     "@wxt-dev/module-svelte": "^2.0.5",
     "bun-types": "^1.5.0",
-    "extkitjs": "^1.0.0-canary.105",
+    "extkitjs": "^1.0.0-canary.112",
     "jsdom": "^31.3.0",
     "jsonc-parser": "^3.3.1",
     "lefthook": "^2.3.3",

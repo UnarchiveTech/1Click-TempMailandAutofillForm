@@ -6,8 +6,8 @@
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/starlight": "0.43.4",
     "@astrojs/svelte": "9.1.7",
-    "astro": "7.5.4",
-    "svelte": "^5.63.0"
+    "astro": "7.5.5",
+    "svelte": "^5.63.1"
   },
   "overrides": {
     "@sveltejs/vite-plugin-svelte": "^7.3.0",

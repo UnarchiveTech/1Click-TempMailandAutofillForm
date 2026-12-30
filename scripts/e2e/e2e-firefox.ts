@@ -24,8 +24,8 @@
  *      demo mail, from the settings page); removing website access stops injection and
  *      granting it again restores it.
  *   5. A code is filled by the wait panel, and without it only on an opted-in site. The code
- *      is sent with the background's message from an extension page, so fetching the mail and
- *      the background's own broadcast are not covered.
+ *      is sent with the background's message from an extension page. Mail fetching and remote
+ *      images are covered by `extension/tests/cross-browser/mail.cross.ts`.
  *   Remaining limitations:
  *     - Firefox WebDriver forbids
  *       navigating to moz-extension:// URLs ("Navigation ... is not allowed

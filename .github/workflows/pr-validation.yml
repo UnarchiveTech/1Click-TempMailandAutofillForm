@@ -308,6 +308,7 @@ jobs:
       - build-safari
       - e2e-chrome
       - e2e-firefox
+      - e2e-cross
       - e2e-mirror-firefox
       - e2e-mirror-safari
       - e2e-webkit
@@ -379,6 +380,38 @@ jobs:
           path: extension/.wxt/e2e-firefox/
           include-hidden-files: true
           retention-days: 7
+
+  # One test body in both installed extensions. It builds them itself.
+  e2e-cross:
+    name: E2E Chrome and Firefox (ExtKitJS)
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: extension/package.json
+      - name: Cache Bun dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.bun/install/cache
+            */node_modules
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Download the test browsers
+        run: |
+          bun x --no-install extkit install-browser chrome
+          bun x --no-install extkit install-browser firefox
+      - name: Run the shared E2E suite
+        run: bun run test:e2e:cross
+        env:
+          EXTKIT_TEST_HEADLESS: "1"
 
   e2e-chrome:
     name: E2E Chrome (Playwright + Chromium, shard ${{ matrix.shard }}/4)
