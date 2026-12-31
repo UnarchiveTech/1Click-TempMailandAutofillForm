@@ -196,6 +196,9 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
       await input.fill('/tag');
       await usable(page, page.locator('body > [data-anchored-flyout]').last());
       await page.keyboard.press('Escape');
+      await expect(page.locator('body > [data-anchored-flyout]')).toHaveCount(0);
+      // The search screen hides the bottom bar; a second Escape leaves it.
+      await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'More', exact: true }).hover();
       const more = page.getByRole('group', { name: 'More destinations', exact: true });
       await usable(page, more);

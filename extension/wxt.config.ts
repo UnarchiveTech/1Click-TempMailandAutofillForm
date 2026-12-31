@@ -278,6 +278,12 @@ export default defineConfig({
       'https://alphac.qd.je/*',
       'https://raceco.dpdns.org/*',
       'https://burner.kiwi/*',
+      // TempMail.is sends no CORS header on the URL the health check pings.
+      'https://api.tempamail.com/*',
+      // Catchmail sends no CORS headers.
+      'https://api.catchmail.io/*',
+      // Best Temp Mail sends no Access-Control-Allow-Origin.
+      'https://api.best-tempmail.com/*',
       // Keyed on the build mode, not NODE_ENV: a stray NODE_ENV in the shell
       // must not ship these in a release build.
       ...(env.mode !== 'production' ? ['http://localhost/*', 'http://127.0.0.1/*'] : []),

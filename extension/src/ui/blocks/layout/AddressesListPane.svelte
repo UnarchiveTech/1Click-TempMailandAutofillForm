@@ -16,6 +16,7 @@ let {
   preExpiryWindowMinutes,
   onTabChange,
   onSearchChange,
+  onSearchModeChange,
   onScrollDirection,
   onToggleSelectAll,
   onToggleSelect,
@@ -64,6 +65,7 @@ const addressesView = loadLazyComponent(() => import('@/ui/views/addresses/Addre
     {preExpiryWindowMinutes}
     {onTabChange}
     {onSearchChange}
+    {onSearchModeChange}
     {onScrollDirection}
     {onToggleSelectAll}
     {onToggleSelect}

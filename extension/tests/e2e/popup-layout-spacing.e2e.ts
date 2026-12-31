@@ -57,7 +57,7 @@ test('compact pages keep their controls within 360 pixels and use consistent spa
         'title',
         en.organize.labelsHint
       );
-      await expect(page.getByRole('tab', { name: /Saved Searches/i })).toHaveAttribute(
+      await expect(page.getByRole('tab', { name: /^Filters/ })).toHaveAttribute(
         'title',
         en.organize.filtersHint
       );

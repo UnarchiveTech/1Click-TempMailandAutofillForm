@@ -187,7 +187,7 @@ test('delivery actions and an action condition persist, and a search link opens 
   await editor.getByRole('textbox', { name: 'Match text' }).fill('github.com');
   await editor.getByRole('spinbutton', { name: 'Digest window (minutes)' }).fill('45');
   await editor.getByRole('textbox', { name: 'EML export folder' }).fill('auth');
-  await editor.getByRole('combobox', { name: 'Open saved search' }).click();
+  await editor.getByRole('combobox', { name: 'Open saved filter' }).click();
   await page.getByRole('option', { name: 'GitHub receipts' }).click();
   await editor.getByRole('combobox', { name: 'Action to condition' }).click();
   await page.getByRole('option', { name: 'EML export folder' }).click();

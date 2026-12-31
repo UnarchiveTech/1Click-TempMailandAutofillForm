@@ -21,6 +21,7 @@ export type AddressListPaneProps = {
   preExpiryWindowMinutes: number;
   onTabChange: (tab: string) => void;
   onSearchChange: (value: string) => void;
+  onSearchModeChange: (open: boolean) => void;
   onScrollDirection: (direction: ScrollDirection, atTop?: boolean) => void;
   onToggleSelectAll: () => void;
   onToggleSelect: (id: string) => void;

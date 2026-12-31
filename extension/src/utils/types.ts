@@ -59,9 +59,9 @@ export interface Keybindings {
   copyEmail: Keybinding;
   copyOtp: Keybinding;
   closeDialogs: Keybinding;
-  /** Open / focus Addresses management (Alt+Shift+A - avoids browser conflicts) */
+  /** Open / focus Addresses management (Alt+Shift+D) */
   openAddresses: Keybinding;
-  /** Open Identities (Alt+Shift+I) */
+  /** Open Identities (Alt+Shift+Y) */
   openIdentities: Keybinding;
   /** Open Saved logins (Alt+Shift+L) */
   openSavedLogins: Keybinding;
@@ -91,8 +91,8 @@ export const DEFAULT_KEYBINDINGS: Keybindings = {
   copyOtp: { key: 'o', ctrlKey: true, metaKey: true },
   closeDialogs: { key: 'Escape' },
   // Alt+Shift combos rarely conflict with browser or site shortcuts
-  openAddresses: { key: 'a', altKey: true, shiftKey: true },
-  openIdentities: { key: 'i', altKey: true, shiftKey: true },
+  openAddresses: { key: 'd', altKey: true, shiftKey: true },
+  openIdentities: { key: 'y', altKey: true, shiftKey: true },
   openSavedLogins: { key: 'l', altKey: true, shiftKey: true },
   toggleAccountSelector: { key: 'm', altKey: true, shiftKey: true },
   focusSearch: { key: 'f', altKey: true, shiftKey: true },
@@ -589,6 +589,8 @@ export interface SavedSearchFilter {
   notRecipient?: string;
   /** Exclude emails whose subject contains this text (!subject:text) */
   notSubject?: string;
+  /** Applies this filter from an extension page. */
+  shortcut?: Keybinding;
   createdAt: number;
 }
 

@@ -494,12 +494,12 @@ test.describe('Documentation screenshots', () => {
       await extensionPage.waitForTimeout(SETTLE_MS);
       await shot(`autofill-credentials (${theme})`, `autofill-credentials-${theme}`);
 
-      // 6. Organize hub (Tags default + Labels + Saved Searches tabs)
+      // 6. Organize hub (Tags default + Labels + Filters tabs)
       await openView(extensionPage, 'organize');
       await shot(`organize (${theme})`, `organize-${theme}`);
       await clickTab(extensionPage, 'Labels');
       await shot(`organize-labels (${theme})`, `organize-labels-${theme}`);
-      await clickTab(extensionPage, 'Saved Searches');
+      await clickTab(extensionPage, '^Filters');
       await shot(`organize-filters (${theme})`, `organize-filters-${theme}`);
 
       // 7. Automation rules hub (Mailbox rules default + Site rules tab)

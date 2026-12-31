@@ -28,6 +28,8 @@ import {
 } from '@/features/address/workspace-tabs.js';
 import { AUTOMATION_SEARCH_PARAM } from '@/features/automation/saved-search.js';
 import { checkLinkDestination } from '@/features/intelligence/link-destination-check.js';
+import { filterForShortcut } from '@/features/keyboard-shortcuts/filter-shortcuts.js';
+import { liveKeybindings } from '@/features/keyboard-shortcuts/live-bindings.js';
 import { PRODUCT_OVERVIEW_STEPS } from '@/features/product-tour/page-tours.js';
 import {
   allowsView,
@@ -799,6 +801,8 @@ const selectionReplacesFooter = $derived(
   $activeSelectionStore !== null && !layoutWide && !hideFloatingFooterForDetail
 );
 let mailboxSearchOpen = $state(false);
+/** A list page's search screen is open; it takes the bottom bar's place. */
+let pageSearchOpen = $state(false);
 let workspaceSearchFocused = $state(false);
 /** Held here so the header search chips and the mailbox list share it. */
 let starredOnly = $state(false);
@@ -1150,6 +1154,22 @@ async function applyOrganizeFilter(filter: SavedSearchFilter) {
   currentView = 'mailbox';
 }
 
+/** A saved filter's own keys apply it, outside text fields and dialogs. */
+function handleFilterShortcut(event: KeyboardEvent) {
+  if (event.repeat || !hasFeature($featureMode, 'organize')) return;
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  )
+    return;
+  if (document.querySelector('[aria-modal="true"]:not([hidden])')) return;
+  const filter = filterForShortcut(event, $liveKeybindings, savedSearchFilters);
+  if (!filter) return;
+  event.preventDefault();
+  void applyOrganizeFilter(filter);
+}
+
 async function openActivityEvent(
   event: ActivityEvent,
   target: 'inbox' | 'message' | 'login' | 'settings'
@@ -1253,7 +1273,10 @@ const providerProps = $derived.by(() => ({
 <svelte:window
   bind:innerWidth={viewportWidth}
   bind:innerHeight={viewportHeight}
-  onkeydown={handleViewportRestrictionKeydown}
+  onkeydown={(event) => {
+    handleViewportRestrictionKeydown(event);
+    handleFilterShortcut(event);
+  }}
   onfocusin={handleViewportRestrictionFocus}
 />
 
@@ -1530,6 +1553,7 @@ const providerProps = $derived.by(() => ({
                 {#if addressesRoute.component}
                   {@const AddressesSplitView = addressesRoute.component}
                   <AddressesSplitView
+                    onSearchModeChange={(open) => (pageSearchOpen = open)}
                     {layoutSplit}
                     {layoutVerticalSplit}
                     {splitModeFlash}
@@ -1984,6 +2008,7 @@ const providerProps = $derived.by(() => ({
                     onToggleSplitPane={toggleSplitPane}
                     onWidthChange={(value) => (splitListWidthPx = value)}
                     onExpandSplitPane={expandSplitPane}
+                    onSearchModeChange={(open) => (pageSearchOpen = open)}
                   />
                 {:else}
                   <ViewFallback failed={autofillRoute.failed} />
@@ -2671,7 +2696,7 @@ const providerProps = $derived.by(() => ({
           <ToastContainer demoModeActive={overlayState.demoModeActive} />
 
           <!-- Footer - hidden in wide sidebar layout -->
-          {#if addressBootstrapReady && !layoutWide && !mailboxSearchOpen && !hideFloatingFooterForDetail && !selectionReplacesFooter && (onboardingSkipped || accounts.length > 0 || allAddresses.length > 0) && !isOnboardingShell}
+          {#if addressBootstrapReady && !layoutWide && !mailboxSearchOpen && !pageSearchOpen && !hideFloatingFooterForDetail && !selectionReplacesFooter && (onboardingSkipped || accounts.length > 0 || allAddresses.length > 0) && !isOnboardingShell}
             <FloatingFooter
               bind:rootElement={bottomFloatingLayerEl}
               {currentView}

@@ -98,7 +98,48 @@ Generates: `https://api.example.com/inbox/abc123/messages`
 
 The EmailService automatically detects the style based on whether the function field starts with `/`.
 
+### GraphQL (e.g., Maildrop)
+
+```json
+{
+  "method": "POST",
+  "function": "/graphql",
+  "graphql": { "query": "query($mailbox: String!) { inbox(mailbox: $mailbox) { id } }" },
+  "requiredParams": { "mailbox": "{auth.token}" }
+}
+```
+
+The params are sent as GraphQL `variables`; template values are never put into the query text.
+
+### No create call (e.g., Maildrop)
+
+`"generate": { "domain": "maildrop.cc" }` makes `name@domain` on the device and sends no request. The name is `{emailUser}` when given, otherwise random. It is returned as `address` and `id`, with the name alone as `token`.
+
+### Several requests for one operation (e.g., DuckMail)
+
+`chain` names operations to run after this one. Each step can use `{name}` (the
+chosen or a random name), `{password}` (random) and the response fields of the
+steps before it. All fields are merged into the result. A step cannot have its
+own `chain`.
+
+```jsonc
+"createInbox": {
+  "method": "GET",
+  "function": "/domains",
+  "chain": ["register", "login"],
+  "response": { "fields": { "domain": "hydra:member.0.domain" } },
+}
+```
+
 ## Authentication Types
+
+### The user's own key (e.g., Mailsac)
+
+`"auth": { "type": "header", "headerName": "Mailsac-Key", "userKey": true }` sends
+the key the user saved in Mail Provider settings. It is stored encrypted, bound to
+the `apiUrl` origin, and requests are refused without it. Such providers are left
+out of first-run setup and automatic failover. Add
+`"checkOnlyWhenExpected": true` when the key has a small request allowance.
 
 ### Query Parameter Authentication
 

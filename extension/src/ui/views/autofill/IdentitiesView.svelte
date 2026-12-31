@@ -126,28 +126,23 @@ function onEditorKeydown(event: KeyboardEvent) {
   attemptCloseEditor();
 }
 
+/** Places the editor in the split view's detail pane, or over the whole page as a dialog. */
 function portalIfNotSplit(node: HTMLElement, isSplit: boolean) {
   const originalParent = node.parentElement;
-  let portaled = !isSplit;
 
-  if (portaled) document.body.appendChild(node);
+  function place(split: boolean) {
+    // The pane can be hidden or collapsed; the editor then stays with the list.
+    const target = split
+      ? splitHostRef || document.getElementById(splitHostId) || originalParent
+      : document.body;
+    if (target && node.parentElement !== target) target.appendChild(node);
+  }
+
+  place(isSplit);
 
   return {
-    update(nextIsSplit: boolean) {
-      const nextPortaled = !nextIsSplit;
-      if (nextPortaled === portaled) return;
-      portaled = nextPortaled;
-      if (portaled) {
-        if (node.parentElement !== document.body) document.body.appendChild(node);
-      } else if (originalParent && node.parentElement !== originalParent) {
-        originalParent.appendChild(node);
-      }
-    },
-    destroy() {
-      // Mirror portalToBody: only unhook from body; when inline, Svelte removes
-      // the node itself as part of block teardown.
-      if (node.parentElement === document.body) node.remove();
-    },
+    update: place,
+    destroy: () => node.remove(),
   };
 }
 
@@ -254,6 +249,8 @@ let {
   useSplitEditor = false,
   splitHostId = 'autofill-split-host',
   splitHostRef = null as HTMLElement | null,
+  /** Given by the Autofill page. Without it the search field opens no search screen. */
+  onSearchModeChange,
 }: {
   context?: 'popup' | 'sidepanel' | 'app';
   onBack?: () => void;
@@ -275,6 +272,7 @@ let {
   useSplitEditor?: boolean;
   splitHostId?: string;
   splitHostRef?: HTMLElement | null;
+  onSearchModeChange?: (open: boolean) => void;
 } = $props();
 
 let loginCountFormatter = $derived(
@@ -379,7 +377,67 @@ function restoreSplitPlaceholder() {
 
 onDestroy(() => {
   restoreSplitPlaceholder();
+  if (searchMode) onSearchModeChange?.(false);
 });
+
+/** The search screen, opened from the search field where the page supports it. */
+let searchMode = $state(false);
+let searchBefore: {
+  query: string;
+  country: string;
+  dobFrom: string;
+  dobTo: string;
+  email: string;
+  refinements: IdentityRefinements;
+  filtersOpen: boolean;
+  scroll: number;
+} | null = null;
+
+/** Opened by a click or typing, never by focus alone: Tab must be able to pass the field. */
+function openSearchScreen(event: Event) {
+  if (!onSearchModeChange || searchMode || selectionMode) return;
+  if (!(event.target instanceof HTMLInputElement)) return;
+  searchBefore = {
+    query: searchQuery,
+    country: filterCountry,
+    dobFrom: filterDobFrom,
+    dobTo: filterDobTo,
+    email: filterEmail,
+    refinements: { ...refinements },
+    filtersOpen: showIdentityFilters,
+    scroll: identityListEl?.scrollTop ?? 0,
+  };
+  searchMode = true;
+  onSearchModeChange(true);
+}
+
+async function closeSearchScreen() {
+  const before = searchBefore;
+  if (!searchMode || !before) return;
+  searchMode = false;
+  searchBefore = null;
+  (document.activeElement as HTMLElement | null)?.blur();
+  onSearchModeChange?.(false);
+  searchQuery = before.query;
+  filterCountry = before.country;
+  filterDobFrom = before.dobFrom;
+  filterDobTo = before.dobTo;
+  filterEmail = before.email;
+  refinements = before.refinements;
+  showIdentityFilters = before.filtersOpen;
+  await tick();
+  if (identityListEl) identityListEl.scrollTop = before.scroll;
+}
+
+/** Escape closes the screen, unless a menu, the editor or a selection should take it first. */
+function onSearchScreenKeydown(event: KeyboardEvent) {
+  if (!searchMode || event.key !== 'Escape' || selectionMode) return;
+  if (editingIdentity || showCreateDialog || document.querySelector('[aria-modal="true"]')) return;
+  if ((event.currentTarget as HTMLElement).querySelector('[aria-expanded="true"]')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  void closeSearchScreen();
+}
 
 let identities = $state<Identity[]>([]);
 let selectedIdentityId = $state<string | null>(null);
@@ -1543,7 +1601,11 @@ function validateOptionalPin(value: string): string | undefined {
 loadIdentitiesData();
 </script>
 
-<div class="flex flex-col h-full relative min-h-0">
+<div
+  class="flex flex-col h-full relative min-h-0 {searchMode ? 'w-full max-w-[720px] mx-auto' : ''}"
+  role="none"
+  onkeydowncapture={onSearchScreenKeydown}
+>
   <!-- Mainview list only - editor never shares this column when layoutSplit -->
   <div
     class="scroll-body flex-1 {identities.length > 0 || showIdentityFilters
@@ -1553,58 +1615,82 @@ loadIdentitiesData();
   >
     <!-- Search + filters -->
     <div class="pt-1 pb-1 space-y-2">
-      <SearchFilterHeader
-        scope="identities"
-        refinements={hasActiveIdentityFilters
-          ? JSON.stringify({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements })
-          : undefined}
-        onApplyRefinements={(preset) => {
-          const defaults: {
-            filterCountry: string;
-            filterDobFrom: string;
-            filterDobTo: string;
-            filterEmail: string;
-            refinements: IdentityRefinements;
-          } = {
-            filterCountry: '',
-            filterDobFrom: '',
-            filterDobTo: '',
-            filterEmail: '',
-            refinements: { usage: 'any', default: 'any', email: 'any' },
-          };
-          ({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements } =
-            restoreScopedRefinements(preset, defaults));
-        }}
-        bind:value={searchQuery}
-        placeholder={$t('identities.searchPlaceholder')}
-        animatedPlaceholders={[
-          $t('searchPlaceholder.identities'),
-          $t('searchPlaceholder.names'),
-          $t('searchPlaceholder.countries'),
-          $t('searchPlaceholder.phoneNumbers'),
-        ]}
-        ariaLabel={$t('identities.searchPlaceholder')}
-        settingsStyle={true}
-        showSlashButton={false}
-        borderBottom={false}
-        paddingClass="p-0"
-      >
-        {#snippet filterControl()}
+      <div class="flex items-center gap-1" data-identity-search>
+        {#if searchMode}
           <button
             type="button"
-            id="button-identities-filter"
-            class="h-9 w-9 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors active:brightness-95 {controlSurface(
-              showIdentityFilters || hasActiveIdentityFilters
-            )}"
-            aria-label={$t('identities.filtersToggle')}
-            title={$t('identities.filtersToggle')}
-            aria-pressed={showIdentityFilters}
-            onclick={() => (showIdentityFilters = !showIdentityFilters)}
+            class="h-9 w-9 shrink-0 flex items-center justify-center rounded-full text-md-on-surface-variant hover:bg-md-surface-variant/40 active:bg-md-surface-variant/60"
+            aria-label={$t('common.back')}
+            title={$t('common.back')}
+            onclick={() => void closeSearchScreen()}><Icon name="back" class="size-5" /></button
           >
-            <Icon name="filter" class="w-4 h-4" />
-          </button>
-        {/snippet}
-      </SearchFilterHeader>
+        {/if}
+        <div
+          class="flex-1 min-w-0"
+          role="none"
+          onbeforeinput={openSearchScreen}
+          onclick={openSearchScreen}
+        >
+          <SearchFilterHeader
+            scope="identities"
+            refinements={hasActiveIdentityFilters
+              ? JSON.stringify({
+                  filterCountry,
+                  filterDobFrom,
+                  filterDobTo,
+                  filterEmail,
+                  refinements,
+                })
+              : undefined}
+            onApplyRefinements={(preset) => {
+              const defaults: {
+                filterCountry: string;
+                filterDobFrom: string;
+                filterDobTo: string;
+                filterEmail: string;
+                refinements: IdentityRefinements;
+              } = {
+                filterCountry: '',
+                filterDobFrom: '',
+                filterDobTo: '',
+                filterEmail: '',
+                refinements: { usage: 'any', default: 'any', email: 'any' },
+              };
+              ({ filterCountry, filterDobFrom, filterDobTo, filterEmail, refinements } =
+                restoreScopedRefinements(preset, defaults));
+            }}
+            bind:value={searchQuery}
+            placeholder={$t('identities.searchPlaceholder')}
+            animatedPlaceholders={[
+              $t('searchPlaceholder.identities'),
+              $t('searchPlaceholder.names'),
+              $t('searchPlaceholder.countries'),
+              $t('searchPlaceholder.phoneNumbers'),
+            ]}
+            ariaLabel={$t('identities.searchPlaceholder')}
+            settingsStyle={true}
+            showSlashButton={false}
+            borderBottom={false}
+            paddingClass="p-0"
+          >
+            {#snippet filterControl()}
+              <button
+                type="button"
+                id="button-identities-filter"
+                class="h-9 w-9 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors active:brightness-95 {controlSurface(
+                  showIdentityFilters || hasActiveIdentityFilters
+                )}"
+                aria-label={$t('identities.filtersToggle')}
+                title={$t('identities.filtersToggle')}
+                aria-pressed={showIdentityFilters}
+                onclick={() => (showIdentityFilters = !showIdentityFilters)}
+              >
+                <Icon name="filter" class="w-4 h-4" />
+              </button>
+            {/snippet}
+          </SearchFilterHeader>
+        </div>
+      </div>
       {#if showIdentityFilters}
         <div
           class="rounded-xl border border-md-outline-variant/40 bg-md-surface-container/40 p-2 space-y-2 max-h-[40vh] overflow-y-auto"
@@ -1990,7 +2076,7 @@ loadIdentitiesData();
 
   <!-- The selection actions use the shell's shared strip. Hide the default-identity
        picker while that strip is active so the two controls do not compete. -->
-  {#if !selectionState.active}
+  {#if !selectionState.active && !searchMode}
     <div
       bind:this={identityStripEl}
       class="absolute inset-x-0 z-10 flex justify-center transition-all duration-200"

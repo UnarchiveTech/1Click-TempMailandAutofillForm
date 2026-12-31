@@ -42,6 +42,7 @@ let {
   onBack,
   onTabChange,
   onSearchChange,
+  onSearchModeChange,
   onScrollDirection,
   onToggleSelectAll,
   onToggleSelect,
@@ -150,6 +151,7 @@ let {
     preExpiryWindowMinutes={autoRenewWindowMinutes}
     {onTabChange}
     {onSearchChange}
+    {onSearchModeChange}
     {onScrollDirection}
     {onToggleSelectAll}
     {onToggleSelect}

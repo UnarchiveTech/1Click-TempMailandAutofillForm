@@ -368,7 +368,10 @@ function buildRequest(
 
   let requestBody: string | undefined;
 
-  if (useBody) {
+  if (operation.graphql) {
+    headers['Content-Type'] = 'application/json';
+    requestBody = JSON.stringify({ query: operation.graphql.query, variables: allParams });
+  } else if (useBody) {
     if (operation.bodyType === 'json') {
       headers['Content-Type'] = 'application/json';
       requestBody = JSON.stringify(allParams);
@@ -391,9 +394,10 @@ function buildRequest(
     if (config.auth.paramName) {
       url.searchParams.append(config.auth.paramName, context.auth.token);
     }
-  } else if (config.auth.type === 'header' && context.auth?.token) {
-    if (config.auth.headerName) {
-      headers[config.auth.headerName] = context.auth.token;
+  } else if (config.auth.type === 'header') {
+    const value = config.auth.userKey ? context.auth?.apiKey : context.auth?.token;
+    if (value && config.auth.headerName) {
+      headers[config.auth.headerName] = value;
     }
   } else if (config.auth.type === 'bearer' && context.auth?.token) {
     headers.Authorization = `Bearer ${context.auth.token}`;

@@ -9,12 +9,14 @@ import {
 } from '@/features/intelligence/provider-health.js';
 import type { View } from '@/features/types/view-types.js';
 import ToastContainer from '@/ui/blocks/feedback/ToastContainer.svelte';
+import ProviderKeySettings from '@/ui/blocks/mail/ProviderKeySettings.svelte';
 import ModalDialog from '@/ui/components/composites/ModalDialog.svelte';
 import Icon from '@/ui/components/icons/Icon.svelte';
 import { Btn, Dropdown, InputField } from '@/ui/components/primitives';
 import Badge from '@/ui/components/primitives/Badge.svelte';
 import { getLifecycleStatus } from '@/utils/address/address-status.js';
 import {
+  DEFAULT_PROVIDER,
   exportProvidersAsJson,
   getAllProviderConfigs,
   loadProviderConfig,
@@ -43,7 +45,7 @@ import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import { toastStore } from '@/utils/ui/toastStore.js';
 
 let {
-  selectedProvider = '',
+  selectedProvider: savedProvider = '',
   providerInstances = [] as ProviderInstance[],
   selectedProviderInstance = null as string | null,
   defaultDomain = '',
@@ -86,6 +88,8 @@ let {
   onNavigateTo?: (view: View) => void;
 } = $props();
 
+// Empty until settings load, and looking that up throws and takes the page down.
+const selectedProvider = $derived(savedProvider || DEFAULT_PROVIDER);
 let selectedConfig = $derived(loadProviderConfig(selectedProvider));
 const selectedCheckedAt = $derived.by(() =>
   Math.max(
@@ -781,6 +785,12 @@ async function applyDomainSwitch() {
           </div>
         </details>
       </div>
+
+      {#if selectedConfig.auth.userKey}
+        {#key selectedProvider}
+          <ProviderKeySettings providerId={selectedProvider} apiUrl={selectedConfig.apiUrl} />
+        {/key}
+      {/if}
 
       <!-- Instance Selection: checkbox pool - only ticked instances are used for generation -->
       {#if loadProviderConfig(selectedProvider).multiInstance?.enabled}

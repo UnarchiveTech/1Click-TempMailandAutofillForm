@@ -1338,7 +1338,11 @@ async function persistImportedEmailBagsUnlocked(
   }
 
   await commitMailboxPatch(
-    { ...ext.storage.local, set: (values) => writeAutomationStorage(values, ext.storage.local) },
+    {
+      // Chrome rejects a storage method called away from its storage object.
+      get: (keys) => ext.storage.local.get(keys),
+      set: (values) => writeAutomationStorage(values, ext.storage.local),
+    },
     {
       ...additionalPatch,
       ...patch,

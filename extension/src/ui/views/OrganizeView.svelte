@@ -11,8 +11,15 @@ import {
   renameFilterInStorage,
   saveFilterToStorage,
 } from '@/features/address/use-email-filters.js';
+import {
+  filterShortcutProblem,
+  toFilterShortcut,
+} from '@/features/keyboard-shortcuts/filter-shortcuts.js';
+import { liveKeybindings } from '@/features/keyboard-shortcuts/live-bindings.js';
+import { shortcutPlatform } from '@/features/keyboard-shortcuts/reserved-shortcuts.js';
 import { hasFeature } from '@/features/settings/feature-mode.js';
 import { featureMode } from '@/features/settings/feature-mode-store.js';
+import { formatKeybinding } from '@/features/settings/keybinding-recorder.svelte.js';
 import type { OrganizeTab } from '@/features/types/view-types.js';
 import AutomationActionDialog from '@/ui/blocks/dialogs/AutomationActionDialog.svelte';
 import ConfirmDialog from '@/ui/blocks/dialogs/ConfirmDialog.svelte';
@@ -71,7 +78,7 @@ import {
 import { writeWithRetry } from '@/utils/storage/storage-write.js';
 import { getContrastColor } from '@/utils/theme/color-utils.js';
 import { timeAgo } from '@/utils/time/time-format.js';
-import type { Address, Email, SavedSearchFilter } from '@/utils/types.js';
+import type { Address, Email, Keybinding, SavedSearchFilter } from '@/utils/types.js';
 import { horizontalRowScroll } from '@/utils/ui/horizontal-row-scroll.js';
 import { responsiveButtonLayout } from '@/utils/ui/responsive-button-layout.js';
 import { controlSurface, rowSurface } from '@/utils/ui/row-surface.js';
@@ -998,7 +1005,48 @@ let filterEditDraft = $state({
   dateFrom: '',
   dateTo: '',
   sortBy: 'newest',
+  shortcut: undefined as Keybinding | undefined,
 });
+let filterShortcutError = $state('');
+/** Keys the browser has assigned to this extension's own commands. */
+let commandShortcuts: string[] = [];
+onMount(() => {
+  void Promise.resolve(browser.commands?.getAll?.())
+    .then((commands) => {
+      commandShortcuts = (commands ?? []).flatMap((command) =>
+        command.shortcut ? [command.shortcut] : []
+      );
+    })
+    .catch((error) => logError('Failed to load browser shortcuts', error));
+});
+
+/** Captures the keys for the filter being edited. Tab and Escape keep working. */
+function filterRecordShortcut(event: KeyboardEvent) {
+  if (['Tab', 'Escape', 'Enter', ' ', 'Control', 'Meta', 'Shift', 'Alt'].includes(event.key))
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  filterShortcutError = '';
+  if (event.key === 'Backspace' || event.key === 'Delete') {
+    filterEditDraft.shortcut = undefined;
+    return;
+  }
+  const problem = filterShortcutProblem(
+    event,
+    get(liveKeybindings),
+    savedSearchFilters,
+    filterEditingId,
+    shortcutPlatform(navigator.platform),
+    commandShortcuts
+  );
+  if (problem) {
+    filterShortcutError = $t(
+      problem === 'taken' ? 'filtersManagement.shortcutTaken' : 'filtersManagement.shortcutUnusable'
+    );
+    return;
+  }
+  filterEditDraft.shortcut = toFilterShortcut(event);
+}
 
 function filterStartRename(filter: SavedSearchFilter) {
   filterRenamingId = filter.id;
@@ -1037,7 +1085,9 @@ function filterStartEdit(filter: SavedSearchFilter) {
     dateFrom: filter.dateFrom || '',
     dateTo: filter.dateTo || '',
     sortBy: filter.sortBy || 'newest',
+    shortcut: filter.shortcut ? { ...filter.shortcut } : undefined,
   };
+  filterShortcutError = '';
 }
 
 function filterCancelEdit() {
@@ -1057,7 +1107,9 @@ function filterStartCreate() {
     dateFrom: '',
     dateTo: '',
     sortBy: 'newest',
+    shortcut: undefined,
   };
+  filterShortcutError = '';
 }
 $effect(() => {
   if (filterCreateSignal > 0) {
@@ -1085,6 +1137,8 @@ async function filterSaveEdit() {
         filterEditDraft.dateFrom,
         filterEditDraft.dateTo
       );
+      // A plain copy: `structuredClone` refuses reactive state.
+      if (filterEditDraft.shortcut) filter.shortcut = { ...filterEditDraft.shortcut };
       const result = await saveFilterToStorage(browser.storage.local, filter);
       if (!result.some((entry) => entry.id === filter.id)) {
         toastStore.warning($t('toasts.filterDuplicate'));
@@ -1106,6 +1160,7 @@ async function filterSaveEdit() {
             dateFrom: filterEditDraft.dateFrom,
             dateTo: filterEditDraft.dateTo,
             sortBy: filterEditDraft.sortBy,
+            shortcut: filterEditDraft.shortcut ? { ...filterEditDraft.shortcut } : undefined,
           }
         : f
     );
@@ -1918,6 +1973,11 @@ function getFilterSummary(f: SavedSearchFilter): string {
                     <div class="text-xs text-md-on-surface/50 mt-0.5 line-clamp-2">
                       {getFilterSummary(filter)}
                     </div>
+                    {#if filter.shortcut}
+                      <kbd class="mt-0.5 inline-block ui-label text-md-on-surface-variant"
+                        >{formatKeybinding(filter.shortcut, $t)}</kbd
+                      >
+                    {/if}
                     <div class="text-xs text-md-on-surface/35 mt-0.5">
                       {$t('filtersManagement.created', {
                         values: { date: formatFilterDate(filter.createdAt) },
@@ -2052,6 +2112,35 @@ function getFilterSummary(f: SavedSearchFilter): string {
                 <Checkbox bind:checked={filterEditDraft.hasOTP} />
                 {$t('filtersManagement.otpOnly')}
               </label>
+              <label class="ui-label block text-md-on-surface-variant" for="edit-filter-shortcut"
+                >{$t('filtersManagement.shortcut')}</label
+              >
+              <div class="flex gap-2">
+                <button
+                  id="edit-filter-shortcut"
+                  type="button"
+                  class="flex-1 min-h-8 text-start bg-md-secondary-container text-sm text-md-on-secondary-container rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-md-primary"
+                  aria-describedby="edit-filter-shortcut-hint"
+                  onkeydown={filterRecordShortcut}
+                >
+                  {filterEditDraft.shortcut
+                    ? formatKeybinding(filterEditDraft.shortcut, $t)
+                    : $t('filtersManagement.shortcutHint')}
+                </button>
+                {#if filterEditDraft.shortcut}
+                  <Btn
+                    variant="ghost"
+                    onClick={() => {
+                      filterEditDraft.shortcut = undefined;
+                    }}
+                  >
+                    {$t('filtersManagement.removeShortcut')}
+                  </Btn>
+                {/if}
+              </div>
+              <p id="edit-filter-shortcut-hint" class="ui-label text-md-error" role="alert">
+                {filterShortcutError}
+              </p>
             </div>
             {#snippet footer()}
               <div

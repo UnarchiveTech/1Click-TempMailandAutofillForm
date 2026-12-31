@@ -6,7 +6,7 @@ This mirrors the Firefox AMO disclosure in `wxt.config.ts:146-169` and the READM
 
 | Firefox type                | Required | What                                                                          | When                                                                                        |
 | --------------------------- | -------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `authenticationInfo`        | Required | Provider API keys/tokens (Guerrilla Mail, Burner.kiwi, your custom instances) | On inbox refresh & address ops against the chosen provider                                  |
+| `authenticationInfo`        | Required | Provider API keys/tokens (Guerrilla Mail, Burner.kiwi, TempMail.is, Maildrop, Catchmail, DuckMail, Best Temp Mail, your own Mailsac key, your custom instances) | On inbox refresh & address ops against the chosen provider                                  |
 | `personallyIdentifyingInfo` | Required | Email addresses - temp aliases + your forwarding address                      | Sent to that provider when creating/querying inboxes                                        |
 | `locationInfo`              | Required | Public client IP                                                              | Fetched once from `api.ipify.org` for the `{clientIp}` DSL variable                         |
 | `personalCommunications`    | Optional | Email subject + body (PII redacted)                                           | Only in **opt-in AI OTP** mode to _your_ OpenAI-compatible endpoint; off by default, cached |

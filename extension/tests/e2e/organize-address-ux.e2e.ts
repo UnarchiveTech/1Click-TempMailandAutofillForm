@@ -121,7 +121,7 @@ test('address provider tabs and no-match recovery reflect the available addresse
   await expect(page.locator('[data-address][data-selectable-row]')).toHaveCount(1);
 });
 
-test('addresses keep the search and list position after visiting the mailbox', async ({
+test('addresses keep the list position after a search and a visit to the mailbox', async ({
   extensionPage: page,
   extensionId,
 }) => {
@@ -138,7 +138,6 @@ test('addresses keep the search and list position after visiting the mailbox', a
   });
   await page.goto(extensionUrl(extensionId, 'popup.html?view=addresses'));
   const search = page.getByRole('textbox', { name: 'Search addresses' });
-  await search.fill('restore-');
   const list = page.locator('.address-list-scroll');
   await expect(page.locator('[data-address][data-selectable-row]')).toHaveCount(25);
   await list.evaluate((element) => {
@@ -147,10 +146,15 @@ test('addresses keep the search and list position after visiting the mailbox', a
   });
   const scrollTop = await list.evaluate((element) => element.scrollTop);
   expect(scrollTop).toBeGreaterThan(100);
+  // Closing the search screen drops its text and returns to the same place.
+  await search.fill('restore-1');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   await nav.getByRole('button', { name: 'Mailbox', exact: true }).click({ force: true });
   await nav.getByRole('button', { name: 'Addresses', exact: true }).click({ force: true });
-  await expect(search).toHaveValue('restore-');
   await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
 });
 
@@ -301,19 +305,19 @@ for (const shell of ['popup', 'sidepanel', 'app']) {
     await expect(page.locator('[data-organize-usage]')).toHaveCount(0);
     await expect(page.getByText('Your verification code', { exact: true }).first()).toBeVisible();
     await page.goto(extensionUrl(extensionId, `${shell}.html?view=organize`));
-    await page.getByRole('tab', { name: /^Saved Searches/ }).click();
+    await page.getByRole('tab', { name: /^Filters/ }).click();
     await page
-      .getByRole('textbox', { name: 'Search saved searches or criteria…', exact: true })
+      .getByRole('textbox', { name: 'Search saved filters or criteria…', exact: true })
       .fill('verification');
     await page
-      .getByRole('textbox', { name: 'Search saved searches or criteria…', exact: true })
+      .getByRole('textbox', { name: 'Search saved filters or criteria…', exact: true })
       .press('Tab');
     await page.getByRole('button', { name: 'Edit filter Work messages', exact: true }).click();
     await expect(page.locator('#edit-filter-q')).toHaveValue('verification');
     await page.getByRole('dialog').press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page
-      .getByRole('button', { name: 'Apply saved search Work messages', exact: true })
+      .getByRole('button', { name: 'Apply saved filter Work messages', exact: true })
       .click();
     await page.locator('[data-mailbox-open-search]').click();
     await expect(page.getByRole('textbox', { name: /Search emails/i }).first()).toHaveValue(

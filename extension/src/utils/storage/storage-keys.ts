@@ -160,6 +160,7 @@ export type StorageKey =
   | 'virusTotalEnabled'
   | 'mailTimeFormat'
   | 'virusTotalApiKey'
+  | 'providerKeys'
   | 'virusTotalReports'
   | 'virusTotalQuota'
   | 'aiBaseUrl'

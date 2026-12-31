@@ -320,7 +320,8 @@ export function createFilter(
     unreadOnly,
     senderDomain,
     senderEmail,
-    selectedSenders,
+    // A copy: callers pass reactive state, which `structuredClone` refuses on write.
+    selectedSenders: [...selectedSenders],
     dateFrom,
     dateTo,
     sortBy,

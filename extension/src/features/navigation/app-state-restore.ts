@@ -141,10 +141,7 @@ export function createAppStateRestoreController(
         deps.setCurrentEmailDetail(state.currentEmailDetail);
         deps.setCurrentView(isWide() ? 'addresses' : 'addressView');
       } else if (typeof state.currentView === 'string' && isView(state.currentView)) {
-        if (isWide() && isSettingsSplitView(state.currentView)) {
-          deps.setSplitSecondaryView(state.currentView);
-          deps.setCurrentView('settings');
-        } else deps.setCurrentView(state.currentView);
+        deps.setCurrentView(state.currentView);
       }
       if (state.mailProviderSplitOpen && isWide()) {
         const view = deps.getCurrentView();

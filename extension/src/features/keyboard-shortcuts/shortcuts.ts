@@ -47,6 +47,15 @@ function isSafePrintableBinding(binding: Keybinding, action: keyof Keybindings):
   );
 }
 
+/**
+ * Earlier defaults that Chrome on Windows and Linux takes for itself. Settings
+ * save every binding, so a stored copy has to move to the new default.
+ */
+const RETIRED_DEFAULTS: Partial<Record<keyof Keybindings, Keybinding>> = {
+  openAddresses: { key: 'a', altKey: true, shiftKey: true },
+  openIdentities: { key: 'i', altKey: true, shiftKey: true },
+};
+
 /** Normalize old or malformed settings so no action becomes unreachable. */
 export function normalizeKeybindings(value: unknown): Keybindings {
   const saved =
@@ -56,9 +65,12 @@ export function normalizeKeybindings(value: unknown): Keybindings {
   const candidates = new Map<keyof Keybindings, Keybinding>();
   for (const action of KEYBINDING_ACTIONS) {
     const candidate = saved[action];
+    const retired = RETIRED_DEFAULTS[action];
     candidates.set(
       action,
-      isValidKeybinding(candidate) && isSafePrintableBinding(candidate, action)
+      isValidKeybinding(candidate) &&
+        isSafePrintableBinding(candidate, action) &&
+        !(retired && hasSameDispatchBinding(candidate, retired))
         ? candidate
         : DEFAULT_KEYBINDINGS[action]
     );
@@ -154,12 +166,27 @@ export interface ShortcutsCallbacks {
   headerBack?: () => void;
 }
 
+/**
+ * The letter or digit printed on the pressed key. With Option held, macOS
+ * reports the symbol it would type ("å" for A), so read the key's position
+ * then. Layouts that still report a letter keep their own.
+ */
+export function typedKey(event: { key: string; altKey: boolean; code?: string }): string {
+  if (!event.altKey || /^[a-z0-9]$/i.test(event.key)) return event.key;
+  const physical = /^(?:Key|Digit)([A-Z0-9])$/.exec(event.code ?? '');
+  return physical ? physical[1] : event.key;
+}
+
 export function matchesKeybinding(
-  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>,
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & {
+    code?: string;
+  },
   binding: Keybinding
 ): boolean {
   if (['Control', 'Meta', 'Shift', 'Alt'].includes(binding.key)) return false;
-  const keyMatch = event.key.toLowerCase() === binding.key.toLowerCase();
+  // Older custom bindings stored the symbol itself, so both forms match.
+  const wanted = binding.key.toLowerCase();
+  const keyMatch = event.key.toLowerCase() === wanted || typedKey(event).toLowerCase() === wanted;
   const requiresPrimaryMod = Boolean(binding.ctrlKey || binding.metaKey);
   const hasPrimaryMod = Boolean(event.ctrlKey || event.metaKey);
   const primaryMatch = requiresPrimaryMod ? hasPrimaryMod : !hasPrimaryMod;

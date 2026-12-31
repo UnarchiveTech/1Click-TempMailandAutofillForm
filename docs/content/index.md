@@ -13,7 +13,7 @@ AltBox runs as a browser extension (Chrome / Firefox / Safari MV3) with three su
 - **Identities & vault** - profile templates (names, phones, addresses) and a generated-credential vault with health scoring
 - **Organize** - tags, labels, filters, bulk archive/export, offline-cached bodies
 - **Automation** - mailbox rules that label, silence, or auto-copy OTPs, plus site rules pinning domains to identities
-- **Providers** - Guerrilla Mail + Burner.kiwi out of the box, plus any custom instance you add (SSRF-safe, public HTTPS only)
+- **Providers** - Guerrilla Mail, Burner.kiwi, TempMail.is, Maildrop, Catchmail, DuckMail and Best Temp Mail out of the box, Mailsac with your own API key, plus any custom instance you add (SSRF-safe, public HTTPS only)
 - **WebMCP** - opt-in bridge for in-browser AI agents (read-only mailbox ops, guarded mutations)
 
 ## Start here

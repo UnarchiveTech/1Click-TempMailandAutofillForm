@@ -63,7 +63,15 @@
             "type": "string",
             "description": "Description of how authentication works",
           },
+          "userKey": {
+            "const": true,
+            "description": "`header` auth sends the user's own saved API key.",
+          },
         },
+      },
+      "checkOnlyWhenExpected": {
+        "type": "boolean",
+        "description": "Skip background checks unless mail is expected.",
       },
       "operations": {
         "type": "object",
@@ -416,6 +424,24 @@
           "type": "string",
           "enum": ["json", "form", "none"],
           "description": "Request body type for POST/PUT/PATCH/DELETE requests",
+        },
+        "graphql": {
+          "type": "object",
+          "properties": { "query": { "type": "string", "minLength": 1 } },
+          "required": ["query"],
+          "description": "GraphQL over POST. The params are sent as `variables`.",
+        },
+        // See also the provider-level `auth.userKey` and `checkOnlyWhenExpected`.
+        "chain": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Operations to run after this one. Steps can use {name}, {password} and earlier response fields.",
+        },
+        "generate": {
+          "type": "object",
+          "properties": { "domain": { "type": "string" } },
+          "required": ["domain"],
+          "description": "Makes name@domain on the device; no request is sent.",
         },
         "optionalParams": {
           "type": "object",

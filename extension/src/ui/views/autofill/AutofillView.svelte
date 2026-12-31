@@ -49,6 +49,7 @@ let {
   onDeleteLogin = (_id: string) => {},
   onReorderLogin = (_sourceId: string, _targetId: string) => {},
   onOpenInbox = async (_address: string) => {},
+  onSearchModeChange = (_open: boolean) => {},
   showToast = (_message: string) => {},
   showConfirm = (
     _message: string,
@@ -82,6 +83,7 @@ let {
   onDeleteLogin?: (id: string) => void;
   onReorderLogin?: (sourceId: string, targetId: string) => void;
   onOpenInbox?: (address: string) => Promise<void>;
+  onSearchModeChange?: (open: boolean) => void;
   showToast?: (message: string) => void;
   showConfirm?: (
     message: string,
@@ -91,6 +93,13 @@ let {
 } = $props();
 
 let localCreateSignal = $state(0);
+/** A list's search screen covers the page, so the page's tabs step aside. */
+let searchScreenOpen = $state(false);
+
+function setSearchScreen(open: boolean) {
+  searchScreenOpen = open;
+  onSearchModeChange(open);
+}
 
 let activeTab = $state<AutofillTab>(untrack(() => initialTab));
 $effect(() => {
@@ -210,7 +219,10 @@ function openIdentityCredentials(identityId: string) {
       />
     </div>
   {:else}
-    <div class="shrink-0 pt-2 pb-1 border-b border-md-outline-variant/30">
+    <div
+      class="shrink-0 pt-2 pb-1 border-b border-md-outline-variant/30"
+      class:hidden={searchScreenOpen}
+    >
       <Tabs
         tabs={tabItems}
         bind:activeTab
@@ -254,6 +266,7 @@ function openIdentityCredentials(identityId: string) {
           {splitHostId}
           {splitHostRef}
           {showConfirm}
+          onSearchModeChange={setSearchScreen}
         />
       {:else if activeTab === 'credentials'}
         <SavedLoginsView

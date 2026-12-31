@@ -320,7 +320,7 @@ for (const shell of [
       })
       .click();
     await captureOrganize('label-usage');
-    await organize.getByRole('tab', { name: /^(Filters|Saved Searches)/ }).click();
+    await organize.getByRole('tab', { name: /^Filters/ }).click();
     await organize
       .getByRole('button', {
         name: en.filtersManagement.editFilter.replace('{name}', 'Work messages'),

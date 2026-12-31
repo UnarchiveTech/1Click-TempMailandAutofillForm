@@ -1,6 +1,5 @@
 import { browser } from 'wxt/browser';
 import type { View } from '@/features/types/view-types.js';
-import { isSettingsSplitView } from '@/ui/views/view-registry.js';
 import { normalizeUiDensity, type UiDensity } from '@/utils/storage/storage-keys.js';
 import { LAYOUT_SPLIT_MIN, LAYOUT_WIDE_MIN } from '@/utils/ui/breakpoints.js';
 import { setLayoutMetrics } from '@/utils/ui/layout-state-store.js';
@@ -76,10 +75,9 @@ export function createLayoutMeasurementController(
         deps.setCurrentView('mailbox');
       } else if (currentView === 'addressView' && deps.getCurrentEmailDetail()) {
         deps.setCurrentView('addresses');
-      } else if (isSettingsSplitView(currentView)) {
-        deps.setSplitSecondaryView(currentView);
-        deps.setCurrentView('settings');
       }
+      // A settings child stays put: AppLayout opens it as its own workspace tab.
+      // Docking it here switched to Settings, whose tab then replaced it.
     } else if (!wide && wasWide) {
       if (currentView === 'mailbox' && deps.getSelectedThreadLength() > 0) {
         deps.setCurrentView('mailView');

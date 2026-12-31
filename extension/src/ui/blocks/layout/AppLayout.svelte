@@ -860,7 +860,8 @@ const settingsState = (): SettingsState => ({
   notificationsEnabled: settings.notificationsEnabled,
   soundEnabled: settings.soundEnabled,
   expiryWarningThreshold: settings.expiryWarningThreshold,
-  keybindings: settings.keybindings,
+  // Firefox cannot store a reactive proxy, and the whole save fails with it.
+  keybindings: $state.snapshot(settings.keybindings),
   autoRefreshInterval: settings.autoRefreshInterval,
   emailPreviewMode: settings.emailPreviewMode,
   defaultDomain: settings.defaultDomain,

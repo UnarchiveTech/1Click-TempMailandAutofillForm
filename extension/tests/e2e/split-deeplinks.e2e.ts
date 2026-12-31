@@ -113,7 +113,7 @@ test.describe('wide sidepanel - split pane + tab deep links', () => {
     const manager = page.getByRole('dialog', { name: 'Organize', exact: true });
     await expect(manager.getByRole('button', { name: 'New tag', exact: true })).toBeVisible();
     for (const [tabName, action] of [
-      [/^Saved Searches/, 'New filter'],
+      [/^Filters/, 'New filter'],
       [/^Labels/, 'New label'],
       [/^Tags/, 'New tag'],
     ] as const) {

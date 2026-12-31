@@ -1,6 +1,7 @@
 import {
   allowsBareKeybinding,
   hasSameDispatchBinding,
+  typedKey,
 } from '@/features/keyboard-shortcuts/shortcuts.js';
 import type { Keybinding, Keybindings } from '@/utils/types.js';
 import { DEFAULT_KEYBINDINGS } from '@/utils/types.js';
@@ -180,7 +181,8 @@ export function createKeybindingRecorder(opts: KeybindingRecorderOptions) {
     if (event.ctrlKey || event.metaKey) parts.push(opts.tr('keyboardShortcuts.ctrlCmd'));
     if (event.shiftKey) parts.push(opts.tr('keyboardShortcuts.shift'));
     if (event.altKey) parts.push(opts.tr('keyboardShortcuts.alt'));
-    parts.push(event.key.toUpperCase());
+    const key = typedKey(event);
+    parts.push(key.toUpperCase());
     state.recordedKeys = parts.join(' + ');
 
     if (state.editingKeybinding && opts.onSetKeybindings) {
@@ -198,7 +200,7 @@ export function createKeybindingRecorder(opts: KeybindingRecorderOptions) {
 
       const newKeybindings = { ...opts.getKeybindings() };
       const binding = {
-        key: event.key,
+        key,
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
         shiftKey: event.shiftKey,

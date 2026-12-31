@@ -46,8 +46,8 @@ test('saved-search forwarding drafts can be configured without a second action',
   await page.getByRole('button', { name: 'Add rule', exact: true }).click();
   const editor = page.getByRole('dialog');
   await editor.getByRole('combobox', { name: 'Trigger', exact: true }).click();
-  await page.getByRole('option', { name: 'Saved search matched', exact: true }).click();
-  await editor.getByRole('combobox', { name: 'Saved search matched', exact: true }).click();
+  await page.getByRole('option', { name: 'Saved filter matched', exact: true }).click();
+  await editor.getByRole('combobox', { name: 'Saved filter matched', exact: true }).click();
   await page.getByRole('option', { name: 'Receipts', exact: true }).click();
   await editor.getByRole('textbox', { name: 'Open forwarding draft to' }).fill('mail@example.com');
   await editor.getByRole('button', { name: 'Add rule', exact: true }).click();

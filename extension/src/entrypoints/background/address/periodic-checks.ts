@@ -14,7 +14,7 @@ import {
 import { FEATURE_MODE_KEY, isFeatureEnabled } from '@/features/settings/feature-mode.js';
 import { isLive } from '@/utils/address/address-status.js';
 import { CONSTANTS } from '@/utils/constants.js';
-import { providerConfigsReady } from '@/utils/email/provider-client.js';
+import { loadAllProviderConfigs, providerConfigsReady } from '@/utils/email/provider-client.js';
 import { log, logDebug, logError } from '@/utils/logger.js';
 import { withAddressLock } from '@/utils/mutex.js';
 import {
@@ -464,6 +464,8 @@ try {
         const attempted = new Map<string, number>();
         const expected = isMailExpected(baseState.mailExpectedUntil, now);
         const checkAddress = async (record: Address) => {
+          // Spare a small request allowance for when a message is on its way.
+          if (!expected && loadAllProviderConfigs()[record.provider]?.checkOnlyWhenExpected) return;
           const retry = retryForNow(pollingFailures.get(record.id), expected);
           if (pollingRetryDeadline(record.providerPollBackoffUntil, retry) > Date.now()) return;
           try {

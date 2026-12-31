@@ -495,4 +495,671 @@
       "description": "24-hour expiry · Multiple instances",
     },
   },
+  {
+    // ─── TempMail.is ───────────────────────────────────────────────────────
+    // The API the tempmail.is page calls itself; it is not documented.
+    // `app_uuid` comes from that page's config: if the site changes it, create
+    // returns `[]` and fails. Custom names need 5 characters or more.
+    "id": "tempmail-is",
+    "name": "TempMail.is",
+    "displayName": "TempMail.is",
+    "apiUrl": "https://api.tempamail.com/v1",
+    "websiteUrl": "https://tempmail.is",
+    "auth": {
+      "type": "none",
+      "description": "No login. Mail is read with the mailbox uuid returned by createInbox.",
+    },
+    "retry": {
+      "maxAttempts": 3,
+      "delayMs": 1000,
+      "backoffMultiplier": 2,
+    },
+    "operations": {
+      "createInbox": {
+        "method": "POST",
+        "function": "/generate",
+        "bodyType": "form",
+        "requiredParams": {
+          "client_uuid": "unknown",
+          "app_uuid": "b7m-kt9d-ze4p",
+          "tld": "com",
+        },
+        "optionalParams": {},
+        "response": {
+          "successPath": "email.address",
+          "dataPath": null,
+          "fields": {
+            "address": "email.address",
+            "id": "email.uuid",
+            "token": "client.uuid",
+            "createdAt": { "path": "email.created_at", "transform": "parseDate" },
+          },
+          "requiredFields": ["email"],
+        },
+        "errorHandling": {
+          "errorPath": "error",
+          "errorMessagePath": "message",
+        },
+      },
+      "setEmailUser": {
+        "method": "POST",
+        "function": "/generate",
+        "bodyType": "form",
+        "requiredParams": {
+          "client_uuid": "{auth.token}",
+          "app_uuid": "b7m-kt9d-ze4p",
+          "tld": "com",
+          "action": "custom",
+          "alias": "{emailUser}",
+        },
+        "optionalParams": {},
+        "response": {
+          "successPath": "email.address",
+          "dataPath": null,
+          "fields": {
+            "address": "email.address",
+            "id": "email.uuid",
+            "token": "client.uuid",
+            "createdAt": { "path": "email.created_at", "transform": "parseDate" },
+          },
+          "requiredFields": ["email"],
+        },
+        "errorHandling": {
+          "errorPath": "error",
+          "errorMessagePath": "message",
+        },
+      },
+      "fetchEmails": {
+        "method": "POST",
+        "function": "/messages",
+        "bodyType": "form",
+        "requiredParams": {
+          "email_uuid": "{addressId}",
+          "last_message_id": "0",
+        },
+        "optionalParams": {},
+        "response": {
+          "successPath": null,
+          "dataPath": null,
+          "fields": {},
+        },
+        "errorHandling": {
+          "errorPath": "error",
+          "errorMessagePath": "message",
+        },
+      },
+    },
+    "emailFetching": {
+      "type": "single_step",
+      "operation": "fetchEmails",
+      "dataPath": "messages",
+      "responseMapping": {
+        "id": { "path": "id", "transform": "trim" },
+        "from": "sender.address",
+        "from_name": "sender.name",
+        "subject": "subject",
+        "body_html": "body",
+        "received_at": { "path": "created_at", "transform": "parseDate" },
+      },
+    },
+    "expiry": {
+      // The site does not state a lifetime; a day is our assumption.
+      "duration": 86400000,
+      "lifetime": "unknown",
+      "renewable": false,
+      "renewalMethod": null,
+    },
+    "customEmail": {
+      "supported": true,
+      "operation": "setEmailUser",
+    },
+    "headers": {
+      "default": { "Accept": "application/json" },
+      "credentials": "omit",
+      "cache": "no-store",
+    },
+    "ui": {
+      "canUnarchive": "ifNotExpired",
+      "supportsCustomEmail": true,
+      "multiInstance": false,
+      "supportsCustomInstance": false,
+      "icon": "envelope",
+      "color": "text-md-primary",
+      "description": "Editable address",
+    },
+  },
+  {
+    // ─── Maildrop ──────────────────────────────────────────────────────────
+    // Documented public GraphQL API: https://docs.maildrop.cc
+    // Every name already receives mail, so nothing is created on the server.
+    // Inboxes are public, hold 10 messages of 500 KB, and are emptied after
+    // 24 hours without new mail. Limit: 50 queries in 10 seconds.
+    "id": "maildrop",
+    "name": "Maildrop",
+    "displayName": "Maildrop",
+    "apiUrl": "https://api.maildrop.cc",
+    "websiteUrl": "https://maildrop.cc",
+    "auth": {
+      "type": "none",
+      "description": "No login. Anyone who knows the name can read the inbox.",
+    },
+    "retry": {
+      "maxAttempts": 3,
+      "delayMs": 1000,
+      "backoffMultiplier": 2,
+    },
+    "operations": {
+      "createInbox": {
+        "method": "POST",
+        "function": "/graphql",
+        "generate": { "domain": "maildrop.cc" },
+        "requiredParams": {},
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "errors", "errorMessagePath": "errors.0.message" },
+      },
+      "setEmailUser": {
+        "method": "POST",
+        "function": "/graphql",
+        "generate": { "domain": "maildrop.cc" },
+        "requiredParams": {},
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "errors", "errorMessagePath": "errors.0.message" },
+      },
+      "fetchEmails": {
+        "method": "POST",
+        "function": "/graphql",
+        "graphql": {
+          "query": "query($mailbox: String!) { inbox(mailbox: $mailbox) { id headerfrom subject date } }",
+        },
+        "requiredParams": { "mailbox": "{auth.token}" },
+        "response": { "fields": {}, "schema": { "data.inbox": "array" } },
+        "errorHandling": { "errorPath": "errors", "errorMessagePath": "errors.0.message" },
+      },
+      "getEmail": {
+        "method": "POST",
+        "function": "/graphql",
+        "graphql": {
+          "query": "query($mailbox: String!, $id: String!) { message(mailbox: $mailbox, id: $id) { id headerfrom subject date html } }",
+        },
+        "requiredParams": { "mailbox": "{auth.token}", "id": "{messageId}" },
+        "response": { "fields": {}, "schema": { "data.message": "object" } },
+        "errorHandling": { "errorPath": "errors", "errorMessagePath": "errors.0.message" },
+      },
+      "getRawSource": {
+        "method": "POST",
+        "function": "/graphql",
+        "graphql": {
+          "query": "query($mailbox: String!, $id: String!) { message(mailbox: $mailbox, id: $id) { data } }",
+        },
+        "requiredParams": { "mailbox": "{auth.token}", "id": "{messageId}" },
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "errors", "errorMessagePath": "errors.0.message" },
+      },
+    },
+    "emailFetching": {
+      "type": "multi_step",
+      "listOperation": "fetchEmails",
+      "listPath": "data.inbox",
+      "listItemIdField": "id",
+      "detailOperation": "getEmail",
+      "detailItemIdParam": "messageId",
+      "detailResponseMapping": {
+        "id": "data.message.id",
+        "from": "data.message.headerfrom",
+        "subject": "data.message.subject",
+        "body_html": "data.message.html",
+        "date_field": "data.message.date",
+      },
+      "rawSource": {
+        "operation": "getRawSource",
+        "itemIdParam": "messageId",
+        "sourcePath": "data.message.data",
+      },
+    },
+    "expiry": {
+      // The address itself does not expire; a year keeps it from lapsing here.
+      "duration": 31536000000,
+      "lifetime": "never",
+      "renewable": false,
+      "renewalMethod": null,
+    },
+    "customEmail": {
+      "supported": true,
+      "operation": "setEmailUser",
+    },
+    "headers": {
+      "default": { "Accept": "application/json" },
+      "credentials": "omit",
+      "cache": "no-store",
+    },
+    "ui": {
+      "canUnarchive": true,
+      "supportsCustomEmail": true,
+      "multiInstance": false,
+      "supportsCustomInstance": false,
+      "icon": "envelope",
+      "color": "text-md-primary",
+      "description": "Public inbox · Editable address",
+    },
+  },
+  {
+    // Public inboxes: every name receives mail, so nothing is created.
+    // Limit without a key: one request every 20 seconds per IP, so each request
+    // waits out the 429 and mail arrives slowly. Retention is not published.
+    // No CORS headers: needs the host permission in wxt.config.ts.
+    "id": "catchmail",
+    "name": "Catchmail",
+    "displayName": "Catchmail",
+    "apiUrl": "https://api.catchmail.io",
+    "websiteUrl": "https://catchmail.io",
+    "auth": {
+      "type": "none",
+      "description": "No login. Anyone who knows the name can read the inbox.",
+    },
+    "retry": {
+      "maxAttempts": 4,
+      "delayMs": 20000,
+      "backoffMultiplier": 1,
+    },
+    "operations": {
+      "createInbox": {
+        "method": "GET",
+        "function": "/api/v1/mailbox",
+        "generate": { "domain": "catchmail.io" },
+        "requiredParams": {},
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "detail", "errorMessagePath": "detail" },
+      },
+      "setEmailUser": {
+        "method": "GET",
+        "function": "/api/v1/mailbox",
+        "generate": { "domain": "catchmail.io" },
+        "requiredParams": {},
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "detail", "errorMessagePath": "detail" },
+      },
+      "fetchEmails": {
+        "method": "GET",
+        "function": "/api/v1/mailbox",
+        "requiredParams": { "address": "{auth.token}@catchmail.io" },
+        "response": { "fields": {}, "schema": { "messages": "array" } },
+        "errorHandling": { "errorPath": "detail", "errorMessagePath": "detail" },
+      },
+      "getEmail": {
+        "method": "GET",
+        "function": "/api/v1/message/{messageId}",
+        "requiredParams": { "mailbox": "{auth.token}@catchmail.io" },
+        "response": { "fields": {}, "schema": { "body": "object" } },
+        "errorHandling": { "errorPath": "detail", "errorMessagePath": "detail" },
+      },
+    },
+    "emailFetching": {
+      "type": "multi_step",
+      "listOperation": "fetchEmails",
+      "listPath": "messages",
+      "listItemIdField": "id",
+      "detailOperation": "getEmail",
+      "detailItemIdParam": "messageId",
+      "detailResponseMapping": {
+        "id": "id",
+        "from": "from",
+        "subject": "subject",
+        "body_html": "body.html",
+        "body_plain": "body.text",
+        "date_field": "date",
+      },
+    },
+    "expiry": {
+      // The address itself does not expire; a year keeps it from lapsing here.
+      "duration": 31536000000,
+      "lifetime": "never",
+      "renewable": false,
+      "renewalMethod": null,
+    },
+    "customEmail": {
+      "supported": true,
+      "operation": "setEmailUser",
+    },
+    "headers": {
+      "default": { "Accept": "application/json" },
+      "credentials": "omit",
+      "cache": "no-store",
+    },
+    "ui": {
+      "canUnarchive": true,
+      "supportsCustomEmail": true,
+      "multiInstance": false,
+      "supportsCustomInstance": false,
+      "icon": "envelope",
+      "color": "text-md-primary",
+      "description": "Public inbox · Slow checks",
+    },
+  },
+  {
+    // mail.tm-compatible API: an address is an account with its own password,
+    // and mail is read with that account's token. Creating one takes three
+    // requests (domain, account, token). Accounts are removed after 24 hours.
+    "id": "duckmail",
+    "name": "DuckMail",
+    "displayName": "DuckMail",
+    "apiUrl": "https://api.duckmail.sbs",
+    "websiteUrl": "https://duckmail.sbs",
+    "auth": {
+      "type": "bearer",
+      "description": "Token of the inbox's own account.",
+    },
+    "retry": {
+      "maxAttempts": 3,
+      "delayMs": 1000,
+      "backoffMultiplier": 2,
+    },
+    "operations": {
+      "createInbox": {
+        "method": "GET",
+        "function": "/domains",
+        "requiredParams": {},
+        "chain": ["register", "login"],
+        "response": {
+          "fields": { "domain": "hydra:member.0.domain" },
+          "schema": { "hydra:member.0.domain": "string" },
+        },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "setEmailUser": {
+        "method": "GET",
+        "function": "/domains",
+        "requiredParams": {},
+        "chain": ["register", "login"],
+        "response": {
+          "fields": { "domain": "hydra:member.0.domain" },
+          "schema": { "hydra:member.0.domain": "string" },
+        },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "register": {
+        "method": "POST",
+        "function": "/accounts",
+        "bodyType": "json",
+        "requiredParams": { "address": "{name}@{domain}", "password": "{password}" },
+        "response": {
+          "fields": { "address": "address" },
+          "schema": { "address": "string" },
+        },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "login": {
+        "method": "POST",
+        "function": "/token",
+        "bodyType": "json",
+        "requiredParams": { "address": "{address}", "password": "{password}" },
+        "response": {
+          "fields": { "id": "id", "token": "token" },
+          "schema": { "token": "string" },
+        },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "fetchEmails": {
+        "method": "GET",
+        "function": "/messages",
+        "requiredParams": {},
+        "response": { "fields": {}, "schema": { "hydra:member": "array" } },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "getEmail": {
+        "method": "GET",
+        "function": "/messages/{messageId}",
+        "requiredParams": {},
+        "response": { "fields": {}, "schema": { "id": "string" } },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "getRawSource": {
+        "method": "GET",
+        "function": "/sources/{messageId}",
+        "requiredParams": {},
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+    },
+    "emailFetching": {
+      "type": "multi_step",
+      "listOperation": "fetchEmails",
+      "listPath": "hydra:member",
+      "listItemIdField": "id",
+      "detailOperation": "getEmail",
+      "detailItemIdParam": "messageId",
+      "detailResponseMapping": {
+        "id": "id",
+        "from": "from.address",
+        "from_name": "from.name",
+        "subject": "subject",
+        "body_html": "html.0",
+        "body_plain": "text",
+        "date_field": "createdAt",
+      },
+      "rawSource": {
+        "operation": "getRawSource",
+        "itemIdParam": "messageId",
+        "sourcePath": "data",
+      },
+    },
+    "expiry": {
+      "duration": 86400000,
+      "lifetime": "finite",
+      "renewable": false,
+      "renewalMethod": null,
+    },
+    "customEmail": {
+      "supported": true,
+      "operation": "setEmailUser",
+    },
+    "headers": {
+      "default": { "Accept": "application/json" },
+      "credentials": "omit",
+      "cache": "no-store",
+    },
+    "ui": {
+      "canUnarchive": false,
+      "supportsCustomEmail": true,
+      "multiInstance": false,
+      "supportsCustomInstance": false,
+      "icon": "envelope",
+      "color": "text-md-primary",
+      "description": "Private inbox · Editable address",
+    },
+  },
+  {
+    // Free tier without a key, per IP: 3 new inboxes a day and 150 requests an
+    // hour. Inboxes live 2 hours. Names are random only: AltBox creates before
+    // it renames, so a custom name would spend two of the three.
+    // No Access-Control-Allow-Origin: needs the host permission in wxt.config.ts.
+    "id": "best-tempmail",
+    "name": "Best Temp Mail",
+    "displayName": "Best Temp Mail",
+    "apiUrl": "https://api.best-tempmail.com/v1",
+    "websiteUrl": "https://best-tempmail.com",
+    "auth": {
+      "type": "none",
+      "description": "No login. The address is the key to the inbox.",
+    },
+    // One attempt: every retry would count against the hourly limit.
+    "retry": {
+      "maxAttempts": 1,
+      "delayMs": 1000,
+      "backoffMultiplier": 1,
+    },
+    "operations": {
+      "createInbox": {
+        "method": "POST",
+        "function": "/inboxes",
+        "bodyType": "json",
+        "requiredParams": {},
+        "response": {
+          "fields": { "address": "address", "id": "address", "token": "address" },
+          "schema": { "address": "string" },
+        },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "error" },
+      },
+      "fetchEmails": {
+        "method": "GET",
+        "function": "/inboxes/{auth.token}/messages",
+        "requiredParams": {},
+        "response": { "fields": {}, "schema": { "messages": "array" } },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "error" },
+      },
+      "getEmail": {
+        "method": "GET",
+        "function": "/inboxes/{auth.token}/messages/{messageId}",
+        "requiredParams": {},
+        "response": { "fields": {}, "schema": { "message": "object" } },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "error" },
+      },
+    },
+    "emailFetching": {
+      "type": "multi_step",
+      "listOperation": "fetchEmails",
+      "listPath": "messages",
+      "listItemIdField": "id",
+      "detailOperation": "getEmail",
+      "detailItemIdParam": "messageId",
+      "detailResponseMapping": {
+        "id": "message.id",
+        "from": "message.from",
+        "subject": "message.subject",
+        "body_html": "message.html",
+        "body_plain": "message.text",
+        "date_field": "message.date",
+      },
+    },
+    "expiry": {
+      "duration": 7200000,
+      "lifetime": "finite",
+      "renewable": false,
+      "renewalMethod": null,
+    },
+    "customEmail": {
+      "supported": false,
+    },
+    "headers": {
+      "default": { "Accept": "application/json" },
+      "credentials": "omit",
+      "cache": "no-store",
+    },
+    "ui": {
+      "canUnarchive": false,
+      "supportsCustomEmail": false,
+      "multiInstance": false,
+      "supportsCustomInstance": false,
+      "icon": "envelope",
+      "color": "text-md-primary",
+      "description": "3 new addresses a day",
+    },
+  },
+  {
+    // The user's own free key: 1,500 operations a month, so there are no
+    // background checks unless mail is expected. Every mailsac.com address
+    // already exists and is public. The body comes from the raw source.
+    "id": "mailsac",
+    "name": "Mailsac",
+    "displayName": "Mailsac",
+    "apiUrl": "https://mailsac.com/api",
+    "websiteUrl": "https://mailsac.com/api-keys",
+    "auth": {
+      "type": "header",
+      "headerName": "Mailsac-Key",
+      "userKey": true,
+      "description": "Your own Mailsac API key.",
+    },
+    "checkOnlyWhenExpected": true,
+    // One attempt: every retry would count against the monthly allowance.
+    "retry": {
+      "maxAttempts": 1,
+      "delayMs": 1000,
+      "backoffMultiplier": 1,
+    },
+    "operations": {
+      "createInbox": {
+        "method": "GET",
+        "function": "/addresses",
+        "generate": { "domain": "mailsac.com" },
+        "requiredParams": {},
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "setEmailUser": {
+        "method": "GET",
+        "function": "/addresses",
+        "generate": { "domain": "mailsac.com" },
+        "requiredParams": {},
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "fetchEmails": {
+        "method": "GET",
+        "function": "/addresses/{auth.token}@mailsac.com/messages",
+        "requiredParams": {},
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "getEmail": {
+        "method": "GET",
+        "function": "/addresses/{auth.token}@mailsac.com/messages/{messageId}",
+        "requiredParams": {},
+        "response": { "fields": {}, "schema": { "_id": "string" } },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+      "getRawSource": {
+        "method": "GET",
+        "function": "/raw/{auth.token}@mailsac.com/{messageId}",
+        "requiredParams": {},
+        "responseType": "text",
+        "response": { "fields": {} },
+        "errorHandling": { "errorPath": "error", "errorMessagePath": "message" },
+      },
+    },
+    "emailFetching": {
+      "type": "multi_step",
+      "listOperation": "fetchEmails",
+      "listPath": "",
+      "listItemIdField": "_id",
+      "detailOperation": "getEmail",
+      "detailItemIdParam": "messageId",
+      "detailResponseMapping": {
+        "id": "_id",
+        "from": "from.0.address",
+        "from_name": "from.0.name",
+        "subject": "subject",
+        "date_field": "received",
+      },
+      "rawSource": {
+        "operation": "getRawSource",
+        "itemIdParam": "messageId",
+        "sourcePath": "result",
+      },
+    },
+    "expiry": {
+      // Public messages are removed after 4 days; the address stays.
+      "duration": 31536000000,
+      "lifetime": "never",
+      "renewable": false,
+      "renewalMethod": null,
+    },
+    "customEmail": {
+      "supported": true,
+      "operation": "setEmailUser",
+    },
+    "headers": {
+      "default": { "Accept": "application/json" },
+      "credentials": "omit",
+      "cache": "no-store",
+    },
+    "ui": {
+      "canUnarchive": true,
+      "supportsCustomEmail": true,
+      "multiInstance": false,
+      "supportsCustomInstance": false,
+      "icon": "envelope",
+      "color": "text-md-primary",
+      "description": "Needs your free key",
+    },
+  },
 ]

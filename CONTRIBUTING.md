@@ -133,7 +133,7 @@ Add this entry to the local MCP configuration:
 
 Use the dedicated `.wxt/firefox-mcp-profile` only; never point MCP at a normal
 Firefox profile containing cookies, sessions, or saved credentials. For
-repeatable extension validation, run `bun run test:e2e:firefox` separately.
+repeatable extension validation, run `bun run test:e2e:cross firefox` separately.
 See [docs/firefox-devtools-mcp.md](engineering/docs/firefox-devtools-mcp.md) for
 `--connect-existing` and extension-debugging limitations.
 
@@ -299,7 +299,8 @@ For code changes, run the checks listed in [Development Workflow](#development-w
 Browser E2E coverage is separate from build coverage:
 
 - Chromium: `bun run test:e2e`
-- Firefox: `bun run test:e2e:firefox`
+- Installed Chrome and Firefox: `bun run test:e2e:cross`
+- Firefox autofill shortcut: `bun run test:e2e:firefox`
 - WebKit engine: `bun run test:e2e:webkit` - this is not a Safari extension runtime test.
 
 Manual testing should use the actual browser and extension surface affected by the change. A successful build or WebKit smoke test alone does not establish cross-browser behavior.

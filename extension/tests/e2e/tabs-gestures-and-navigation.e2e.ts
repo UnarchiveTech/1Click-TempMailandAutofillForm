@@ -34,12 +34,16 @@ test('horizontal scrolling selects the reached tab', async ({ openPopup }) => {
   const page = await openPopup({ view: 'organize', viewport: { width: 360, height: 640 } });
   await dismissFirstRunTour(page);
   const list = page.getByRole('tablist', { name: 'Organize' });
+  // The three names fit the popup, so narrow the row to make it scroll.
+  await list.evaluate((node) => {
+    node.style.maxWidth = '200px';
+  });
   await expect
     .poll(() => list.evaluate((node) => node.scrollWidth - node.clientWidth))
     .toBeGreaterThan(0);
   await list.hover();
   await page.mouse.wheel(1000, 0);
-  await expect(page.getByRole('tab', { name: /Saved Searches/i })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: /^Filters/ })).toHaveAttribute(
     'aria-selected',
     'true'
   );
@@ -138,6 +142,9 @@ test('horizontal tab scrolling selects the last tab in right-to-left layout', as
     .getByRole('tablist')
     .filter({ has: page.locator('[role="tab"][id$="-tab-filters"]') });
   await expect(list).toHaveCSS('direction', 'rtl');
+  await list.evaluate((node) => {
+    node.style.maxWidth = '150px';
+  });
   await expect
     .poll(() => list.evaluate((node) => node.scrollWidth - node.clientWidth))
     .toBeGreaterThan(0);

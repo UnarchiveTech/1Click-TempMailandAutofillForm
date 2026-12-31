@@ -212,7 +212,8 @@ onMount(() => {
 // Load providers dynamically - never include synthetic Demo
 let providers = $derived.by((): ProviderConfig[] => {
   try {
-    return getAllProviderConfigs();
+    // A provider that needs the user's own key cannot finish first setup.
+    return getAllProviderConfigs().filter((p) => !p.auth.userKey);
   } catch (error) {
     logError('Failed to load onboarding provider configurations', error);
     return [];

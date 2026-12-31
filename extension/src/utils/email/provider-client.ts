@@ -24,8 +24,10 @@ import {
   resolveProviderInstanceUrl,
   validateFetchUrl,
 } from '@/utils/provider/instance-validation.js';
+import { getProviderKey } from '@/utils/provider/provider-keys.js';
 import { validateAllProviderConfigs } from '@/utils/provider/provider-validation.js';
 import { fetchWithValidatedRedirects } from '@/utils/security/safe-fetch.js';
+import { randomToken } from '@/utils/security/secure-random.js';
 import {
   areaOf,
   removeAreaOf,
@@ -329,7 +331,14 @@ export interface ProviderConfig {
     headerName?: string;
     cookieName?: string;
     description: string;
+    /** `header` auth sends the user's own saved key, not the inbox token. */
+    userKey?: boolean;
   };
+  /**
+   * Skip background checks unless mail is expected, for providers with a small
+   * request allowance. Manual refresh still checks.
+   */
+  checkOnlyWhenExpected?: boolean;
   retry: {
     maxAttempts: number;
     delayMs: number;
@@ -561,6 +570,16 @@ export interface OperationConfig {
   requiredParams: Record<string, string>;
   optionalParams?: Record<string, string>;
   bodyType?: 'json' | 'form' | 'none';
+  /** GraphQL over POST: the params are sent as `variables`, never put into the query text. */
+  graphql?: { query: string };
+  /**
+   * For providers with no create call: makes `name@domain` on the device and
+   * sends no request. The name is `{emailUser}` when given, otherwise random;
+   * it is returned as the token.
+   */
+  generate?: { domain: string };
+  /** Operations to run after this one; their results are merged into its own. */
+  chain?: string[];
   response: {
     successPath?: string | null;
     dataPath?: string | null;
@@ -956,12 +975,69 @@ export class EmailService {
 
     logDebug(`Executing operation: ${operationName}`);
 
+    if (this.config.auth.userKey) {
+      const apiKey = await getProviderKey(this.config.id, this.config.apiUrl);
+      if (!apiKey) {
+        throw new ValidationError(
+          'Provider API key required',
+          { provider: this.config.id },
+          'errors.providerKeyRequired'
+        );
+      }
+      context = { ...context, auth: { ...context.auth, token: context.auth?.token ?? '', apiKey } };
+    }
+
+    if (operation.chain) return this.executeChain(operation, context, operationName);
+
     // Apply retry logic if configured
     if (this.config.retry && !context.singleAttempt) {
       return this.executeWithRetry(operation, context, operationName);
     }
 
     return this.performRequest(operation, context, operationName);
+  }
+
+  /**
+   * An operation that needs several requests (look up a domain, register,
+   * log in). Each step can use `{name}`, `{password}` and the fields returned
+   * by the steps before it.
+   */
+  private async executeChain(
+    first: OperationConfig,
+    context: EmailServiceContext,
+    operationName: string
+  ): Promise<Record<string, unknown>> {
+    // These steps make a new account, so an earlier inbox's token stays out.
+    const base = { ...context, auth: undefined };
+    const result: Record<string, unknown> = {};
+    const variables: Record<string, unknown> = {
+      ...context.variables,
+      name: String(context.variables?.emailUser || randomToken(10)).toLowerCase(),
+      password: randomToken(24),
+    };
+    const steps: [OperationConfig | undefined, string][] = [
+      [first, operationName],
+      ...(first.chain ?? []).map((name): [OperationConfig | undefined, string] => [
+        this.config.operations[name],
+        name,
+      ]),
+    ];
+    for (const [step, name] of steps) {
+      if (!step) {
+        throw new ValidationError(`Operation ${name} not found in provider configuration`, {
+          provider: this.config.id,
+          operation: name,
+        });
+      }
+      const stepContext = { ...base, variables: { ...variables, ...result } };
+      Object.assign(
+        result,
+        this.config.retry && !context.singleAttempt
+          ? await this.executeWithRetry(step, stepContext, name)
+          : await this.performRequest(step, stepContext, name)
+      );
+    }
+    return result;
   }
 
   /**
@@ -974,6 +1050,12 @@ export class EmailService {
     context: EmailServiceContext,
     operationName: string
   ): Promise<Record<string, unknown>> {
+    if (operation.generate) {
+      // Lower case: mail servers treat the name as case-insensitive.
+      const name = String(context.variables?.emailUser || randomToken(10)).toLowerCase();
+      const address = `${name}@${operation.generate.domain}`;
+      return { address, id: address, token: name };
+    }
     const isCreateAddress = operationName === 'createInbox' && !context.auth?.token;
     // A tokenless mailbox selection starts its own session: without clearing,
     // the request would carry another inbox's cookie from the shared jar.

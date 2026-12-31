@@ -338,6 +338,7 @@ export const CIPHERTEXT_STORE_KEYS = [
   'passwordSettings',
   'aiApiKey',
   'virusTotalApiKey',
+  'providerKeys',
   'webdavConfig',
   'accountWorkspace_v1',
   'addressTagRules',
@@ -492,6 +493,17 @@ export async function reencryptCiphertextStores(
   }
   if (typeof out.virusTotalApiKey === 'string') {
     out.virusTotalApiKey = await swap(out.virusTotalApiKey, '_enc_:');
+  }
+
+  // providerKeys[id].key (`_enc_:`-prefixed)
+  if (out.providerKeys && typeof out.providerKeys === 'object') {
+    const keys: Record<string, unknown> = {};
+    for (const [id, entry] of Object.entries(out.providerKeys as Record<string, unknown>)) {
+      const value = entry as { key?: unknown };
+      keys[id] =
+        typeof value?.key === 'string' ? { ...value, key: await swap(value.key, '_enc_:') } : entry;
+    }
+    out.providerKeys = keys;
   }
 
   // webdavConfig.passwordEnc / backupPasswordEnc (`_enc_:`-prefixed)
@@ -654,6 +666,12 @@ export async function inspectCiphertextStores(
   }
   if (typeof data.virusTotalApiKey === 'string') {
     await inspect(data.virusTotalApiKey, '_enc_:');
+  }
+  if (data.providerKeys && typeof data.providerKeys === 'object') {
+    for (const entry of Object.values(data.providerKeys as Record<string, unknown>)) {
+      const value = (entry as { key?: unknown })?.key;
+      if (typeof value === 'string') await inspect(value, '_enc_:');
+    }
   }
   if (
     data.webdavConfig &&

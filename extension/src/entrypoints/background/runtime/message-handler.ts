@@ -625,7 +625,6 @@ async function createAddressInternal(
   sendResponse: (response: unknown) => void,
   operationKey?: string
 ): Promise<void> {
-  const allIds = getAllProviderConfigs().map((p) => p.id);
   const selected = await getSelectedProvider();
   const msg = message as RuntimeMessage & {
     provider?: string;
@@ -634,6 +633,11 @@ async function createAddressInternal(
     domain?: string;
     skipHealthPick?: boolean;
   };
+  // Never fail over to a provider that needs the user's own key and allowance,
+  // unless the user chose it.
+  const allIds = getAllProviderConfigs()
+    .filter((p) => !p.auth.userKey || p.id === selected || p.id === msg.provider)
+    .map((p) => p.id);
   const rejectedDomains = msg.domain ? await getSiteRejectedEmailDomains(msg.domain) : [];
   const identityId =
     'type' in message &&

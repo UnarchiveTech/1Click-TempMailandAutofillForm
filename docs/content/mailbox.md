@@ -48,7 +48,7 @@ Tap a row to open the reader: sender, OTP copy badge, magic-link buttons, and th
 
 - **Filters** - saved include/exclude rules on sender/recipient/subject/OTP/attachments.
 
-![Saved searches](/1click/screenshots/organize-filters-light.png)
+![Saved filters](/1click/screenshots/organize-filters-light.png)
 
 - **Search & bulk** - `SearchFilterHeader` with multi-select integrity; bulk actions apply to _all_ selected ids.
 - **Export** - per-address `.eml`/CSV, respect retention (`0 = keep forever`).

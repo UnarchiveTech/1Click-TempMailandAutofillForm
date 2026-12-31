@@ -95,6 +95,10 @@ export function validateProviderConfig(config: unknown): asserts config is Provi
   if (typeof auth.description !== 'string') {
     rejectFieldShape('auth.description', 'string');
   }
+  // A user's key is only ever sent as a header.
+  if (auth.userKey !== undefined && (auth.userKey !== true || auth.type !== 'header')) {
+    reject('errors.providerConfigFieldOneOf', { field: 'auth.type', allowed: 'header' });
+  }
   if (auth.type === 'query_parameter') {
     if (!auth.paramName || typeof auth.paramName !== 'string') {
       reject('errors.providerConfigAuthFieldRequired', {
@@ -174,6 +178,40 @@ export function validateProviderConfig(config: unknown): asserts config is Provi
     // plain identifiers - no legit value contains these tokens.
     if (op.function.includes('//') || op.function.includes('..')) {
       reject('errors.providerConfigOperationFunctionUnsafe', { opKey });
+    }
+    if (op.graphql !== undefined) {
+      const graphql = op.graphql as Record<string, unknown> | null;
+      if (typeof graphql?.query !== 'string' || !graphql.query.trim()) {
+        rejectFieldShape(`operations.${opKey}.graphql.query`, 'nonEmptyString');
+      }
+      if (op.method.toUpperCase() !== 'POST') {
+        reject('errors.providerConfigFieldOneOf', {
+          field: `operations.${opKey}.method`,
+          allowed: 'POST',
+        });
+      }
+    }
+    if (op.chain !== undefined) {
+      const operations = cfg.operations as Record<string, { chain?: unknown } | undefined>;
+      // Every step must exist and be a plain request, so a chain cannot loop.
+      if (
+        !Array.isArray(op.chain) ||
+        op.chain.some(
+          (step) => typeof step !== 'string' || !operations[step] || operations[step]?.chain
+        )
+      ) {
+        rejectFieldShape(`operations.${opKey}.chain`, 'nonEmptyString');
+      }
+    }
+    if (op.generate !== undefined) {
+      const generate = op.generate as Record<string, unknown> | null;
+      // A bare hostname: it becomes the part after the @.
+      if (
+        typeof generate?.domain !== 'string' ||
+        !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(generate.domain)
+      ) {
+        rejectFieldShape(`operations.${opKey}.generate.domain`, 'nonEmptyString');
+      }
     }
   }
 

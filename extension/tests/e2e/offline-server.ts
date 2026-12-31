@@ -47,18 +47,117 @@ export function offlineReply(host: string, url: URL): { status: number; body: un
     };
   }
   if (url.pathname === '/api/v2/inbox') return { status: 200, body: {} };
+  // One reply serves the list, message and raw-source GraphQL queries.
+  if (host === 'api.maildrop.cc') {
+    const summary = {
+      id: 'e2e-mail',
+      headerfrom: 'Example Shop <no-reply@shop.example>',
+      subject: 'Your verification code',
+      date: new Date().toISOString(),
+    };
+    const data = [
+      `From: ${summary.headerfrom}`,
+      `Subject: ${summary.subject}`,
+      'Content-Type: text/plain; charset=utf-8',
+      '',
+      'Your verification code is 482913.',
+    ].join('\r\n');
+    return {
+      status: 200,
+      body: { data: { inbox: [summary], message: { ...summary, html: '', data } } },
+    };
+  }
+  if (host === 'api.catchmail.io') {
+    const summary = {
+      id: 'e2e-mail',
+      from: 'Example Shop <no-reply@shop.example>',
+      subject: 'Your verification code',
+      date: new Date().toISOString(),
+    };
+    return {
+      status: 200,
+      body: url.pathname.startsWith('/api/v1/message/')
+        ? { ...summary, body: { text: 'Your verification code is 482913.', html: '' } }
+        : { messages: [summary] },
+    };
+  }
+  if (host === 'api.duckmail.sbs') {
+    if (url.pathname === '/domains') {
+      return { status: 200, body: { 'hydra:member': [{ domain: 'duck.example' }] } };
+    }
+    if (url.pathname === '/accounts') {
+      return { status: 200, body: { id: 'e2e-account', address: 'e2e.name@duck.example' } };
+    }
+    if (url.pathname === '/token') {
+      return { status: 200, body: { id: 'e2e-account', token: 'e2e-token' } };
+    }
+    const summary = {
+      id: 'e2e-mail',
+      from: { name: 'Example Shop', address: 'no-reply@shop.example' },
+      subject: 'Your verification code',
+      createdAt: new Date().toISOString(),
+    };
+    if (url.pathname === '/messages') {
+      return { status: 200, body: { 'hydra:member': [summary] } };
+    }
+    if (url.pathname.startsWith('/sources/')) return { status: 404, body: {} };
+    return {
+      status: 200,
+      body: { ...summary, text: 'Your verification code is 482913.', html: [] },
+    };
+  }
+  if (host === 'api.best-tempmail.com') {
+    const message = {
+      id: 'e2e-mail',
+      from: 'Example Shop <no-reply@shop.example>',
+      subject: 'Your verification code',
+      date: new Date().toISOString(),
+      text: 'Your verification code is 482913.',
+      html: '',
+    };
+    if (url.pathname === '/v1/inboxes') {
+      return { status: 200, body: { success: true, address: 'e2e@best.example' } };
+    }
+    return {
+      status: 200,
+      body: url.pathname.endsWith('/messages') ? { messages: [message] } : { message },
+    };
+  }
+  if (host === 'mailsac.com' && url.pathname.startsWith('/api/')) {
+    const summary = {
+      _id: 'e2e-mail',
+      from: [{ name: 'Example Shop', address: 'no-reply@shop.example' }],
+      subject: 'Your verification code',
+      received: new Date().toISOString(),
+    };
+    if (url.pathname.startsWith('/api/raw/')) {
+      const raw = [
+        'From: Example Shop <no-reply@shop.example>',
+        'Subject: Your verification code',
+        'Content-Type: text/plain; charset=utf-8',
+        '',
+        'Your verification code is 482913.',
+      ].join('\r\n');
+      return { status: 200, body: raw };
+    }
+    return { status: 200, body: url.pathname.endsWith('/messages') ? [summary] : summary };
+  }
   // Favicons, avatars and everything else: absent, so fallbacks render.
   return { status: 404, body: {} };
 }
 
 function answer(request: IncomingMessage, response: ServerResponse): void {
   const host = request.headers.host?.split(':')[0] ?? '';
-  const { status, body } = offlineReply(host, new URL(request.url ?? '/', `https://${host}`));
+  const reply = offlineReply(host, new URL(request.url ?? '/', `https://${host}`));
+  const status = request.method === 'OPTIONS' ? 204 : reply.status;
+  const { body } = reply;
   response.writeHead(status, {
     'content-type': 'application/json',
     'access-control-allow-origin': '*',
+    // A JSON POST or a bearer token is preflighted first.
+    'access-control-allow-headers': 'content-type, authorization, mailsac-key',
   });
-  response.end(JSON.stringify(body));
+  response.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 
 export async function startOfflineServer(): Promise<{

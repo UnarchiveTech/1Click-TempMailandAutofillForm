@@ -513,7 +513,145 @@ Checked: typecheck, unit tests, lint, audit, and the browser runs below. Install
 ## One test body for Chrome and Firefox
 
 - `bun run test:e2e:cross` builds both browsers and runs `extension/tests/cross-browser/` in each, on ExtKitJS. It covers the footer order, the More menu, a navbar click, the in-field control on a web page, and the mail checks above.
-- Chrome runs a copy of the build with website access granted; Firefox runs the build as shipped.
-- PR Validation runs it in a new `e2e-cross` job that `validate` requires. Not yet run in CI. Pushes straight to main do not run it, like the other browser suites.
+- Chrome runs a throwaway copy of the build with website access granted
+  (`grantHostPermissions`); Firefox runs the build as shipped.
+- Moved from the Selenium suite, now in both browsers: popup, app and side panel mounts, the rule
+  preview, the code copied to the clipboard, code filling on an opted-in site, Autofill All, the
+  wait panel and a saved login after the background stops. Website access removal moved for
+  Firefox only, as Chrome's copy has the access as required. Each failed when its feature was
+  broken; for website access only the restore half can be.
+- The closed shadow root and stopped background checks use ExtKitJS canary.114.
+- Selenium now checks only the autofill keyboard shortcut, which ExtKitJS cannot send.
+- PR Validation runs it in a new `e2e-cross` job that `validate` requires. On Linux it first lifts Ubuntu's block on the namespaces Chrome's
+  sandbox needs. Pushes straight to main do not run it, like the other browser suites.
+
+- First batch of Playwright specs ported (`settings.cross.ts`, `layout.cross.ts`): settings search,
+  mail provider settings, demo mode switching, code auto-copy, shortcut help and rule editor
+  columns, identity editor, wide email tables, and the icon-rail Automation and Organize dialogs.
+  Shared tests now use the same offline provider replies as the Playwright suite. The originals
+  are still in place. All ports but the settings Escape one were seen to fail in Chrome with their
+  feature broken. The e2e screenshots were not ported.
+- One Firefox run in about 20 showed the app's "Something went wrong" screen on the provider
+  settings popup. The error was not captured.
+
+- Second batch (`navigation.cross.ts`, `data.cross.ts`): the shortcut sheet gear, settings tabs,
+  navbar badges, KeyTips, settings overflow, language packs, Sites, the archive offer and mailbox
+  record storage. All 18 were seen to fail in Chrome with their feature broken.
+- Fixed, found by the ported settings tabs test: making the full page narrow and wide again with a
+  settings child (such as Keyboard Shortcuts) open switched to the Settings tab, and "Open in App"
+  from one could land without its tab. Both affected Chrome and Firefox.
+
+- Third batch (`shell.cross.ts`, `messages.cross.ts`): import handoff, undo and unread badge
+  across pages, runtime messages and storage, mailbox search, code badges, large mailboxes, sender
+  names, multilingual detection and MIME mail. 18 of 20 were seen to fail in Chrome with their
+  feature broken (not the storage-events or cold-loading test). EML download and the live favicon
+  probe stay in Playwright.
+
+- Fixed the "Something went wrong" screen on mail provider settings: the page could draw before the
+  selected provider had loaded and looked up an empty name. This supersedes the earlier note that
+  the error was not captured.
+- Ported 14 more specs to the shared ExtKitJS suite (mail actions, reader, settings, navbar,
+  contrast, gutters, automation, feature mode). On canary.115: Chrome 135 passed and 1 skipped,
+  Firefox 136 passed. Break checks were run in Chrome only. Playwright originals are kept.
+- Fixed: in Firefox, saving settings through the general save (such as a custom retention period)
+  failed with `DataCloneError` because keybindings were passed as a reactive object.
+- Fixed: in Chrome, importing a backup that contains mail failed with "Import failed".
+- Ported the remaining specs to the shared suite, except `clipboard-isolation`, which tests
+  Playwright's own Linux displays. Playwright originals are kept.
 
 Safari is not covered.
+
+## One name for saved filters
+
+- "Saved search" wording is now "saved filter" everywhere it is shown: the Organize tab, its search box, the apply button, the automation trigger and action, and the settings description. All eight locales; non-English wording needs review. Storage keys and message ids are unchanged.
+- Checked: typecheck, unit tests, lint, audit and the related Chrome tests (44 passed). Not viewed in Firefox or Safari.
+
+## Saved filters in the filter menu
+
+- The filter button's menu has "Save as filter" (when there is something to save) and "Manage Filters" (when a filter exists) at its top level. No new strings.
+- Clicking a submenu entry in that menu now keeps it open; a click after hovering used to close it.
+- Fixed: saving a filter from the mailbox search failed with "Failed to save filter", because the sender list was reactive state that `structuredClone` cannot copy.
+- Checked in Chrome only, with a new test in `workspace-header.e2e.ts`. Not checked in Firefox or Safari.
+
+## TempMail.is provider
+
+- New bundled provider, `tempmail-is`, with random and custom names (5 characters or more). It uses the API the site's own page calls, with an `app_uuid` read from that page; if the site changes it, creating an inbox fails. The site states no lifetime, so 24 hours is assumed. New host permission `https://api.tempamail.com/*`: without it the health check could not read the server and showed no ping.
+- A custom address now keeps the provider's inbox id when it returns one; before, the id became the address.
+- Its terms forbid abuse and bypassing limits and do not mention third-party apps.
+- Checked live in Chrome: creating random and custom inboxes and listing an empty mailbox. Creating a random inbox and listing it were also checked live in Firefox. Receiving a message was not tested; Safari was not checked.
+
+## Maildrop provider
+
+- New bundled provider, `maildrop`, using its documented public GraphQL API. Random and custom names; reading mail. No host permission, account or key.
+- Addresses are made on the device, because every name at maildrop.cc already receives mail. **Inboxes are public**: anyone who knows the name can read them. A custom name may already hold someone else's mail.
+- Maildrop keeps 10 messages of 500 KB and empties an inbox after 24 hours without new mail. Messages already fetched stay in AltBox.
+- The provider DSL has two new optional operation keys: `graphql` (params sent as variables) and `generate` (address made without a request).
+- Checked in Chrome: live creation and empty inbox listing, the message queries against the real schema, and receiving a message with a fixed test reply. Creating a random inbox and listing it were also checked live in Firefox. Real mail delivery and Safari were not checked.
+
+## Catchmail provider
+
+- New bundled provider, `catchmail`, using its documented public API. Random and custom names; reading mail; no account or key. **Inboxes are public.**
+- **Slow:** without a key it allows one request every 20 seconds per IP. AltBox waits and retries, so a new message takes at least about 20 seconds more to arrive, longer with several messages or inboxes.
+- New host permission `https://api.catchmail.io/*`: its server sends no CORS headers.
+- No terms page was found (404), and retention is not published.
+- Checked: live creation and empty inbox listing in Chrome and Firefox; receiving a message in Chrome with a fixed test reply. Real mail delivery and Safari were not checked.
+
+## DuckMail provider
+
+- New bundled provider, `duckmail`, using its documented mail.tm-compatible API. Random and custom names; private inboxes; no key or host permission.
+- Each address is an account on DuckMail: AltBox registers it with a random password, keeps only the token and does not keep the password. DuckMail removes accounts after 24 hours. A custom name also leaves one unused random account behind.
+- New DSL operation key `chain`: several requests for one operation.
+- Its docs welcome integrations; no terms page was found.
+- Checked: receiving a message in Chrome with fixed test replies, and the real server's CORS preflight. Creating a real account, the token's lifetime, real mail delivery, Firefox and Safari were not checked.
+
+## Best Temp Mail provider
+
+- New bundled provider, `best-tempmail`, using the keyless free tier of its documented API. Random names only; reading mail; inboxes live 2 hours.
+- **Tight limits, per IP:** 3 new addresses a day and 150 requests an hour. Frequent mail checks can use up the hour; AltBox does not slow down for this provider. Custom names are off because one would spend two addresses.
+- New host permission `https://api.best-tempmail.com/*`: its server sends no `Access-Control-Allow-Origin`.
+- Its API page offers keyless use, but its terms also prohibit use by automated systems "without authorization". Ask the operator before release.
+- Checked: live creation and empty inbox listing in Chrome and Firefox; receiving a message in Chrome with a fixed test reply. Real mail delivery and Safari were not checked.
+
+## Your own provider key (Mailsac)
+
+- A provider can need the user's own API key, pasted in Mail Provider settings. It is stored encrypted, re-encrypted with the other secrets when vault protection changes, and sent only to the origin it was saved for.
+- New provider `mailsac`: random and custom names on `mailsac.com`, **public inboxes**. Its free key allows 1,500 operations a month, so AltBox checks it only while mail is expected or on manual refresh. Each new message costs two extra calls.
+- Left out of first-run setup and automatic failover. Mailsac's terms allow free personal use; business use needs a paid plan.
+- New DSL keys `auth.userKey` and `checkOnlyWhenExpected`. Three new strings in all eight locales; non-English wording needs review.
+- Checked: in Chrome with fixed test replies, the refusal without a key, saving the key, receiving a message and its code; in Firefox, saving the key and the real server refusing a made-up one. No real Mailsac key was used; Safari was not checked. The skipped background check has no test.
+
+## Addresses search screen
+
+- Clicking the Addresses search bar, or typing in it (including after `/`), opens a search screen (focus alone does not, so Tab passes it): back button, the same search bar and filters, a Live/Inactive choice and the results. The page tabs and bottom bar are hidden, so leave the screen before switching pages. A split view keeps its detail pane.
+- Back or Escape closes it and restores the earlier tab, search, filters and scroll position. It does not open while addresses are selected. No new strings.
+- Checked: Chrome test `address-search-screen.e2e.ts`; open and Escape in Firefox; screenshots at 360 and 1400 wide in Chrome. Safari was not checked.
+
+## Identities search screen
+
+- The Identities search bar opens the same kind of screen: back button, search bar, filters and results. The Autofill tabs, bottom bar and identity picker strip are hidden. Back or Escape restores the earlier search, filters and scroll. The Settings subpage copy of the list has no search screen.
+- Fixed: in a wide split view the identity editor opened over the list, not in the detail pane.
+- Checked in Chrome and Firefox (`identity-search-screen` in both suites). The editor placement was checked in Chrome only. Safari was not checked.
+
+## Filters tab and filter shortcuts
+
+- The saved-filters tab inside Organize is now "Filters", described as "Your saved searches and filters" (all eight locales). This supersedes the tab wording under "One name for saved filters".
+- A saved filter can have its own keyboard shortcut, set in the filter's editor in Organize and shown on its row. Pressing it on an extension page opens the mailbox with that filter. It does nothing in text fields, in dialogs, on websites, or with the Organize feature off.
+- A shortcut needs Alt, or Ctrl/Cmd with Shift. Keys held by an app shortcut or another filter are refused; if an app shortcut is later set to the same keys, the app shortcut wins.
+- Five new strings in all eight locales; non-English wording needs review.
+- Filter shortcuts also refuse every Ctrl/Cmd+Shift letter, a hand-written list of browser and system keys for Windows, macOS and Linux (`reserved-shortcuts.ts`), and the keys assigned to AltBox's own browser commands. The list cannot be complete, and other extensions' shortcuts cannot be read. The app-shortcut recorder in Settings is unchanged.
+- The default shortcuts for Addresses and Identities are now Alt+Shift+D and Alt+Shift+Y (were A and I, which Chrome on Windows and Linux takes). A saved A or I moves to the new default, so those two can no longer be assigned to these actions. Checked against Chrome's published list, not on Windows; Firefox's list could not be read.
+- On macOS, Option types a symbol instead of the letter, so app and filter shortcuts with Option now read the key's position in that case. Unit tested with a simulated event, not with a real Mac keyboard.
+- Checked in Chrome only, with unit tests and a test in `organize-new-filter.e2e.ts`. Not checked in Firefox or Safari.
+
+## Shared suite: new specs ported
+
+- `providers.cross.ts` and `address-search-screen.cross.ts` port the provider and Addresses search specs added since the first port. They pass in installed Chrome and Firefox, headless on macOS. The Playwright originals are kept.
+
+## Two intermittent Firefox test failures
+
+- The dock test now adds its new message under the mail lock, so a mail check in flight cannot write over it. The sidebar test waits for the Mailbox arrow to stop moving before clicking it. Test only.
+
+## Svelte held at 5.63.1
+
+- 5.64.0 made `bun run typecheck` report snippet type errors, so `svelte` is pinned to exactly 5.63.1. Typecheck (0 errors) and the Chrome and Firefox builds were run with it.
+- The Activity averages test holds mail checks off, which had added their own timings. The Identities search back button now shows a pressed state.

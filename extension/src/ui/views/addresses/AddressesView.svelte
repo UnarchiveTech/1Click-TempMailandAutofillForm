@@ -3,7 +3,7 @@ const savedAddressScroll = new Map<string, number>();
 </script>
 
 <script lang="ts">
-import { tick, untrack } from 'svelte';
+import { onDestroy, tick, untrack } from 'svelte';
 import { t } from 'svelte-i18n';
 import { browser } from 'wxt/browser';
 import { type AddressListOrder, orderAddressList } from '@/features/address/address-list-order.js';
@@ -200,6 +200,8 @@ let {
   preExpiryWindowMinutes = undefined as number | undefined,
   onTabChange = () => {},
   onSearchChange = () => {},
+  /** The search screen opened or closed; the shell hides the bottom bar. */
+  onSearchModeChange = (_open: boolean) => {},
   onToggleSelect = () => {},
   onArchiveSelected = () => {},
   onUnarchiveSelected = () => {},
@@ -240,6 +242,7 @@ let {
   preExpiryWindowMinutes?: number;
   onTabChange?: (tab: string) => void;
   onSearchChange?: (value: string) => void;
+  onSearchModeChange?: (open: boolean) => void;
   onToggleSelectAll?: () => void;
   onToggleSelect?: (id: string) => void;
   onArchiveSelected?: () => void;
@@ -1176,11 +1179,94 @@ async function confirmAddressRule() {
     toastStore.error($t('toasts.operationFailed'));
   }
 }
+
+// Clicking the search bar opens a search screen over the list. Closing it puts
+// back the tab, search, filters and scroll position from before.
+let searchMode = $state(false);
+let searchBefore: {
+  tab: string;
+  query: string;
+  date: DateRangeFilter;
+  autoRenew: boolean;
+  hasTags: boolean;
+  provider: string;
+  instance: string;
+  refinements: AddressRefinements;
+  order: AddressListOrder;
+  scroll: number;
+} | null = null;
+
+/** Opened by a click or typing, never by focus alone: Tab must be able to pass the field. */
+function openSearchScreen() {
+  if (searchMode || selectionMode) return;
+  searchBefore = {
+    tab: mgmtTab,
+    query: mgmtSearch,
+    date: filterDateRange,
+    autoRenew: filterAutoRenew,
+    hasTags: filterHasTags,
+    provider: filterProvider,
+    instance: filterInstance,
+    refinements: { ...refinements },
+    order: listOrder,
+    scroll: listRootEl?.scrollTop ?? 0,
+  };
+  searchMode = true;
+  onSearchModeChange(true);
+}
+
+async function closeSearchScreen() {
+  const before = searchBefore;
+  if (!searchMode || !before) return;
+  searchMode = false;
+  searchBefore = null;
+  filterMenuOpen = false;
+  addressSearchInput?.blur();
+  onSearchModeChange(false);
+  if (before.tab !== mgmtTab) onTabChange(before.tab);
+  // Changing tab clears the provider filters, so restore them afterwards.
+  await tick();
+  mgmtSearch = before.query;
+  onSearchChange(before.query);
+  filterDateRange = before.date;
+  filterAutoRenew = before.autoRenew;
+  filterHasTags = before.hasTags;
+  filterProvider = before.provider;
+  filterInstance = before.instance;
+  refinements = before.refinements;
+  listOrder = before.order;
+  await tick();
+  if (listRootEl) listRootEl.scrollTop = before.scroll;
+}
+
+/** Escape closes the screen, unless a menu or a selection should take it first. */
+function onSearchScreenKeydown(event: KeyboardEvent) {
+  if (!searchMode || event.key !== 'Escape' || filterMenuOpen || selectionMode) return;
+  if (document.querySelector('[aria-modal="true"]')) return;
+  if ((event.currentTarget as HTMLElement).querySelector('[aria-expanded="true"]')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  void closeSearchScreen();
+}
+
+onDestroy(() => {
+  if (searchMode) onSearchModeChange(false);
+});
 </script>
 
-<div class="scroll-frame flex flex-col h-full relative min-h-0 w-full min-w-0">
+<div
+  class="scroll-frame flex flex-col h-full relative min-h-0 w-full min-w-0 {searchMode
+    ? 'max-w-[720px] mx-auto'
+    : ''}"
+  role="none"
+  onkeydowncapture={onSearchScreenKeydown}
+>
   <!-- Tabs - pill style with drag-and-drop support -->
-  <div class="address-status-tabs scroll-edge pt-3 pb-1 shrink-0" data-tour="manage-tabs">
+  <div
+    class="address-status-tabs scroll-edge pt-3 pb-1 shrink-0"
+    class:hidden={searchMode}
+    data-tour="manage-tabs"
+  >
     <Tabs
       idPrefix={tabsIdPrefix}
       ariaLabel={$t('address.manageAddresses')}
@@ -1216,95 +1302,136 @@ async function confirmAddressRule() {
   </div>
 
   <!-- Search + Filters -->
-  <div class="pb-2 shrink-0 relative {PORTAL_Z_CLASS.chrome}">
-    <SearchFilterHeader
-      scope="mailManagement"
-      refinements={hasActiveExtraFilters || listOrder !== 'custom'
-        ? JSON.stringify({
-            filterDateRange,
-            filterAutoRenew,
-            filterHasTags,
-            filterProvider,
-            filterInstance,
-            refinements,
-            listOrder,
-          })
-        : undefined}
-      onApplyRefinements={(preset) => {
-        const defaults: {
-          filterDateRange: DateRangeFilter;
-          filterAutoRenew: boolean;
-          filterHasTags: boolean;
-          filterProvider: string;
-          filterInstance: string;
-          refinements: AddressRefinements;
-          listOrder: AddressListOrder;
-        } = {
-          filterDateRange: 'any',
-          filterAutoRenew: false,
-          filterHasTags: false,
-          filterProvider: 'all',
-          filterInstance: 'all',
-          refinements: { expiry: 'any', problem: 'any', mail: 'any' },
-          listOrder: 'custom',
-        };
-        ({
-          filterDateRange,
-          filterAutoRenew,
-          filterHasTags,
-          filterProvider,
-          filterInstance,
-          refinements,
-          listOrder,
-        } = restoreScopedRefinements(preset, defaults));
-      }}
-      bind:value={mgmtSearch}
-      placeholder={$t('address.searchAddressesOrTags')}
-      ariaLabel={$t('address.searchAddresses')}
-      settingsStyle={true}
-      showSlashButton={true}
-      borderBottom={false}
-      paddingClass="p-0"
-      animatedPlaceholders={[
-        $t('searchPlaceholder.addresses'),
-        $t('searchPlaceholder.tags'),
-        $t('searchPlaceholder.providers'),
-      ]}
-      shortcuts={[
-        {
-          prefix: 'tag:',
-          label: 'tag:',
-          description: $t('address.searchAddressesOrTags'),
-        },
-      ]}
-      onChange={(v: string) => onSearchChange(v)}
-      onInputRef={(input) => {
-        addressSearchInput = input;
-      }}
-    >
-      {#snippet filterControl()}
+  <div class="pb-2 shrink-0 relative {searchMode ? 'pt-3' : ''} {PORTAL_Z_CLASS.chrome}">
+    <div class="flex items-center gap-1" data-address-search>
+      {#if searchMode}
         <button
           type="button"
-          id="button-addresses-filter"
-          bind:this={filterTriggerEl}
-          class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors relative active:brightness-95 {controlSurface(
-            filterMenuOpen || hasActiveExtraFilters
-          )}"
-          aria-label={$t('common.filter')}
-          title={$t('common.filter')}
-          aria-expanded={filterMenuOpen}
-          onclick={(e) => {
-            e.stopPropagation();
-            filterMenuOpen = !filterMenuOpen;
+          class="md-action flex size-10 shrink-0 items-center justify-center rounded-full text-md-on-surface-variant"
+          aria-label={$t('common.back')}
+          title={$t('common.back')}
+          onclick={(event) => {
+            event.stopPropagation();
+            void closeSearchScreen();
+          }}><Icon name="back" class="size-5" /></button
+        >
+      {/if}
+      <div
+        class="flex-1 min-w-0"
+        role="none"
+        onbeforeinput={(event) => {
+          if (event.target === addressSearchInput) openSearchScreen();
+        }}
+        onclick={(event) => {
+          if (event.target === addressSearchInput) openSearchScreen();
+        }}
+      >
+        <SearchFilterHeader
+          scope="mailManagement"
+          refinements={hasActiveExtraFilters || listOrder !== 'custom'
+            ? JSON.stringify({
+                filterDateRange,
+                filterAutoRenew,
+                filterHasTags,
+                filterProvider,
+                filterInstance,
+                refinements,
+                listOrder,
+              })
+            : undefined}
+          onApplyRefinements={(preset) => {
+            const defaults: {
+              filterDateRange: DateRangeFilter;
+              filterAutoRenew: boolean;
+              filterHasTags: boolean;
+              filterProvider: string;
+              filterInstance: string;
+              refinements: AddressRefinements;
+              listOrder: AddressListOrder;
+            } = {
+              filterDateRange: 'any',
+              filterAutoRenew: false,
+              filterHasTags: false,
+              filterProvider: 'all',
+              filterInstance: 'all',
+              refinements: { expiry: 'any', problem: 'any', mail: 'any' },
+              listOrder: 'custom',
+            };
+            ({
+              filterDateRange,
+              filterAutoRenew,
+              filterHasTags,
+              filterProvider,
+              filterInstance,
+              refinements,
+              listOrder,
+            } = restoreScopedRefinements(preset, defaults));
+          }}
+          bind:value={mgmtSearch}
+          placeholder={$t('address.searchAddressesOrTags')}
+          ariaLabel={$t('address.searchAddresses')}
+          settingsStyle={true}
+          showSlashButton={true}
+          borderBottom={false}
+          paddingClass="p-0"
+          animatedPlaceholders={[
+            $t('searchPlaceholder.addresses'),
+            $t('searchPlaceholder.tags'),
+            $t('searchPlaceholder.providers'),
+          ]}
+          shortcuts={[
+            {
+              prefix: 'tag:',
+              label: 'tag:',
+              description: $t('address.searchAddressesOrTags'),
+            },
+          ]}
+          onChange={(v: string) => onSearchChange(v)}
+          onInputRef={(input) => {
+            addressSearchInput = input;
           }}
         >
-          <Icon name="filter" class="w-4 h-4" />
-          {#if hasActiveExtraFilters}
-            <span class="absolute top-1 end-1 w-1.5 h-1.5 rounded-full bg-md-primary"></span>
-          {/if}
-        </button>
-      {/snippet}
-    </SearchFilterHeader>
+          {#snippet filterControl()}
+            <button
+              type="button"
+              id="button-addresses-filter"
+              bind:this={filterTriggerEl}
+              class="w-8 h-8 flex items-center justify-center rounded-full border border-md-outline-variant text-md-on-surface/60 transition-colors relative active:brightness-95 {controlSurface(
+                filterMenuOpen || hasActiveExtraFilters
+              )}"
+              aria-label={$t('common.filter')}
+              title={$t('common.filter')}
+              aria-expanded={filterMenuOpen}
+              onclick={(e) => {
+                e.stopPropagation();
+                filterMenuOpen = !filterMenuOpen;
+              }}
+            >
+              <Icon name="filter" class="w-4 h-4" />
+              {#if hasActiveExtraFilters}
+                <span class="absolute top-1 end-1 w-1.5 h-1.5 rounded-full bg-md-primary"></span>
+              {/if}
+            </button>
+          {/snippet}
+        </SearchFilterHeader>
+      </div>
+    </div>
+
+    {#if searchMode}
+      <div class="mt-1 min-w-0">
+        <Tabs
+          variant="filter"
+          fullWidth
+          ariaLabel={$t('address.manageAddresses')}
+          activeTab={mgmtTab === 'active' ? 'live' : 'inactive'}
+          tabs={[
+            { id: 'live', label: $t('address.live'), badge: liveCount },
+            { id: 'inactive', label: $t('address.inactive'), badge: inactiveCount },
+          ]}
+          onchange={(id) => onTabChange(id === 'live' ? 'active' : 'expired')}
+        />
+      </div>
+    {/if}
 
     {#if showProviderTabs && sectionAddresses.length > 0}
       <div class="address-provider-tabs mt-1 min-w-0">

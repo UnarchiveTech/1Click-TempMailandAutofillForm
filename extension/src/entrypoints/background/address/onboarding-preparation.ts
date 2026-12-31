@@ -169,7 +169,7 @@ export function setupOnboardingPreparation(): void {
       }
       await loadProviderOverridesFromStorage(browser);
       await scheduleCleanup();
-      for (const provider of getAllProviderConfigs()) {
+      for (const provider of getAllProviderConfigs().filter((p) => !p.auth?.userKey)) {
         const instances = provider.multiInstance?.enabled
           ? await getEnabledInstances(provider.id)
           : [undefined];

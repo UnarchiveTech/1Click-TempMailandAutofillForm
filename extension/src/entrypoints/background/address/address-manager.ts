@@ -620,7 +620,8 @@ async function _createAddress(
 
       if (setEmailResult) {
         address = setEmailResult.address || customAddress;
-        id = setEmailResult.address || customAddress;
+        // Providers that read mail by their own inbox id return it here.
+        id = setEmailResult.id || setEmailResult.address || customAddress;
         token = setEmailResult.token || token;
         timingSource = setEmailResult;
         log('Custom email address set successfully:', address);

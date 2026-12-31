@@ -409,6 +409,19 @@ let currentFilterSaved = $derived(
   )
 );
 
+// Offered in the chip row and the filter menu. Starred is not saved.
+let canSaveFilter = $derived(
+  !currentFilterSaved &&
+    (sortBy !== 'newest' ||
+      otpOnly ||
+      unreadOnly ||
+      hasAttachment ||
+      !!dateFrom ||
+      !!dateTo ||
+      selectedSenders.length > 0 ||
+      searchQuery !== '')
+);
+
 let senderSuggestions = $derived(
   Array.from(
     new Map(
@@ -673,7 +686,7 @@ let dateChipLabel = $derived.by(() => {
         onmouseenter={(e) => {
           if (hasInlineFlyoutSpace(e.currentTarget, 220)) filterFlyout = 'from';
         }}
-        onclick={() => (filterFlyout = filterFlyout === 'from' ? null : 'from')}
+        onclick={() => (filterFlyout = 'from')}
       >
         <Icon name="person" class="menu-list-icon w-4 h-4 shrink-0" />
         <span class="flex-1 truncate font-medium">{$t('inbox.filterFrom')}</span>
@@ -690,7 +703,7 @@ let dateChipLabel = $derived.by(() => {
         onmouseenter={(e) => {
           if (hasInlineFlyoutSpace(e.currentTarget, 200)) filterFlyout = 'sort';
         }}
-        onclick={() => (filterFlyout = filterFlyout === 'sort' ? null : 'sort')}
+        onclick={() => (filterFlyout = 'sort')}
       >
         <Icon name="schedule" class="menu-list-icon w-4 h-4 shrink-0" />
         <span class="flex-1 truncate font-medium">{$t('inbox.filterSort')}</span>
@@ -767,7 +780,7 @@ let dateChipLabel = $derived.by(() => {
         onmouseenter={(e) => {
           if (hasInlineFlyoutSpace(e.currentTarget, 220)) filterFlyout = 'date';
         }}
-        onclick={() => (filterFlyout = filterFlyout === 'date' ? null : 'date')}
+        onclick={() => (filterFlyout = 'date')}
       >
         <Icon name="schedule" class="menu-list-icon w-4 h-4 shrink-0" />
         <span class="flex-1 truncate font-medium">{$t('inbox.filterDateRange')}</span>
@@ -777,7 +790,7 @@ let dateChipLabel = $derived.by(() => {
         <button
           type="button"
           data-menu-item
-          class="menu-list-item w-full flex items-center gap-2 px-2.5 py-2 text-sm text-start rounded-b-xl {filterFlyout ===
+          class="menu-list-item w-full flex items-center gap-2 px-2.5 py-2 text-sm text-start {filterFlyout ===
           'saved'
             ? 'is-active'
             : ''}"
@@ -785,11 +798,46 @@ let dateChipLabel = $derived.by(() => {
           onmouseenter={(e) => {
             if (hasInlineFlyoutSpace(e.currentTarget, 200)) filterFlyout = 'saved';
           }}
-          onclick={() => (filterFlyout = filterFlyout === 'saved' ? null : 'saved')}
+          onclick={() => (filterFlyout = 'saved')}
         >
           <Icon name="filter" class="menu-list-icon w-4 h-4 shrink-0" />
           <span class="flex-1 truncate font-medium">{$t('inbox.filterSavedFilters')}</span>
           <Icon name="chevronRight" class="w-3.5 h-3.5 opacity-50 rtl-flip shrink-0" />
+        </button>
+      {/if}
+      <!-- Top level, not in the flyout, so it is seen as soon as a filter is set -->
+      {#if canSaveFilter}
+        <button
+          id="button-menu-save-filter"
+          type="button"
+          data-menu-item
+          class="menu-list-item w-full flex items-center gap-2 px-2.5 py-2 text-sm text-start text-md-primary"
+          role="menuitem"
+          onclick={() => {
+            filterMenuOpen = false;
+            filterFlyout = null;
+            showSaveFilter = true;
+          }}
+        >
+          <Icon name="edit" class="menu-list-icon w-4 h-4 shrink-0" />
+          <span class="flex-1 truncate font-medium">{$t('inbox.saveAsFilterLabel')}</span>
+        </button>
+      {/if}
+      {#if savedSearchFilters.length > 0}
+        <button
+          id="button-menu-manage-filters"
+          type="button"
+          data-menu-item
+          class="menu-list-item w-full flex items-center gap-2 px-2.5 py-2 text-sm text-start rounded-b-xl"
+          role="menuitem"
+          onclick={() => {
+            filterMenuOpen = false;
+            filterFlyout = null;
+            manageFiltersOpen = true;
+          }}
+        >
+          <Icon name="settings" class="menu-list-icon w-4 h-4 shrink-0" />
+          <span class="flex-1 truncate font-medium">{$t('inbox.filterManageFilters')}</span>
         </button>
       {/if}
 
@@ -1466,7 +1514,7 @@ let dateChipLabel = $derived.by(() => {
       {/if}
 
       <!-- Save as filter button (only shown if current filter is not saved and has active filters) -->
-      {#if !currentFilterSaved && (sortBy !== 'newest' || otpOnly || unreadOnly || hasAttachment || dateFrom || dateTo || selectedSenders.length > 0 || searchQuery !== '')}
+      {#if canSaveFilter}
         <button
           id="button-save-as-filter"
           class="flex items-center gap-1 px-3 py-1.5 text-xs rounded-full border border-md-primary bg-transparent text-md-primary hover:bg-md-primary/10 active:bg-md-primary/30 transition-colors shrink-0"

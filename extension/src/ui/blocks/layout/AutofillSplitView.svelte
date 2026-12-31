@@ -41,6 +41,7 @@ let {
   onToggleSplitPane,
   onWidthChange,
   onExpandSplitPane,
+  onSearchModeChange,
 }: {
   context: 'popup' | 'sidepanel' | 'app';
   layoutSplit: boolean;
@@ -80,6 +81,7 @@ let {
   onToggleSplitPane: () => void;
   onWidthChange: (width: number) => void;
   onExpandSplitPane: () => void;
+  onSearchModeChange: (open: boolean) => void;
 } = $props();
 
 // Autofill (profiles + credentials) is a visited-occasionally page; its chunk
@@ -118,6 +120,7 @@ const autofillView = loadLazyComponent(() => import('@/ui/views/autofill/Autofil
       {onOpenInbox}
       showToast={onShowToast}
       showConfirm={onShowConfirm}
+      {onSearchModeChange}
     />
   {:else}
     <ViewFallback failed={autofillView.failed} />
