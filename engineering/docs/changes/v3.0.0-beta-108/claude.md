@@ -655,3 +655,7 @@ Safari is not covered.
 
 - 5.64.0 made `bun run typecheck` report snippet type errors, so `svelte` is pinned to exactly 5.63.1. Typecheck (0 errors) and the Chrome and Firefox builds were run with it.
 - The Activity averages test holds mail checks off, which had added their own timings. The Identities search back button now shows a pressed state.
+
+## Shared suite runs every file
+
+- `test:e2e:cross` now runs all `*.cross.ts` files instead of two named ones. The Selenium Firefox runner keeps only the autofill keyboard shortcut; its other checks are in the shared suite.

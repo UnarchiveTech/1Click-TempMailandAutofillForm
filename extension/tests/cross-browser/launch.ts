@@ -3,11 +3,11 @@
  * in real Firefox. `E2E_BROWSER` picks the browser; `scripts/e2e/e2e-cross.ts`
  * builds both and runs the suite once for each.
  */
-import { cp, rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchTestExtension, type TestExtensionHandle } from 'extkitjs';
-import { PAGE_TOUR_VERSION } from '../../src/features/product-tour/page-tours';
+import { launchTestExtension, type TestExtensionHandle, type TestExtensionPage } from 'extkitjs';
+import { PAGE_TOUR_VERSION, pageTour } from '../../src/features/product-tour/page-tours';
+import { KNOWN_VIEWS } from '../../src/features/types/view-types';
+import { offlineReply } from '../e2e/offline-server';
 import { demoSeedStorage } from '../e2e/seed';
 
 export const BROWSER = process.env.E2E_BROWSER === 'firefox' ? 'firefox' : 'chrome';
@@ -16,30 +16,93 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /**
  * Chrome asks the user before granting website access, which no test can answer,
- * so Chrome gets a copy of the build that has it from the start. Firefox runs the
+ * so Chrome's throwaway copy of the build has it from the start. Firefox runs the
  * build as shipped and grants it during the test.
  */
-async function buildFolder(): Promise<string> {
-  const shipped = `.output/${BROWSER}-mv3`;
-  if (BROWSER === 'firefox') return shipped;
-  const copy = '.wxt/cross-browser/chrome-mv3';
-  await rm(join(ROOT, copy), { recursive: true, force: true });
-  await cp(join(ROOT, shipped), join(ROOT, copy), { recursive: true });
-  const path = join(ROOT, copy, 'manifest.json');
-  const manifest = await Bun.file(path).json();
-  manifest.host_permissions = [...manifest.host_permissions, '<all_urls>'];
-  await Bun.write(path, JSON.stringify(manifest));
-  return copy;
-}
-
 export async function launch(): Promise<TestExtensionHandle> {
-  return launchTestExtension({
+  const ext = await launchTestExtension({
     browser: BROWSER,
     rootDir: ROOT,
-    outDir: await buildFolder(),
+    outDir: `.output/${BROWSER}-mv3`,
+    grantHostPermissions: true,
     headless: true,
     windowSize: { width: 900, height: 700 },
   });
+  // Provider requests get fixed replies, as in the Playwright suite. A test's own route wins.
+  await ext.route('https://*', ({ url }) => {
+    const target = new URL(url);
+    const reply = offlineReply(target.hostname, target);
+    return { status: reply.status, json: reply.body };
+  });
+  if (BROWSER === 'chrome') {
+    const openPage = ext.openPage.bind(ext);
+    ext.openPage = async (target) => {
+      const page = await openPage(target);
+      // A website has no extension API to move itself with; see activateTab for those.
+      if (!(typeof target === 'string' && /^https?:/.test(target))) await shareWindow(page);
+      return page;
+    };
+  }
+  return ext;
+}
+
+/**
+ * ExtKitJS opens each page in a window of its own, stacked on the others, and Chrome can then call
+ * a page hidden: no animation frames, slowed timers. As a tab of the first window it stays visible.
+ */
+async function shareWindow(page: TestExtensionPage) {
+  await page.evaluate(`(async () => {
+    const own = await chrome.tabs.getCurrent();
+    const first = (await chrome.tabs.query({})).find((t) => (t.url ?? '').includes('extkit-test-bridge'));
+    if (first && first.windowId !== own.windowId)
+      await chrome.tabs.move(own.id, { windowId: first.windowId, index: -1 });
+    await chrome.tabs.update(own.id, { active: true });
+  })()`);
+}
+
+/** Views whose first-visit tour is marked as seen. */
+const TOURS = [
+  ...KNOWN_VIEWS,
+  pageTour('autofill', 'profiles').id,
+  pageTour('autofill', 'credentials').id,
+  pageTour('autofill', 'sites').id,
+  pageTour('organize', 'tags').id,
+  pageTour('organize', 'labels').id,
+  pageTour('organize', 'filters').id,
+];
+
+/**
+ * Resets storage to the seed and opens an extension page at a size: what the
+ * Playwright fixtures give each test.
+ */
+export async function open(
+  ext: TestExtensionHandle,
+  path: string,
+  {
+    width = 360,
+    height = 600,
+    settings = {},
+    legacyDemo = false,
+  }: { width?: number; height?: number; settings?: object; legacyDemo?: boolean } = {}
+) {
+  await ext.storage.clear();
+  await ext.storage.clear('session');
+  await ext.storage.set({
+    ...demoSeedStorage(legacyDemo),
+    pageTourHistory: Object.fromEntries(TOURS.map((id) => [id, PAGE_TOUR_VERSION])),
+    ...settings,
+  });
+  const page = await ext.openPage(path);
+  await page.setViewportSize(width, height);
+  // Firefox reports the new size late, and until then the app can cover itself
+  // with "Make the window larger". Wait for the size to hold before using it.
+  const settled = `innerWidth === ${width} && !document.body.innerText.includes('Make the window larger')`;
+  const deadline = Date.now() + 5000;
+  for (let held = 0; held < 4; held = (await page.evaluate<boolean>(settled)) ? held + 1 : 0) {
+    if (Date.now() > deadline) throw new Error(`The page did not settle at ${width}px`);
+    await Bun.sleep(100);
+  }
+  return page;
 }
 
 /** Seeds the demo data with the first-run and page tours already seen. */

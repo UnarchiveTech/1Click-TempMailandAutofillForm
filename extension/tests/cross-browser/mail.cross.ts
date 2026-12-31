@@ -4,7 +4,7 @@
  * ExtKitJS routes instead of a local proxy. One browser for the whole file.
  */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { RouteRequest, RouteResult, TestExtensionHandle } from 'extkitjs';
+import type { RouteRequest, RouteResult, TestExtensionHandle, TestExtensionPage } from 'extkitjs';
 import { offlineReply } from '../e2e/offline-server';
 import { BROWSER, launch, openPopup } from './launch';
 
@@ -135,12 +135,7 @@ type Opened = { open: boolean; loaded: boolean; title: string };
 
 /** Stores a message with a remote picture and script, then opens it in the popup. */
 async function openPictureMessage(showImages: boolean) {
-  const popup = await openPopup(ext, {
-    demoMode: false,
-    showImages,
-    autoRefreshInterval: 0,
-    stripsEdgeCollapsed: true,
-    htmlRenderingSettings: { guardRemoteImages: true },
+  const seeded = {
     'storedEmailsByAddress_demo-inbox-1': [
       {
         id: 'picture-mail',
@@ -154,13 +149,31 @@ async function openPictureMessage(showImages: boolean) {
         original_inbox: 'demo.user@example.com',
       },
     ],
+  };
+  const popup = await openPopup(ext, {
+    demoMode: false,
+    showImages,
+    autoRefreshInterval: 0,
+    stripsEdgeCollapsed: true,
+    htmlRenderingSettings: { guardRemoteImages: true },
+    ...seeded,
   });
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 15_000;
   let state: Opened = { open: false, loaded: false, title: '' };
   while (!state.open && Date.now() < deadline) {
-    await popup.evaluate(`document.querySelector('#email-button-picture-mail')?.click()`);
-    await Bun.sleep(200);
-    state = await popup.evaluate<Opened>(OPENED);
+    const row = `document.querySelector('#email-button-picture-mail')`;
+    // A mail check left over from the test before can write over the seeded message.
+    if (!(await popup.evaluate<boolean>(`!!${row}`))) {
+      await ext.storage.set(seeded);
+      await popup.reload();
+      await Bun.sleep(500);
+    }
+    await popup.evaluate(`${row}?.click()`);
+    // A click that is still opening the message must not be followed by another one.
+    for (let wait = 0; wait < 10 && !state.open; wait++) {
+      await Bun.sleep(200);
+      state = await popup.evaluate<Opened>(OPENED);
+    }
   }
   expect(state.open).toBe(true);
   return popup;
@@ -193,4 +206,52 @@ test(`${BROWSER}: an allowed remote picture loads without cookies or referrer`, 
     expect(request.referrerPolicy).toBe('no-referrer');
   }
   await popup.close();
+});
+
+/** Sends the message the background sends when a code arrives, and returns the page's answer. */
+async function sendCode(popup: TestExtensionPage, url: string, otp: string): Promise<string> {
+  return popup.evaluate<string>(`(async () => {
+    const api = globalThis.browser ?? chrome;
+    const tab = (await api.tabs.query({})).find((tab) => tab.url === ${JSON.stringify(url)});
+    return JSON.stringify(await api.tabs.sendMessage(tab.id, {
+      type: 'fillOTP', otp: ${JSON.stringify(otp)},
+      sender: 'codes@localhost', recipient: 'demo.user@example.com',
+    }));
+  })()`);
+}
+
+test(`${BROWSER}: a code is filled only on a site that opted in`, async () => {
+  const site = Bun.serve({
+    port: 0,
+    fetch: () => new Response(PAGE, { headers: { 'content-type': 'text/html' } }),
+  });
+  const url = `http://localhost:${site.port}/`;
+  /** Opens the site with this opt-in list and offers it a code. */
+  const offer = async (otpOptInList: string[]) => {
+    const popup = await openPopup(ext, { demoMode: false, otpOptInList, autoRefreshInterval: 0 });
+    if (BROWSER === 'firefox') await ext.permissions.grant({ origins: ['<all_urls>'] });
+    const page = await ext.openPage(url);
+    expect(await ext.waitForContentScript(page, '#email[data-oc-pad-end]', 10_000)).toBe(true);
+    const answer = await sendCode(popup, url, '271828');
+    await popup.close();
+    return { page, answer };
+  };
+  try {
+    const refused = await offer([]);
+    expect(refused.answer).toContain('not_opted_in');
+    await Bun.sleep(500);
+    expect(await refused.page.value('#otp')).toBe('');
+    await refused.page.close();
+
+    const allowed = await offer(['localhost']);
+    expect(allowed.answer).toContain('"handled":true');
+    const deadline = Date.now() + 10_000;
+    while ((await allowed.page.value('#otp')) !== '271828' && Date.now() < deadline) {
+      await Bun.sleep(200);
+    }
+    expect(await allowed.page.value('#otp')).toBe('271828');
+    await allowed.page.close();
+  } finally {
+    site.stop(true);
+  }
 });

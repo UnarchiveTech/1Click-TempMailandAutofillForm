@@ -21,7 +21,9 @@ let failed = 0;
 for (const browser of browsers) {
   const built = await run(['run', browser === 'chrome' ? 'build' : `build:${browser}`]);
   if (built !== 0) process.exit(built);
-  const files = ['main-flows', 'mail'].map((name) => `./tests/cross-browser/${name}.cross.ts`);
+  const files = [...new Bun.Glob('tests/cross-browser/*.cross.ts').scanSync(cwd)].map(
+    (file) => `./${file}`
+  );
   const tested = await run(['test', ...files], { E2E_BROWSER: browser });
   failed ||= tested;
 }
