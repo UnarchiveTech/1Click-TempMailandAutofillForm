@@ -11,8 +11,12 @@ type Reply = {
 test('Mailsac needs the saved key, then receives mail and its code', async ({
   extensionPage: page,
   extensionId,
-}) => {
+}, info) => {
   test.skip(process.env.E2E_LIVE_NETWORK === '1', 'uses the offline replies');
+  test.skip(
+    info.project.metadata.preview === true,
+    'the preview has no background to call providers'
+  );
   await dismissFirstRunTour(page);
   const send = (message: Record<string, unknown>) =>
     page.evaluate((m) => chrome.runtime.sendMessage(m), message) as Promise<Reply>;
