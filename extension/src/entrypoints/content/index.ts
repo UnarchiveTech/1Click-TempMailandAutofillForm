@@ -40,6 +40,8 @@ export default defineContentScript({
   async main() {
     if (!(await websiteAutofillEnabledViaBg())) return;
     const isTopFrame = window.self === window.top;
+    // The same for every copy of this script in a document, new after a reload.
+    const page = performance.timeOrigin;
     let runtimeStarted = false;
     let runtimeLoading = false;
     let runtimeFailed = false;
@@ -203,6 +205,7 @@ export default defineContentScript({
         try {
           const response = (await browser.runtime.sendMessage({
             type: 'ensureContentRuntime',
+            page,
           })) as { success?: boolean } | undefined;
           if (!response?.success) {
             throw new Error('Background did not confirm content runtime injection');

@@ -13,7 +13,7 @@ import { createBrowserNotification } from '@/utils/notifications/notification-pe
 export type TabAutofillStatus = 'ready' | 'form' | 'no_form' | 'need_refresh' | 'blocked' | 'skip';
 
 const contentGateLoads = new Map<string, Promise<boolean | null>>();
-const contentRuntimeLoads = new Map<string, Promise<boolean>>();
+const contentRuntimeLoads = new Map<string, { page?: number; load: Promise<boolean> }>();
 
 function isInjectableUrl(url: string | undefined): boolean {
   if (!url) return false;
@@ -153,7 +153,9 @@ async function waitForTabRuntime(tabId: number): Promise<boolean> {
  */
 export async function ensureContentRuntimeInFrame(
   tabId: number,
-  frameId: number
+  frameId: number,
+  /** Names the document asking. A frame keeps its ids when it loads another. */
+  page?: number
 ): Promise<boolean> {
   if (!Number.isInteger(tabId) || tabId < 0 || !Number.isInteger(frameId) || frameId < 0) {
     return false;
@@ -162,7 +164,8 @@ export async function ensureContentRuntimeInFrame(
   if (!(await websiteAutofillEnabled())) return false;
   const key = `${tabId}:${frameId}`;
   const inFlight = contentRuntimeLoads.get(key);
-  if (inFlight) return inFlight;
+  // A load begun for an earlier document may never settle; do not wait on it.
+  if (inFlight && (!page || !inFlight.page || inFlight.page === page)) return inFlight.load;
 
   const load = (async () => {
     if (await pingFrame(tabId, frameId)) return true;
@@ -187,11 +190,11 @@ export async function ensureContentRuntimeInFrame(
     }
   })();
 
-  contentRuntimeLoads.set(key, load);
+  contentRuntimeLoads.set(key, { page, load });
   try {
     return await load;
   } finally {
-    if (contentRuntimeLoads.get(key) === load) contentRuntimeLoads.delete(key);
+    if (contentRuntimeLoads.get(key)?.load === load) contentRuntimeLoads.delete(key);
   }
 }
 

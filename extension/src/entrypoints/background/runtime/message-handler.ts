@@ -1550,7 +1550,7 @@ export const handlers: Partial<HandlerMap> = {
       sendResponse(errorPayload(error));
     }
   },
-  ensureContentRuntime: async (_message, sender, sendResponse) => {
+  ensureContentRuntime: async (message, sender, sendResponse) => {
     const tabId = sender.tab?.id;
     const frameId = sender.frameId;
     let senderProtocol = '';
@@ -1575,7 +1575,8 @@ export const handlers: Partial<HandlerMap> = {
 
     try {
       const { ensureContentRuntimeInFrame } = await import('../tab-autofill.js');
-      sendResponse({ success: await ensureContentRuntimeInFrame(tabId, frameId) });
+      const { page } = message as { page?: number };
+      sendResponse({ success: await ensureContentRuntimeInFrame(tabId, frameId, page) });
     } catch (error: unknown) {
       logError('Failed to ensure content runtime in requesting frame', error);
       sendResponse({ success: false });

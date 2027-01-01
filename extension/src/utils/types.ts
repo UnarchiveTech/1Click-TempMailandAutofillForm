@@ -1001,7 +1001,7 @@ export type BackgroundMessage =
 // ---- Content script message shapes ----
 
 export type ContentMessage =
-  | { type: 'ensureContentRuntime' }
+  | { type: 'ensureContentRuntime'; page?: number }
   | { type: 'clearSessionCredentials' }
   | {
       type: 'updateSessionCredentials';
