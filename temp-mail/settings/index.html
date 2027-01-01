@@ -72,7 +72,8 @@
 </ul>
 <h2 id="providers">Providers</h2>
 <ul>
-<li><strong>Bundled</strong> - Guerrilla Mail + Burner.kiwi instances (<code>api.guerrillamail.com</code>, <code>alphac.qzz.io</code>, etc.) declared in <code>src/config/providers.jsonc</code>.</li>
+<li><strong>Bundled</strong> - Guerrilla Mail, Burner.kiwi instances, TempMail.is, Maildrop, Catchmail, DuckMail and Best Temp Mail (<code>api.best-tempmail.com</code>, <code>api.duckmail.sbs</code>, <code>api.guerrillamail.com</code>, <code>alphac.qzz.io</code>, <code>api.tempamail.com</code>, <code>api.maildrop.cc</code>, <code>api.catchmail.io</code>, etc.) declared in <code>src/config/providers.jsonc</code>.</li>
+<li><strong>Your own key</strong> - Mailsac needs a key from your Mailsac account, pasted in Mail Provider settings. It is stored encrypted on your device and sent only to <code>mailsac.com</code>. Its inboxes are public and are checked only while you expect mail or when you refresh.</li>
 <li><strong>Custom instances</strong> - add any public HTTPS host; SSRF-safe validation blocks private IPs, then the host is fetched with <code>credentials: include</code> (hence unbounded <code>host_permissions</code>).</li>
 <li>Enable/disable per instance; provider JSON drives <code>multiDomain</code>, <code>customEmail.supported</code>, <code>expiry.renewable</code>.</li>
 </ul>
