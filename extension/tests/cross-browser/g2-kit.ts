@@ -2,6 +2,8 @@
 import { expect } from 'bun:test';
 import type { PageTarget, TestExtensionPage } from 'extkitjs';
 
+import { BROWSER } from './launch';
+
 export const API = '(globalThis.browser ?? chrome)';
 export const FLYOUT = 'body > [data-anchored-flyout]';
 export const LAST_FLYOUT: PageTarget = { css: FLYOUT, nth: -1 };
@@ -46,14 +48,13 @@ export const click = (page: TestExtensionPage, target: PageTarget) =>
   page.click(target, { real: true, timeoutMs: 10_000 });
 
 export async function rightClick(page: TestExtensionPage, target: PageTarget) {
-  const box = await page.boundingBox(target, { timeoutMs: 10_000 });
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  await page.click(target, { button: 'right', timeoutMs: 10_000 });
 }
 
 /** A tab behind another is hidden: no animation frames, so layout never updates. */
 // Firefox refuses bringToFront on an extension page, and has not needed it.
 export const front = async (page: TestExtensionPage) => {
-  if (process.env.E2E_BROWSER !== 'firefox') await page.bringToFront();
+  if (BROWSER !== 'firefox') await page.bringToFront();
 };
 
 export async function goto(page: TestExtensionPage, path: string) {

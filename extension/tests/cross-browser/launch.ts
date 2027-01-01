@@ -10,7 +10,9 @@ import { KNOWN_VIEWS } from '../../src/features/types/view-types';
 import { offlineReply } from '../e2e/offline-server';
 import { demoSeedStorage } from '../e2e/seed';
 
-export const BROWSER = process.env.E2E_BROWSER === 'firefox' ? 'firefox' : 'chrome';
+// The runner sets the first; the second picks the browser for one file run by hand.
+export const BROWSER =
+  (process.env.EXTKIT_TEST_BROWSER ?? process.env.E2E_BROWSER) === 'firefox' ? 'firefox' : 'chrome';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -27,6 +29,8 @@ export async function launch(): Promise<TestExtensionHandle> {
     grantHostPermissions: true,
     headless: true,
     windowSize: { width: 900, height: 700 },
+    // Firefox's sidebar saves the browser's language over one a test has just seeded.
+    closeSidebar: true,
   });
   // Provider requests get fixed replies, as in the Playwright suite. A test's own route wins.
   await ext.route('https://*', ({ url }) => {
@@ -39,7 +43,8 @@ export async function launch(): Promise<TestExtensionHandle> {
     ext.openPage = async (target) => {
       const page = await openPage(target);
       // A website has no extension API to move itself with; see activateTab for those.
-      if (!(typeof target === 'string' && /^https?:/.test(target))) await shareWindow(page);
+      if (typeof target === 'string' && /^https?:/.test(target)) return page;
+      await shareWindow(page);
       return page;
     };
   }
@@ -94,13 +99,15 @@ export async function open(
   });
   const page = await ext.openPage(path);
   await page.setViewportSize(width, height);
-  // Firefox reports the new size late, and until then the app can cover itself
-  // with "Make the window larger". Wait for the size to hold before using it.
-  const settled = `innerWidth === ${width} && !document.body.innerText.includes('Make the window larger')`;
-  const deadline = Date.now() + 5000;
-  for (let held = 0; held < 4; held = (await page.evaluate<boolean>(settled)) ? held + 1 : 0) {
-    if (Date.now() > deadline) throw new Error(`The page did not settle at ${width}px`);
-    await Bun.sleep(100);
+  // Chrome only: a page used the moment it is resized keeps stopBackground() from
+  // stopping the service worker. ExtKitJS already waits for Firefox.
+  if (BROWSER === 'chrome') {
+    const settled = `innerWidth === ${width} && !document.body.innerText.includes('Make the window larger')`;
+    const deadline = Date.now() + 5000;
+    for (let held = 0; held < 4; held = (await page.evaluate<boolean>(settled)) ? held + 1 : 0) {
+      if (Date.now() > deadline) throw new Error(`The page did not settle at ${width}px`);
+      await Bun.sleep(100);
+    }
   }
   return page;
 }

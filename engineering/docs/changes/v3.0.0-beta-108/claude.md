@@ -659,3 +659,19 @@ Safari is not covered.
 ## Shared suite runs every file
 
 - `test:e2e:cross` now runs all `*.cross.ts` files instead of two named ones. The Selenium Firefox runner keeps only the autofill keyboard shortcut; its other checks are in the shared suite.
+
+## Faster shared suite
+
+- `test:e2e:cross` runs test files side by side; files that use the clipboard run one at a time, and a file that fails beside others is rerun alone. A file that passed first time is skipped until the build, the file or something it may import changes; `--full` and CI run everything. A new browser version does not invalidate this, so use `--full` after one.
+
+## Autofill controls after a quick reload
+
+- Reloading a page while the autofill code was still loading could leave the new page without controls, on every later reload of that tab too. The background now shares a pending load only within the same page. Seen in Firefox.
+
+- Firefox runs wait for the sidebar opened at install to save its language, which could otherwise replace the language a test had set. Four files run at once by default.
+
+## Safari install check
+
+- `test:e2e:safari` installs the `build:safari` output into real Safari with ExtKitJS. It does not test behaviour: a test cannot grant the extension access to a site. macOS only; not run in CI.
+
+- `test:e2e:cross` now runs on ExtKitJS's parallel runner instead of our own. A file is stopped after ten minutes, and four run at once however busy the machine is.

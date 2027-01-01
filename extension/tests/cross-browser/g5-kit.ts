@@ -128,8 +128,7 @@ export async function doubleClick(page: Page, x: number, y: number) {
 }
 
 export async function rightClick(page: Page, target: PageTarget) {
-  const at = await box(page, target);
-  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: 'right' });
+  await page.click(target, { button: 'right', timeoutMs: 10_000 });
 }
 
 export const noOverflow = async (page: Page, width: number) =>

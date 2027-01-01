@@ -247,6 +247,8 @@ test(`${BROWSER}: declining the first archive offer survives reopening`, async (
 
 const readerOffer = async (page: TestExtensionPage) => {
   await page.click({ text: 'Your verification code', exact: true }, { timeoutMs: 10_000 });
+  // The list's own code badge answers to the same name until the reader replaces it.
+  await page.expect('#otp-badge-demo-seed-1').toHaveCount(0);
   await page.click({ role: 'button', name: 'OTP: 482901', exact: true, nth: 'last' });
 };
 

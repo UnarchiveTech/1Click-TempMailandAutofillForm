@@ -42,10 +42,8 @@ const button = (name: string, within: PageTarget): PageTarget => ({
   within,
 });
 const row = (id: string) => `#email-button-${id} [data-row-primary]`;
-const rightClick = async (page: TestExtensionPage, target: PageTarget) => {
-  const box = await page.boundingBox(target);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
-};
+const rightClick = (page: TestExtensionPage, target: PageTarget) =>
+  page.click(target, { button: 'right' });
 const pressFocused = async (page: TestExtensionPage, selector: string, key: string) => {
   await page.expect(selector).toBeVisible();
   await page.evaluate((css: string) => document.querySelector<HTMLElement>(css)?.focus(), selector);

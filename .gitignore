@@ -1,4 +1,5 @@
 .output/
+.extkit/
 .wxt/
 /.bunext/cache/
 dist/
