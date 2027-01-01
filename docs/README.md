@@ -10,7 +10,7 @@ bun run docs:screenshots
 bun run docs:validate
 ```
 
-`docs:screenshots` loads the real unpacked Chrome extension in Playwright at the popup viewport size of `360×600`, seeds deterministic demo storage, and writes light/dark screenshots to `docs-site/public/screenshots/`. `docs:build` copies those assets and renders Markdown content into `docs-site/dist/`.
+`docs:screenshots` loads the real unpacked Chrome extension with ExtKitJS at the popup viewport size of `360×600`, seeds deterministic demo storage, and writes light/dark screenshots to `docs-site/public/screenshots/`. `docs:build` copies those assets and renders Markdown content into `docs-site/dist/`.
 
 ## Hosting
 

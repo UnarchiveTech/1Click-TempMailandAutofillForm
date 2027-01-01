@@ -50,6 +50,6 @@ Store installs auto-update. Sideloaded builds: re-download, re-unpack, and **Rel
 
 ## Troubleshooting
 
-- **Shots empty?** Run `bun run build` then `bun run docs:screenshots` - Playwright seeds deterministic demo storage at `360×600` before capturing light/dark at `/1click/screenshots/`.
+- **Shots empty?** Run `bun run build` then `bun run docs:screenshots` - ExtKitJS seeds deterministic demo storage at `360×600` before capturing light/dark at `/1click/screenshots/`.
 - **Content script not injecting?** Check the site isn't in your blocklist (Settings → Autofill) and that the host permission isn't revoked.
 - **Provider failing?** Try another instance in Settings → Providers or add a custom instance (public HTTPS only, private IPs blocked).
