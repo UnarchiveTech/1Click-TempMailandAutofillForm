@@ -50,8 +50,14 @@ test('a saved filter opens from its own keyboard shortcut', async ({
   await expect(dialog.getByRole('alert')).toHaveText('Those keys are already in use.');
   // So is a key the browser holds for one of AltBox's own commands.
   await page.keyboard.press('Alt+Shift+G');
+  // Where the browser could not assign it (Chrome on Linux), it is refused as a system key instead.
+  const held = await page.evaluate(async () =>
+    (await chrome.commands.getAll()).some((c: { shortcut?: string }) =>
+      ['Alt+Shift+N', '⌥⇧N'].includes(c.shortcut ?? '')
+    )
+  );
   await page.keyboard.press('Alt+Shift+N');
-  await expect(dialog.getByRole('alert')).toHaveText('Those keys are already in use.');
+  await expect(dialog.getByRole('alert')).toContainText(held ? 'already in use' : 'Use Alt');
   await page.keyboard.press('g');
   await expect(dialog.getByRole('alert')).toContainText('Use Alt');
   await page.keyboard.press('Alt+Shift+G');

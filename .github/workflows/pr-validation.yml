@@ -413,9 +413,9 @@ jobs:
           bun x --no-install extkit install-browser chrome
           bun x --no-install extkit install-browser firefox
       - name: Run the shared E2E suite
-        run: bun run test:e2e:cross
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" bun run test:e2e:cross
         env:
-          EXTKIT_TEST_HEADLESS: "1"
+          E2E_HEADED: "1"
 
   e2e-chrome:
     name: E2E Chrome (Playwright + Chromium, shard ${{ matrix.shard }}/4)

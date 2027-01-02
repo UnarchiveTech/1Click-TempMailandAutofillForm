@@ -27,7 +27,9 @@ export async function launch(): Promise<TestExtensionHandle> {
     rootDir: ROOT,
     outDir: `.output/${BROWSER}-mv3`,
     grantHostPermissions: true,
-    headless: true,
+    // Headless Chrome on Linux reports no mouse, which turns every hover style off. CI sets this
+    // and gives the run a virtual display.
+    headless: process.env.E2E_HEADED !== '1',
     windowSize: { width: 900, height: 700 },
     // Firefox's sidebar saves the browser's language over one a test has just seeded.
     closeSidebar: true,

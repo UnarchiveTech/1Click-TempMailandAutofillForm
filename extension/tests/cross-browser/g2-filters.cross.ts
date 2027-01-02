@@ -70,8 +70,13 @@ test(`${BROWSER}: a saved filter opens from its own keyboard shortcut`, async ()
   await page.expect(ALERT).toHaveText(taken);
   // So is a key the browser holds for one of AltBox's own commands.
   await page.keyboard.press('Alt+Shift+G');
+  // Where the browser could not assign it (Chrome on Linux), it is refused as a system key instead.
+  const held = await page.evaluate<boolean>(
+    `(globalThis.browser ?? chrome).commands.getAll().then((all) => all.some((c) => c.shortcut === 'Alt+Shift+N' || c.shortcut === '⌥⇧N'))`
+  );
   await page.keyboard.press('Alt+Shift+N');
-  await page.expect(ALERT).toHaveText(taken);
+  if (held) await page.expect(ALERT).toHaveText(taken);
+  else await page.expect(ALERT).toContainText('Use Alt');
   await page.keyboard.press('g');
   await page.expect(ALERT).toContainText('Use Alt');
   await page.keyboard.press('Alt+Shift+G');

@@ -695,6 +695,12 @@ for (const shell of SHELLS) {
     expect(blanks).toEqual([]);
     expect(painted).toBeGreaterThan(PAINTED_FLOOR);
     expect(glyphs.size).toBeGreaterThan(GLYPH_FLOOR);
-    expect(walk.pageErrors).toEqual([]);
+    // Firefox reports a lazy chunk it was still loading when the walk moved on. A screen that truly
+    // failed to load is caught above, as unreached or blank.
+    expect(
+      walk.pageErrors.filter(
+        (error) => !error.includes('error loading dynamically imported module')
+      )
+    ).toEqual([]);
   });
 }

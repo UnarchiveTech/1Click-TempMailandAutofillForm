@@ -145,7 +145,8 @@ test(test_('the toast is above the navigation and leaves the demo control uncove
   expect(toast.y + toast.height).toBeLessThanOrEqual(demo.y + 1);
   expect(toast.y + toast.height).toBeLessThan(nav.y);
   // The 360px popup less the 8px frame and the navbar's 5px margin.
-  expect(toast.x + toast.width).toBeLessThanOrEqual(347);
+  // Firefox on Linux can be a hair over the whole pixel.
+  expect(toast.x + toast.width).toBeLessThanOrEqual(347.5);
   await page.close();
 });
 
